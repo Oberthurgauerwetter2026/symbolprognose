@@ -18,7 +18,7 @@ import { useIsDesktop } from '@/hooks/use-desktop';
 import { regionForecastQuery } from '@/lib/map-queries';
 import { tickerQuery } from '@/lib/ticker-query';
 import { visiblePosts } from '@/lib/ticker';
-import { reverseGeocode } from '@/lib/weather';
+import { HOME_POSITION_OPTIONS, previousPlaceName, readHomeLocation, resolveHomePlaceName, saveHomeLocation, type HomeLocation } from '@/lib/home-location';
 import { weatherReportQuery } from '@/lib/weather-report.functions';
 import { getStationExtremes } from '@/lib/station-extremes.functions';
 import { nearestLiveStation } from '@/lib/weather-overview';
@@ -64,7 +64,9 @@ function WeatherOverview() {
   const { data: stations } = useSuspenseQuery(stationsQuery());
   const { data: warnings } = useSuspenseQuery(warningsQuery());
   const { data: report } = useSuspenseQuery(weatherReportQuery());
-  const [location, setLocation] = useState<{ name: string; lat: number; lon: number } | null>(null);
+  const [location, setLocation] = useState<HomeLocation | null>(null);
+  const [previousLocation, setPreviousLocation] = useState(false);
+  const cachedLocation = useRef<HomeLocation | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const locationRequest = useRef(0);
   const [morph, setMorph] = useState<string | null>(() => getMorphCard());
@@ -80,17 +82,32 @@ function WeatherOverview() {
     setLocating(true);
     navigator.geolocation.getCurrentPosition(async p => {
       if (request !== locationRequest.current) return;
-      const next = { name: 'Aktueller Standort', lat: p.coords.latitude, lon: p.coords.longitude };
-      setLocation(next); setLocating(false);
-      const name = await reverseGeocode(next.lat, next.lon);
-      if (request === locationRequest.current) setLocation({ ...next, name });
-    }, () => { if (request !== locationRequest.current) return; setLocating(false); setLocationError('Standort nicht freigegeben. Bitte einen Ort suchen.'); }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 });
+      const next = { name: previousPlaceName(cachedLocation.current, p.coords.latitude, p.coords.longitude), lat: p.coords.latitude, lon: p.coords.longitude };
+      setLocation(next); setPreviousLocation(false); setLocating(false);
+      try { saveHomeLocation(window.localStorage, next, Date.now()); } catch { /* Storage can be unavailable. */ }
+      const name = await resolveHomePlaceName(next.lat, next.lon);
+      if (request !== locationRequest.current || !name) return;
+      const resolved = { ...next, name };
+      setLocation(resolved); cachedLocation.current = resolved;
+      try { saveHomeLocation(window.localStorage, resolved, Date.now()); } catch { /* Storage can be unavailable. */ }
+    }, error => {
+      if (request !== locationRequest.current) return;
+      setLocating(false);
+      setLocationError(error.code === 1 ? 'Standort nicht freigegeben. Bitte einen Ort suchen.' : 'Standort momentan nicht ermittelbar. Bitte einen Ort suchen.');
+    }, HOME_POSITION_OPTIONS);
   }
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.has('embed')) { window.location.replace(`/embed/lokal${window.location.search}`); return; }
     // Desktop zeigt keinen Standortblock mehr – dort keine Standortabfrage auslösen.
-    if (!window.matchMedia('(min-width: 1024px)').matches) locate();
+    if (!window.matchMedia('(min-width: 1024px)').matches) {
+      try {
+        const cached = readHomeLocation(window.localStorage, Date.now());
+        cachedLocation.current = cached;
+        if (cached) { setLocation(cached); setPreviousLocation(true); }
+      } catch { /* GPS still works if local storage is blocked. */ }
+      locate();
+    }
     return () => { locationRequest.current++; };
   }, []);
   // Nach dem Schliessen einer Kachel wieder an die Stelle, an der sie geöffnet wurde.
@@ -156,13 +173,14 @@ function WeatherOverview() {
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
           <div className="min-w-0">
             <div className="flex items-center gap-2"><MapPin className="size-4 shrink-0" /><h1 className="min-w-0 break-words font-display text-2xl font-semibold sm:text-4xl">{location?.name ?? (locating ? 'Standort wird ermittelt …' : 'Ort wählen')}</h1></div>
+            {previousLocation && <p role="status" className="mt-1 text-xs text-muted-foreground">Letzter Standort{locating ? ' · wird überprüft …' : ''}</p>}
             <div className="mt-1 flex items-baseline"><span className="font-display text-4xl font-semibold tabular-nums">{station?.current != null ? `${station.current.toFixed(1)}°` : '—'}</span>{station?.rain != null && <span className="ml-3 flex items-center gap-1 text-sm font-medium tabular-nums" title="Niederschlag heute"><Droplets className="size-4 shrink-0" aria-hidden />{station.rain.toFixed(1)} mm heute</span>}</div>
             <p className="mt-2 text-xs text-muted-foreground">{station && nearest ? `Messstation ${station.name} · ${nearest.distance.toFixed(1)} km entfernt` : 'Momentan keine aktuelle Messung verfügbar.'}</p>
             {locationError && <p role="status" className="mt-2 text-xs text-destructive">{locationError}</p>}
           </div>
           <OverviewWeatherSymbol location={location} />
         </div>
-        {searchOpen && <div className="weather-surface relative z-30 mt-3 rounded-md bg-card p-3"><LocationSearch onSelect={place => { locationRequest.current++; setLocation({ name: place.name, lat: place.latitude, lon: place.longitude }); setLocating(false); setLocationError(''); setSearchOpen(false); }} /><div className="mt-3 flex flex-wrap gap-1">{SPOTS.map(spot => <Button key={spot.id} size="sm" variant="ghost" onClick={() => { locationRequest.current++; setLocation({ name: spot.name, lat: spot.lat, lon: spot.lon }); setLocating(false); setLocationError(''); setSearchOpen(false); }}>{spot.name}</Button>)}</div></div>}
+        {searchOpen && <div className="weather-surface relative z-30 mt-3 rounded-md bg-card p-3"><LocationSearch onSelect={place => { locationRequest.current++; setLocation({ name: place.name, lat: place.latitude, lon: place.longitude }); setPreviousLocation(false); setLocating(false); setLocationError(''); setSearchOpen(false); }} /><div className="mt-3 flex flex-wrap gap-1">{SPOTS.map(spot => <Button key={spot.id} size="sm" variant="ghost" onClick={() => { locationRequest.current++; setLocation({ name: spot.name, lat: spot.lat, lon: spot.lon }); setPreviousLocation(false); setLocating(false); setLocationError(''); setSearchOpen(false); }}>{spot.name}</Button>)}</div></div>}
         <OverviewHourlyForecast location={location} onOpen={() => openCard('/karten/lokal')} morph={morph === '/karten/lokal'} />
       </section>
 

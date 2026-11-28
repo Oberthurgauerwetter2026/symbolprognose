@@ -1,3 +1,6 @@
+# Faster mobile location
+- [x] Quick device position (WLAN/device cache ≤10 min), labelled last-place preview, direct municipality lookup bounded to 3 s. Six tests pass; real Horn lookup/readings, cached Amriswil → Horn, reload, manual selection during pending GPS, denied permission and desktop map/no geolocation verified at 390/1557 px. Physical phone speed not measured. Browser reported an existing satellite-preview hydration mismatch; unrelated satellite code unchanged. Not published.
+
 # Station sums and chart fills
 - [x] Default sums to temperature; add humidity and gust areas while retaining their separate scales. Real Amriswil data and sums-tab temperature start verified at 1557 px without browser errors; existing explicit metric selections preserved.
 
