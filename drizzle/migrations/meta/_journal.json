@@ -57,6 +57,13 @@
       "when": 1795864109205,
       "tag": "0007_weather_report_drafts",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1795904870858,
+      "tag": "0008_warnings_test_flag",
+      "breakpoints": true
     }
   ]
 }

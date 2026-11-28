@@ -103,6 +103,8 @@ interface FormState {
   regionIds: string[];
   active: boolean;
   advisory: boolean;
+  /** Nur auf der neuen Seite sichtbar, nie in WordPress, kein Push. */
+  test: boolean;
 }
 
 /** Vorlagentexte für Gefahr, Stufe, Messwert und Gültigkeitsdauer. */
@@ -143,6 +145,7 @@ function emptyForm(): FormState {
     regionIds: [],
     active: true,
     advisory: false,
+    test: false,
   };
 }
 
@@ -302,6 +305,7 @@ export function WarnAdminPanel({ password }: { password: string }) {
           regionIds: form.regionIds,
           active: form.active,
           advisory: form.advisory,
+          test: form.test,
         },
       });
       setForm(emptyForm());
@@ -346,6 +350,7 @@ export function WarnAdminPanel({ password }: { password: string }) {
       regionIds: w.regionIds,
       active: w.active,
       advisory: w.advisory,
+      test: w.test,
     });
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -697,7 +702,7 @@ export function WarnAdminPanel({ password }: { password: string }) {
                 checked={form.active}
                 onChange={(e) => setForm((f) => ({ ...f, active: e.target.checked }))}
               />
-              Sofort aktiv {form.advisory ? "(ohne Push)" : "(löst Push-Benachrichtigung aus)"}
+              Sofort aktiv {form.advisory || form.test ? "(ohne Push)" : "(löst Push-Benachrichtigung aus)"}
             </label>
             <label className="flex items-center gap-2.5 text-base">
               <input
@@ -716,6 +721,15 @@ export function WarnAdminPanel({ password }: { password: string }) {
                 }
               />
               Vorinformation (schraffiert, ohne Push)
+            </label>
+            <label className="flex items-center gap-2.5 text-base">
+              <input
+                type="checkbox"
+                className="h-5 w-5"
+                checked={form.test}
+                onChange={(e) => setForm((f) => ({ ...f, test: e.target.checked }))}
+              />
+              Test – nur auf der neuen Seite (nicht in WordPress, ohne Push)
             </label>
             <button
               type="submit"
@@ -800,6 +814,9 @@ export function WarnAdminPanel({ password }: { password: string }) {
                       )}
                       {w.advisory && (
                         <span className="rounded bg-muted px-2 py-1 text-xs font-medium">Vorinformation</span>
+                      )}
+                      {w.test && (
+                        <span className="rounded bg-amber-200 px-2 py-1 text-xs font-semibold text-amber-950">Test</span>
                       )}
                       <div className="ml-auto flex items-center gap-3">
                         {busyRow && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}

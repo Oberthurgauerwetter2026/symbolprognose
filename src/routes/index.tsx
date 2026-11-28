@@ -30,7 +30,7 @@ import { SeriesPreview } from '@/components/stations/series-preview';
 import { RadarPreview, SatellitePreview, StationPreview, WarningPreview, WindPreview } from '@/components/tile-previews';
 
 const stationsQuery = () => queryOptions({ queryKey: ['overview-stations'], queryFn: () => getStationExtremes(), staleTime: 60000, refetchInterval: 120000 });
-const warningsQuery = () => queryOptions({ queryKey: ['overview-warnings'], queryFn: () => listWarnings(), staleTime: 30000, refetchInterval: 60000 });
+const warningsQuery = () => queryOptions({ queryKey: ['overview-warnings'], queryFn: () => listWarnings({ data: { includeTest: true } }), staleTime: 30000, refetchInterval: 60000 });
 
 const DESKTOP_QUERY = '(min-width: 1024px)';
 

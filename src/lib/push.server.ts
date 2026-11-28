@@ -70,6 +70,8 @@ export async function notifyWarning(warningId: string): Promise<number> {
   const { data: w } = await sb.from("warnings").select("*").eq("id", warningId).single();
   if (!w) return 0;
   const warning = w as unknown as WarningRow;
+  // Testwarnungen erreichen nie ein Abo, egal von wo der Versand angestossen wird.
+  if (warning.test) return 0;
   const { data: links } = await sb.from("warning_regions").select("region_id").eq("warning_id", warningId);
   const regionIds = ((links ?? []) as { region_id: string }[]).map((l) => l.region_id);
   if (!regionIds.length) return 0;

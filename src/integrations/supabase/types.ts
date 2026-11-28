@@ -226,6 +226,7 @@ export type Database = {
           params: Json
           peak_phase: string | null
           source: string
+          test: boolean
           title: string | null
           updated_at: string
           valid_from: string
@@ -245,6 +246,7 @@ export type Database = {
           params?: Json
           peak_phase?: string | null
           source?: string
+          test?: boolean
           title?: string | null
           updated_at?: string
           valid_from?: string
@@ -264,6 +266,7 @@ export type Database = {
           params?: Json
           peak_phase?: string | null
           source?: string
+          test?: boolean
           title?: string | null
           updated_at?: string
           valid_from?: string

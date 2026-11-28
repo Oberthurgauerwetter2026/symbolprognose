@@ -15,15 +15,19 @@ export interface WarningDTO {
   source: string;
   /** Vorinformation: wird schraffiert dargestellt, kein Push. */
   advisory: boolean;
+  /** Testwarnung: nur auf der neuen Seite, nie in Einbettungen, kein Push. */
+  test: boolean;
   regionIds: string[];
 }
 
 /** Öffentliche Liste aller aktiven Warnungen (für Karte und Widgets). */
-export const listWarnings = createServerFn({ method: "GET" }).handler(async () => {
+export const listWarnings = createServerFn({ method: "GET" })
+  .inputValidator((d: { includeTest?: boolean } | undefined) => ({ includeTest: d?.includeTest === true }))
+  .handler(async ({ data }) => {
   const { readActiveWarnings } = await import("@/lib/warnings.server");
   const { toDTO } = await import("@/lib/warnings-dto.server");
   try {
-    const rows = await readActiveWarnings();
+    const rows = await readActiveWarnings(data.includeTest);
     return { warnings: rows.map(toDTO), updatedAt: new Date().toISOString() };
   } catch (err) {
     return {
@@ -32,7 +36,7 @@ export const listWarnings = createServerFn({ method: "GET" }).handler(async () =
       warning: err instanceof Error ? err.message : "Warnungen nicht verfügbar",
     };
   }
-});
+  });
 
 /** Admin: alle Warnungen inkl. inaktiver. */
 export const adminListWarnings = createServerFn({ method: "POST" })
@@ -68,6 +72,7 @@ export interface SaveWarningInput {
   regionIds: string[];
   active: boolean;
   advisory?: boolean;
+  test?: boolean;
 }
 
 export const saveWarning = createServerFn({ method: "POST" })
@@ -91,6 +96,7 @@ export const saveWarning = createServerFn({ method: "POST" })
       params: data.value ? { value: String(data.value).slice(0, 40) } : {},
       active: data.active,
       advisory: data.advisory ?? false,
+      test: data.test ?? false,
       source: "manual",
     };
 
@@ -105,8 +111,8 @@ export const saveWarning = createServerFn({ method: "POST" })
     }
     await setWarningRegions(id!, data.regionIds);
 
-    // Vorinformationen sind rein visuell – kein Push.
-    if (data.active && !data.advisory) {
+    // Vorinformationen und Testwarnungen lösen nie einen Push aus.
+    if (data.active && !data.advisory && !data.test) {
       const { notifyWarning } = await import("@/lib/push.server");
       await notifyWarning(id!).catch(() => undefined);
     }
@@ -135,10 +141,11 @@ export const setWarningAdvisory = createServerFn({ method: "POST" })
       .from("warnings")
       .update({ advisory: data.advisory })
       .eq("id", data.id)
-      .select("id, active")
+      .select("id, active, test")
       .single();
     if (error) throw new Error(error.message);
-    if (!data.advisory && (row as { active: boolean } | null)?.active) {
+    const saved = row as { active: boolean; test: boolean } | null;
+    if (!data.advisory && saved?.active && !saved.test) {
       const { notifyWarning } = await import("@/lib/push.server");
       await notifyWarning(data.id).catch(() => undefined);
     }

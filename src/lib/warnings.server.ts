@@ -19,6 +19,8 @@ export interface WarningRow {
   active: boolean;
   source: string;
   advisory: boolean;
+  /** Testwarnung: nur auf der neuen Seite sichtbar, nie in Einbettungen, nie Push. */
+  test: boolean;
   auto_key: string | null;
   created_at: string;
   updated_at: string;
@@ -63,9 +65,14 @@ function attachRegions(
   return rows.map((r) => ({ ...r, regionIds: byId.get(r.id) ?? [] }));
 }
 
-/** Öffentliche Sicht: nur aktive, noch gültige Warnungen. */
-export async function readActiveWarnings(): Promise<WarningWithRegions[]> {
-  const sb = publicClient();
+/**
+ * Öffentliche Sicht: nur aktive, noch gültige Warnungen.
+ * Testwarnungen sind per Zugriffsregel für den öffentlichen Schlüssel unsichtbar
+ * (so bleiben auch ältere Einbettungen geschützt); nur `includeTest` liest sie
+ * mit denselben festen Filtern über den Dienstschlüssel.
+ */
+export async function readActiveWarnings(includeTest = false): Promise<WarningWithRegions[]> {
+  const sb = includeTest ? await adminClient() : publicClient();
   const nowIso = new Date().toISOString();
   const { data: rows, error } = await sb
     .from("warnings")

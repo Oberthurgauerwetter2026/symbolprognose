@@ -13,7 +13,7 @@ export const Route = createFileRoute("/karten/region")({
     // Chunk und Daten gleichzeitig starten (kein Wasserfall).
     preloadRegionMap();
     context.queryClient.prefetchQuery(regionForecastQuery());
-    context.queryClient.prefetchQuery(warningsQuery());
+    context.queryClient.prefetchQuery(warningsQuery(true));
   },
   component: KartenRegionPage,
   head: () => ({

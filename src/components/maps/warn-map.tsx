@@ -28,7 +28,7 @@ import {
 import { type WarningDTO } from "@/lib/warnings.functions";
 import { warningsQuery } from "@/lib/map-queries";
 import { PushOptIn } from "@/components/warnings/push-opt-in";
-import { useWarningsRealtime } from "@/hooks/use-warnings";
+import { useShowTestWarnings, useWarningsRealtime } from "@/hooks/use-warnings";
 
 const REGION_FC = regionData as unknown as FeatureCollection;
 const LAKE = lakeData as unknown as FeatureCollection;
@@ -260,8 +260,9 @@ function WarnMapInner({ bare = false, snapshot = false, className }: WarnMapProp
   const hoverRef = useRef<(f: Feature) => L.PathOptions>(() => ({}));
 
 
+  const includeTest = useShowTestWarnings();
   const query = useQuery({
-    ...warningsQuery(),
+    ...warningsQuery(includeTest),
     refetchInterval: 60 * 1000,
     refetchOnWindowFocus: true,
   });
@@ -772,6 +773,7 @@ function WarnMapInner({ bare = false, snapshot = false, className }: WarnMapProp
                             <span className="text-sm font-semibold leading-snug">
                               {h?.label ?? w.hazard} (Stufe {w.level})
                               {w.advisory ? " · Vorinformation" : ""}
+                              {w.test ? " · Test" : ""}
                             </span>
                           </a>
                         </li>
@@ -865,6 +867,11 @@ function WarnMapInner({ bare = false, snapshot = false, className }: WarnMapProp
                                       Vorinformation
                                     </span>
                                   )}
+                                  {w.test && (
+                                    <span className="mb-1 block w-fit rounded border border-current px-1.5 py-0.5 text-[11px] font-semibold">
+                                      Test
+                                    </span>
+                                  )}
                                   <span className="block truncate">{titleText}</span>
                                 </div>
                               );
@@ -896,6 +903,11 @@ function WarnMapInner({ bare = false, snapshot = false, className }: WarnMapProp
                                   {w.advisory && (
                                     <span className="mb-1 block w-fit rounded border border-current px-1.5 py-0.5 text-[11px] font-semibold">
                                       Vorinformation
+                                    </span>
+                                  )}
+                                  {w.test && (
+                                    <span className="mb-1 block w-fit rounded border border-current px-1.5 py-0.5 text-[11px] font-semibold">
+                                      Test
                                     </span>
                                   )}
                                   <span className="block truncate">{titleText}</span>

@@ -10,7 +10,7 @@ import { APP_MANIFEST_LINK } from "@/lib/pwa-links";
 export const Route = createFileRoute("/karten/warnungen")({
   ssr: false,
   loader: ({ context }) => {
-    context.queryClient.prefetchQuery(warningsQuery());
+    context.queryClient.prefetchQuery(warningsQuery(true));
   },
   component: KartenWarnungenPage,
   head: () => ({

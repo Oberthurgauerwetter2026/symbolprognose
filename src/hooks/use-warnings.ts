@@ -5,6 +5,8 @@
 import { useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import { useRouterState } from "@tanstack/react-router";
+import { showsTestWarnings } from "@/lib/warning-test";
 import { publicSupabase } from "@/lib/public-supabase";
 import { listWarnings, type WarningDTO } from "@/lib/warnings.functions";
 
@@ -44,12 +46,18 @@ export function useWarningsRealtime(): void {
   }, [queryClient]);
 }
 
+/** Testwarnungen nur auf den Seiten der neuen Wetter-App, nie in Einbettungen. */
+export function useShowTestWarnings(): boolean {
+  return useRouterState({ select: (s) => showsTestWarnings(s.location.pathname) });
+}
+
 export function useActiveWarnings(): WarningDTO[] {
   const fetchWarnings = useServerFn(listWarnings);
+  const includeTest = useShowTestWarnings();
   useWarningsRealtime();
   const { data } = useQuery({
-    queryKey: ["warnings", "active"],
-    queryFn: () => fetchWarnings(),
+    queryKey: includeTest ? ["warnings", "active", "with-test"] : ["warnings", "active"],
+    queryFn: () => (includeTest ? fetchWarnings({ data: { includeTest: true } }) : fetchWarnings()),
     staleTime: 0,
     refetchInterval: 60 * 1000,
     refetchOnWindowFocus: true,

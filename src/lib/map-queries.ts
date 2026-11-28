@@ -51,10 +51,11 @@ export const regionForecastQuery = () =>
  * Kurzer staleTime, damit ein frisch geladenes Embed nicht sofort
  * doppelt lädt; Änderungen kommen zusätzlich per Realtime.
  */
-export const warningsQuery = () =>
+export const warningsQuery = (includeTest = false) =>
   queryOptions({
-    queryKey: ["warnings"],
-    queryFn: () => listWarnings(),
+    // Einbettungen behalten ihren bisherigen Schlüssel und sehen nie Testwarnungen.
+    queryKey: includeTest ? ["warnings", "with-test"] : ["warnings"],
+    queryFn: () => (includeTest ? listWarnings({ data: { includeTest: true } }) : listWarnings()),
     staleTime: 30_000,
     gcTime: 30 * 60_000,
   });

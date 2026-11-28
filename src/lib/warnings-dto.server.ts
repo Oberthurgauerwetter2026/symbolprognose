@@ -22,6 +22,7 @@ export function toDTO(r: WarningWithRegions): WarningDTO {
     active: r.active,
     source: r.source,
     advisory: r.advisory ?? false,
+    test: r.test ?? false,
     regionIds: r.regionIds,
   };
 }
