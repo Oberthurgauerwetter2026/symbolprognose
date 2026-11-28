@@ -192,7 +192,7 @@ function WeatherOverview() {
       </section>
 
       <section aria-label="Symbolprognose der Region" className="weather-surface weather-map-open hidden flex-1 lg:block">
-        {desktop ? <Suspense fallback={<MapSkeleton regionHeight />}><LazyRegionMap search filmstrip /></Suspense> : <MapSkeleton regionHeight />}
+        {desktop ? <Suspense fallback={<MapSkeleton regionHeight />}><LazyRegionMap search filmstrip showWarnBanner={false} /></Suspense> : <MapSkeleton regionHeight />}
       </section>
       </div>
       <aside aria-label="Aktuell" className="hidden min-w-0 flex-col gap-4 pb-6 lg:flex">

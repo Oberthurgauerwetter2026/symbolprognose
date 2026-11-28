@@ -673,7 +673,10 @@ function RegionMapInner({
   onSelectSpot,
   search = false,
   filmstrip = false,
+  showWarnBanner = true,
 }: {
+  /** Startseite blendet den Balken aus: dort zeigt der Warnknopf in der Kopfzeile aktive Warnungen. */
+  showWarnBanner?: boolean;
   /** Zeitwahl als schmaler Filmstreifen wie beim Radar (App-Seiten); Embeds behalten den bisherigen Regler. */
   filmstrip?: boolean;
   bare?: boolean;
@@ -882,7 +885,7 @@ function RegionMapInner({
 
 
   const warnBanner =
-    maxWarnLevel > 0 || maxAdvisoryLevel > 0
+    showWarnBanner && (maxWarnLevel > 0 || maxAdvisoryLevel > 0)
       ? (() => {
           const isAdvisory = maxWarnLevel === 0;
           const def = LEVELS[isAdvisory ? maxAdvisoryLevel : maxWarnLevel];
