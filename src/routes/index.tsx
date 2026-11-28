@@ -4,7 +4,7 @@ import { Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode 
 import { flushSync } from 'react-dom';
 import { getMorphCard, setMorphCard } from '@/lib/card-morph';
 import { describeHomeClick, rememberHomeAnchor, restoreHomePosition, takeHomeReturn, type HomeAnchor } from '@/lib/home-return';
-import { ArrowUpRight, MapPin, Search, Droplets, Snowflake } from 'lucide-react';
+import { ArrowUpRight, ChevronRight, MapPin, Search, Droplets, Snowflake, TriangleAlert } from 'lucide-react';
 import { DashboardLayout } from '@/components/dashboard-layout';
 import { Button } from '@/components/ui/button';
 import { WeatherReportTile } from '@/components/weather-report-view';
@@ -23,6 +23,9 @@ import { weatherReportQuery } from '@/lib/weather-report.functions';
 import { getStationExtremes } from '@/lib/station-extremes.functions';
 import { nearestLiveStation } from '@/lib/weather-overview';
 import { listWarnings } from '@/lib/warnings.functions';
+import { regionIdForPoint } from '@/lib/warnings-lookup';
+import { pickHomeWarning } from '@/lib/home-warning';
+import { getHazard, LEVELS, type HazardId, type WarnLevel } from '@/lib/warnings-config';
 import { SPOTS } from '@/data/spots';
 import { APP_MANIFEST_LINK } from '@/lib/pwa-links';
 import { LivePreview } from '@/components/live-preview';
@@ -121,6 +124,10 @@ function WeatherOverview() {
     return restoreHomePosition(root, target, () => { pendingReturn.current = null; });
   }, []);
   const warningCount = warnings.warnings.length;
+  // Warnhinweis im Standortblock: Warnung am Ort zuerst, sonst die wichtigste der Region.
+  const homeWarning = pickHomeWarning(warnings.warnings, location ? regionIdForPoint(location.lat, location.lon) : null);
+  const homeWarningLevel = homeWarning ? LEVELS[Math.max(1, Math.min(3, Math.round(homeWarning.warning.level))) as WarnLevel] : null;
+  const homeWarningText = homeWarning && homeWarningLevel ? `${homeWarning.warning.advisory ? `Vorinformation ${getHazard(homeWarning.warning.hazard as HazardId).label}` : getHazard(homeWarning.warning.hazard as HazardId).title} · ${homeWarningLevel.short}${homeWarning.local ? '' : ' · in der Region'}` : '';
   const desktop = useIsDesktop();
   // Eine einzige browserseitige Breitenprüfung reicht: keine zusätzliche Hydrations- oder Übergangssperre für die Karte.
   const queryClient = useQueryClient();
@@ -177,6 +184,7 @@ function WeatherOverview() {
             <div className="mt-1 flex items-baseline"><span className="font-display text-4xl font-semibold tabular-nums">{station?.current != null ? `${station.current.toFixed(1)}°` : '—'}</span>{station?.rain != null && <span className="ml-3 flex items-center gap-1 text-sm font-medium tabular-nums" title="Niederschlag heute"><Droplets className="size-4 shrink-0" aria-hidden />{station.rain.toFixed(1)} mm heute</span>}</div>
             <p className="mt-2 text-xs text-muted-foreground">{station && nearest ? `Messstation ${station.name} · ${nearest.distance.toFixed(1)} km entfernt` : 'Momentan keine aktuelle Messung verfügbar.'}</p>
             {locationError && <p role="status" className="mt-2 text-xs text-destructive">{locationError}</p>}
+            {homeWarning && homeWarningLevel && <Link to="/karten/warnungen" viewTransition onClick={() => openCard('/karten/warnungen')} aria-label={`${homeWarningText} – Warnkarte öffnen`} className="mt-3 inline-flex min-h-9 max-w-full items-center gap-1.5 rounded-md py-1.5 pl-2.5 pr-1.5 text-sm font-semibold shadow-md" style={{ backgroundColor: homeWarningLevel.color, color: homeWarningLevel.textOnColor }}><TriangleAlert className="size-4 shrink-0" aria-hidden /><span className="min-w-0">{homeWarningText}</span><ChevronRight className="size-4 shrink-0" aria-hidden /></Link>}
           </div>
           <OverviewWeatherSymbol location={location} />
         </div>
