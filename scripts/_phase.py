@@ -370,3 +370,31 @@ def observed_freezing_level(m_el, m_fzl, obs) -> np.ndarray:
         cap = el + 100.0
         return np.where(np.isfinite(fz), np.minimum(fz, cap), fz).astype(np.float32)
     return fz
+
+
+# Ab diesem Stationsgewicht (≈ 16 km um eine einzelne Station) darf die
+# Messung des Untergrunds das Modell-Glatteis aufheben.
+FROST_MIN_WEIGHT = 0.3
+
+
+def ground_frost_gate(m_lat, m_lon, m_el, fzra_pt, ground) -> np.ndarray:
+    """Glatteis nur auf kaltem Untergrund. `ground` = Liste (lat, lon, alt,
+    gefroren) aus Frost-Vorgeschichte und 5-cm-Bodentemperatur der Stationen.
+    Wo nahe Stationen überwiegend warmen Untergrund melden, wird gefrierender
+    Regen aufgehoben (bleibt normaler Regen). Ohne klare Messung in der Nähe
+    bleibt das Modell unverändert; hinzugefügt wird nie etwas."""
+    pt = np.asarray(fzra_pt, dtype=np.float32).copy()
+    lat = np.asarray(m_lat, dtype=np.float32)
+    lon = np.asarray(m_lon, dtype=np.float32)
+    el = np.asarray(m_el, dtype=np.float32)
+    warm = np.zeros(pt.shape, dtype=np.float32)
+    cold = np.zeros(pt.shape, dtype=np.float32)
+    for s_lat, s_lon, s_alt, frozen in ground:
+        wt = np.exp(-(_km(lat, lon, s_lat, s_lon) / OBS_RADIUS_KM) ** 2)
+        wt = wt * np.exp(-((np.nan_to_num(el, nan=1e6) - s_alt) / OBS_DZ_M) ** 2)
+        if frozen:
+            cold += wt
+        else:
+            warm += wt
+    pt[(warm > cold) & (warm + cold >= FROST_MIN_WEIGHT)] = 0.0
+    return pt

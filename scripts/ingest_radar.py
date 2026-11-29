@@ -610,6 +610,24 @@ def _apply_obs(ts: datetime, m: dict, tc, td, fz):
     return tc, td, fz
 
 
+def _apply_ground(ts: datetime, m: dict, pt):
+    """Glatteis aufheben, wo Stationen warmen Untergrund messen (Frost-
+    Vorgeschichte, 5-cm-Boden). Soft-fail: ohne Messung bleibt das Modell."""
+    try:
+        from _obs import ground_states_at
+        from _phase import ground_frost_gate
+        ground = ground_states_at(ts)
+        if not ground:
+            return pt
+        out = ground_frost_gate(m["lat"], m["lon"], m["el"], pt, ground)
+        if out.sum() != pt.sum():
+            print(f"  obs: Glatteis an {int(pt.sum() - out.sum())} Modellpunkten aufgehoben (Untergrund warm)", flush=True)
+        return out
+    except Exception as exc:  # noqa: BLE001
+        print(f"  obs: Untergrund-Prüfung übersprungen ({exc!r})", flush=True)
+        return pt
+
+
 def freezing_rain_at(ts: datetime) -> np.ndarray | None:
     """Gefrierender-Regen-Feld (0..1, OUT_H×OUT_W) für den Messzeitpunkt."""
     from _phase import freezing_rain_point, idw_to_grid, load_dem, terrain_freezing_rain
@@ -627,6 +645,9 @@ def freezing_rain_at(ts: datetime) -> np.ndarray | None:
         fz = np.nanmean(m["fz"][:, sel], axis=1)
     tc, _td, fz = _apply_obs(ts, m, tc, None, fz)
     pt = freezing_rain_point(p, s, tc, fz, m["el"])
+    if not pt.any():
+        return None
+    pt = _apply_ground(ts, m, pt)
     if not pt.any():
         return None
     lons = np.linspace(BBOX_WGS["minLon"], BBOX_WGS["maxLon"], OUT_W)

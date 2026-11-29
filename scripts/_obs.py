@@ -33,6 +33,14 @@ OWN = [
     ("2f0d7491-788a-494c-a03c-0b4fc96460e5", 47.5076, 9.3806, 440),
 ]
 MAX_GAP = timedelta(minutes=20)
+# Untergrund: so lange Dauerfrost gilt als sicher gefroren; ab SOIL_WARM_C
+# (5 cm Tiefe) liefert der Boden noch Wärme nach.
+FROST_HOURS = timedelta(hours=3)
+SOIL_WARM_C = 1.5
+STATE_MAX_AGE = timedelta(hours=3)
+SOIL_MAX_AGE = timedelta(minutes=90)
+STREAK_GAP = timedelta(minutes=90)
+GROUND_MAX_M = 900
 
 _SERIES: list | None = None
 
@@ -56,11 +64,12 @@ def _load_mch() -> list:
             lines = r.text.strip().splitlines()
             head = lines[0].split(";")
             it, iT, iD = head.index("reference_timestamp"), head.index("tre200s0"), head.index("tde200s0")
+            iS = head.index("tso005s0") if "tso005s0" in head else None
             ser = []
             for ln in lines[1:]:
                 c = ln.split(";")
                 ts = datetime.strptime(c[it], "%d.%m.%Y %H:%M").replace(tzinfo=timezone.utc)
-                ser.append((ts, _f(c[iT]), _f(c[iD])))
+                ser.append((ts, _f(c[iT]), _f(c[iD]), _f(c[iS]) if iS is not None and iS < len(c) else None))
             out.append((la, lo, alt, ser))
         except Exception as exc:  # noqa: BLE001
             print(f"obs: MCH {sid} unavailable ({exc!r})", flush=True)
@@ -87,14 +96,58 @@ def _load_own() -> list:
     return out
 
 
-def observations_at(ts: datetime) -> list:
-    """(lat, lon, alt, T, Td) je Station, nächster Messwert ≤ 20 min von ts."""
+def _series() -> list:
     global _SERIES
     if _SERIES is None:
         _SERIES = _load_mch() + _load_own()
         print(f"obs: {len(_SERIES)} Stationen geladen", flush=True)
+    return _SERIES
+
+
+def ground_frozen(ser: list, ts: datetime) -> bool | None:
+    """Ist der Untergrund an der Station gefroren? True/False nur bei klarer
+    Messlage, sonst None (dann entscheidet das Modell allein).
+
+    5-cm-Bodentemperatur ≤ 0 °C → gefroren, ≥ SOIL_WARM_C → warm. Sonst die
+    Vorgeschichte: ununterbrochener Frost (2 m ≤ 0 °C) seit mind. FROST_HOURS.
+    Reicht die Reihe nicht so weit zurück, bleibt die Aussage offen."""
+    rows = sorted((r for r in ser if r[0] <= ts and r[1] is not None), key=lambda r: r[0])
+    if not rows or ts - rows[-1][0] > STATE_MAX_AGE:
+        return None
+    last = rows[-1][0]
+    soil = next((r[3] for r in reversed(rows)
+                 if len(r) > 3 and r[3] is not None and last - r[0] <= SOIL_MAX_AGE), None)
+    if soil is not None and soil <= 0.0:
+        return True
+    if soil is not None and soil >= SOIL_WARM_C:
+        return False
+    start, prev = None, last
+    for r in reversed(rows):
+        if prev - r[0] > STREAK_GAP:
+            break
+        if r[1] > 0.0:
+            return start is not None and last - start >= FROST_HOURS
+        start = prev = r[0]
+    # Reihe (oder lückenlose Strecke) zu Ende, ohne dass Tauwetter gefunden wurde.
+    return True if start is not None and last - start >= FROST_HOURS else None
+
+
+def ground_states_at(ts: datetime) -> list:
+    """(lat, lon, alt, gefroren) je Bodenstation mit klarer Aussage."""
     res = []
-    for la, lo, alt, ser in _SERIES:
+    for la, lo, alt, ser in _series():
+        if alt > GROUND_MAX_M:
+            continue
+        state = ground_frozen(ser, ts)
+        if state is not None:
+            res.append((la, lo, alt, state))
+    return res
+
+
+def observations_at(ts: datetime) -> list:
+    """(lat, lon, alt, T, Td) je Station, nächster Messwert ≤ 20 min von ts."""
+    res = []
+    for la, lo, alt, ser in _series():
         best = min(ser, key=lambda x: abs(x[0] - ts), default=None)
         if best is None or abs(best[0] - ts) > MAX_GAP or best[1] is None:
             continue
