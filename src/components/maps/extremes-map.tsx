@@ -9,7 +9,7 @@ import { formatStationValue } from "@/lib/station-extremes";
 import { ForeignReliefLayers } from "./foreign-relief-layers";
 import { RadarPageGradient } from "./radar-page-gradient";
 import { CityMarkers } from "./city-markers";
-import { LAKE, SWITZERLAND, THURGAU, OUTSIDE_MASK, OUTSIDE_CH_MASK, REGION_OUTLINE } from "./radar-base-geo";
+import { LAKE, LAKE_FULL, SWITZERLAND, THURGAU, OUTSIDE_MASK, OUTSIDE_CH_MASK, REGION_OUTLINE } from "./radar-base-geo";
 import { rainSumColor, stationColor as color, stationTextColor as contrast } from "@/lib/station-colors";
 
 const BOUNDS: L.LatLngBoundsExpression = [[47.477, 9.158], [47.641, 9.467]];
@@ -42,6 +42,8 @@ function RegionLayers() {
     <GeoJSON data={SWITZERLAND} style={() => ({ color: "#ffffff", weight: 1.2, opacity: 0.95, fill: false })} interactive={false} />
     <GeoJSON data={THURGAU} style={() => ({ color: "#1f4d80", weight: 1, opacity: 0.45, fill: false })} interactive={false} />
     <GeoJSON data={LAKE} style={() => ({ className: "map-lake", color: "#5ba8c8", weight: 1.2, fillColor: "#d7e9ee", fillOpacity: 1 })} interactive={false} />
+    {/* Ganzer See als eine Fläche: nur in der App sichtbar (styles.css), in Einbettungen unsichtbar. */}
+    <GeoJSON data={LAKE_FULL} style={() => ({ className: "map-lake-full", stroke: false, fillOpacity: 0 })} interactive={false} />
     <GeoJSON data={REGION_OUTLINE} style={() => ({ color: "#1f4d80", weight: 2, opacity: 0.9, fill: false })} interactive={false} />
   </>;
 }

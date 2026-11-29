@@ -5,11 +5,14 @@
 import type { Feature, FeatureCollection, Polygon } from "geojson";
 import regionData from "@/data/region.json";
 import lakeData from "@/data/lake.json";
+import lakeFullData from "@/data/lake-full.json";
 import switzerlandData from "@/data/switzerland.json";
 import thurgauData from "@/data/thurgau.json";
 
 export const REGION = regionData as unknown as FeatureCollection;
 export const LAKE = lakeData as unknown as FeatureCollection;
+/** Whole Lake Constance as one shape (scripts/build_lake_full.py); app-only layer, never used for masks or bounds. */
+export const LAKE_FULL = lakeFullData as unknown as FeatureCollection;
 export const SWITZERLAND = switzerlandData as unknown as FeatureCollection;
 export const THURGAU = thurgauData as unknown as FeatureCollection;
 

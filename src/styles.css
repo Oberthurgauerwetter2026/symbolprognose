@@ -121,8 +121,7 @@
   --overview-warning: oklch(0.95 0.05 95);
   --overview-station: oklch(0.95 0.025 170);
   --tile-dark: #122d4d;
-  --map-lake-fill: var(--brand-blue-deep);
-  --map-lake-opacity: 0.8;
+  --map-lake-fill: color-mix(in srgb, var(--brand-blue-deep) 80%, #d7e9ee);
   --stat-minimum: #8ecbff;
   --stat-maximum: #ff7d73;
   --tile-dark-accent: #a9cdf3;
@@ -344,8 +343,9 @@ html:has(.weather-page)::view-transition { background-color: var(--brand-blue); 
 /* Same tint outside the Oberthurgau on the regional maps (light hairline stroke closes the slivers between commune polygons); .app-map-tint opts the tile stills in (flat, no page to follow). */
 .weather-main .map-outside-region, .app-map-tint .map-outside-region { fill: var(--radar-page-gradient, var(--map-tint-flat)); fill-opacity: 0.65; stroke: #eef1ee; stroke-width: 2px; stroke-opacity: 1; }
 .weather-main .map-outside-ch, .app-map-tint .map-outside-ch { fill-opacity: 0; }
-/* App-only lake in the page's deep blue, translucent so the base map shimmers through; the wind map carries no .map-lake and embeds leave it unstyled. */
-.weather-main .map-lake, .weather-detail .map-lake, .app-map-tint .map-lake { fill: var(--map-lake-fill); fill-opacity: var(--map-lake-opacity); stroke: color-mix(in srgb, #ffffff 30%, var(--map-lake-fill)); }
+/* App-only lake: the partial .map-lake is hidden and the whole lake (.map-lake-full, invisible by default) is one opaque shape in a softened page deep blue, so no border line divides it; the wind map carries neither and embeds leave both unstyled. */
+.weather-main .map-lake, .weather-detail .map-lake, .app-map-tint .map-lake { fill-opacity: 0; stroke: none; }
+.weather-main .map-lake-full, .weather-detail .map-lake-full, .app-map-tint .map-lake-full { fill: var(--map-lake-fill); fill-opacity: 1; stroke: color-mix(in srgb, #ffffff 22%, var(--map-lake-fill)); stroke-width: 1px; stroke-opacity: 1; }
 .app-map-tint { --map-tint-flat: color-mix(in srgb, var(--brand-blue) 50%, var(--brand-blue-deep)); }
 .app-map-tint .radar-outside-ch { fill: var(--map-tint-flat); fill-opacity: 0.65; }
 .app-map-tint .radar-ch-outline { stroke: var(--map-tint-flat); stroke-opacity: 1; }

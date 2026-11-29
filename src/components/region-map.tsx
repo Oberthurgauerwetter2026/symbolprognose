@@ -2,6 +2,7 @@ import { withErrorBoundary } from "@/components/app-error-boundary";
 import { SourceFooter } from "@/components/source-footer";
 import { ForeignReliefLayers } from "@/components/maps/foreign-relief-layers";
 import { RadarPageGradient } from "@/components/maps/radar-page-gradient";
+import { LAKE_FULL } from "@/components/maps/radar-base-geo";
 import { DockZoomControl } from "@/components/maps/map-dock";
 import { FilmstripTimeline } from "@/components/maps/filmstrip-timeline";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -1058,6 +1059,8 @@ function RegionMapInner({
             })}
             interactive={false}
           />
+          {/* Ganzer See als eine Fläche: nur in der App sichtbar (styles.css), in Einbettungen unsichtbar. */}
+          <GeoJSON data={LAKE_FULL} style={() => ({ className: "map-lake-full", stroke: false, fillOpacity: 0 })} interactive={false} />
           {/* Region innen: rein visuell, kein Klick (Klick geschieht über Marker) */}
           <GeoJSON
             data={REGION}

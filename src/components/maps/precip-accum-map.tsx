@@ -13,7 +13,7 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 
 
-import { LAKE, SWITZERLAND, THURGAU, OUTSIDE_MASK, OUTSIDE_CH_MASK, REGION_OUTLINE } from "./radar-base-geo";
+import { LAKE, LAKE_FULL, SWITZERLAND, THURGAU, OUTSIDE_MASK, OUTSIDE_CH_MASK, REGION_OUTLINE } from "./radar-base-geo";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { History, ChartNoAxesCombined, MapPin, Snowflake } from "lucide-react";
@@ -323,6 +323,8 @@ function PrecipAccumMapInner({ values, gridLat, gridLon, mode, hours, sourceLabe
               style={() => ({ className: "map-lake", color: "#5ba8c8", weight: 1.2, fillColor: "#d7e9ee", fillOpacity: 1 })}
               interactive={false}
             />
+            {/* Ganzer See als eine Fläche: nur in der App sichtbar (styles.css), in Einbettungen unsichtbar. */}
+            <GeoJSON data={LAKE_FULL} style={() => ({ className: "map-lake-full", stroke: false, fillOpacity: 0 })} interactive={false} />
             <GeoJSON
               data={REGION_OUTLINE}
               style={() => ({ color: "#1f4d80", weight: 2, opacity: 0.9, fill: false })}

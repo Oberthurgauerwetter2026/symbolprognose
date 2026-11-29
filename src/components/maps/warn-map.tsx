@@ -2,6 +2,7 @@ import { withErrorBoundary } from "@/components/app-error-boundary";
 import { SourceFooter } from "@/components/source-footer";
 import { ForeignReliefLayers } from "./foreign-relief-layers";
 import { RadarPageGradient } from "./radar-page-gradient";
+import { LAKE_FULL } from "./radar-base-geo";
 import { DockZoomControl } from "./map-dock";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { MapContainer, GeoJSON, TileLayer, Marker, useMap } from "react-leaflet";
@@ -589,6 +590,8 @@ function WarnMapInner({ bare = false, snapshot = false, tall = false, className 
               style={() => ({ className: "map-lake", color: "#5ba8c8", weight: 1.2, fillColor: "#d7e9ee", fillOpacity: 1 })}
               interactive={false}
             />
+            {/* Ganzer See als eine Fläche: nur in der App sichtbar (styles.css), in Einbettungen unsichtbar. */}
+            <GeoJSON data={LAKE_FULL} style={() => ({ className: "map-lake-full", stroke: false, fillOpacity: 0 })} interactive={false} />
             <GeoJSON
               ref={(r) => {
                 geoRef.current = r;
