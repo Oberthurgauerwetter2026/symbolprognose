@@ -39,7 +39,6 @@ export function OverviewHourlyForecast({ location, onOpen, morph }: {
               {validCode ? <WeatherIcon code={code} {...(mchCode !== undefined ? { mchCode } : {})} isDay={isDayAtIso(time, data.daily)} size={40} {...(typeof temp === 'number' && Number.isFinite(temp) ? { temp } : {})} {...(typeof rain === 'number' && Number.isFinite(rain) ? { precip: rain } : {})} /> : '—'}
             </span>
             <span className="text-base font-semibold tabular-nums">{typeof temp === 'number' && Number.isFinite(temp) ? `${Math.round(temp)}°` : '—'}</span>
-            <span className="text-xs tabular-nums text-muted-foreground">{typeof rain === 'number' && Number.isFinite(rain) ? rain > 0 ? `${rain.toFixed(1)} mm` : 'trocken' : '—'}</span>
           </span>;
         })}
       </span> : <span role="status" className="block px-3 py-5 text-sm text-muted-foreground">{forecast.isFetching ? 'Lokalprognose lädt …' : 'Stundenprognose momentan nicht verfügbar'}</span>}
