@@ -1,3 +1,4 @@
+import { hasStoredAdminLogin } from "@/components/admin/use-admin-session";
 import { blendStations } from "@/lib/station-blend";
 import { downscaleSnow, downscaleSnowProfile, DEM_FINE } from "@/lib/snow-downscale";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
@@ -21,6 +22,9 @@ export function PastSumsView({ embed = false }: { embed?: boolean }) {
   const [mode, setMode] = useState<"rain" | "snow">("rain");
   const [period, setPeriod] = useState<"past" | "future">("past");
   const [clean, setClean] = useState(false);
+  // Grafik-Download nur für die angemeldete Redaktion auf diesem Gerät.
+  const [internal, setInternal] = useState(false);
+  useEffect(() => { setInternal(hasStoredAdminLogin()); }, []);
   // Direktlinks (z. B. aus dem Ticker): ?p=past|future&m=rain|snow&h=12|24|48|72
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
@@ -116,7 +120,7 @@ export function PastSumsView({ embed = false }: { embed?: boolean }) {
             ))}
           </div>
         </div>
-        {!embed && data && (
+        {!embed && internal && data && (
           <Button variant="ghost" size="icon" className="mb-1 shrink-0 text-muted-foreground hover:bg-muted hover:text-foreground" aria-label={busy ? "Grafik wird erstellt" : "Grafik herunterladen"} title="Grafik herunterladen" disabled={busy} onClick={savePng}><Download className={busy ? "animate-pulse" : undefined} /></Button>
         )}
       </div>

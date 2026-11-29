@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { Camera, CheckCircle2 } from "lucide-react";
 import { submitPhoto, submitVideo } from "@/lib/photos.functions";
@@ -23,6 +23,15 @@ function FotoEinsenden() {
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false); const [err, setErr] = useState(""); const [done, setDone] = useState(false);
 
+  const router = useRouter();
+  const navigate = useNavigate();
+  /** Zurück zur vorherigen Seite; ein eigens geöffneter Tab schliesst sich, sonst geht es zur Startseite. */
+  const close = () => {
+    if (window.history.length > 1) { router.history.back(); return; }
+    window.close();
+    void navigate({ to: "/" });
+  };
+
   const submit = async (e: FormEvent) => {
     e.preventDefault(); if (!img) return; setBusy(true); setErr("");
     try {
@@ -40,7 +49,8 @@ function FotoEinsenden() {
       <CheckCircle2 className="mx-auto h-12 w-12 text-accent" />
       <h1 className="mt-4 font-display text-2xl font-semibold">Herzlichen Dank!</h1>
       <p className="mt-2 text-muted-foreground">Ihre Einsendung ist angekommen. Ausgewählte Bilder erscheinen mit Ihrem Namen im Wetter-Ticker.</p>
-      <button onClick={() => { setDone(false); setImg(null); setNote(""); }} className="mt-6 text-accent">Weiteres Foto senden</button>
+      <button type="button" onClick={close} className="mt-6 w-full rounded-xl bg-accent py-3 font-medium text-accent-foreground">Schliessen</button>
+      <button type="button" onClick={() => { setDone(false); setImg(null); setNote(""); }} className="mt-4 text-accent">Weiteres Foto senden</button>
     </main>
   );
   return (
@@ -66,6 +76,7 @@ function FotoEinsenden() {
         </label>
         {err && <p className="text-sm text-destructive">{err}</p>}
         <button disabled={busy || !img || !consent || !author.trim()} className="w-full rounded-xl bg-accent py-3 font-medium text-accent-foreground disabled:opacity-50">{busy ? "Wird gesendet …" : img?.file ? "Video senden" : "Foto senden"}</button>
+        <button type="button" onClick={close} disabled={busy} className="w-full rounded-xl border border-border py-3 font-medium disabled:opacity-50">Schliessen</button>
       </form>
     </main>
   );

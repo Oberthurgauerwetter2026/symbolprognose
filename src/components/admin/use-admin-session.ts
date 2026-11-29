@@ -18,6 +18,11 @@ function readStored(): string | null {
   }
 }
 
+/** Ob dieses Gerät in der Redaktion angemeldet ist; blendet nur interne Bedienelemente ein, schützt nichts. */
+export function hasStoredAdminLogin(): boolean {
+  return Boolean(readStored());
+}
+
 function writeStored(value: string | null) {
   try {
     if (value === null) localStorage.removeItem(KEY);

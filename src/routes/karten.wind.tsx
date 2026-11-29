@@ -35,7 +35,7 @@ function KartenWindPage() {
       <div className="mx-auto w-full max-w-6xl px-4 py-6">
         <MapTabs active="wind" />
         <Suspense fallback={<MapSkeleton />}>
-          <LazyWindMap />
+          <LazyWindMap tabs />
         </Suspense>
       </div>
     </DashboardLayout>

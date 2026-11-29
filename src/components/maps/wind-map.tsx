@@ -328,20 +328,35 @@ function makeSampler(payload: WindPayload, frame: WindFrame, nextFrame: WindFram
 // --------------------------------------------------------------------------
 // Color overlay — bilinear interpolated gust grid as canvas underlay.
 // --------------------------------------------------------------------------
+type WindMeasure = "gust" | "speed";
+/** Laufende Wiedergabe: Stunde und Fortschritt zur nächsten, gemeinsam geführt. */
+type WindCursor = { idx: number; progress: number };
+type WindTimeline = { frames: WindFrame[]; cursor: { current: WindCursor } };
+
 function WindColorOverlay({
   payload,
   frame,
-  nextFrame,
-  progress,
   opacity = 0.55,
+  measure = "gust",
+  fluid = false,
+  timeline = null,
 }: {
   payload: WindPayload;
   frame: WindFrame;
   nextFrame: WindFrame | null;
   progress: number;
   opacity?: number;
+  /** Farbfläche aus Böen (Standard) oder Mittelwind. */
+  measure?: WindMeasure;
+  /** App-Ansicht: weiche Flächen und Überblenden zwischen den Stunden. */
+  fluid?: boolean;
+  /** Nur während der Wiedergabe gesetzt. */
+  timeline?: WindTimeline | null;
 }) {
   const map = useMap();
+  const timelineRef = useRef<WindTimeline | null>(timeline);
+  timelineRef.current = timeline;
+  const busyRef = useRef(false);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const layerRef = useRef<L.Layer | null>(null);
 
@@ -393,6 +408,94 @@ function WindColorOverlay({
   // DPR, Center) — nicht schon bei `zoomstart`/`movestart`.
 
 
+  /** Farbbild einer Stunde im aktuellen Kartenausschnitt (einmal rechnen, danach nur zeichnen). */
+  const renderFrame = (f: WindFrame, size: L.Point): HTMLCanvasElement | null => {
+    const cacheKey = `${measure}|${f.t}`;
+    const hit = cacheRef.current.get(cacheKey);
+    if (hit) {
+      cacheRef.current.delete(cacheKey);
+      cacheRef.current.set(cacheKey, hit);
+      return hit;
+    }
+    const sampler = makeSampler(payload, f, null, 0);
+    const STEP = fluid ? 3 : 1;
+    const lowW = Math.max(1, Math.ceil(size.x / STEP));
+    const lowH = Math.max(1, Math.ceil(size.y / STEP));
+    const off = document.createElement("canvas");
+    off.width = lowW;
+    off.height = lowH;
+    const offCtx = off.getContext("2d");
+    if (!offCtx) return null;
+    const img = offCtx.createImageData(lowW, lowH);
+    const data = img.data;
+    // Web-Mercator ist achsengetrennt: Länge je Spalte, Breite je Zeile einmal bestimmen.
+    const lngs = new Float64Array(lowW);
+    const lats = new Float64Array(lowH);
+    for (let lx = 0; lx < lowW; lx++) lngs[lx] = map.containerPointToLatLng([lx * STEP, 0]).lng;
+    for (let ly = 0; ly < lowH; ly++) lats[ly] = map.containerPointToLatLng([0, ly * STEP]).lat;
+
+    for (let ly = 0; ly < lowH; ly++) {
+      const lat = lats[ly] ?? 0;
+      if (lat < sampler.lat0 - 0.1 || lat > sampler.latN + 0.1) continue;
+      for (let lx = 0; lx < lowW; lx++) {
+        const lng = lngs[lx] ?? 0;
+        if (lng < sampler.lon0 - 0.1 || lng > sampler.lonN + 0.1) continue;
+        const v = measure === "speed" ? sampler.speed(lat, lng) : sampler.gust(lat, lng);
+        const [r, gg, b] = windColor(v);
+        const idx = (ly * lowW + lx) * 4;
+        data[idx] = r;
+        data[idx + 1] = gg;
+        data[idx + 2] = b;
+        data[idx + 3] = 255;
+      }
+    }
+    offCtx.putImageData(img, 0, 0);
+
+    cacheRef.current.set(cacheKey, off);
+    while (cacheRef.current.size > CACHE_MAX) {
+      const firstKey = cacheRef.current.keys().next().value;
+      if (firstKey === undefined) break;
+      cacheRef.current.delete(firstKey);
+    }
+    return off;
+  };
+
+  /** Zeichnet die aktuelle Stunde; während der Wiedergabe gleitend zur nächsten überblendet. */
+  const paintRef = useRef<() => void>(() => {});
+  paintRef.current = () => {
+    const cv = canvasRef.current;
+    const ctx = cv?.getContext("2d");
+    if (!cv || !ctx) return;
+    const size = map.getSize();
+    const dpr = window.devicePixelRatio || 1;
+    let a = frame;
+    let b: WindFrame | null = null;
+    let t = 0;
+    const tl = timelineRef.current;
+    if (tl) {
+      const cur = tl.frames[tl.cursor.current.idx];
+      if (cur) {
+        a = cur;
+        b = tl.frames[tl.cursor.current.idx + 1] ?? null;
+        t = Math.max(0, Math.min(1, tl.cursor.current.progress));
+      }
+    }
+    const first = renderFrame(a, size);
+    if (!first) return;
+    // Nächste Stunde schon zu Beginn rechnen, damit das Überblenden nicht stockt.
+    const second = b ? renderFrame(b, size) : null;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, size.x, size.y);
+    ctx.imageSmoothingEnabled = fluid;
+    ctx.globalAlpha = 1;
+    ctx.drawImage(first, 0, 0, first.width, first.height, 0, 0, size.x, size.y);
+    if (second && t > 0) {
+      ctx.globalAlpha = t;
+      ctx.drawImage(second, 0, 0, second.width, second.height, 0, 0, size.x, size.y);
+      ctx.globalAlpha = 1;
+    }
+  };
+
   redrawRef.current = () => {
     const cv = canvasRef.current;
     if (!cv) return;
@@ -405,9 +508,6 @@ function WindColorOverlay({
     cv.style.opacity = String(opacity);
     const topLeft = map.containerPointToLayerPoint([0, 0]);
     L.DomUtil.setPosition(cv, topLeft);
-    const ctx = cv.getContext("2d");
-    if (!ctx) return;
-    ctx.clearRect(0, 0, cv.width, cv.height);
 
     const center = map.getCenter();
     const viewKey = `${map.getZoom()}|${size.x}x${size.y}|${dpr}|${center.lat.toFixed(4)}|${center.lng.toFixed(4)}`;
@@ -415,72 +515,37 @@ function WindColorOverlay({
       cacheRef.current.clear();
       viewKeyRef.current = viewKey;
     }
-
-    const cacheKey = frame.t;
-    let off = cacheRef.current.get(cacheKey) ?? null;
-    let lowW: number;
-    let lowH: number;
-
-    if (off) {
-      cacheRef.current.delete(cacheKey);
-      cacheRef.current.set(cacheKey, off);
-      lowW = off.width;
-      lowH = off.height;
-    } else {
-      const sampler = makeSampler(payload, frame, null, 0);
-      const STEP = 1;
-      lowW = Math.max(1, Math.ceil(size.x / STEP));
-      lowH = Math.max(1, Math.ceil(size.y / STEP));
-      const img = ctx.createImageData(lowW, lowH);
-      const data = img.data;
-
-      for (let ly = 0; ly < lowH; ly++) {
-        for (let lx = 0; lx < lowW; lx++) {
-          const px = lx * STEP;
-          const py = ly * STEP;
-          const ll = map.containerPointToLatLng([px, py]);
-          if (
-            ll.lat < sampler.lat0 - 0.1 ||
-            ll.lat > sampler.latN + 0.1 ||
-            ll.lng < sampler.lon0 - 0.1 ||
-            ll.lng > sampler.lonN + 0.1
-          )
-            continue;
-          const g = sampler.gust(ll.lat, ll.lng);
-          const [r, gg, b] = windColor(g);
-          const idx = (ly * lowW + lx) * 4;
-          data[idx] = r;
-          data[idx + 1] = gg;
-          data[idx + 2] = b;
-          data[idx + 3] = 255;
-        }
-      }
-
-      off = document.createElement("canvas");
-      off.width = lowW;
-      off.height = lowH;
-      const offCtx = off.getContext("2d");
-      if (!offCtx) return;
-      offCtx.putImageData(img, 0, 0);
-
-      cacheRef.current.set(cacheKey, off);
-      while (cacheRef.current.size > CACHE_MAX) {
-        const firstKey = cacheRef.current.keys().next().value;
-        if (firstKey === undefined) break;
-        cacheRef.current.delete(firstKey);
-      }
-    }
-
-    ctx.save();
-    ctx.scale(dpr, dpr);
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(off, 0, 0, lowW, lowH, 0, 0, size.x, size.y);
-    ctx.restore();
+    paintRef.current();
   };
 
+  const animating = fluid && timeline !== null;
   useEffect(() => {
     redrawRef.current();
-  }, [frame, opacity, payload]);
+  }, [frame, opacity, payload, measure, animating]);
+
+  // Während die Karte verschoben oder gezoomt wird, bleibt das Bild stehen:
+  // neu gerechnete Stunden würden sonst zum alten Ausschnitt versetzt liegen.
+  useEffect(() => {
+    const start = () => { busyRef.current = true; };
+    const end = () => { busyRef.current = false; };
+    map.on("movestart zoomstart", start);
+    map.on("moveend zoomend", end);
+    return () => {
+      map.off("movestart zoomstart", start);
+      map.off("moveend zoomend", end);
+    };
+  }, [map]);
+
+  useEffect(() => {
+    if (!animating) return;
+    let raf = 0;
+    const loop = () => {
+      if (!busyRef.current) paintRef.current();
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, [animating]);
 
   return null;
 }
@@ -501,12 +566,15 @@ function WindParticleLayer({
   nextFrame,
   progress,
   enabled,
+  cursor = null,
 }: {
   payload: WindPayload;
   frame: WindFrame;
   nextFrame: WindFrame | null;
   progress: number;
   enabled: boolean;
+  /** App-Ansicht: gleitender Fortschritt zwischen zwei Stunden. */
+  cursor?: { current: WindCursor } | null;
 }) {
   const map = useMap();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -518,6 +586,8 @@ function WindParticleLayer({
     progress,
   });
   const payloadRef = useRef<WindPayload>(payload);
+  const cursorRef = useRef(cursor);
+  cursorRef.current = cursor;
 
   useEffect(() => {
     frameRef.current = { frame, next: nextFrame, progress };
@@ -607,7 +677,7 @@ function WindParticleLayer({
         payloadRef.current,
         frameRef.current.frame,
         frameRef.current.next,
-        frameRef.current.progress,
+        frameRef.current.next ? cursorRef.current?.current.progress ?? frameRef.current.progress : frameRef.current.progress,
       );
 
       // Density scales with viewport and inversely with zoom: more flow when zoomed out.
@@ -940,7 +1010,8 @@ function fmtWidgetTime(d: Date): string {
 function WindMapInner({
   bare = false,
   snapshot = false,
-}: { bare?: boolean; snapshot?: boolean } = {}) {
+  tabs = false,
+}: { bare?: boolean; snapshot?: boolean; /** App-Seite: Reiter Mittelwind/Böen und gleitende Wiedergabe. */ tabs?: boolean } = {}) {
   const { data, isLoading, error } = useQuery(windFramesQuery());
 
   const rawFrames = data?.frames ?? [];
@@ -953,6 +1024,8 @@ function WindMapInner({
   const [arrowsOn, setArrowsOn] = useState(false);
   const [legendOpen, setLegendOpen] = useState(false);
   const [maxOn, setMaxOn] = useState(false);
+  const [measure, setMeasure] = useState<WindMeasure>("gust");
+  const cursorRef = useRef<WindCursor>({ idx: 0, progress: 0 });
   useEffect(() => { if (new URLSearchParams(window.location.search).get("max") === "1") setMaxOn(true); }, []);
   // Ticker-Vorschau (clean=1): Windpfeile immer zeigen, da keine Knöpfe sichtbar sind.
   useEffect(() => { if (new URLSearchParams(window.location.search).get("clean") === "1") setArrowsOn(true); }, []);
@@ -997,6 +1070,8 @@ function WindMapInner({
       idxRef.current = 0;
       setIdx(0);
     }
+    cursorRef.current.idx = idxRef.current ?? 0;
+    cursorRef.current.progress = 0;
     const FRAME_MS = 1800 / speed;
     let raf = 0;
     let last = performance.now();
@@ -1015,6 +1090,8 @@ function WindMapInner({
       }
 
       progressRef.current = p;
+      cursorRef.current.idx = idxRef.current ?? 0;
+      cursorRef.current.progress = p;
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
@@ -1036,7 +1113,8 @@ function WindMapInner({
     for (const f of use) for (let i = 0; i < n; i++) gust[i] = Math.max(gust[i], f.gust[i] ?? 0);
     return { t: "max24", gust, speed: use[0].speed, dir: use[0].dir };
   }, [frames]);
-  const showMax = maxOn && maxFrame !== null;
+  const showMax = maxOn && maxFrame !== null && measure === "gust";
+  const fluid = tabs && !snapshot;
   const showFlow = !showMax;
   const showArrows = arrowsOn;
 
@@ -1113,6 +1191,9 @@ function WindMapInner({
                 nextFrame={showMax ? null : nextFrame}
                 opacity={showMax ? 0.75 : 0.55}
                 progress={progress}
+                measure={showMax ? "gust" : measure}
+                fluid={fluid}
+                timeline={fluid && playing && !showMax ? { frames, cursor: cursorRef } : null}
               />
               <WindParticleLayer
                 payload={data}
@@ -1120,6 +1201,7 @@ function WindMapInner({
                 nextFrame={nextFrame}
                 progress={progress}
                 enabled={showFlow}
+                cursor={fluid && playing ? cursorRef : null}
               />
               <WindArrowLayer
                 payload={data}
@@ -1163,12 +1245,32 @@ function WindMapInner({
           </button>
         </div>
 
-        {!snapshot && <button
+        {tabs && !snapshot && (
+          <div role="group" aria-label="Windart" className="absolute left-3 top-3 z-[450] inline-flex rounded-full bg-white/90 p-0.5 shadow backdrop-blur">
+            {([["speed", "Mittelwind"], ["gust", "Böen"]] as const).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={measure === key}
+                onClick={() => setMeasure(key)}
+                className={cn(
+                  "rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors",
+                  measure === key ? "bg-[#2561a1] text-white" : "text-neutral-800 hover:bg-neutral-100",
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {!snapshot && measure === "gust" && <button
           type="button"
           onClick={() => setMaxOn((v) => !v)}
           aria-pressed={maxOn}
           className={cn(
-            "absolute left-3 top-3 z-[450] rounded-full px-3 py-1 text-[11px] font-semibold shadow backdrop-blur",
+            "absolute left-3 z-[450] rounded-full px-3 py-1 text-[11px] font-semibold shadow backdrop-blur",
+            tabs ? "top-14" : "top-3",
             maxOn ? "bg-[#2561a1] text-white" : "bg-white/90 text-neutral-800",
           )}
         >
@@ -1178,7 +1280,7 @@ function WindMapInner({
         {legendOpen && (
           <div className="absolute right-[3.75rem] top-3 z-[450] w-44 rounded-2xl border border-neutral-200/80 bg-white/95 p-3 text-[11px] text-neutral-700 shadow-xl backdrop-blur-md">
             <div className="mb-2 flex items-center justify-between">
-              <span className="text-xs font-semibold text-neutral-900">Böen km/h</span>
+              <span className="text-xs font-semibold text-neutral-900">{measure === "speed" ? "Mittelwind km/h" : "Böen km/h"}</span>
               <button
                 type="button"
                 aria-label="Legende schliessen"

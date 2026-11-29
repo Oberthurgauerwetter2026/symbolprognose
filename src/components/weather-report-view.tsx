@@ -1,6 +1,5 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { Link } from '@tanstack/react-router';
-import { ArrowUpRight } from 'lucide-react';
 import authorAsset from '@/assets/bruno-rutishauser.jpg.asset.json';
 import { REPORT_AUTHOR, reportTime, reportTimeLong, type WeatherReport } from '@/lib/weather-report';
 
@@ -15,7 +14,7 @@ function Author({ size }: { size: number }) {
 export function WeatherReportTile({ report, unavailable, morph = false, onOpen }: { report: WeatherReport | null; unavailable: boolean; morph?: boolean; onOpen?: () => void }) {
   return <Link to="/wetterbericht" viewTransition {...(onOpen ? { onClick: onOpen } : {})} aria-label="Wetterbericht öffnen"
     className={`weather-dark group block rounded-lg border border-border bg-card px-4 py-5 text-card-foreground shadow-lg transition-colors hover:border-accent sm:px-6 sm:py-6${morph ? ' morph-card' : ''}`}>
-    <h2 className="flex items-center justify-between gap-1 font-semibold">Wetterbericht<ArrowUpRight className="size-4 shrink-0 text-accent" /></h2>
+    <h2 className="flex items-center justify-between gap-1 font-semibold">Wetterbericht</h2>
     {report ? <>
       <p className="mt-2 break-words font-display text-xl font-semibold leading-snug sm:text-2xl">{report.title}</p>
       <div className="mt-4 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">

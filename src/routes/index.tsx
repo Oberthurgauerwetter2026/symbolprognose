@@ -4,7 +4,7 @@ import { Fragment, Suspense, useEffect, useLayoutEffect, useRef, useState, type 
 import { flushSync } from 'react-dom';
 import { getMorphCard, setMorphCard } from '@/lib/card-morph';
 import { describeHomeClick, rememberHomeAnchor, restoreHomePosition, takeHomeReturn, type HomeAnchor } from '@/lib/home-return';
-import { ArrowUpRight, BookOpen, Camera, Heart, Mail, MessageSquareText, Newspaper, MapPin, LocateFixed, Search, Droplets, Snowflake, TriangleAlert } from 'lucide-react';
+import { BookOpen, Camera, Heart, Mail, MessageSquareText, Newspaper, MapPin, LocateFixed, Search, Droplets, Snowflake, TriangleAlert } from 'lucide-react';
 import { DashboardLayout } from '@/components/dashboard-layout';
 import { ExtrasFooter } from '@/components/region-extras';
 import { WebcamTile } from '@/components/webcam-tile';
@@ -183,7 +183,7 @@ function WeatherOverview() {
   const loaded = Route.useLoaderData();
   const ticker = useQuery({ ...tickerQuery(), ...(loaded.ticker ? { initialData: loaded.ticker } : {}) });
   const tile = (path: string, extra = '') => `weather-product group${extra}${morph === path ? ' morph-card' : ''}`;
-  const title = (text: string, hint: string) => <div className="p-3 sm:p-4"><h2 className="flex items-center justify-between gap-1 font-semibold">{text}<ArrowUpRight className="size-4 shrink-0 text-accent" /></h2><p className="mt-1 text-xs text-muted-foreground">{hint}</p></div>;
+  const title = (text: string, hint: string) => <div className="p-3 sm:p-4"><h2 className="flex items-center justify-between gap-1 font-semibold">{text}</h2><p className="mt-1 text-xs text-muted-foreground">{hint}</p></div>;
   const image = (preview: ReactNode) => <div className="weather-product-image">{preview}</div>;
   const iconPreview = (icon: ReactNode) => <div className="weather-product-image grid place-items-center bg-(--overview-station) text-accent [&_svg]:size-10">{icon}</div>;
   const radarTile = (extra = '') => <Link to="/karten/radar" viewTransition onClick={() => openCard('/karten/radar')} className={tile('/karten/radar', extra)} aria-label="Radar und Nowcast öffnen">
@@ -192,7 +192,7 @@ function WeatherOverview() {
   </Link>;
   const tickerPosts = ticker.data ? visiblePosts(ticker.data, Date.now()) : null;
   // Schlichte Kachel ohne Bild: Symbol, Name und Hinweis.
-  const plain = (icon: ReactNode, name: string, hint: string) => <><div className="flex items-center justify-between p-3 pb-0 text-accent sm:p-4 sm:pb-0 [&>svg:first-child]:size-6">{icon}<ArrowUpRight className="size-4" /></div><div className="p-3 sm:p-4"><h2 className="font-semibold">{name}</h2><p className="mt-1 text-xs text-muted-foreground">{hint}</p></div></>;
+  const plain = (icon: ReactNode, name: string, hint: string) => <><div className="flex items-center justify-between p-3 pb-0 text-accent sm:p-4 sm:pb-0 [&>svg:first-child]:size-6">{icon}</div><div className="p-3 sm:p-4"><h2 className="font-semibold">{name}</h2><p className="mt-1 text-xs text-muted-foreground">{hint}</p></div></>;
   const layout = loaded.layout ?? defaultLayout();
   /** Eine Kachel der veröffentlichten Anordnung; Breite und Bildformat richten sich nach Gerät und gewählter Breite. */
   function renderTile({ id, width }: Tile, mode: LayoutMode): ReactNode {

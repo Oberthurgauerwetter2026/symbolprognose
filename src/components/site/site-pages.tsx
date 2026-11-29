@@ -149,7 +149,7 @@ export function ArticleListView({ articles }: { articles: ArticleCard[] }) {
         ? <img src={article.cover_url} alt="" width={640} height={400} loading={index < 3 ? 'eager' : 'lazy'} className="aspect-[16/10] w-full bg-muted object-cover" />
         : <div className="aspect-[16/10] w-full bg-muted" />}
       <div className="flex flex-1 flex-col p-4">
-        <h3 className="flex items-start justify-between gap-3 font-semibold leading-snug"><span className="min-w-0">{article.title}</span><ArrowUpRight className="mt-0.5 size-4 shrink-0 text-accent" /></h3>
+        <h3 className="flex items-start justify-between gap-3 font-semibold leading-snug"><span className="min-w-0">{article.title}</span></h3>
         {article.summary && <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{article.summary}</p>}
       </div>
     </Link>)}</div>
@@ -188,7 +188,7 @@ export function NewsListView({ posts }: { posts: ArticleCard[] }) {
           : <div className="hidden bg-muted sm:block" />}
         <div className="min-w-0 p-4 sm:p-5">
           <time dateTime={post.published_at} className="text-xs text-muted-foreground">{longDate(post.published_at)}</time>
-          <h3 className="mt-1 flex items-start justify-between gap-3 text-lg font-semibold leading-snug"><span className="min-w-0">{post.title}</span><ArrowUpRight className="mt-1 size-4 shrink-0 text-accent" /></h3>
+          <h3 className="mt-1 flex items-start justify-between gap-3 text-lg font-semibold leading-snug"><span className="min-w-0">{post.title}</span></h3>
           {post.summary && <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{post.summary}</p>}
         </div>
       </Link>
