@@ -888,7 +888,7 @@ function SatelliteMapInner({
 
       {/* Map */}
 
-      <div className={cn("relative", bare ? "h-full min-h-[400px]" : "h-[620px]")}>
+      <div data-desktop-map={!bare || undefined} className={cn("relative", bare ? "h-full min-h-[400px]" : "h-[620px]")}>
         <MapContainer
           center={region.center}
           zoom={region.zoom}

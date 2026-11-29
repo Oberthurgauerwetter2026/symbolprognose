@@ -18,6 +18,12 @@ export default function ToolsPanel({ password }: { password: string }) {
         <WpSnippets />
       </section>
       <EmbedSection />
+      <section className="space-y-3 border-t border-border pt-6">
+        <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Besucherstatistik · intern</h2>
+        <p className="text-3xl font-semibold tabular-nums">578’668</p>
+        <p className="text-sm text-muted-foreground">Besucher gesamt auf WordPress · übernommener Stand vom 29. November 2026.</p>
+        <p className="text-sm text-muted-foreground">Noch keine laufende Zählung auf der neuen Seite verbunden.</p>
+      </section>
       <PipelineHealthSection password={password} />
       <ClientErrorsSection password={password} />
       <ModelsSection />

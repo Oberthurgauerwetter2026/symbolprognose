@@ -1,0 +1,102 @@
+[
+  {
+    "slug": "wetterstandort-amriswil",
+    "title": "Wetterstandort: Amriswil",
+    "source": "https://www.oberthurgauerwetter.ch/wetterstandort-amriswil/"
+  },
+  {
+    "slug": "bise",
+    "title": "Bise",
+    "source": "https://www.oberthurgauerwetter.ch/bise/"
+  },
+  {
+    "slug": "blinder-radar",
+    "title": "“Blinder” Radar",
+    "source": "https://www.oberthurgauerwetter.ch/blinder-radar/"
+  },
+  {
+    "slug": "boeenwalze",
+    "title": "Böenwalze",
+    "source": "https://www.oberthurgauerwetter.ch/boeenwalze/"
+  },
+  {
+    "slug": "foehn",
+    "title": "Föhn",
+    "source": "https://www.oberthurgauerwetter.ch/foehn/"
+  },
+  {
+    "slug": "fronten",
+    "title": "Fronten",
+    "source": "https://www.oberthurgauerwetter.ch/fronten/"
+  },
+  {
+    "slug": "frostarten",
+    "title": "Frostarten",
+    "source": "https://www.oberthurgauerwetter.ch/frostarten/"
+  },
+  {
+    "slug": "funnel-wasserhosen",
+    "title": "Funnel/ Wasserhosen",
+    "source": "https://www.oberthurgauerwetter.ch/funnel-wasserhosen/"
+  },
+  {
+    "slug": "gewitter",
+    "title": "Gewitter",
+    "source": "https://www.oberthurgauerwetter.ch/gewitter/"
+  },
+  {
+    "slug": "kaltluftsee",
+    "title": "Kaltluftsee",
+    "source": "https://www.oberthurgauerwetter.ch/kaltluftsee/"
+  },
+  {
+    "slug": "lakeeffekt",
+    "title": "LakeEffekt",
+    "source": "https://www.oberthurgauerwetter.ch/lakeeffekt/"
+  },
+  {
+    "slug": "nebel",
+    "title": "Nebel",
+    "source": "https://www.oberthurgauerwetter.ch/nebel/"
+  },
+  {
+    "slug": "niederschlagsabkuehlung",
+    "title": "Niederschlagsabkühlung",
+    "source": "https://www.oberthurgauerwetter.ch/niederschlagsabkuehlung/"
+  },
+  {
+    "slug": "quallenwolken-oder-altocumulus-floccus-virga",
+    "title": "“Quallenwolken“ oder Altocumulus floccus virga",
+    "source": "https://www.oberthurgauerwetter.ch/quallenwolken-oder-altocumulus-floccus-virga/"
+  },
+  {
+    "slug": "rauhreif",
+    "title": "Rauhreif",
+    "source": "https://www.oberthurgauerwetter.ch/rauhreif/"
+  },
+  {
+    "slug": "see-und-landwind",
+    "title": "See- und Landwind",
+    "source": "https://www.oberthurgauerwetter.ch/see-und-landwind/"
+  },
+  {
+    "slug": "tagesgangwetter",
+    "title": "Tagesgangwetter",
+    "source": "https://www.oberthurgauerwetter.ch/tagesgangwetter/"
+  },
+  {
+    "slug": "taeglicher-gang-der-temperatur",
+    "title": "Täglicher Gang der Temperatur",
+    "source": "https://www.oberthurgauerwetter.ch/taeglicher-gang-der-temperatur/"
+  },
+  {
+    "slug": "vereisender-regen",
+    "title": "Vereisender Regen",
+    "source": "https://www.oberthurgauerwetter.ch/vereisender-regen/"
+  },
+  {
+    "slug": "windchill",
+    "title": "Windchill",
+    "source": "https://www.oberthurgauerwetter.ch/windchill/"
+  }
+]

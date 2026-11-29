@@ -1043,6 +1043,7 @@ function WindMapInner({
   return (
     <div className={cn("@container", bare ? "relative flex h-full w-full flex-col" : "space-y-3")}>
       <div
+        data-desktop-map={!bare || undefined}
         className={cn(
           "map-attrib-compact relative overflow-hidden shadow-lg",
           bare

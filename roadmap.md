@@ -1,3 +1,10 @@
+# Additional regional sections and wider desktop maps
+- [x] Add Webcams/Gallery tiles and Wissenswertes/Support pages with footer navigation. Five real 2026 photos imported, lightbox/next/close, support IBAN copy and all pages verified at 1557/390 px without overflow or browser errors; eight home-return tests pass.
+- [x] Widen public desktop map pages to 1600 px and increase radar/satellite/wind height to viewport-bounded 640–1000 px; verified with real map data at 1557×1241 (1525×981 map), phone and WordPress unchanged; build OK.
+- [x] Inspect https://www.oberthurgauerwetter.ch; copy existing TWINT image and bank reference, catalog 20 knowledge topics and ten webcam providers, retain working legacy archives/contact/impressum links. Full article text/illustrations and older photo/video archives are not migrated yet; links keep them available. Several original webcam image URLs return 404, so providers open externally rather than claiming live previews.
+- [ ] Complete legacy archives and editable gallery/knowledge administration: awaiting the WordPress XML/media export for a complete structured import; this pass establishes navigation and first images only.
+- [ ] Connect ongoing internal visitor statistics: snapshot 578668 from WordPress on 2026-11-29 is shown only behind existing admin login; current counter plugin/source is unknown. No new counting or public counter.
+
 # Local forecast alignment
 - [x] Replace positional styling with explicit hourly-part markers in the app-only scope; cadence-change labels no longer shift the time, icon, temperature or wind rows. Real Amriswil 00:00/03:00/06:00 forecast checked at 402/1557 px: all rows aligned, icons 36 px, no overflow or browser errors; build OK. WordPress styling unchanged.
 

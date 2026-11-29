@@ -8,7 +8,7 @@ import { X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import logoAsset from '@/assets/wetter-logo-symbol.png.asset.json';
 
-export function PublicWeatherLayout({ title, home = false, headerAction, children }: { title?: string; home?: boolean; headerAction?: ReactNode; children: ReactNode }) {
+export function PublicWeatherLayout({ title, home = false, wide = false, headerAction, children }: { title?: string; home?: boolean; wide?: boolean; headerAction?: ReactNode; children: ReactNode }) {
   const router = useRouter();
   const queryClient = useQueryClient();
   useEffect(() => {
@@ -27,7 +27,7 @@ export function PublicWeatherLayout({ title, home = false, headerAction, childre
   return <div className="weather-blue weather-page min-h-svh bg-background">
     {home && <PullToRefresh onRefresh={() => Promise.all([router.invalidate(), queryClient.invalidateQueries()])} />}
     <header className="morph-header weather-header sticky top-0 z-[600]">
-      <div className={`mx-auto flex min-h-16 max-w-6xl items-center gap-3 px-4 py-2 sm:px-8${home ? ' lg:max-w-7xl' : ''}`}>
+      <div className={`mx-auto flex min-h-16 max-w-6xl items-center gap-3 px-4 py-2 sm:px-8${home ? ' lg:max-w-7xl' : wide ? ' weather-wide-header' : ''}`}>
         {home ? <><img src={logoAsset.url} alt="Oberthurgauer Wetter Logo" width={122} height={105} className="h-auto w-12 shrink-0 sm:w-16" /><div className="min-w-0"><p className="break-words font-display text-base font-semibold leading-tight sm:text-xl">Oberthurgauer Wetter</p><p className="mt-1 text-xs text-muted-foreground sm:text-sm">Dein Wetter. Ganz nah.</p></div></> : <>
           <div className="min-w-0 flex-1"><p className="text-[11px] font-medium text-muted-foreground">Oberthurgauer Wetter</p><h1 className="break-words font-display text-base font-semibold leading-tight sm:text-lg">{title}</h1></div>
           <Button asChild variant="ghost" size="icon" className="size-11 shrink-0 rounded-full border border-border text-foreground hover:bg-foreground/15 hover:text-foreground"><Link to="/" viewTransition resetScroll={!hasHomeAnchor()} onClick={event => {
@@ -42,6 +42,6 @@ export function PublicWeatherLayout({ title, home = false, headerAction, childre
         {home && headerAction && <div className="ml-auto shrink-0">{headerAction}</div>}
       </div>
     </header>
-    <main className={`weather-main min-w-0 overflow-x-clip${home ? '' : ' weather-detail morph-card min-h-[calc(100svh-4rem)]'}`}>{children}</main>
+    <main className={`weather-main min-w-0 overflow-x-clip${home ? '' : ' weather-detail morph-card min-h-[calc(100svh-4rem)]'}${wide ? ' weather-wide' : ''}`}>{children}</main>
   </div>;
 }
