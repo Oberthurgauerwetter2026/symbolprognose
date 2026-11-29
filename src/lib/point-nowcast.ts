@@ -58,8 +58,8 @@ export function pointOutlook(samples: PointSample[], sourceT: number, now: numbe
   return null;
 }
 
-/** `aloft`: trockene Luft unter dem Niederschlag, er erreicht den Boden nur vielleicht; gefrierender Regen wird nie abgeschwächt. */
-export function pointOutlookLabel(outlook: PointOutlook | null, hint: { aloft?: boolean; drizzle?: boolean } = {}): string {
+/** `aloft`: trockene Luft unter dem Niederschlag, er erreicht den Boden nur vielleicht; gefrierender Regen wird nie abgeschwächt. `ice`: Regen auf Frost, Untergrund aber nicht sicher gefroren. */
+export function pointOutlookLabel(outlook: PointOutlook | null, hint: { aloft?: boolean; drizzle?: boolean; ice?: boolean } = {}): string {
   if (!outlook) return 'Radar-Ausblick nicht verfügbar';
   if (outlook.phase === 'dry') return `Trocken in den nächsten ${outlook.horizon} Min.`;
   const names = { rain: 'Regen', sleet: 'Schneeregen', snow: 'Schnee', 'freezing-rain': 'Gefrierender Regen' };
@@ -68,8 +68,9 @@ export function pointOutlookLabel(outlook: PointOutlook | null, hint: { aloft?: 
     const possible = outlook.phase === 'snow' ? 'Flocken' : outlook.phase === 'rain' && hint.drizzle ? 'Niesel' : names[outlook.phase];
     return outlook.trend === undefined && outlook.minutes > 0 ? `${possible} möglich in ca. ${outlook.minutes} Min.` : `${possible} möglich`;
   }
-  if (outlook.trend === 'continuing') return `${names[outlook.phase]} hält vorerst an`;
-  return outlook.minutes === 0 ? `${names[outlook.phase]} aktuell` : `${names[outlook.phase]} in ca. ${outlook.minutes} Min.`;
+  const ice = hint.ice && outlook.phase === 'rain' ? ' (Glatteis lokal möglich)' : '';
+  if (outlook.trend === 'continuing') return `${names[outlook.phase]} hält vorerst an${ice}`;
+  return (outlook.minutes === 0 ? `${names[outlook.phase]} aktuell` : `${names[outlook.phase]} in ca. ${outlook.minutes} Min.`) + ice;
 }
 
 /** Conservative distance to precipitation OR the image edge; inspect every native pixel. */

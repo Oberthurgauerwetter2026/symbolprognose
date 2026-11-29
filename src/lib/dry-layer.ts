@@ -4,8 +4,8 @@ import type { PointSample, PrecipPhase } from './point-nowcast';
 import { SCALE } from './radar-palette';
 import { distanceKm } from './weather-overview';
 
-export interface LayerStation { id: string; lat: number; lon: number; altitude: number; humidity: number; rain: number | null; t: number }
-export interface ModelLayer { altitude: number; humidity: number }
+export interface LayerStation { id: string; lat: number; lon: number; altitude: number; humidity: number; rain: number | null; t: number; temperature?: number | null; frostHours?: number | null }
+export interface ModelLayer { altitude: number; humidity: number; temperature?: number }
 
 const MINUTE = 60_000;
 /** Ab dieser Radarstärke feuchtet der Niederschlag die Luft rasch an und erreicht den Boden. */
@@ -36,12 +36,16 @@ const features = (doc: unknown): MchFeature[] => {
 };
 
 /** Feuchte-Stationen der Ostschweiz mit ihrer Höhe; die 10-Minuten-Regenmenge nur vom selben Messzeitraum. */
-export function parseLayerStations(humidity: unknown, rain: unknown): LayerStation[] {
-  const fallen = new Map<string, { value: number; t: number }>();
-  for (const f of features(rain)) {
-    const value = f.properties?.value, t = Date.parse(String(f.properties?.reference_ts));
-    if (typeof f.id === 'string' && typeof value === 'number' && Number.isFinite(value) && Number.isFinite(t)) fallen.set(f.id, { value, t });
-  }
+export function parseLayerStations(humidity: unknown, rain: unknown, temperature?: unknown): LayerStation[] {
+  const index = (doc: unknown) => {
+    const map = new Map<string, { value: number; t: number }>();
+    for (const f of features(doc)) {
+      const value = f.properties?.value, t = Date.parse(String(f.properties?.reference_ts));
+      if (typeof f.id === 'string' && typeof value === 'number' && Number.isFinite(value) && Number.isFinite(t)) map.set(f.id, { value, t });
+    }
+    return map;
+  };
+  const fallen = index(rain), warmth = index(temperature);
   const out: LayerStation[] = [];
   for (const f of features(humidity)) {
     const coords = f.geometry?.coordinates, value = f.properties?.value, t = Date.parse(String(f.properties?.reference_ts));
@@ -49,13 +53,14 @@ export function parseLayerStations(humidity: unknown, rain: unknown): LayerStati
     if (typeof f.id !== 'string' || !Array.isArray(coords) || typeof value !== 'number' || !Number.isFinite(value) || !Number.isFinite(t) || !Number.isFinite(altitude)) continue;
     const east = Number(coords[0]), north = Number(coords[1]);
     if (!(east >= 2_690_000 && east <= 2_775_000 && north >= 1_225_000 && north <= 1_295_000)) continue;
-    const wet = fallen.get(f.id);
-    out.push({ id: f.id, ...lv95ToWgs84(east, north), altitude, humidity: value, rain: wet && Math.abs(wet.t - t) <= 20 * MINUTE ? wet.value : null, t });
+    const wet = fallen.get(f.id), air = warmth.get(f.id);
+    out.push({ id: f.id, ...lv95ToWgs84(east, north), altitude, humidity: value, rain: wet && Math.abs(wet.t - t) <= 20 * MINUTE ? wet.value : null, t,
+      ...(temperature !== undefined ? { temperature: air && Math.abs(air.t - t) <= 20 * MINUTE ? air.value : null } : {}) });
   }
   return out;
 }
 
-/** Modellfeuchte auf 925 und 850 hPa (rund 800 und 1500 m) der laufenden Stunde aus einer Open-Meteo-Antwort. */
+/** Modellfeuchte und -temperatur auf 925 und 850 hPa (rund 800 und 1500 m) der laufenden Stunde aus einer Open-Meteo-Antwort. */
 export function parseModelLayers(doc: unknown, now: number): ModelLayer[] | null {
   const hourly = (doc as { hourly?: Record<string, unknown> } | null)?.hourly;
   const time = hourly?.['time'];
@@ -67,7 +72,8 @@ export function parseModelLayers(doc: unknown, now: number): ModelLayer[] | null
   for (const level of [925, 850]) {
     const altitude = (hourly[`geopotential_height_${level}hPa`] as unknown[] | undefined)?.[index];
     const humidity = (hourly[`relative_humidity_${level}hPa`] as unknown[] | undefined)?.[index];
-    if (typeof altitude === 'number' && Number.isFinite(altitude) && typeof humidity === 'number' && Number.isFinite(humidity)) layers.push({ altitude, humidity });
+    const temperature = (hourly[`temperature_${level}hPa`] as unknown[] | undefined)?.[index];
+    if (typeof altitude === 'number' && Number.isFinite(altitude) && typeof humidity === 'number' && Number.isFinite(humidity)) layers.push({ altitude, humidity, ...(typeof temperature === 'number' && Number.isFinite(temperature) ? { temperature } : {}) });
   }
   return layers.length ? layers : null;
 }

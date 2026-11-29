@@ -3,6 +3,7 @@ import { useServerFn } from '@tanstack/react-start';
 import { useEffect, useState } from 'react';
 import { getPointRadarFrames } from '@/lib/point-nowcast.functions';
 import { getLayerStations } from '@/lib/current-conditions.functions';
+import { groundPhase } from '@/lib/ground-phase';
 import { dryLayerBelow, firstWetRate, parseModelLayers, rateFromRgb, type ModelLayer } from '@/lib/dry-layer';
 import { pointOutlook, pointOutlookLabel, pointPhase, radarDryRadiusKm, regionalDryOutlook, type PointRadarData, type PointSample } from '@/lib/point-nowcast';
 
@@ -70,10 +71,10 @@ async function samplePoint(data: PointRadarData, location: { lat: number; lon: n
   return { samples, dryRadiusKm };
 }
 
-/** Modellfeuchte der Höhenschichten, im Browser geholt: geteilte Server-Adressen drosselt Open-Meteo. */
+/** Modellfeuchte und -temperatur der Höhenschichten, im Browser geholt: geteilte Server-Adressen drosselt Open-Meteo. */
 async function loadModelLayers(location: { lat: number; lon: number }, signal: AbortSignal): Promise<ModelLayer[] | null> {
   try {
-    const levels = [925, 850].flatMap(p => [`relative_humidity_${p}hPa`, `geopotential_height_${p}hPa`]).join(',');
+    const levels = [925, 850].flatMap(p => [`relative_humidity_${p}hPa`, `geopotential_height_${p}hPa`, `temperature_${p}hPa`]).join(',');
     const response = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${location.lat.toFixed(2)}&longitude=${location.lon.toFixed(2)}&forecast_hours=2&past_hours=1&models=icon_d2&timeformat=unixtime&hourly=${levels}`, { signal });
     return response.ok ? parseModelLayers(await response.json(), Date.now()) : null;
   } catch { return null; }
@@ -97,9 +98,9 @@ export function usePointRadarOutlook(location: { lat: number; lon: number } | nu
     enabled: location !== null && manifest.data != null,
     staleTime: 60_000,
   });
-  const outlook = manifest.data && points.data ? pointOutlook(points.data.samples, manifest.data.sourceT, now) ?? regionalDryOutlook(points.data.dryRadiusKm, manifest.data.sourceT, now) : null;
-  // Nur bei Niederschlag am Ort: Erreicht er den Boden, oder verdunstet er in trockener Luft darunter?
-  const wet = location !== null && outlook !== null && outlook.phase !== 'dry' && outlook.phase !== 'freezing-rain';
+  const measured = manifest.data && points.data ? pointOutlook(points.data.samples, manifest.data.sourceT, now) ?? regionalDryOutlook(points.data.dryRadiusKm, manifest.data.sourceT, now) : null;
+  // Nur bei Niederschlag am Ort: Was kommt am Boden an (Temperatursäule, Frost), und erreicht er ihn überhaupt (trockene Luft)?
+  const wet = location !== null && measured !== null && measured.phase !== 'dry';
   const getStations = useServerFn(getLayerStations);
   const stations = useQuery({ queryKey: ['overview-layer-stations'], queryFn: () => getStations(), enabled: wet, staleTime: 5 * 60_000, refetchInterval: 5 * 60_000 });
   const model = useQuery({
@@ -109,11 +110,14 @@ export function usePointRadarOutlook(location: { lat: number; lon: number } | nu
   });
   const rate = points.data ? firstWetRate(points.data.samples, now) : null;
   const checking = wet && (stations.isPending || model.isPending);
-  const aloft = wet && !checking && location !== null && outlook !== null && dryLayerBelow({ phase: outlook.phase, rate, lat: location.lat, lon: location.lon, now, stations: stations.data ?? [], model: model.data ?? null });
-  return { outlook, loading: manifest.isFetching || points.isFetching, now, aloft, checking, drizzle: rate !== null && rate <= 0.1 };
+  const column = { now, stations: stations.data?.stations ?? [], model: model.data ?? null };
+  const ground = wet && !checking && location !== null && measured !== null ? groundPhase({ ...column, phase: measured.phase, lat: location.lat, lon: location.lon, soil: stations.data?.soil ?? null }) : null;
+  const outlook = measured && ground ? { ...measured, phase: ground.phase } : measured;
+  const aloft = ground !== null && location !== null && dryLayerBelow({ ...column, phase: ground.phase, rate, lat: location.lat, lon: location.lon });
+  return { outlook, loading: manifest.isFetching || points.isFetching, now, aloft, checking, drizzle: rate !== null && rate <= 0.1, ice: ground?.ice === true && !aloft };
 }
 
 export function OverviewRadarOutlook({ location }: { location: { lat: number; lon: number } | null }) {
-  const { outlook, loading, aloft, checking, drizzle } = usePointRadarOutlook(location);
-  return <p role="status" className="mt-1 text-center text-xs font-medium leading-snug" title={aloft ? 'Radar misst Niederschlag in der Höhe · darunter liegt trockene Luft, er erreicht den Boden nur vielleicht' : 'Radar-Nowcast · ungefähre Ankunft, keine Garantie für neu entstehende Schauer'}>{outlook && !checking ? pointOutlookLabel(outlook, { aloft, drizzle }) : loading || checking ? 'Radar-Ausblick lädt …' : pointOutlookLabel(null)}</p>;
+  const { outlook, loading, aloft, checking, drizzle, ice } = usePointRadarOutlook(location);
+  return <p role="status" className="mt-1 text-center text-xs font-medium leading-snug" title={aloft ? 'Radar misst Niederschlag in der Höhe · darunter liegt trockene Luft, er erreicht den Boden nur vielleicht' : 'Radar-Nowcast · ungefähre Ankunft, keine Garantie für neu entstehende Schauer · Niederschlagsart aus den Temperaturen der Stationen bis 1500 m'}>{outlook && !checking ? pointOutlookLabel(outlook, { aloft, drizzle, ice }) : loading || checking ? 'Radar-Ausblick lädt …' : pointOutlookLabel(null)}</p>;
 }

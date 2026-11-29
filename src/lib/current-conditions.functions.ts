@@ -1,6 +1,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import { parseSunStations, type SunStation } from './current-conditions';
-import { parseLayerStations, type LayerStation } from './dry-layer';
+import { parseLayerStations } from './dry-layer';
+import { loadOwnColumn, type LayerColumn } from './layer-stations.server';
 
 const BASE = 'https://data.geo.admin.ch';
 const layer = (name: string) => `${BASE}/ch.meteoschweiz.messwerte-${name}-10min/ch.meteoschweiz.messwerte-${name}-10min_de.json`;
@@ -18,8 +19,9 @@ export const getSunStations = createServerFn({ method: 'GET' }).handler(async ()
   return parseSunStations(sunshine, humidity);
 });
 
-/** Feuchte und 10-Minuten-Regen der Stationen auf allen Höhen, für die Frage, ob Radar-Niederschlag den Boden erreicht; ein Ausfall liefert eine leere Liste. */
-export const getLayerStations = createServerFn({ method: 'GET' }).handler(async (): Promise<LayerStation[]> => {
-  const [humidity, rain] = await Promise.all([read('luftfeuchtigkeit'), read('niederschlag')]);
-  return parseLayerStations(humidity, rain);
+/** Feuchte, Temperatur, Regen und Frost-Vorgeschichte der eigenen und der MeteoSchweiz-Stationen auf allen Höhen; ein Ausfall liefert leere Angaben. */
+export const getLayerStations = createServerFn({ method: 'GET' }).handler(async (): Promise<LayerColumn> => {
+  const [humidity, rain, temperature, own] = await Promise.all([read('luftfeuchtigkeit'), read('niederschlag'), read('lufttemperatur'), loadOwnColumn(Date.now())]);
+  const stations = parseLayerStations(humidity, rain, temperature).map(s => ({ ...s, frostHours: own.frost.get(s.id) ?? null }));
+  return { stations: [...stations, ...own.stations], soil: own.soil };
 });

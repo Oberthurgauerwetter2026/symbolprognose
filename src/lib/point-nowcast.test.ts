@@ -102,6 +102,8 @@ describe('measured large-area dry fallback', () => {
     expect(pointOutlookLabel({ phase: 'snow', minutes: 20, horizon: 60 }, { aloft: true })).toBe('Flocken möglich in ca. 20 Min.');
     expect(pointOutlookLabel({ phase: 'rain', minutes: 0, horizon: 60, trend: 'continuing' }, { aloft: true })).toBe('Regen möglich');
     expect(pointOutlookLabel({ phase: 'rain', minutes: 0, horizon: 60 }, { aloft: true, drizzle: true })).toBe('Niesel möglich');
+    expect(pointOutlookLabel({ phase: 'rain', minutes: 15, horizon: 60 }, { ice: true })).toBe('Regen in ca. 15 Min. (Glatteis lokal möglich)');
+    expect(pointOutlookLabel({ phase: 'freezing-rain', minutes: 0, horizon: 60 }, { ice: true })).toBe('Gefrierender Regen aktuell');
     expect(pointOutlookLabel({ phase: 'freezing-rain', minutes: 0, horizon: 60 }, { aloft: true })).toBe('Gefrierender Regen aktuell');
     expect(pointOutlookLabel({ phase: 'snow', minutes: 0, horizon: 60 })).toBe('Schnee aktuell');
   });
