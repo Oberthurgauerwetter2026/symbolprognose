@@ -6,3 +6,4 @@
 - [x] Ortssuche auf dem Handy mit 16-px-Schrift gegen automatisches Zoomen; Einbettungen unverändert.
 - [x] Herunterziehen und Standort-Symbol kehren zum Geräteort zurück; Suchorte überschreiben ihn nicht.
 - [x] 13 Tests bestanden; echte Ortssuche, Knopf/Geste, Ortungs-Ausfall, neue Koordinaten, Neuladen und Desktop geprüft. Satelliten-Vorschau beim Neuladen ohne Hydrationsfehler.
+- [x] Stundenvorschau der Startseite mit Messung abgleichen (Temperatur, Kühlgrenze, Schichtung bis 1500 m).

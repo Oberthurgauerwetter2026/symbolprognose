@@ -47,6 +47,29 @@ export function parseSoil(csv: string, place: { lat: number; lon: number }): Soi
 }
 
 /**
+ * Gemessene Temperatursäule am Ort: nächste frische Tieflandstation als Boden, Stationen ab 650 m und Modellschichten
+ * (nur wo keine Station misst) für die wärmste Schicht bis 1800 m. Ohne Bodenstation keine Aussage.
+ */
+export function temperatureColumn(input: { lat: number; lon: number; now: number; stations: LayerStation[]; model: ModelLayer[] | null }) {
+  const near = input.stations
+    .filter(s => input.now - s.t >= 0 && input.now - s.t <= 30 * MINUTE && s.altitude <= 1800)
+    .map(station => ({ station, distance: distanceKm(input.lat, input.lon, station) }))
+    .filter(entry => entry.distance <= (entry.station.altitude >= 650 ? 45 : 20))
+    .sort((a, b) => a.distance - b.distance);
+  const lowland = near.filter(entry => entry.station.altitude < 650);
+  const base = lowland.find(entry => typeof entry.station.temperature === 'number')?.station;
+  const ground = base?.temperature;
+  if (!base || typeof ground !== 'number') return null;
+
+  const levels = near.flatMap(entry => entry.station.altitude >= 650 && typeof entry.station.temperature === 'number' ? [{ altitude: entry.station.altitude, temperature: entry.station.temperature }] : []);
+  const measured = levels.map(level => level.altitude);
+  for (const layer of input.model ?? []) {
+    if (typeof layer.temperature === 'number' && layer.altitude >= 600 && layer.altitude <= 1800 && measured.every(altitude => Math.abs(altitude - layer.altitude) > 250)) levels.push({ altitude: layer.altitude, temperature: layer.temperature });
+  }
+  return { lowland, ground, humidity: Number.isFinite(base.humidity) ? base.humidity : null, altitude: base.altitude, warm: levels.length ? Math.max(...levels.map(level => level.temperature)) : null };
+}
+
+/**
  * Messung vor Modell. Ohne Bodenstation in der Nähe bleibt die Radarphase.
  * Warme Schicht in der Höhe schliesst Schnee aus; trifft der Regen auf Frost am Boden, entscheidet die Vorgeschichte
  * (Froststunden, 5-cm-Boden), ob es gefrierender Regen ist oder nur «Glatteis lokal möglich» (ice).
@@ -54,22 +77,10 @@ export function parseSoil(csv: string, place: { lat: number; lon: number }): Soi
 export function groundPhase(input: { phase: PrecipPhase; lat: number; lon: number; now: number; stations: LayerStation[]; model: ModelLayer[] | null; soil: SoilReading | null }): GroundPhase {
   const keep = { phase: input.phase, ice: false };
   if (input.phase === 'dry') return keep;
-  const near = input.stations
-    .filter(s => input.now - s.t >= 0 && input.now - s.t <= 30 * MINUTE && s.altitude <= 1800)
-    .map(station => ({ station, distance: distanceKm(input.lat, input.lon, station) }))
-    .filter(entry => entry.distance <= (entry.station.altitude >= 650 ? 45 : 20))
-    .sort((a, b) => a.distance - b.distance);
-  const lowland = near.filter(entry => entry.station.altitude < 650);
-  const ground = lowland.find(entry => typeof entry.station.temperature === 'number')?.station.temperature;
-  if (typeof ground !== 'number') return keep;
-
-  const levels = near.flatMap(entry => entry.station.altitude >= 650 && typeof entry.station.temperature === 'number' ? [{ altitude: entry.station.altitude, temperature: entry.station.temperature }] : []);
-  const measured = levels.map(level => level.altitude);
-  for (const layer of input.model ?? []) {
-    if (typeof layer.temperature === 'number' && layer.altitude >= 600 && layer.altitude <= 1800 && measured.every(altitude => Math.abs(altitude - layer.altitude) > 250)) levels.push({ altitude: layer.altitude, temperature: layer.temperature });
-  }
+  const column = temperatureColumn(input);
+  if (!column) return keep;
+  const { lowland, ground, warm } = column;
   const byGround: PrecipPhase = ground <= SNOW_MAX ? 'snow' : ground <= SLEET_MAX ? 'sleet' : 'rain';
-  const warm = levels.length ? Math.max(...levels.map(level => level.temperature)) : null;
 
   // Vollständig geschmolzen (warme Schicht) oder vom Radar als gefrierender Regen erkannt: am Boden Regen, bei Frost Glatteis.
   if ((warm !== null && warm >= MELT_FULLY) || input.phase === 'freezing-rain') {
