@@ -81,6 +81,11 @@ import type { WarningDTO } from "@/lib/warnings.functions";
 function openWarnPage() {
   if (typeof window === "undefined") return;
   const embedded = window.self !== window.top;
+  // Seiten der App bleiben in der App; nur Einbettungen führen weiter zur bisherigen Webseite.
+  if (!embedded && !window.location.pathname.startsWith("/embed")) {
+    window.location.assign("/karten/warnungen");
+    return;
+  }
   if (embedded) {
     try {
       window.top!.location.href = WP_WARN_URL;
@@ -681,7 +686,7 @@ function RegionMapInner({
   timeControls?: boolean;
   /** Ohne Warnung keinen leeren Streifen über der Karte reservieren (Post-Seite). */
   tightTop?: boolean;
-  /** Startseite blendet den Balken aus: dort zeigt der Warnknopf in der Kopfzeile aktive Warnungen. */
+  /** App-Seiten blenden den Balken aus: dort zeigt der Warnknopf in der Kopfzeile aktive Warnungen; Einbettungen behalten ihn. */
   showWarnBanner?: boolean;
   /** Zeitwahl als schmaler Filmstreifen wie beim Radar (App-Seiten); Embeds behalten den bisherigen Regler. */
   filmstrip?: boolean;
@@ -953,7 +958,7 @@ function RegionMapInner({
     <div className={cn("@container", fill ? "flex h-full w-full flex-col" : "space-y-4")}>
       {/* Fester Slot: verhindert Layout-Sprung beim Ein-/Ausblenden des Banners */}
       {/* Startseite (search): ohne Warnung kein leerer Streifen über der randlosen Karte. */}
-      <div className={cn("h-7 shrink-0 sm:h-8", (search || tightTop) && !warnBanner && "hidden")} aria-hidden={warnBanner ? undefined : true}>
+      <div className={cn("h-7 shrink-0 sm:h-8", (search || tightTop || !showWarnBanner) && !warnBanner && "hidden")} aria-hidden={warnBanner ? undefined : true}>
         {warnBanner}
       </div>
       {/* Karte */}

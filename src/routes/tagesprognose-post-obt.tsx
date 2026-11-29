@@ -5,6 +5,7 @@ import { ArrowLeft } from "lucide-react";
 import { PublicWeatherLayout } from "@/components/public-weather-layout";
 import { WeatherWidget } from "@/components/weather-widget";
 import { ContentBody } from "@/components/site/content-body";
+import { HeaderWarningButton } from "@/components/warnings/header-warning-button";
 import { LazyRegionMap, preloadRegionMap } from "@/components/maps/lazy-maps";
 import { MapSkeleton } from "@/components/maps/map-skeleton";
 import { regionForecastQuery, warningsQuery } from "@/lib/map-queries";
@@ -43,7 +44,7 @@ function PostForecastPage() {
 
   // Aufbau wie die bisherige Post-Seite (Karte links, Spendenhinweis rechts), im Erscheinungsbild der App.
   return (
-    <PublicWeatherLayout home>
+    <PublicWeatherLayout home headerAction={<HeaderWarningButton />}>
       <div className="mx-auto grid w-full max-w-7xl gap-8 px-4 pb-6 pt-3 sm:px-8 sm:pt-4 lg:grid-cols-[minmax(0,1fr)_minmax(16rem,20rem)] lg:gap-10">
         <section className="min-w-0">
           <h1 className="sr-only">Wetter-Karte</h1>
@@ -67,7 +68,7 @@ function PostForecastPage() {
             </div>
           ) : (
             <Suspense fallback={<MapSkeleton regionHeight />}>
-              <LazyRegionMap tightTop timeControls={false} onSelectSpot={setSelected} />
+              <LazyRegionMap tightTop timeControls={false} showWarnBanner={false} onSelectSpot={setSelected} />
             </Suspense>
           )}
         </section>

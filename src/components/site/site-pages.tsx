@@ -30,7 +30,7 @@ function WebcamCard({ cam, first, onOpen }: { cam: Webcam; first: boolean; onOpe
     {failed
       ? <div className="grid aspect-video place-items-center px-4 text-center text-sm text-muted-foreground">Bild momentan nicht verfügbar</div>
       : <button type="button" onClick={onOpen} className="block w-full" aria-label={`Webcam ${cam.name} gross ansehen`}>
-        <img src={cam.image_url} alt={`Aktuelles Bild der Webcam ${cam.name}`} width={640} height={360} loading={first ? 'eager' : 'lazy'} referrerPolicy="no-referrer" onError={() => setFailed(true)} className="aspect-video w-full object-cover" />
+        <img src={cam.image_url} alt={`Aktuelles Bild der Webcam ${cam.name}`} width={640} height={360} loading={first ? 'eager' : 'lazy'} referrerPolicy="no-referrer" onError={() => setFailed(true)} className="aspect-video w-full object-cover" style={{ objectPosition: `${cam.focus}% 50%` }} />
       </button>}
     <div className="p-4">
       <h3 className="font-semibold">{cam.name}</h3>

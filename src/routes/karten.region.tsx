@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Suspense } from "react";
 import { DashboardLayout } from "@/components/dashboard-layout";
 import { MapTabs } from "@/components/map-tabs";
+import { HeaderWarningButton } from "@/components/warnings/header-warning-button";
 import { LazyRegionMap, preloadRegionMap } from "@/components/maps/lazy-maps";
 import { MapSkeleton } from "@/components/maps/map-skeleton";
 import { regionForecastQuery, warningsQuery } from "@/lib/map-queries";
@@ -39,11 +40,11 @@ export const Route = createFileRoute("/karten/region")({
 
 function KartenRegionPage() {
   return (
-    <DashboardLayout title="Wetterkarte Region" subtitle="Symbolprognose · aktualisiert jede Stunde">
+    <DashboardLayout title="Wetterkarte Region" subtitle="Symbolprognose · aktualisiert jede Stunde" headerAction={<HeaderWarningButton />}>
       <div className="mx-auto w-full max-w-6xl px-4 py-6">
         <MapTabs active="region" />
         <Suspense fallback={<MapSkeleton regionHeight />}>
-          <LazyRegionMap filmstrip />
+          <LazyRegionMap filmstrip showWarnBanner={false} />
         </Suspense>
       </div>
     </DashboardLayout>

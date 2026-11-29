@@ -59,7 +59,7 @@ export default function ContentPanel({ password, inbox }: { password: string; in
 
 /* ---------- Webcams ---------- */
 
-const EMPTY_CAM: Webcam = { name: "", source: "", source_url: "", image_url: "", large_url: "" };
+const EMPTY_CAM: Webcam = { name: "", source: "", source_url: "", image_url: "", large_url: "", focus: 50 };
 
 function WebcamsEditor({ password }: { password: string }) {
   const queryClient = useQueryClient();
@@ -88,13 +88,14 @@ function WebcamsEditor({ password }: { password: string }) {
   };
   return <Card title="Webcams" hint="Die Seite zeigt das Bild direkt von der angegebenen Bildadresse. Sie muss mit https:// beginnen und auf ein Bild zeigen.">
     <ul className="space-y-4">{items.map((cam, index) => <li key={index} className="grid gap-3 rounded-md border border-border p-3 sm:grid-cols-[10rem_minmax(0,1fr)]">
-      <div className="aspect-video overflow-hidden rounded bg-muted">{/^https:\/\//.test(cam.image_url) && <img src={cam.image_url} alt="" referrerPolicy="no-referrer" loading="lazy" className="size-full object-cover" />}</div>
+      <div className="aspect-video overflow-hidden rounded bg-muted">{/^https:\/\//.test(cam.image_url) && <img src={cam.image_url} alt="" referrerPolicy="no-referrer" loading="lazy" className="size-full object-cover" style={{ objectPosition: `${cam.focus}% 50%` }} />}</div>
       <div className="grid min-w-0 gap-3 sm:grid-cols-2">
         <div className="space-y-1"><Label htmlFor={`cam-name-${index}`}>Ort</Label><Input id={`cam-name-${index}`} value={cam.name} onChange={(e) => change(index, { name: e.target.value })} /></div>
         <div className="space-y-1"><Label htmlFor={`cam-source-${index}`}>Quelle</Label><Input id={`cam-source-${index}`} value={cam.source} onChange={(e) => change(index, { source: e.target.value })} /></div>
         <div className="space-y-1 sm:col-span-2"><Label htmlFor={`cam-image-${index}`}>Bildadresse (Vorschau)</Label><Input id={`cam-image-${index}`} value={cam.image_url} onChange={(e) => change(index, { image_url: e.target.value.trim() })} placeholder="https://…/bild.jpg" /></div>
         <div className="space-y-1"><Label htmlFor={`cam-large-${index}`}>Grosses Bild (freiwillig)</Label><Input id={`cam-large-${index}`} value={cam.large_url} onChange={(e) => change(index, { large_url: e.target.value.trim() })} placeholder="https://…" /></div>
         <div className="space-y-1"><Label htmlFor={`cam-link-${index}`}>Link zur Quelle (freiwillig)</Label><Input id={`cam-link-${index}`} value={cam.source_url} onChange={(e) => change(index, { source_url: e.target.value.trim() })} placeholder="https://…" /></div>
+        <div className="space-y-1 sm:col-span-2"><Label htmlFor={`cam-focus-${index}`}>Bildausschnitt bei Rundum-Kameras (links ↔ rechts)</Label><input id={`cam-focus-${index}`} type="range" min={0} max={100} step={1} value={cam.focus} onChange={(e) => change(index, { focus: Number(e.target.value) })} className="w-full accent-primary" /></div>
         <div className="flex gap-1 sm:col-span-2">
           <Button size="icon" variant="outline" aria-label="Nach oben" disabled={index === 0} onClick={() => move(index, -1)}><ArrowUp /></Button>
           <Button size="icon" variant="outline" aria-label="Nach unten" disabled={index === items.length - 1} onClick={() => move(index, 1)}><ArrowDown /></Button>

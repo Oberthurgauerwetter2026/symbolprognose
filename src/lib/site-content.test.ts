@@ -9,8 +9,13 @@ describe('webcams', () => {
     expect(webcamSchema.safeParse({ ...cam, name: ' ' }).success).toBe(false);
     expect(webcamSchema.safeParse({ ...cam, image_url: 'http://webcam.example/bild.jpg' }).success).toBe(false);
   });
+  it('shows the middle of the picture unless a section between left (0) and right (100) is chosen', () => {
+    expect(webcamSchema.parse(cam).focus).toBe(50);
+    expect(webcamSchema.parse({ ...cam, focus: 20 }).focus).toBe(20);
+    expect(webcamSchema.safeParse({ ...cam, focus: 120 }).success).toBe(false);
+  });
   it('drops unusable stored entries instead of the whole list', () => {
-    expect(storedWebcams({ items: [cam, { name: 'Ohne Bild' }, null] })).toEqual([cam]);
+    expect(storedWebcams({ items: [cam, { name: 'Ohne Bild' }, null] })).toEqual([{ ...cam, focus: 50 }]);
     expect(storedWebcams(null)).toEqual([]);
   });
 });

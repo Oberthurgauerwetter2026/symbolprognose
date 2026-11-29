@@ -25,7 +25,7 @@ export function WebcamTile({ className, onOpen, renderTitle }: { className: stri
     <Link to="/webcams" viewTransition onClick={onOpen} className="absolute inset-0 z-[1]" aria-label="Webcams öffnen" />
     <div className="weather-product-image bg-(--overview-station)">
       {cam
-        ? <img key={cam.image_url} src={cam.image_url} alt={`Aktuelles Bild der Webcam ${cam.name}`} width={640} height={360} loading="lazy" decoding="async" referrerPolicy="no-referrer" className="absolute inset-0" onError={() => setFailed((list) => [...list, cam.image_url])} />
+        ? <img key={cam.image_url} src={cam.image_url} alt={`Aktuelles Bild der Webcam ${cam.name}`} width={640} height={360} loading="lazy" decoding="async" referrerPolicy="no-referrer" className="absolute inset-0" style={{ objectPosition: `${cam.focus}% 50%` }} onError={() => setFailed((list) => [...list, cam.image_url])} />
         : <div className="grid h-full place-items-center text-accent"><Camera className="size-10" aria-hidden /></div>}
       {cams.length > 1 && <button type="button" onClick={() => setPlaying((on) => !on)} className="absolute right-2 top-2 z-10 grid size-8 place-items-center rounded-full bg-black/55 text-white hover:bg-black/75" aria-label={playing ? 'Bildwechsel anhalten' : 'Bildwechsel starten'} title={playing ? 'Bildwechsel anhalten' : 'Bildwechsel starten'}>{playing ? <Pause className="size-4" /> : <Play className="size-4" />}</button>}
     </div>
