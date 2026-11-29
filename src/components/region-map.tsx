@@ -1018,6 +1018,7 @@ function RegionMapInner({
           <GeoJSON
             data={SWITZERLAND}
             style={() => ({
+              className: "region-ch-outline",
               color: "#ffffff",
               weight: 1.2,
               opacity: 0.95,

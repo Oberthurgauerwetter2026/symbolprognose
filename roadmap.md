@@ -1,5 +1,7 @@
 # Offene Aufgaben
 
+- [x] Weisse Uferkonturen in App-Karten und zugehörigen Kachelbildern entfernt; fünf Karten auf Handy/Desktop geprüft, Wind und WordPress-Einbettungen unverändert.
+
 - [x] Sechs Partnerlogos von der bisherigen Webseite am Ende der App-Startseite ergänzt, mit Instagram-Link und Bearbeitung in der Redaktion; Handy/Desktop mit allen Bildern und Links sowie Redaktionslogin, Speichern und öffentliche Anzeige geprüft; 16 Inhaltstests bestanden.
 
 - [x] Wettersymbol beim Wiederöffnen stabil halten und erst nach abgeschlossener Messprüfung ersetzen.
