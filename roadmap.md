@@ -9,5 +9,5 @@
 - [x] Stundenvorschau der Startseite mit Messung abgleichen (Temperatur, Kühlgrenze, Schichtung bis 1500 m).
 - [x] Laufenden Messabgleich über alle acht Vorschau-Stunden erhalten; Boden- und Höhenmodelltrend getrennt prüfen und Schnee bei Abkühlung/Isothermie zulassen; 33 Tests und Handyansicht mit echten Wetterdaten geprüft.
 - [x] Denselben laufenden Acht-Stunden-Abgleich in die ausführliche App-Lokalprognose übernommen; 32 Tests bestanden, Übergang mit echten Prognosedaten und kontrolliert frischen Messwerten auf Handy/Computer verglichen; Einbettung ohne neue Messabfragen geprüft.
-- [ ] Radar/Nowcast und erste acht Prognosestunden mit Thurgauer und deutschen Boden-/Höhenmessungen abgleichen; Geländehöhen prüfen und Phasengrenzen verfeinern.
-- [ ] Seeeinfluss messgestützt berücksichtigen, ohne pauschale Schnee-Sperre; Rechentests und echte Datenprüfung durchführen.
+- [x] Radar/Nowcast und erste acht Prognosestunden mit Thurgauer und deutschen Boden-/Höhenmessungen abgeglichen; Geländehöhen geprüft und Phasengrenzen verfeinert; 52 gezielte Regressionstests erneut bestanden.
+- [x] Seeeinfluss über reale Ufer-Luftmessungen berücksichtigt, ohne pauschale Schnee-Sperre oder unbelegte Wasserwärme; echte Datenberechnung und Darstellung des neu berechneten PNGs auf Handy/Computer geprüft (keine Seitenfehler/Überbreite). Automatische Veröffentlichung der neuen Datengeneration ausserhalb der lokalen Prüfung nicht bestätigt.
