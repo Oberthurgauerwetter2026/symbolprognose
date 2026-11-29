@@ -44,9 +44,9 @@ function PostForecastPage() {
   // Aufbau wie die bisherige Post-Seite (Karte links, Spendenhinweis rechts), im Erscheinungsbild der App.
   return (
     <PublicWeatherLayout home>
-      <div className="mx-auto grid w-full max-w-7xl gap-8 px-4 py-6 sm:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(16rem,20rem)] lg:gap-10">
+      <div className="mx-auto grid w-full max-w-7xl gap-8 px-4 pb-6 pt-3 sm:px-8 sm:pt-4 lg:grid-cols-[minmax(0,1fr)_minmax(16rem,20rem)] lg:gap-10">
         <section className="min-w-0">
-          <h1 className="mb-4 font-display text-xl font-semibold sm:text-2xl">Wetter-Karte</h1>
+          <h1 className="sr-only">Wetter-Karte</h1>
           {selected ? (
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-3">
@@ -67,12 +67,12 @@ function PostForecastPage() {
             </div>
           ) : (
             <Suspense fallback={<MapSkeleton regionHeight />}>
-              <LazyRegionMap filmstrip onSelectSpot={setSelected} />
+              <LazyRegionMap filmstrip tightTop onSelectSpot={setSelected} />
             </Suspense>
           )}
         </section>
 
-        <aside className="min-w-0 lg:pt-12">
+        <aside className="min-w-0">
           {note?.text.trim() && (
             <div className="mb-6 font-semibold [&_div]:space-y-4 [&_div]:text-sm">
               <ContentBody body={note.text} />

@@ -674,7 +674,10 @@ function RegionMapInner({
   search = false,
   filmstrip = false,
   showWarnBanner = true,
+  tightTop = false,
 }: {
+  /** Ohne Warnung keinen leeren Streifen über der Karte reservieren (Post-Seite). */
+  tightTop?: boolean;
   /** Startseite blendet den Balken aus: dort zeigt der Warnknopf in der Kopfzeile aktive Warnungen. */
   showWarnBanner?: boolean;
   /** Zeitwahl als schmaler Filmstreifen wie beim Radar (App-Seiten); Embeds behalten den bisherigen Regler. */
@@ -947,7 +950,7 @@ function RegionMapInner({
     <div className={cn("@container", fill ? "flex h-full w-full flex-col" : "space-y-4")}>
       {/* Fester Slot: verhindert Layout-Sprung beim Ein-/Ausblenden des Banners */}
       {/* Startseite (search): ohne Warnung kein leerer Streifen über der randlosen Karte. */}
-      <div className={cn("h-7 shrink-0 sm:h-8", search && !warnBanner && "hidden")} aria-hidden={warnBanner ? undefined : true}>
+      <div className={cn("h-7 shrink-0 sm:h-8", (search || tightTop) && !warnBanner && "hidden")} aria-hidden={warnBanner ? undefined : true}>
         {warnBanner}
       </div>
       {/* Karte */}
