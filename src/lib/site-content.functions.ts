@@ -1,6 +1,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import { queryOptions } from '@tanstack/react-query';
 import { z } from 'zod';
+import { partnersSchema } from './partners';
 import { LAYOUT_KEY, layoutSchema, normalizeLayout } from './tile-layout';
 import { ARTICLE_KINDS, articleSchema, CONTACT_BURST, CONTENT_BUCKET, contactSchema, galleryMetaSchema, GUESTBOOK_BURST, guestbookSchema, PAGE_KEYS, pageTextSchema, videoSource, webcamsSchema, type AdminInbox, type Article, type ContactMessage, type GalleryItem, type GuestbookAdminEntry, type PageKey } from './site-content';
 
@@ -10,6 +11,12 @@ export const getWebcams = createServerFn({ method: 'GET' }).handler(async () => 
   const { readWebcams } = await import('./site-content.server');
   return readWebcams();
 });
+
+export const getPartners = createServerFn({ method: 'GET' }).handler(async () => {
+  const { readPartners } = await import('./site-content.server');
+  return readPartners();
+});
+export const partnersQuery = () => queryOptions({ queryKey: ['site', 'partner'], queryFn: () => getPartners(), staleTime: 60_000 });
 
 export const getGallery = createServerFn({ method: 'GET' }).handler(async () => {
   const { readGallery } = await import('./site-content.server');
@@ -147,6 +154,15 @@ export const saveWebcams = createServerFn({ method: 'POST' })
     const sb = await admin(data.password);
     const { error } = await sb.from('site_content').upsert({ key: 'webcams', content: { items: data.items }, updated_at: new Date().toISOString() });
     if (error) throw new Error('Die Webcams konnten nicht gespeichert werden.');
+    return { ok: true };
+  });
+
+export const savePartners = createServerFn({ method: 'POST' })
+  .inputValidator((input: unknown) => adminOnly.extend({ content: partnersSchema }).parse(input))
+  .handler(async ({ data }) => {
+    const sb = await admin(data.password);
+    const { error } = await sb.from('site_content').upsert({ key: 'partner', content: data.content, updated_at: new Date().toISOString() });
+    if (error) throw new Error('Die Partner konnten nicht gespeichert werden.');
     return { ok: true };
   });
 

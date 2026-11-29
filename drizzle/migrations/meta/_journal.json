@@ -99,6 +99,13 @@
       "when": 1795970703906,
       "tag": "0013_news_guestbook_inbox",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1795995071156,
+      "tag": "0014_public_partner_content",
+      "breakpoints": true
     }
   ]
 }

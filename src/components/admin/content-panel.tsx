@@ -10,12 +10,13 @@ import { ContentBody } from "@/components/site/content-body";
 import { shrinkImageSized } from "@/lib/image-shrink";
 import { articleSchema, galleryMetaSchema, groupByYear, slugify, webcamsSchema, type AdminInbox, type Article, type ArticleKind, type GalleryItem, type GuestbookAdminEntry, type PageKey, type Webcam } from "@/lib/site-content";
 import { CountBadge } from "./admin-hub";
+import PartnersEditor from './partners-editor';
 import {
   addGalleryPhoto, addGalleryVideo, deleteArticle, deleteContactMessage, deleteGalleryItem, deleteGuestbookEntry, galleryQuery, listArticlesAdmin, listContactMessages, listGuestbookAdmin,
   pageTextQuery, saveArticle, savePageText, saveWebcams, setContactHandled, updateGalleryItem, updateGuestbookEntry, uploadArticleImage, webcamsQuery,
 } from "@/lib/site-content.functions";
 
-const SECTIONS = [["news", "News"], ["webcams", "Webcams"], ["galerie", "Galerie"], ["wissen", "Wissenswertes"], ["gaestebuch", "Gästebuch"], ["kontakt", "Kontakt"], ["impressum", "Impressum"], ["post", "Post-Seite"]] as const;
+const SECTIONS = [["news", "News"], ["webcams", "Webcams"], ["galerie", "Galerie"], ["wissen", "Wissenswertes"], ["gaestebuch", "Gästebuch"], ["partner", "Sponsoren"], ["kontakt", "Kontakt"], ["impressum", "Impressum"], ["post", "Post-Seite"]] as const;
 type Section = (typeof SECTIONS)[number][0];
 
 const message = (error: unknown, fallback: string) => (error instanceof Error && error.message && !error.message.startsWith("[") ? error.message : fallback);
@@ -41,6 +42,7 @@ export default function ContentPanel({ password, inbox }: { password: string; in
       {SECTIONS.map(([id, label]) => <Button key={id} size="sm" variant={id === section ? "default" : "outline"} className="shrink-0" aria-pressed={id === section} onClick={() => setSection(id)}>{label}<CountBadge count={waiting[id] ?? 0} label="offen" /></Button>)}
     </nav>
     {section === "webcams" && <WebcamsEditor password={password} />}
+    {section === "partner" && <PartnersEditor password={password} />}
     {section === "galerie" && <GalleryEditor password={password} />}
     {section === "news" && <ArticlesEditor key="news" password={password} kind="news" />}
     {section === "wissen" && <ArticlesEditor key="wissen" password={password} kind="wissen" />}

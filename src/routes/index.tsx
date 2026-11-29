@@ -7,8 +7,9 @@ import { describeHomeClick, rememberHomeAnchor, restoreHomePosition, takeHomeRet
 import { BookOpen, Camera, Heart, Mail, MessageSquareText, Newspaper, MapPin, LocateFixed, Search, Droplets, Snowflake, TriangleAlert } from 'lucide-react';
 import { DashboardLayout } from '@/components/dashboard-layout';
 import { ExtrasFooter } from '@/components/region-extras';
+import { PartnersFooter } from '@/components/site/partners-footer';
 import { WebcamTile } from '@/components/webcam-tile';
-import { homeLayoutQuery } from '@/lib/site-content.functions';
+import { homeLayoutQuery, partnersQuery } from '@/lib/site-content.functions';
 import { defaultLayout, footerTiles, tileSpan, type LayoutMode, type Tile, type TileId } from '@/lib/tile-layout';
 import galleryPhoto from '@/assets/region-galerie-1.jpg.asset.json';
 import { Button } from '@/components/ui/button';
@@ -49,16 +50,17 @@ export const Route = createFileRoute('/')({
       preloadRegionMap();
       void context.queryClient.prefetchQuery(regionForecastQuery());
     }
-    const [ticker, layout] = await Promise.all([
+    const [ticker, layout, partners] = await Promise.all([
       // Ticker reist als Loader-Daten mit, damit er schon in der ersten Auslieferung steht; ein Ausfall blockiert die Startseite nicht.
       context.queryClient.fetchQuery(tickerQuery()).catch(() => null),
       // Veröffentlichte Kachel-Anordnung; fällt sie aus, gilt die Standardanordnung.
       context.queryClient.fetchQuery(homeLayoutQuery()).catch(() => null),
+      context.queryClient.fetchQuery(partnersQuery()).catch(() => null),
       context.queryClient.ensureQueryData(stationsQuery()),
       context.queryClient.ensureQueryData(warningsQuery()),
       context.queryClient.ensureQueryData(weatherReportQuery()),
     ]);
-    return { ticker, layout };
+    return { ticker, layout, partners };
   },
   head: () => ({ meta: [
     { title: 'Oberthurgauer Wetter · Dein Wetter. Ganz nah.' },
@@ -181,6 +183,7 @@ function WeatherOverview() {
     void queryClient.prefetchQuery(regionForecastQuery());
   }, [desktop, queryClient]);
   const loaded = Route.useLoaderData();
+  const partners = useQuery({ ...partnersQuery(), ...(loaded.partners ? { initialData: loaded.partners } : {}) });
   const ticker = useQuery({ ...tickerQuery(), ...(loaded.ticker ? { initialData: loaded.ticker } : {}) });
   const tile = (path: string, extra = '') => `weather-product group${extra}${morph === path ? ' morph-card' : ''}`;
   const title = (text: string, hint: string) => <div className="p-3 sm:p-4"><h2 className="flex items-center justify-between gap-1 font-semibold">{text}</h2><p className="mt-1 text-xs text-muted-foreground">{hint}</p></div>;
@@ -266,6 +269,7 @@ function WeatherOverview() {
 
       <section aria-label="Wetterprodukte" className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:hidden">{grid('mobile')}</section>
       <section aria-label="Weitere Wetterprodukte" className="hidden pb-6 lg:block"><h2 className="mb-4 text-lg font-semibold">Weitere Wetterprodukte</h2><div className="grid grid-cols-4 gap-4">{grid('desktop')}</div></section>
+      <PartnersFooter content={partners.data} />
       <footer className="border-t border-border pt-5 text-xs text-muted-foreground"><ExtrasFooter links={footerLinks('mobile')} className="flex lg:hidden" /><ExtrasFooter links={footerLinks('desktop')} className="hidden lg:flex" /><span>Oberthurgauer Wetter · Messwerte: eigene Stationen, MeteoSchweiz · Karten: swisstopo</span></footer>
     </div>
   </DashboardLayout>;

@@ -1,0 +1,1 @@
+CREATE POLICY "Partner content is publicly readable" ON public.site_content FOR SELECT TO anon, authenticated USING (key = 'partner');
