@@ -591,7 +591,7 @@ function WarnMapInner({ bare = false, snapshot = false, tall = false, className 
               interactive={false}
             />
             {/* Ganzer See als eine Fläche: nur in der App sichtbar (styles.css), in Einbettungen unsichtbar. */}
-            <GeoJSON data={LAKE_FULL} style={() => ({ className: "map-lake-full", stroke: false, fillOpacity: 0 })} interactive={false} />
+            <GeoJSON data={LAKE_FULL} style={() => ({ className: "map-lake-full", stroke: false, fillOpacity: 0, smoothFactor: 0 })} interactive={false} />
             <GeoJSON
               ref={(r) => {
                 geoRef.current = r;

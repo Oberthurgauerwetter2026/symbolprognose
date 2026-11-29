@@ -346,7 +346,8 @@ html:has(.weather-page)::view-transition { background-color: var(--brand-blue); 
 .weather-main .region-ch-outline, .app-map-tint .region-ch-outline { stroke: none; }
 /* App-only lake: the partial .map-lake is hidden and the whole lake (.map-lake-full, invisible by default) is one opaque shape in a softened page deep blue, so no border line divides it; the wind map carries neither and embeds leave both unstyled. */
 .weather-main .map-lake, .weather-detail .map-lake, .app-map-tint .map-lake { fill-opacity: 0; stroke: none; }
-.weather-main .map-lake-full, .weather-detail .map-lake-full, .app-map-tint .map-lake-full { fill: var(--map-lake-fill); fill-opacity: 1; stroke: none; }
+/* The lake strokes itself in its own colour: Leaflet simplifies each path separately, which left light slivers between the mask hole and the shore. */
+.weather-main .map-lake-full, .weather-detail .map-lake-full, .app-map-tint .map-lake-full { fill: var(--map-lake-fill); fill-opacity: 1; stroke: var(--map-lake-fill); stroke-opacity: 1; stroke-width: 3px; stroke-linejoin: round; }
 .app-map-tint { --map-tint-flat: color-mix(in srgb, var(--brand-blue) 50%, var(--brand-blue-deep)); }
 .app-map-tint .radar-outside-ch { fill: var(--map-tint-flat); fill-opacity: 0.65; }
 .app-map-tint .radar-ch-outline { stroke: var(--map-tint-flat); stroke-opacity: 1; }

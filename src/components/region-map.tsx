@@ -1061,7 +1061,7 @@ function RegionMapInner({
             interactive={false}
           />
           {/* Ganzer See als eine Fläche: nur in der App sichtbar (styles.css), in Einbettungen unsichtbar. */}
-          <GeoJSON data={LAKE_FULL} style={() => ({ className: "map-lake-full", stroke: false, fillOpacity: 0 })} interactive={false} />
+          <GeoJSON data={LAKE_FULL} style={() => ({ className: "map-lake-full", stroke: false, fillOpacity: 0, smoothFactor: 0 })} interactive={false} />
           {/* Region innen: rein visuell, kein Klick (Klick geschieht über Marker) */}
           <GeoJSON
             data={REGION}
