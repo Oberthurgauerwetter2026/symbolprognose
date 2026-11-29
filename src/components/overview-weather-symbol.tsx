@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
+import { useLayoutEffect, useMemo, useState } from 'react';
 import { useOverviewForecast } from '@/components/use-overview-forecast';
 import { currentWeatherSlot } from '@/lib/current-weather-slot';
 import { isDayAtIso, weatherLabel } from '@/lib/weather';
@@ -7,6 +8,7 @@ import { IconClear, IconCloudy, IconFog, IconMostlyClear, IconPartlyCloudy, Icon
 import { OverviewRadarOutlook, usePointRadarOutlook } from '@/components/overview-radar-outlook';
 import { getSunStations } from '@/lib/current-conditions.functions';
 import { NOW_LABELS, nearestSunStation, observedCondition, radarPhaseNow, sunElevation, type NowKind } from '@/lib/current-conditions';
+import { readHomeSymbol, saveHomeSymbol, selectHomeSymbol, type HomeSymbol, type SavedHomeSymbol } from '@/lib/home-symbol';
 
 function ObservedIcon({ kind }: { kind: NowKind }) {
   const p = { size: 96 };
@@ -32,7 +34,8 @@ const SOURCE_HINT = {
 /** Grosses Symbol der Startseite: gemessener IST-Zustand (Radar, Sonnenschein), sonst die Lokalprognose der aktuellen Stunde. */
 export function OverviewWeatherSymbol({ location }: { location: { lat: number; lon: number } | null }) {
   const forecast = useOverviewForecast(location);
-  const { outlook, now, aloft, checking } = usePointRadarOutlook(location);
+  const { outlook, now, aloft, checking, settling: radarSettling } = usePointRadarOutlook(location);
+  const [saved, setSaved] = useState<SavedHomeSymbol | null>(null);
   const loadSun = useServerFn(getSunStations);
   const sunStations = useQuery({ queryKey: ['overview-sun-stations'], queryFn: () => loadSun(), enabled: location !== null, staleTime: 5 * 60_000, refetchInterval: 5 * 60_000 });
   const data = forecast.data;
@@ -47,15 +50,40 @@ export function OverviewWeatherSymbol({ location }: { location: { lat: number; l
     sun: sunStations.data ? nearestSunStation(sunStations.data, location.lat, location.lon, now) : null,
     elevation: sunElevation(location.lat, location.lon, now),
   }) : null;
-  const label = !condition ? null : condition.kind === 'model' ? (code !== null ? weatherLabel(code) : null) : NOW_LABELS[condition.kind];
   const mchCode = index !== null ? data?.hourly.weathercode_mch?.[index] : undefined;
-  return <div className="flex w-28 shrink-0 flex-col items-center gap-1 text-foreground sm:w-40 [&_svg]:size-24 sm:[&_svg]:size-32" title={condition ? SOURCE_HINT[condition.source] : 'Aktuelles Wettersymbol'}>
+  const isDay = data && index !== null ? isDayAtIso(data.hourly.time[index] ?? '', data.daily) : false;
+  const kind = condition?.kind;
+  const source = condition?.source;
+  const current = useMemo<HomeSymbol | null>(() => {
+    if (!kind || !source) return null;
+    const nextCondition = kind === 'model' ? { kind, source: 'model' } as const : { kind, source: source === 'station' ? 'station' : 'radar' } as const;
+    return { condition: nextCondition, code, mchCode: mchCode ?? null, isDay };
+  }, [kind, source, code, mchCode, isDay]);
+  const settling = radarSettling || forecast.isFetching || sunStations.isFetching;
+  const lat = location?.lat;
+  const lon = location?.lon;
+  // Read only after hydration, but before paint: no model flash on a home remount.
+  useLayoutEffect(() => {
+    try { setSaved(readHomeSymbol(window.localStorage)); }
+    catch { setSaved(null); }
+  }, [lat, lon]);
+  useLayoutEffect(() => {
+    if (settling || lat === undefined || lon === undefined) return;
+    if (!current) { setSaved(null); return; }
+    const snapshot = { ...current, lat, lon, savedAt: Date.now() };
+    setSaved(snapshot);
+    try { saveHomeSymbol(window.localStorage, snapshot); } catch { /* Storage unavailable. */ }
+  }, [current, settling, lat, lon]);
+  const display = selectHomeSymbol(current, saved, location, settling, Date.now());
+  const shown = display?.condition;
+  const label = !display ? null : display.condition.kind === 'model' ? (display.code !== null ? weatherLabel(display.code) : null) : NOW_LABELS[display.condition.kind];
+  return <div className="flex w-28 shrink-0 flex-col items-center gap-1 text-foreground sm:w-40 [&_svg]:size-24 sm:[&_svg]:size-32" title={shown ? SOURCE_HINT[shown.source] : 'Aktuelles Wettersymbol'}>
     <div role="img" aria-label={label ? `Wetter aktuell: ${label}` : 'Wettersymbol nicht verfügbar'}>
-    {condition && condition.kind !== 'model' ? <ObservedIcon kind={condition.kind} />
-      : condition && code !== null && data && index !== null ? <WeatherIcon code={code} {...(mchCode !== undefined ? { mchCode } : {})} isDay={isDayAtIso(data.hourly.time[index] ?? '', data.daily)} size={96} />
+    {shown && shown.kind !== 'model' ? <ObservedIcon kind={shown.kind} />
+      : display && display.code !== null ? <WeatherIcon code={display.code} {...(display.mchCode !== null ? { mchCode: display.mchCode } : {})} isDay={display.isDay} size={96} />
       : <span className="flex h-24 items-center text-2xl text-muted-foreground sm:h-32">—</span>}
     </div>
-    <span className="text-center text-xs text-muted-foreground">{label ?? (forecast.isFetching ? 'Wetter lädt …' : 'Nicht verfügbar')}</span>
+    <span className="text-center text-xs text-muted-foreground">{label ?? (settling ? 'Wetter lädt …' : 'Nicht verfügbar')}</span>
     <OverviewRadarOutlook location={location} />
   </div>;
 }

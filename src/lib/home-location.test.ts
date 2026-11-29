@@ -28,6 +28,13 @@ describe('quick home location', () => {
     expect(previousPlaceName(place, 47.565, 9.378)).toBe('Aktueller Standort');
     expect(previousPlaceName(null, place.lat, place.lon)).toBe('Aktueller Standort');
   });
+  it('returns the previous place synchronously, without requesting GPS or a name lookup', () => {
+    const fetcher = vi.fn();
+    vi.stubGlobal('fetch', fetcher);
+    const cached = readHomeLocation({ getItem: () => JSON.stringify({ ...place, savedAt: now - 60_000 }) }, now);
+    expect(cached).toEqual({ name: 'Amriswil', lat: 47.546, lon: 9.298 });
+    expect(fetcher).not.toHaveBeenCalled();
+  });
   it('resolves the municipality directly without an extra sequential request', async () => {
     const fetcher = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ address: { town: 'Horn' } }) });
     vi.stubGlobal('fetch', fetcher);
