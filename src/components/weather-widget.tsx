@@ -1376,6 +1376,7 @@ function DetailPanel({
                       </div>
                     )}
                     <div
+                      data-local-hour-time
                       className={`flex h-5 items-center justify-center text-sm font-bold tabular-nums ${
                         isCurrent ? "text-accent" : "text-zinc-900"
                       }`}
@@ -1383,6 +1384,7 @@ function DetailPanel({
                       {String(t.getHours()).padStart(2, "0")}:00
                     </div>
                     <div
+                      data-local-hour-icon
                       className="flex h-16 items-center justify-center"
                       title={weatherLabel(h.weathercode?.[idx] ?? 0)}
                     >
@@ -1401,12 +1403,12 @@ function DetailPanel({
                         temp={h.temperature_2m?.[idx]}
                       />
                     </div>
-                    <div className="flex h-6 items-center justify-center text-lg font-bold tabular-nums text-zinc-900">
+                    <div data-local-hour-temp className="flex h-6 items-center justify-center text-lg font-bold tabular-nums text-zinc-900">
                       {Number.isFinite(h.temperature_2m?.[idx])
                         ? `${h.temperature_2m[idx].toFixed(1)}°`
                         : "–"}
                     </div>
-                    <div className="flex min-h-[2rem] items-center justify-center">
+                    <div data-local-hour-wind className="flex min-h-[2rem] items-center justify-center">
                       <div className="flex items-center gap-1.5 text-xs">
                         <WindArrow deg={h.winddirection_10m?.[idx] ?? 0} size="lg" />
                         <span className="tabular-nums">

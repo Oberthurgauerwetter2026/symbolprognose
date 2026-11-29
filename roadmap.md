@@ -1,3 +1,6 @@
+# Local forecast alignment
+- [x] Replace positional styling with explicit hourly-part markers in the app-only scope; cadence-change labels no longer shift the time, icon, temperature or wind rows. Real Amriswil 00:00/03:00/06:00 forecast checked at 402/1557 px: all rows aligned, icons 36 px, no overflow or browser errors; build OK. WordPress styling unchanged.
+
 # Situational radar outlook
 - [x] Use minutes for approaching precipitation, confirmed end and dry coverage. An end requires ten continuously dry minutes; incomplete images never imply an end. All 27 tests pass; current Amriswil data show 30 dry minutes at 402×591 px without overflow or page errors. Wet scenarios verified with controlled samples, not a live precipitation event. Not published.
 

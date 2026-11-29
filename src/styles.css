@@ -365,10 +365,13 @@ html:has(.weather-page)::view-transition { background-color: var(--brand-blue); 
 .local-forecast [data-local-hours] { background: var(--card); border-color: var(--border); }
 .local-forecast [data-local-hours] > div:first-child { padding: 8px 12px; }
 .local-forecast [data-local-hour] { padding: 8px 6px; }
-.local-forecast [data-local-hour] > * + * { margin-top: 6px; }
-.local-forecast [data-local-hour] > div:nth-of-type(2) { height: 44px; }
-.local-forecast [data-local-hour] > div:nth-of-type(2) svg { width: 36px; height: 36px; }
-.local-forecast [data-local-hour] > div:nth-of-type(3) { font-size: 16px; }
+.local-forecast [data-local-hour-time] { margin-top: 0; margin-bottom: 0; }
+.local-forecast [data-local-hour-icon],
+.local-forecast [data-local-hour-temp],
+.local-forecast [data-local-hour-wind] { margin-top: 6px; margin-bottom: 0; }
+.local-forecast [data-local-hour-icon] { height: 44px; }
+.local-forecast [data-local-hour-icon] svg { width: 36px; height: 36px; }
+.local-forecast [data-local-hour-temp] { font-size: 16px; }
 .local-forecast [data-local-hours] > div:last-child { font-weight: 500; padding: 8px 12px; }
 .local-forecast [data-source-footer] { background: transparent; }
 /* Ticker in Nachtblau statt Akzentblau, damit er sich vom blauen Seitengrund abhebt. */
