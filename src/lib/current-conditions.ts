@@ -49,9 +49,11 @@ const isWet = (code: number) => (code >= 51 && code <= 67) || (code >= 71 && cod
  * Messung vor Modell: Niederschlag nur aus dem Radar, Sonne/Wolken aus der 10-Minuten-Sonnenscheindauer.
  * Bei tiefer Sonne beweist fehlender Sonnenschein keine Wolken; nachts bleibt die Bewölkung beim Modell.
  */
-export function observedCondition(input: { modelCode: number | null; radarNow: PrecipPhase | null; sun: Pick<SunStation, 'minutes' | 'humidity'> | null; elevation: number }): NowCondition | null {
+export function observedCondition(input: { modelCode: number | null; radarNow: PrecipPhase | null; sun: Pick<SunStation, 'minutes' | 'humidity'> | null; elevation: number; aloft?: boolean }): NowCondition | null {
   const { modelCode, radarNow, sun, elevation } = input;
   if (radarNow && radarNow !== 'dry') {
+    // Niederschlag nur in der Höhe: darunter ist es bedeckt, am Boden fällt (noch) nichts.
+    if (input.aloft && radarNow !== 'freezing-rain') return { kind: 'cloudy', source: 'radar' };
     return { kind: radarNow === 'rain' && modelCode !== null && modelCode >= 95 ? 'thunder' : radarNow, source: 'radar' };
   }
   const modelWet = modelCode !== null && isWet(modelCode);

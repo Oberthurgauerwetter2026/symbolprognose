@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pointOutlook, pointPhase, radarDryRadiusKm, regionalDryOutlook, type PointSample } from './point-nowcast';
+import { pointOutlook, pointOutlookLabel, pointPhase, radarDryRadiusKm, regionalDryOutlook, type PointSample } from './point-nowcast';
 const now = Date.parse('2026-11-27T22:05:00Z');
 const minute = 60_000;
 const dry = (): PointSample[] => Array.from({ length: 13 }, (_, i) => ({ t: now + i * 5 * minute, phase: 'dry' }));
@@ -96,5 +96,13 @@ describe('measured large-area dry fallback', () => {
     expect(regionalDryOutlook(NaN, now, now)).toBeNull();
     expect(radarDryRadiusKm(new Uint8ClampedArray(0), width, height, bbox, location)).toBeNull();
     expect(radarDryRadiusKm(image(), width, height, bbox, { lat: 51, lon: 9 })).toBeNull();
+  });
+  it('schwächt die Aussage ab, wenn trockene Luft den Niederschlag verdunsten lässt', () => {
+    expect(pointOutlookLabel({ phase: 'snow', minutes: 0, horizon: 60 }, { aloft: true })).toBe('Flocken möglich');
+    expect(pointOutlookLabel({ phase: 'snow', minutes: 20, horizon: 60 }, { aloft: true })).toBe('Flocken möglich in ca. 20 Min.');
+    expect(pointOutlookLabel({ phase: 'rain', minutes: 0, horizon: 60, trend: 'continuing' }, { aloft: true })).toBe('Regen möglich');
+    expect(pointOutlookLabel({ phase: 'rain', minutes: 0, horizon: 60 }, { aloft: true, drizzle: true })).toBe('Niesel möglich');
+    expect(pointOutlookLabel({ phase: 'freezing-rain', minutes: 0, horizon: 60 }, { aloft: true })).toBe('Gefrierender Regen aktuell');
+    expect(pointOutlookLabel({ phase: 'snow', minutes: 0, horizon: 60 })).toBe('Schnee aktuell');
   });
 });

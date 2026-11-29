@@ -1,5 +1,5 @@
 export type PrecipPhase = 'dry' | 'rain' | 'sleet' | 'snow' | 'freezing-rain';
-export type PointSample = { t: number; phase: PrecipPhase | null };
+export type PointSample = { t: number; phase: PrecipPhase | null; rate?: number };
 export type PointOutlook = { phase: PrecipPhase; minutes: number; horizon: number; trend?: 'ending' | 'continuing' };
 export type PointRadarFrame = { t: number; url: string; bbox?: PointRadarData['bbox']; shifted?: boolean };
 export type PointRadarData = {
@@ -58,11 +58,16 @@ export function pointOutlook(samples: PointSample[], sourceT: number, now: numbe
   return null;
 }
 
-export function pointOutlookLabel(outlook: PointOutlook | null): string {
+/** `aloft`: trockene Luft unter dem Niederschlag, er erreicht den Boden nur vielleicht; gefrierender Regen wird nie abgeschwächt. */
+export function pointOutlookLabel(outlook: PointOutlook | null, hint: { aloft?: boolean; drizzle?: boolean } = {}): string {
   if (!outlook) return 'Radar-Ausblick nicht verfügbar';
   if (outlook.phase === 'dry') return `Trocken in den nächsten ${outlook.horizon} Min.`;
   const names = { rain: 'Regen', sleet: 'Schneeregen', snow: 'Schnee', 'freezing-rain': 'Gefrierender Regen' };
   if (outlook.trend === 'ending') return `Trocken in ca. ${outlook.minutes} Min.`;
+  if (hint.aloft && outlook.phase !== 'freezing-rain') {
+    const possible = outlook.phase === 'snow' ? 'Flocken' : outlook.phase === 'rain' && hint.drizzle ? 'Niesel' : names[outlook.phase];
+    return outlook.trend === undefined && outlook.minutes > 0 ? `${possible} möglich in ca. ${outlook.minutes} Min.` : `${possible} möglich`;
+  }
   if (outlook.trend === 'continuing') return `${names[outlook.phase]} hält vorerst an`;
   return outlook.minutes === 0 ? `${names[outlook.phase]} aktuell` : `${names[outlook.phase]} in ca. ${outlook.minutes} Min.`;
 }

@@ -10,6 +10,10 @@ describe('IST-Zustand am Ort', () => {
     expect(observedCondition({ modelCode: 3, radarNow: 'snow', sun: null, elevation: -20 })).toEqual({ kind: 'snow', source: 'radar' });
     expect(observedCondition({ modelCode: 95, radarNow: 'rain', sun: null, elevation: 40 })).toEqual({ kind: 'thunder', source: 'radar' });
   });
+  it('zeigt bedeckt statt Niederschlag, wenn er in trockener Luft verdunstet', () => {
+    expect(observedCondition({ modelCode: 71, radarNow: 'snow', sun: null, elevation: -20, aloft: true })).toEqual({ kind: 'cloudy', source: 'radar' });
+    expect(observedCondition({ modelCode: 3, radarNow: 'freezing-rain', sun: null, elevation: -20, aloft: true })).toEqual({ kind: 'freezing-rain', source: 'radar' });
+  });
   it('nimmt Modellregen zurück, wenn das Radar am Ort trocken misst', () => {
     expect(observedCondition({ modelCode: 61, radarNow: 'dry', sun: null, elevation: -20 })).toEqual({ kind: 'cloudy', source: 'radar' });
     expect(observedCondition({ modelCode: 61, radarNow: 'dry', sun: { minutes: 10, humidity: 50 }, elevation: 40 })).toEqual({ kind: 'mostly-clear', source: 'station' });

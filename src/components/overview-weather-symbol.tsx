@@ -32,7 +32,7 @@ const SOURCE_HINT = {
 /** Grosses Symbol der Startseite: gemessener IST-Zustand (Radar, Sonnenschein), sonst die Lokalprognose der aktuellen Stunde. */
 export function OverviewWeatherSymbol({ location }: { location: { lat: number; lon: number } | null }) {
   const forecast = useOverviewForecast(location);
-  const { outlook, now } = usePointRadarOutlook(location);
+  const { outlook, now, aloft, checking } = usePointRadarOutlook(location);
   const loadSun = useServerFn(getSunStations);
   const sunStations = useQuery({ queryKey: ['overview-sun-stations'], queryFn: () => loadSun(), enabled: location !== null, staleTime: 5 * 60_000, refetchInterval: 5 * 60_000 });
   const data = forecast.data;
@@ -41,7 +41,9 @@ export function OverviewWeatherSymbol({ location }: { location: { lat: number; l
   const code = typeof raw === 'number' && Number.isFinite(raw) ? raw : null;
   const condition = location ? observedCondition({
     modelCode: code,
-    radarNow: radarPhaseNow(outlook),
+    // Solange offen ist, ob der Niederschlag den Boden erreicht, entscheidet das Radar noch nicht.
+    radarNow: checking ? null : radarPhaseNow(outlook),
+    aloft,
     sun: sunStations.data ? nearestSunStation(sunStations.data, location.lat, location.lon, now) : null,
     elevation: sunElevation(location.lat, location.lon, now),
   }) : null;
