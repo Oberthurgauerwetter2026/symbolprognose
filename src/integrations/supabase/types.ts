@@ -140,6 +140,39 @@ export type Database = {
         }
         Relationships: []
       }
+      guestbook_entries: {
+        Row: {
+          approved: boolean
+          created_at: string
+          email: string
+          id: string
+          message: string
+          name: string
+          place: string
+          reply: string
+        }
+        Insert: {
+          approved?: boolean
+          created_at?: string
+          email?: string
+          id?: string
+          message: string
+          name: string
+          place?: string
+          reply?: string
+        }
+        Update: {
+          approved?: boolean
+          created_at?: string
+          email?: string
+          id?: string
+          message?: string
+          name?: string
+          place?: string
+          reply?: string
+        }
+        Relationships: []
+      }
       job_runs: {
         Row: {
           closed: number
@@ -175,7 +208,9 @@ export type Database = {
           body: string
           cover_url: string | null
           id: string
+          kind: string
           published: boolean
+          published_at: string
           slug: string
           sort_order: number
           summary: string
@@ -186,7 +221,9 @@ export type Database = {
           body?: string
           cover_url?: string | null
           id?: string
+          kind?: string
           published?: boolean
+          published_at?: string
           slug: string
           sort_order?: number
           summary?: string
@@ -197,7 +234,9 @@ export type Database = {
           body?: string
           cover_url?: string | null
           id?: string
+          kind?: string
           published?: boolean
+          published_at?: string
           slug?: string
           sort_order?: number
           summary?: string
@@ -238,6 +277,7 @@ export type Database = {
           image_path: string
           note: string
           place: string
+          seen: boolean
         }
         Insert: {
           author?: string
@@ -246,6 +286,7 @@ export type Database = {
           image_path: string
           note?: string
           place?: string
+          seen?: boolean
         }
         Update: {
           author?: string
@@ -254,6 +295,7 @@ export type Database = {
           image_path?: string
           note?: string
           place?: string
+          seen?: boolean
         }
         Relationships: []
       }

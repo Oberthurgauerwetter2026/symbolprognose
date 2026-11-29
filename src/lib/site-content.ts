@@ -25,6 +25,10 @@ export function storedWebcams(content: unknown): Webcam[] {
   });
 }
 
+/** «wissen» = Wissenswertes (feste Reihenfolge), «news» = Beiträge mit Datum (neueste zuerst). */
+export const ARTICLE_KINDS = ['wissen', 'news'] as const;
+export type ArticleKind = (typeof ARTICLE_KINDS)[number];
+
 export const articleSchema = z.object({
   slug: z.string().trim().min(1).max(80).regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'Adresse: nur Kleinbuchstaben, Zahlen und Bindestriche'),
   title: z.string().trim().min(1, 'Titel fehlt').max(120),
@@ -33,10 +37,12 @@ export const articleSchema = z.object({
   cover_url: z.union([z.null(), httpsUrl]),
   sort_order: z.number().int().min(0).max(9999),
   published: z.boolean(),
+  kind: z.enum(ARTICLE_KINDS),
+  published_at: z.string().datetime({ offset: true }),
 });
 export type ArticleInput = z.infer<typeof articleSchema>;
 export interface Article extends ArticleInput { id: string; updated_at: string }
-export type ArticleCard = Pick<Article, 'slug' | 'title' | 'summary' | 'cover_url'>;
+export type ArticleCard = Pick<Article, 'slug' | 'title' | 'summary' | 'cover_url' | 'published_at'>;
 
 /** Adresse aus einem Titel: Umlaute ausgeschrieben, nur a–z, 0–9 und Bindestriche. */
 export function slugify(title: string): string {
@@ -81,6 +87,28 @@ export const contactSchema = z.object({
 export type ContactInput = z.infer<typeof contactSchema>;
 export const CONTACT_BURST = 10; // max. Nachrichten aller Besucher pro 10 Minuten
 export interface ContactMessage { id: string; created_at: string; name: string; email: string; subject: string; message: string; handled: boolean }
+
+export const guestbookSchema = z.object({
+  name: z.string().trim().min(1, 'Bitte gib deinen Namen an.').max(80),
+  place: z.string().trim().max(80),
+  email: z.string().trim().max(200).email('Bitte gib eine gültige E-Mail-Adresse an.'),
+  message: z.string().trim().min(5, 'Bitte schreib einen Eintrag.').max(2000),
+  /** Unsichtbares Feld: Menschen lassen es leer, automatische Absender füllen es aus. */
+  website: z.string().max(0),
+});
+export const GUESTBOOK_BURST = 6; // max. Einträge aller Besucher pro 10 Minuten
+/** Öffentlich sichtbarer Teil eines Eintrags: nie die E-Mail-Adresse. */
+export interface GuestbookEntry { id: string; created_at: string; name: string; place: string; message: string; reply: string }
+export interface GuestbookAdminEntry extends GuestbookEntry { email: string; approved: boolean }
+
+/** Offene Eingänge der Redaktion: neue Leserfotos, unerledigte Nachrichten, Gästebucheinträge ohne Freigabe. */
+export interface AdminInbox { photos: number; contact: number; guestbook: number }
+/** Zahl je Reiter: Leserfotos gehören zum Ticker, Nachrichten und Gästebuch zu den Inhalten. */
+export function inboxBadges(inbox: AdminInbox): { ticker: number; inhalte: number; total: number } {
+  const ticker = Math.max(0, inbox.photos);
+  const inhalte = Math.max(0, inbox.contact) + Math.max(0, inbox.guestbook);
+  return { ticker, inhalte, total: ticker + inhalte };
+}
 
 export const pageTextSchema = z.string().max(20000);
 /** Frei bearbeitbare Seitentexte; «post» ist der Hinweis auf der Post-Seite /tagesprognose-post-obt. */

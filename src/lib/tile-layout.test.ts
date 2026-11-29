@@ -39,7 +39,7 @@ describe('tile arrangement', () => {
   });
   it('keeps a section in the footer only while it is not shown as a tile', () => {
     const tiles = defaultLayout().mobile;
-    expect(footerTiles(tiles)).toEqual(['wissenswertes', 'unterstuetzen', 'foto', 'kontakt']);
+    expect(footerTiles(tiles)).toEqual(['news', 'wissenswertes', 'gaestebuch', 'unterstuetzen', 'foto', 'kontakt']);
     expect(footerTiles(tiles.map(tile => tile.id === 'kontakt' ? { ...tile, visible: true } : tile))).not.toContain('kontakt');
   });
 });

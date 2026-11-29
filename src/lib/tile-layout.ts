@@ -1,11 +1,11 @@
 import { z } from 'zod';
 
 /** Anordnung der Startseiten-Kacheln (Handy und Desktop getrennt). Rein und getestet. */
-export const TILE_IDS = ['radar', 'wind', 'warnungen', 'messwerte', 'stationen', 'satellit', 'summen', 'snowcast', 'region', 'ticker', 'bericht', 'webcams', 'galerie', 'wissenswertes', 'unterstuetzen', 'foto', 'kontakt'] as const;
+export const TILE_IDS = ['radar', 'wind', 'warnungen', 'messwerte', 'stationen', 'satellit', 'summen', 'snowcast', 'region', 'ticker', 'bericht', 'webcams', 'galerie', 'wissenswertes', 'unterstuetzen', 'foto', 'kontakt', 'news', 'gaestebuch'] as const;
 export type TileId = typeof TILE_IDS[number];
-export const TILE_NAMES: Record<TileId, string> = { radar: 'Radar', wind: 'Windanimation', warnungen: 'Warnungen', messwerte: 'Live-Messwerte', stationen: 'Messwerte (Grafiken & Summen)', satellit: 'Satellit', summen: 'Regen & Schnee', snowcast: 'SnowCast', region: 'Regionsprognose', ticker: 'Wetter-Ticker', bericht: 'Wetterbericht', webcams: 'Webcams', galerie: 'Galerie', wissenswertes: 'Wissenswertes', unterstuetzen: 'Unterstützen', foto: 'Foto / Video einsenden', kontakt: 'Kontakt' };
+export const TILE_NAMES: Record<TileId, string> = { radar: 'Radar', wind: 'Windanimation', warnungen: 'Warnungen', messwerte: 'Live-Messwerte', stationen: 'Messwerte (Grafiken & Summen)', satellit: 'Satellit', summen: 'Regen & Schnee', snowcast: 'SnowCast', region: 'Regionsprognose', ticker: 'Wetter-Ticker', bericht: 'Wetterbericht', webcams: 'Webcams', galerie: 'Galerie', wissenswertes: 'Wissenswertes', unterstuetzen: 'Unterstützen', foto: 'Foto / Video einsenden', kontakt: 'Kontakt', news: 'News', gaestebuch: 'Gästebuch' };
 /** Rubriken, die als Link in der Fusszeile stehen, solange sie nicht als Kachel sichtbar sind. */
-export const FOOTER_TILES: readonly TileId[] = ['webcams', 'galerie', 'wissenswertes', 'unterstuetzen', 'foto', 'kontakt'];
+export const FOOTER_TILES: readonly TileId[] = ['webcams', 'galerie', 'news', 'wissenswertes', 'gaestebuch', 'unterstuetzen', 'foto', 'kontakt'];
 const WIDTHS = ['small', 'half', 'full'] as const;
 export const tileSchema = z.object({ id: z.enum(TILE_IDS), visible: z.boolean(), width: z.enum(WIDTHS) });
 const tilesSchema = z.array(tileSchema).length(TILE_IDS.length).refine(items => new Set(items.map(item => item.id)).size === TILE_IDS.length);
@@ -19,8 +19,8 @@ export const LAYOUT_KEY = 'kacheln';
 
 type Preset = [TileId, Tile['width'], boolean?];
 // Handy: fester Standortblock zuoberst. Desktop: Regionskarte, Radar und Wetterbericht stehen fest über den Kacheln.
-const MOBILE: Preset[] = [['radar', 'full'], ['wind', 'small'], ['warnungen', 'small'], ['messwerte', 'small'], ['satellit', 'small'], ['stationen', 'full'], ['ticker', 'full'], ['bericht', 'full'], ['summen', 'small'], ['region', 'small'], ['snowcast', 'full'], ['webcams', 'small'], ['galerie', 'small'], ['wissenswertes', 'small', false], ['unterstuetzen', 'small', false], ['foto', 'small', false], ['kontakt', 'small', false]];
-const DESKTOP: Preset[] = [['messwerte', 'small'], ['wind', 'small'], ['warnungen', 'small'], ['satellit', 'small'], ['summen', 'small'], ['snowcast', 'small'], ['stationen', 'half'], ['ticker', 'full'], ['webcams', 'half'], ['galerie', 'half'], ['radar', 'small', false], ['bericht', 'half', false], ['region', 'small', false], ['wissenswertes', 'small', false], ['unterstuetzen', 'small', false], ['foto', 'small', false], ['kontakt', 'small', false]];
+const MOBILE: Preset[] = [['radar', 'full'], ['wind', 'small'], ['warnungen', 'small'], ['messwerte', 'small'], ['satellit', 'small'], ['stationen', 'full'], ['ticker', 'full'], ['bericht', 'full'], ['summen', 'small'], ['region', 'small'], ['snowcast', 'full'], ['webcams', 'small'], ['galerie', 'small'], ['wissenswertes', 'small', false], ['unterstuetzen', 'small', false], ['foto', 'small', false], ['kontakt', 'small', false], ['news', 'small', false], ['gaestebuch', 'small', false]];
+const DESKTOP: Preset[] = [['messwerte', 'small'], ['wind', 'small'], ['warnungen', 'small'], ['satellit', 'small'], ['summen', 'small'], ['snowcast', 'small'], ['stationen', 'half'], ['ticker', 'full'], ['webcams', 'half'], ['galerie', 'half'], ['radar', 'small', false], ['bericht', 'half', false], ['region', 'small', false], ['wissenswertes', 'small', false], ['unterstuetzen', 'small', false], ['foto', 'small', false], ['kontakt', 'small', false], ['news', 'small', false], ['gaestebuch', 'small', false]];
 const make = (preset: Preset[]): Tile[] => preset.map(([id, width, visible = true]) => ({ id, width, visible }));
 
 export function defaultLayout(): TileLayout {

@@ -2,7 +2,7 @@ import { createFileRoute, Link } from '@tanstack/react-router';
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { ArrowDown, ArrowUp, BookOpen, Camera, ChartLine, Check, Download, Droplets, Eye, EyeOff, GripVertical, Heart, Image as ImageIcon, LayoutGrid, Mail, Monitor, RotateCcw, Save, Send, Smartphone, Upload, Video, X, Thermometer, Wind, ShieldCheck, Radio, Satellite, Snowflake, MapPin, CloudRain, Play, Pencil } from 'lucide-react';
+import { ArrowDown, ArrowUp, BookOpen, Camera, ChartLine, Check, Download, Droplets, Eye, EyeOff, GripVertical, Heart, Image as ImageIcon, LayoutGrid, Mail, Monitor, RotateCcw, Save, Send, Smartphone, Upload, Video, X, Thermometer, Wind, ShieldCheck, Radio, Satellite, Snowflake, MapPin, CloudRain, Play, Pencil, Newspaper, MessageSquareText } from 'lucide-react';
 import { useAdminSession } from '@/components/admin/use-admin-session';
 import { homeLayoutQuery, saveHomeLayout } from '@/lib/site-content.functions';
 import { Button } from '@/components/ui/button';
@@ -22,8 +22,8 @@ export const Route = createFileRoute('/admin_/anordnung')({
   component: Arrangement,
 });
 
-const ICONS = { radar: CloudRain, wind: Wind, warnungen: ShieldCheck, messwerte: Thermometer, stationen: ChartLine, satellit: Satellite, summen: Droplets, snowcast: Snowflake, region: MapPin, ticker: Radio, bericht: Pencil, webcams: Video, galerie: ImageIcon, wissenswertes: BookOpen, unterstuetzen: Heart, foto: Camera, kontakt: Mail };
-const HINTS: Partial<Record<TileId, string>> = { messwerte: 'Temperatur · Wind · Regen', stationen: 'Verlauf jeder Station', warnungen: 'Keine aktiven Warnungen', ticker: 'Aktuelle Meldungen aus der Region', bericht: 'Wolken und Aufhellungen am Bodensee.', webcams: 'Wechselnde Livebilder', galerie: 'Wetter in Bildern', summen: 'Gefallen und erwartet', region: 'Symbolkarte der Region', satellit: 'Wolken über der Schweiz', snowcast: 'Schneefallgrenze im Schnitt', wissenswertes: 'Wetter einfach erklärt', unterstuetzen: 'TWINT oder Überweisung', foto: 'Dein Wetterbild für den Ticker', kontakt: 'Nachricht an die Redaktion' };
+const ICONS = { radar: CloudRain, wind: Wind, warnungen: ShieldCheck, messwerte: Thermometer, stationen: ChartLine, satellit: Satellite, summen: Droplets, snowcast: Snowflake, region: MapPin, ticker: Radio, bericht: Pencil, webcams: Video, galerie: ImageIcon, wissenswertes: BookOpen, unterstuetzen: Heart, foto: Camera, kontakt: Mail, news: Newspaper, gaestebuch: MessageSquareText };
+const HINTS: Partial<Record<TileId, string>> = { messwerte: 'Temperatur · Wind · Regen', stationen: 'Verlauf jeder Station', warnungen: 'Keine aktiven Warnungen', ticker: 'Aktuelle Meldungen aus der Region', bericht: 'Wolken und Aufhellungen am Bodensee.', webcams: 'Wechselnde Livebilder', galerie: 'Wetter in Bildern', summen: 'Gefallen und erwartet', region: 'Symbolkarte der Region', satellit: 'Wolken über der Schweiz', snowcast: 'Schneefallgrenze im Schnitt', wissenswertes: 'Wetter einfach erklärt', unterstuetzen: 'TWINT oder Überweisung', foto: 'Dein Wetterbild für den Ticker', kontakt: 'Nachricht an die Redaktion', news: 'Neues von Oberthurgauer Wetter', gaestebuch: 'Grüsse und Rückmeldungen' };
 
 function TileContent({ id }: { id: TileId }) {
   const Icon = ICONS[id];

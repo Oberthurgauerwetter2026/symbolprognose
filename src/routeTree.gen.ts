@@ -15,6 +15,7 @@ import { Route as AdminTickerRouteImport } from './routes/admin-ticker'
 import { Route as AdminWarnungenRouteImport } from './routes/admin-warnungen'
 import { Route as EmbedInfoRouteImport } from './routes/embed-info'
 import { Route as FotoEinsendenRouteImport } from './routes/foto-einsenden'
+import { Route as GaestebuchRouteImport } from './routes/gaestebuch'
 import { Route as GalerieRouteImport } from './routes/galerie'
 import { Route as ImpressumRouteImport } from './routes/impressum'
 import { Route as KarteRouteImport } from './routes/karte'
@@ -56,6 +57,8 @@ import { Route as KartenSatellitRouteImport } from './routes/karten.satellit'
 import { Route as KartenStationenRouteImport } from './routes/karten.stationen'
 import { Route as KartenWarnungenRouteImport } from './routes/karten.warnungen'
 import { Route as KartenWindRouteImport } from './routes/karten.wind'
+import { Route as NewsIndexRouteImport } from './routes/news.index'
+import { Route as NewsSlugRouteImport } from './routes/news.$slug'
 import { Route as WissenswertesIndexRouteImport } from './routes/wissenswertes.index'
 import { Route as WissenswertesSlugRouteImport } from './routes/wissenswertes.$slug'
 import { Route as ApiPublicAdminManifestRouteImport } from './routes/api/public/admin-manifest'
@@ -102,6 +105,11 @@ const EmbedInfoRoute = EmbedInfoRouteImport.update({
 const FotoEinsendenRoute = FotoEinsendenRouteImport.update({
   id: '/foto-einsenden',
   path: '/foto-einsenden',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GaestebuchRoute = GaestebuchRouteImport.update({
+  id: '/gaestebuch',
+  path: '/gaestebuch',
   getParentRoute: () => rootRouteImport,
 } as any)
 const GalerieRoute = GalerieRouteImport.update({
@@ -309,6 +317,16 @@ const KartenWindRoute = KartenWindRouteImport.update({
   path: '/karten/wind',
   getParentRoute: () => rootRouteImport,
 } as any)
+const NewsIndexRoute = NewsIndexRouteImport.update({
+  id: '/news/',
+  path: '/news/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NewsSlugRoute = NewsSlugRouteImport.update({
+  id: '/news/$slug',
+  path: '/news/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const WissenswertesIndexRoute = WissenswertesIndexRouteImport.update({
   id: '/wissenswertes/',
   path: '/wissenswertes/',
@@ -413,6 +431,7 @@ export interface FileRoutesByFullPath {
   '/admin-warnungen': typeof AdminWarnungenRoute
   '/embed-info': typeof EmbedInfoRoute
   '/foto-einsenden': typeof FotoEinsendenRoute
+  '/gaestebuch': typeof GaestebuchRoute
   '/galerie': typeof GalerieRoute
   '/impressum': typeof ImpressumRoute
   '/karte': typeof KarteRoute
@@ -454,7 +473,9 @@ export interface FileRoutesByFullPath {
   '/karten/stationen': typeof KartenStationenRoute
   '/karten/warnungen': typeof KartenWarnungenRoute
   '/karten/wind': typeof KartenWindRoute
+  '/news/$slug': typeof NewsSlugRoute
   '/wissenswertes/$slug': typeof WissenswertesSlugRoute
+  '/news/': typeof NewsIndexRoute
   '/wissenswertes/': typeof WissenswertesIndexRoute
   '/api/public/admin-manifest': typeof ApiPublicAdminManifestRoute
   '/api/public/admin-ticker-manifest': typeof ApiPublicAdminTickerManifestRoute
@@ -479,6 +500,7 @@ export interface FileRoutesByTo {
   '/admin-warnungen': typeof AdminWarnungenRoute
   '/embed-info': typeof EmbedInfoRoute
   '/foto-einsenden': typeof FotoEinsendenRoute
+  '/gaestebuch': typeof GaestebuchRoute
   '/galerie': typeof GalerieRoute
   '/impressum': typeof ImpressumRoute
   '/karte': typeof KarteRoute
@@ -520,7 +542,9 @@ export interface FileRoutesByTo {
   '/karten/stationen': typeof KartenStationenRoute
   '/karten/warnungen': typeof KartenWarnungenRoute
   '/karten/wind': typeof KartenWindRoute
+  '/news/$slug': typeof NewsSlugRoute
   '/wissenswertes/$slug': typeof WissenswertesSlugRoute
+  '/news': typeof NewsIndexRoute
   '/wissenswertes': typeof WissenswertesIndexRoute
   '/api/public/admin-manifest': typeof ApiPublicAdminManifestRoute
   '/api/public/admin-ticker-manifest': typeof ApiPublicAdminTickerManifestRoute
@@ -546,6 +570,7 @@ export interface FileRoutesById {
   '/admin-warnungen': typeof AdminWarnungenRoute
   '/embed-info': typeof EmbedInfoRoute
   '/foto-einsenden': typeof FotoEinsendenRoute
+  '/gaestebuch': typeof GaestebuchRoute
   '/galerie': typeof GalerieRoute
   '/impressum': typeof ImpressumRoute
   '/karte': typeof KarteRoute
@@ -587,7 +612,9 @@ export interface FileRoutesById {
   '/karten/stationen': typeof KartenStationenRoute
   '/karten/warnungen': typeof KartenWarnungenRoute
   '/karten/wind': typeof KartenWindRoute
+  '/news/$slug': typeof NewsSlugRoute
   '/wissenswertes/$slug': typeof WissenswertesSlugRoute
+  '/news/': typeof NewsIndexRoute
   '/wissenswertes/': typeof WissenswertesIndexRoute
   '/api/public/admin-manifest': typeof ApiPublicAdminManifestRoute
   '/api/public/admin-ticker-manifest': typeof ApiPublicAdminTickerManifestRoute
@@ -614,6 +641,7 @@ export interface FileRouteTypes {
     | '/admin-warnungen'
     | '/embed-info'
     | '/foto-einsenden'
+    | '/gaestebuch'
     | '/galerie'
     | '/impressum'
     | '/karte'
@@ -655,7 +683,9 @@ export interface FileRouteTypes {
     | '/karten/stationen'
     | '/karten/warnungen'
     | '/karten/wind'
+    | '/news/$slug'
     | '/wissenswertes/$slug'
+    | '/news/'
     | '/wissenswertes/'
     | '/api/public/admin-manifest'
     | '/api/public/admin-ticker-manifest'
@@ -680,6 +710,7 @@ export interface FileRouteTypes {
     | '/admin-warnungen'
     | '/embed-info'
     | '/foto-einsenden'
+    | '/gaestebuch'
     | '/galerie'
     | '/impressum'
     | '/karte'
@@ -721,7 +752,9 @@ export interface FileRouteTypes {
     | '/karten/stationen'
     | '/karten/warnungen'
     | '/karten/wind'
+    | '/news/$slug'
     | '/wissenswertes/$slug'
+    | '/news'
     | '/wissenswertes'
     | '/api/public/admin-manifest'
     | '/api/public/admin-ticker-manifest'
@@ -746,6 +779,7 @@ export interface FileRouteTypes {
     | '/admin-warnungen'
     | '/embed-info'
     | '/foto-einsenden'
+    | '/gaestebuch'
     | '/galerie'
     | '/impressum'
     | '/karte'
@@ -787,7 +821,9 @@ export interface FileRouteTypes {
     | '/karten/stationen'
     | '/karten/warnungen'
     | '/karten/wind'
+    | '/news/$slug'
     | '/wissenswertes/$slug'
+    | '/news/'
     | '/wissenswertes/'
     | '/api/public/admin-manifest'
     | '/api/public/admin-ticker-manifest'
@@ -813,6 +849,7 @@ export interface RootRouteChildren {
   AdminWarnungenRoute: typeof AdminWarnungenRoute
   EmbedInfoRoute: typeof EmbedInfoRoute
   FotoEinsendenRoute: typeof FotoEinsendenRoute
+  GaestebuchRoute: typeof GaestebuchRoute
   GalerieRoute: typeof GalerieRoute
   ImpressumRoute: typeof ImpressumRoute
   KarteRoute: typeof KarteRoute
@@ -854,7 +891,9 @@ export interface RootRouteChildren {
   KartenStationenRoute: typeof KartenStationenRoute
   KartenWarnungenRoute: typeof KartenWarnungenRoute
   KartenWindRoute: typeof KartenWindRoute
+  NewsSlugRoute: typeof NewsSlugRoute
   WissenswertesSlugRoute: typeof WissenswertesSlugRoute
+  NewsIndexRoute: typeof NewsIndexRoute
   WissenswertesIndexRoute: typeof WissenswertesIndexRoute
   ApiPublicAdminManifestRoute: typeof ApiPublicAdminManifestRoute
   ApiPublicAdminTickerManifestRoute: typeof ApiPublicAdminTickerManifestRoute
@@ -915,6 +954,13 @@ declare module '@tanstack/react-router' {
       path: '/foto-einsenden'
       fullPath: '/foto-einsenden'
       preLoaderRoute: typeof FotoEinsendenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/gaestebuch': {
+      id: '/gaestebuch'
+      path: '/gaestebuch'
+      fullPath: '/gaestebuch'
+      preLoaderRoute: typeof GaestebuchRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/galerie': {
@@ -1204,6 +1250,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof KartenWindRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/news/': {
+      id: '/news/'
+      path: '/news'
+      fullPath: '/news/'
+      preLoaderRoute: typeof NewsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/news/$slug': {
+      id: '/news/$slug'
+      path: '/news/$slug'
+      fullPath: '/news/$slug'
+      preLoaderRoute: typeof NewsSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/wissenswertes/': {
       id: '/wissenswertes/'
       path: '/wissenswertes'
@@ -1333,6 +1393,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminWarnungenRoute: AdminWarnungenRoute,
   EmbedInfoRoute: EmbedInfoRoute,
   FotoEinsendenRoute: FotoEinsendenRoute,
+  GaestebuchRoute: GaestebuchRoute,
   GalerieRoute: GalerieRoute,
   ImpressumRoute: ImpressumRoute,
   KarteRoute: KarteRoute,
@@ -1374,7 +1435,9 @@ const rootRouteChildren: RootRouteChildren = {
   KartenStationenRoute: KartenStationenRoute,
   KartenWarnungenRoute: KartenWarnungenRoute,
   KartenWindRoute: KartenWindRoute,
+  NewsSlugRoute: NewsSlugRoute,
   WissenswertesSlugRoute: WissenswertesSlugRoute,
+  NewsIndexRoute: NewsIndexRoute,
   WissenswertesIndexRoute: WissenswertesIndexRoute,
   ApiPublicAdminManifestRoute: ApiPublicAdminManifestRoute,
   ApiPublicAdminTickerManifestRoute: ApiPublicAdminTickerManifestRoute,

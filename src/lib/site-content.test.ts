@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { articleSchema, contactSchema, contentPath, groupByYear, parseBody, parseInline, slugify, storedWebcams, videoSource, webcamSchema } from './site-content';
+import { articleSchema, guestbookSchema, inboxBadges, contactSchema, contentPath, groupByYear, parseBody, parseInline, slugify, storedWebcams, videoSource, webcamSchema } from './site-content';
 
 describe('webcams', () => {
   const cam = { name: 'Arbon', source: 'wetter-arbon.ch', source_url: 'https://www.wetter-arbon.ch', image_url: 'https://webcam.example/bild.jpg', large_url: '' };
@@ -67,5 +67,21 @@ describe('stored files', () => {
     expect(contentPath('https://webcam.example/bild.jpg')).toBeNull();
     expect(contentPath('https://x.supabase.co/storage/v1/object/public/inhalte/../ticker/a.jpg')).toBeNull();
     expect(contentPath(null)).toBeNull();
+  });
+});
+
+describe('guestbook and inbox', () => {
+  const entry = { name: 'Heidi', place: 'Amriswil', email: 'heidi@example.ch', message: 'Tolle Wetterseite!', website: '' };
+  it('needs a name, a valid e-mail and a text; the place may stay empty and the hidden field must be empty', () => {
+    expect(guestbookSchema.safeParse(entry).success).toBe(true);
+    expect(guestbookSchema.safeParse({ ...entry, place: '' }).success).toBe(true);
+    expect(guestbookSchema.safeParse({ ...entry, name: ' ' }).success).toBe(false);
+    expect(guestbookSchema.safeParse({ ...entry, email: 'heidi' }).success).toBe(false);
+    expect(guestbookSchema.safeParse({ ...entry, website: 'https://spam.example' }).success).toBe(false);
+  });
+  it('shows new photos on the ticker tab and messages plus guestbook entries on the content tab', () => {
+    expect(inboxBadges({ photos: 1, contact: 0, guestbook: 0 })).toEqual({ ticker: 1, inhalte: 0, total: 1 });
+    expect(inboxBadges({ photos: 0, contact: 2, guestbook: 1 })).toEqual({ ticker: 0, inhalte: 3, total: 3 });
+    expect(inboxBadges({ photos: 0, contact: 0, guestbook: 0 }).total).toBe(0);
   });
 });

@@ -30,7 +30,9 @@ export function ExtrasFooter({ links, className = '' }: { links: TileId[]; class
   return <nav aria-label="Weitere Rubriken" className={`mb-4 flex-wrap items-center gap-x-5 gap-y-3 text-sm ${className}`}>
     {has('webcams') && <Link to="/webcams" className="hover:underline">Webcams</Link>}
     {has('galerie') && <Link to="/galerie" className="hover:underline">Galerie</Link>}
+    {has('news') && <Link to="/news" className="hover:underline">News</Link>}
     {has('wissenswertes') && <Link to="/wissenswertes" className="hover:underline">Wissenswertes</Link>}
+    {has('gaestebuch') && <Link to="/gaestebuch" className="hover:underline">Gästebuch</Link>}
     {has('unterstuetzen') && <Link to="/unterstuetzen" className="inline-flex items-center gap-2 hover:underline"><Heart className="size-4" />Unterstützen</Link>}
     {has('foto') && <Link to="/foto-einsenden" className="hover:underline">Foto / Video einsenden</Link>}
     {has('kontakt') && <Link to="/kontakt" className="hover:underline">Kontakt</Link>}

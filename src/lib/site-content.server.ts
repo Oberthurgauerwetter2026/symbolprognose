@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import type { Database } from '@/integrations/supabase/types';
-import { CONTENT_BUCKET, contentPath, storedWebcams, type Article, type ArticleCard, type GalleryItem, type PageKey, type Webcam } from './site-content';
+import { CONTENT_BUCKET, contentPath, storedWebcams, type Article, type ArticleCard, type ArticleKind, type GuestbookEntry, type GalleryItem, type PageKey, type Webcam } from './site-content';
 
 /** Öffentlicher Lesezugriff auf die Rubriken; nur was die Zugriffsregeln freigeben. */
 function publicClient() {
@@ -46,17 +46,29 @@ export async function readGallery(): Promise<GalleryItem[]> {
   return data ?? [];
 }
 
-export async function readArticleCards(): Promise<ArticleCard[]> {
-  const { data, error } = await publicClient().from('knowledge_articles').select('slug,title,summary,cover_url').order('sort_order').order('title');
+/** Wissenswertes in fester Reihenfolge, News mit dem neuesten Beitrag zuerst. */
+export async function readArticleCards(kind: ArticleKind): Promise<ArticleCard[]> {
+  const base = publicClient().from('knowledge_articles').select('slug,title,summary,cover_url,published_at').eq('kind', kind);
+  const { data, error } = await (kind === 'news' ? base.order('published_at', { ascending: false }).limit(500) : base.order('sort_order').order('title'));
   if (error) throw new Error('Artikel momentan nicht verfügbar');
   return data ?? [];
 }
 
-export const ARTICLE_COLUMNS = 'id,slug,title,summary,body,cover_url,sort_order,published,updated_at';
-export async function readArticle(slug: string): Promise<Article | null> {
-  const { data, error } = await publicClient().from('knowledge_articles').select(ARTICLE_COLUMNS).eq('slug', slug).maybeSingle();
+export const ARTICLE_COLUMNS = 'id,slug,title,summary,body,cover_url,sort_order,published,updated_at,kind,published_at';
+const asArticle = <T extends { kind: string }>(row: T) => ({ ...row, kind: row.kind === 'news' ? 'news' as const : 'wissen' as const });
+export async function readArticle(slug: string, kind: ArticleKind): Promise<Article | null> {
+  const { data, error } = await publicClient().from('knowledge_articles').select(ARTICLE_COLUMNS).eq('slug', slug).eq('kind', kind).maybeSingle();
   if (error) throw new Error('Artikel momentan nicht verfügbar');
-  return data;
+  return data ? asArticle(data) : null;
+}
+export const toArticles = <T extends { kind: string }>(rows: T[]) => rows.map(asArticle);
+
+/** Freigegebene Gästebucheinträge, neueste zuerst; die E-Mail-Adresse verlässt den Server nie. */
+export async function readGuestbook(): Promise<GuestbookEntry[]> {
+  const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+  const { data, error } = await supabaseAdmin.from('guestbook_entries').select('id,created_at,name,place,message,reply').eq('approved', true).order('created_at', { ascending: false }).limit(300);
+  if (error) throw new Error('Gästebuch momentan nicht verfügbar');
+  return data ?? [];
 }
 
 /** Eigene Dateien zu den Adressen löschen; fremde Adressen werden übergangen. */

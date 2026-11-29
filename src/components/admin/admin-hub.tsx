@@ -3,7 +3,11 @@ import { Link } from "@tanstack/react-router";
 import { ExternalLink, Images, LogOut, Newspaper, Radio, TriangleAlert, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { ADMIN_TABS, type AdminTab } from "@/lib/admin-tabs";
+import { inboxBadges, type AdminInbox } from "@/lib/site-content";
+import { getAdminInbox } from "@/lib/site-content.functions";
 import { useAdminSession } from "./use-admin-session";
 
 const TickerPanel = lazy(() => import("./ticker-panel").then((m) => ({ default: m.TickerPanel })));
@@ -33,6 +37,27 @@ export function AdminHub({ tab, onTab }: { tab: AdminTab; onTab: (tab: AdminTab)
     return <div className="grid min-h-svh place-items-center bg-muted px-4"><p className="text-sm text-muted-foreground">Anmeldung wird geprüft …</p></div>;
   }
   if (!password) return <LoginForm login={login} />;
+  return <Hub tab={tab} onTab={onTab} password={password} logout={logout} opened={opened} />;
+}
+
+const NO_INBOX: AdminInbox = { photos: 0, contact: 0, guestbook: 0 };
+
+/** Zahl an einem Reiter oder einer Rubrik, solange dort etwas auf die Redaktion wartet. */
+export function CountBadge({ count, label }: { count: number; label: string }) {
+  if (count <= 0) return null;
+  return <span role="status" aria-label={`${count} ${label}`} className="grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-destructive px-1.5 text-[11px] font-semibold leading-none text-destructive-foreground tabular-nums">{count > 99 ? "99+" : count}</span>;
+}
+
+function Hub({ tab, onTab, password, logout, opened }: { tab: AdminTab; onTab: (tab: AdminTab) => void; password: string; logout: () => void; opened: AdminTab[] }) {
+  const readInbox = useServerFn(getAdminInbox);
+  const { data: inbox = NO_INBOX } = useQuery({ queryKey: ["admin", "inbox"], queryFn: () => readInbox({ data: { password } }), refetchInterval: 60_000, refetchOnWindowFocus: true });
+  const badges = inboxBadges(inbox);
+  const tabCount: Partial<Record<AdminTab, number>> = { ticker: badges.ticker, inhalte: badges.inhalte };
+  // Installierte Redaktions-App: dieselbe Zahl am App-Symbol, wo das Gerät es unterstützt.
+  useEffect(() => {
+    const nav = navigator as Navigator & { setAppBadge?: (count: number) => Promise<void>; clearAppBadge?: () => Promise<void> };
+    void (badges.total > 0 ? nav.setAppBadge?.(badges.total) : nav.clearAppBadge?.())?.catch(() => undefined);
+  }, [badges.total]);
 
   return (
     <div className="min-h-svh bg-muted">
@@ -54,16 +79,16 @@ export function AdminHub({ tab, onTab }: { tab: AdminTab; onTab: (tab: AdminTab)
             return (
               <button key={id} type="button" aria-current={active ? "page" : undefined} onClick={() => onTab(id)}
                 className={`flex min-w-0 flex-col items-center gap-0.5 border-b-2 px-1 py-2 text-xs font-medium sm:flex-row sm:justify-center sm:gap-2 sm:text-sm ${active ? "border-accent text-accent" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
-                <Icon className="size-5 shrink-0 sm:size-4" /><span className="truncate">{label}</span>
+                <span className="relative"><Icon className="size-5 shrink-0 sm:size-4" /><span className="absolute -right-3.5 -top-2 sm:hidden"><CountBadge count={tabCount[id] ?? 0} label="neu" /></span></span><span className="truncate">{label}</span><span className="hidden sm:inline-flex"><CountBadge count={tabCount[id] ?? 0} label="neu" /></span>
               </button>
             );
           })}
         </nav>
       </header>
-        {opened.includes("ticker") && <Pane active={tab === "ticker"}><TickerPanel password={password} /></Pane>}
+        {opened.includes("ticker") && <Pane active={tab === "ticker"}><TickerPanel password={password} active={tab === "ticker"} /></Pane>}
         {opened.includes("bericht") && <Pane active={tab === "bericht"}><ReportPanel password={password} /></Pane>}
         {opened.includes("warnungen") && <Pane active={tab === "warnungen"}><WarnAdminPanel password={password} /></Pane>}
-        {opened.includes("inhalte") && <Pane active={tab === "inhalte"}><ContentPanel password={password} /></Pane>}
+        {opened.includes("inhalte") && <Pane active={tab === "inhalte"}><ContentPanel password={password} inbox={inbox} /></Pane>}
         {opened.includes("werkzeuge") && <Pane active={tab === "werkzeuge"}><ToolsPanel password={password} /></Pane>}
     </div>
   );

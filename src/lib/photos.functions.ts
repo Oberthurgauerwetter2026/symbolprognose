@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { PHOTO_BURST, PHOTO_MAX_BYTES, cleanSubmission, isJpeg } from "./photo-submit";
 import { checkVideo, isVideoPath, validVideoPath } from "./ticker-media";
 
-export interface PhotoSubmission { id: string; created_at: string; place: string; author: string; note: string; url: string | null; video: boolean }
+export interface PhotoSubmission { id: string; created_at: string; place: string; author: string; note: string; url: string | null; video: boolean; seen: boolean }
 
 /** Öffentlich: Besucher senden ein Foto ein. Geht nie live, nur in die Admin-Freigabe. */
 export const submitPhoto = createServerFn({ method: "POST" })
@@ -48,7 +48,19 @@ export const listPhotoSubmissions = createServerFn({ method: "POST" })
       const { data: s } = await sb.storage.from("ticker").createSignedUrls(list.map((r) => r.image_path), 86400);
       for (const x of s ?? []) if (x.signedUrl && x.path) signed.set(x.path, x.signedUrl);
     }
-    return list.map((r) => ({ id: r.id, created_at: r.created_at, place: r.place, author: r.author, note: r.note, url: signed.get(r.image_path) ?? null, video: isVideoPath(r.image_path) }));
+    return list.map((r) => ({ id: r.id, created_at: r.created_at, place: r.place, author: r.author, note: r.note, url: signed.get(r.image_path) ?? null, video: isVideoPath(r.image_path), seen: r.seen === true }));
+  });
+
+/** Alle Einsendungen als gesehen markieren: die Zahl am Ticker-Reiter verschwindet. */
+export const markPhotoSubmissionsSeen = createServerFn({ method: "POST" })
+  .inputValidator((d: { password: string }) => d)
+  .handler(async ({ data }) => {
+    const { assertAdmin, adminClient } = await import("@/lib/warnings.server");
+    assertAdmin(data.password);
+    const sb = (await adminClient()) as any;
+    const { error } = await sb.from("photo_submissions").update({ seen: true }).eq("seen", false);
+    if (error) throw new Error("Speichern fehlgeschlagen");
+    return { ok: true };
   });
 
 export const deletePhotoSubmission = createServerFn({ method: "POST" })

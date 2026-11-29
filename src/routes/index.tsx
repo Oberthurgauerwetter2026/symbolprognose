@@ -4,7 +4,7 @@ import { Fragment, Suspense, useEffect, useLayoutEffect, useRef, useState, type 
 import { flushSync } from 'react-dom';
 import { getMorphCard, setMorphCard } from '@/lib/card-morph';
 import { describeHomeClick, rememberHomeAnchor, restoreHomePosition, takeHomeReturn, type HomeAnchor } from '@/lib/home-return';
-import { ArrowUpRight, BookOpen, Camera, Heart, Mail, MapPin, Search, Droplets, Snowflake, TriangleAlert } from 'lucide-react';
+import { ArrowUpRight, BookOpen, Camera, Heart, Mail, MessageSquareText, Newspaper, MapPin, Search, Droplets, Snowflake, TriangleAlert } from 'lucide-react';
 import { DashboardLayout } from '@/components/dashboard-layout';
 import { ExtrasFooter } from '@/components/region-extras';
 import { WebcamTile } from '@/components/webcam-tile';
@@ -191,6 +191,8 @@ function WeatherOverview() {
       case 'wissenswertes': return <Link to="/wissenswertes" viewTransition onClick={() => openCard('/wissenswertes')} className={tile('/wissenswertes', cols)}>{plain(<BookOpen />, 'Wissenswertes', 'Wetter einfach erklärt')}</Link>;
       case 'unterstuetzen': return <Link to="/unterstuetzen" viewTransition onClick={() => openCard('/unterstuetzen')} className={tile('/unterstuetzen', cols)}>{plain(<Heart />, 'Unterstützen', 'TWINT oder Überweisung')}</Link>;
       case 'foto': return <Link to="/foto-einsenden" className={tile('/foto-einsenden', cols)}>{plain(<Camera />, 'Foto / Video einsenden', 'Dein Wetterbild für den Ticker')}</Link>;
+      case 'news': return <Link to="/news" viewTransition onClick={() => openCard('/news')} className={tile('/news', cols)}>{plain(<Newspaper />, 'News', 'Neues von Oberthurgauer Wetter')}</Link>;
+      case 'gaestebuch': return <Link to="/gaestebuch" viewTransition onClick={() => openCard('/gaestebuch')} className={tile('/gaestebuch', cols)}>{plain(<MessageSquareText />, 'Gästebuch', 'Grüsse und Rückmeldungen')}</Link>;
       case 'kontakt': return <Link to="/kontakt" viewTransition onClick={() => openCard('/kontakt')} className={tile('/kontakt', cols)}>{plain(<Mail />, 'Kontakt', 'Nachricht an die Wetterredaktion')}</Link>;
     }
   }

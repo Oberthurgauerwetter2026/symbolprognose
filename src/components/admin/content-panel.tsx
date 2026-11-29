@@ -1,20 +1,21 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowDown, ArrowUp, Check, ExternalLink, ImagePlus, Mail, Plus, Save, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, ExternalLink, EyeOff, ImagePlus, Mail, Plus, Save, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ContentBody } from "@/components/site/content-body";
 import { shrinkImageSized } from "@/lib/image-shrink";
-import { articleSchema, galleryMetaSchema, groupByYear, slugify, webcamsSchema, type Article, type GalleryItem, type PageKey, type Webcam } from "@/lib/site-content";
+import { articleSchema, galleryMetaSchema, groupByYear, slugify, webcamsSchema, type AdminInbox, type Article, type ArticleKind, type GalleryItem, type GuestbookAdminEntry, type PageKey, type Webcam } from "@/lib/site-content";
+import { CountBadge } from "./admin-hub";
 import {
-  addGalleryPhoto, addGalleryVideo, deleteArticle, deleteContactMessage, deleteGalleryItem, galleryQuery, listArticlesAdmin, listContactMessages,
-  pageTextQuery, saveArticle, savePageText, saveWebcams, setContactHandled, updateGalleryItem, uploadArticleImage, webcamsQuery,
+  addGalleryPhoto, addGalleryVideo, deleteArticle, deleteContactMessage, deleteGalleryItem, deleteGuestbookEntry, galleryQuery, listArticlesAdmin, listContactMessages, listGuestbookAdmin,
+  pageTextQuery, saveArticle, savePageText, saveWebcams, setContactHandled, updateGalleryItem, updateGuestbookEntry, uploadArticleImage, webcamsQuery,
 } from "@/lib/site-content.functions";
 
-const SECTIONS = [["webcams", "Webcams"], ["galerie", "Galerie"], ["wissen", "Wissenswertes"], ["kontakt", "Kontakt"], ["impressum", "Impressum"], ["post", "Post-Seite"]] as const;
+const SECTIONS = [["news", "News"], ["webcams", "Webcams"], ["galerie", "Galerie"], ["wissen", "Wissenswertes"], ["gaestebuch", "Gästebuch"], ["kontakt", "Kontakt"], ["impressum", "Impressum"], ["post", "Post-Seite"]] as const;
 type Section = (typeof SECTIONS)[number][0];
 
 const message = (error: unknown, fallback: string) => (error instanceof Error && error.message && !error.message.startsWith("[") ? error.message : fallback);
@@ -32,15 +33,18 @@ function Status({ error, saved }: { error: string | null; saved: boolean }) {
 }
 
 /** Alle Rubriken der Wetterseite: Webcams, Galerie, Wissenswertes, Kontakt und Impressum. */
-export default function ContentPanel({ password }: { password: string }) {
-  const [section, setSection] = useState<Section>("webcams");
+export default function ContentPanel({ password, inbox }: { password: string; inbox: AdminInbox }) {
+  const [section, setSection] = useState<Section>("news");
+  const waiting: Partial<Record<Section, number>> = { kontakt: inbox.contact, gaestebuch: inbox.guestbook };
   return <div className="mx-auto max-w-5xl space-y-5 px-4 py-6">
     <nav aria-label="Rubriken" className="flex gap-2 overflow-x-auto pb-1">
-      {SECTIONS.map(([id, label]) => <Button key={id} size="sm" variant={id === section ? "default" : "outline"} className="shrink-0" aria-pressed={id === section} onClick={() => setSection(id)}>{label}</Button>)}
+      {SECTIONS.map(([id, label]) => <Button key={id} size="sm" variant={id === section ? "default" : "outline"} className="shrink-0" aria-pressed={id === section} onClick={() => setSection(id)}>{label}<CountBadge count={waiting[id] ?? 0} label="offen" /></Button>)}
     </nav>
     {section === "webcams" && <WebcamsEditor password={password} />}
     {section === "galerie" && <GalleryEditor password={password} />}
-    {section === "wissen" && <ArticlesEditor password={password} />}
+    {section === "news" && <ArticlesEditor key="news" password={password} kind="news" />}
+    {section === "wissen" && <ArticlesEditor key="wissen" password={password} kind="wissen" />}
+    {section === "gaestebuch" && <GuestbookEditor password={password} />}
     {section === "kontakt" && <ContactEditor password={password} />}
     {section === "impressum" && <PageTextEditor password={password} pageKey="impressum" title="Impressum" hint="Leerzeile = neuer Absatz · «## Titel» = Zwischentitel · **fett**" rows={22} preview />}
     {section === "post" && <>
@@ -195,13 +199,18 @@ function GalleryRow({ item, password, onChanged }: { item: GalleryItem; password
 
 /* ---------- Wissenswertes ---------- */
 
-type Draft = { id: string | null; slug: string; title: string; summary: string; body: string; cover_url: string | null; sort_order: string; published: boolean };
-const toDraft = (a: Article): Draft => ({ id: a.id, slug: a.slug, title: a.title, summary: a.summary, body: a.body, cover_url: a.cover_url, sort_order: String(a.sort_order), published: a.published });
+type Draft = { id: string | null; slug: string; title: string; summary: string; body: string; cover_url: string | null; sort_order: string; published: boolean; day: string };
+const toDraft = (a: Article): Draft => ({ id: a.id, slug: a.slug, title: a.title, summary: a.summary, body: a.body, cover_url: a.cover_url, sort_order: String(a.sort_order), published: a.published, day: zurichDay(a.published_at) });
+/** Kalendertag in der Schweiz (JJJJ-MM-TT) und zurück auf den Mittag dieses Tages, damit das Datum nie um einen Tag kippt. */
+const zurichDay = (iso: string) => new Date(iso).toLocaleDateString("sv-SE", { timeZone: "Europe/Zurich" });
+const dayToIso = (day: string) => new Date(`${/^\d{4}-\d{2}-\d{2}$/.test(day) ? day : zurichDay(new Date().toISOString())}T11:00:00Z`).toISOString();
 
-function ArticlesEditor({ password }: { password: string }) {
+function ArticlesEditor({ password, kind }: { password: string; kind: ArticleKind }) {
+  const news = kind === "news";
+  const path = news ? "news" : "wissenswertes";
   const queryClient = useQueryClient();
   const list = useServerFn(listArticlesAdmin);
-  const { data, isPending, isError } = useQuery({ queryKey: ["admin", "articles"], queryFn: () => list({ data: { password } }) });
+  const { data, isPending, isError } = useQuery({ queryKey: ["admin", "articles", kind], queryFn: () => list({ data: { password, kind } }) });
   const [draft, setDraft] = useState<Draft | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -210,12 +219,12 @@ function ArticlesEditor({ password }: { password: string }) {
   const save = useServerFn(saveArticle);
   const remove = useServerFn(deleteArticle);
   const upload = useServerFn(uploadArticleImage);
-  const refresh = () => Promise.all([queryClient.invalidateQueries({ queryKey: ["admin", "articles"] }), queryClient.invalidateQueries({ queryKey: ["site"] })]);
+  const refresh = () => Promise.all([queryClient.invalidateQueries({ queryKey: ["admin", "articles", kind] }), queryClient.invalidateQueries({ queryKey: ["site"] })]);
   const edit = (patch: Partial<Draft>) => { setSaved(false); setDraft((d) => (d ? { ...d, ...patch } : d)); };
 
   const saving = useMutation({
     mutationFn: async (d: Draft) => {
-      const article = articleSchema.parse({ slug: d.slug || slugify(d.title), title: d.title, summary: d.summary, body: d.body, cover_url: d.cover_url, sort_order: Number(d.sort_order) || 0, published: d.published });
+      const article = articleSchema.parse({ slug: d.slug || slugify(d.title), title: d.title, summary: d.summary, body: d.body, cover_url: d.cover_url, sort_order: Number(d.sort_order) || 0, published: d.published, kind, published_at: dayToIso(d.day) });
       return { result: await save({ data: { password, id: d.id, article } }), slug: article.slug };
     },
     onSuccess: ({ result, slug }) => {
@@ -239,24 +248,26 @@ function ArticlesEditor({ password }: { password: string }) {
     onError: (e) => setError(message(e, "Das Bild konnte nicht hochgeladen werden.")),
   });
 
-  if (!draft) return <Card title="Wissenswertes" hint="Artikel antippen zum Bearbeiten. Ausgeblendete Artikel sind auf der Wetterseite nicht sichtbar.">
+  if (!draft) return <Card title={news ? "News" : "Wissenswertes"} hint={news ? "Beitrag antippen zum Bearbeiten. Der neueste Beitrag steht auf der Wetterseite zuoberst; ausgeblendete sind dort nicht sichtbar." : "Artikel antippen zum Bearbeiten. Ausgeblendete Artikel sind auf der Wetterseite nicht sichtbar."}>
     {isError && <p className="text-sm text-destructive">Die Artikel konnten nicht geladen werden.</p>}
     {isPending && <p className="text-sm text-muted-foreground">Wird geladen …</p>}
     <ul className="divide-y divide-border rounded-md border border-border">{data?.map((article) => <li key={article.id}>
       <button type="button" className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-3 py-2.5 text-left hover:bg-muted" onClick={() => { setError(null); setSaved(false); setPreview(false); setDraft(toDraft(article)); }}>
-        <span className="min-w-0"><span className="block truncate font-medium">{article.title}</span><span className="block truncate text-xs text-muted-foreground">{article.summary}</span></span>
+        <span className="min-w-0"><span className="block truncate font-medium">{article.title}</span><span className="block truncate text-xs text-muted-foreground">{news ? `${new Date(article.published_at).toLocaleDateString("de-CH", { dateStyle: "medium", timeZone: "Europe/Zurich" })}${article.summary ? " · " : ""}` : ""}{article.summary}</span></span>
         {!article.published && <span className="rounded bg-muted px-2 py-0.5 text-xs text-muted-foreground">ausgeblendet</span>}
       </button>
     </li>)}</ul>
-    <Button onClick={() => { setError(null); setSaved(false); setPreview(false); setDraft({ id: null, slug: "", title: "", summary: "", body: "", cover_url: null, sort_order: String((data?.length ?? 0) + 1), published: true }); }}><Plus />Neuer Artikel</Button>
+    <Button onClick={() => { setError(null); setSaved(false); setPreview(false); setDraft({ id: null, slug: "", title: "", summary: "", body: "", cover_url: null, sort_order: String(news ? 0 : (data?.length ?? 0) + 1), published: true, day: zurichDay(new Date().toISOString()) }); }}><Plus />{news ? "Neuer Beitrag" : "Neuer Artikel"}</Button>
   </Card>;
 
-  return <Card title={draft.id ? "Artikel bearbeiten" : "Neuer Artikel"} hint="Leerzeile = neuer Absatz · «## Titel» = Zwischentitel · «- Punkt» = Aufzählung · **fett** · [Text](/wissenswertes/nebel) = Link">
+  return <Card title={news ? (draft.id ? "Beitrag bearbeiten" : "Neuer Beitrag") : draft.id ? "Artikel bearbeiten" : "Neuer Artikel"} hint="Leerzeile = neuer Absatz · «## Titel» = Zwischentitel · «- Punkt» = Aufzählung · **fett** · [Text](/wissenswertes/nebel) = Link">
     <div className="grid gap-3 sm:grid-cols-2">
       <div className="space-y-1 sm:col-span-2"><Label htmlFor="artikel-titel">Titel</Label><Input id="artikel-titel" value={draft.title} maxLength={120} onChange={(e) => edit({ title: e.target.value })} /></div>
       <div className="space-y-1 sm:col-span-2"><Label htmlFor="artikel-kurz">Kurzbeschrieb (für die Übersicht)</Label><Input id="artikel-kurz" value={draft.summary} maxLength={240} onChange={(e) => edit({ summary: e.target.value })} /></div>
       <div className="space-y-1"><Label htmlFor="artikel-adresse">Adresse</Label><Input id="artikel-adresse" value={draft.slug} placeholder={slugify(draft.title) || "wird aus dem Titel gebildet"} onChange={(e) => edit({ slug: e.target.value.trim().toLowerCase() })} /></div>
-      <div className="space-y-1"><Label htmlFor="artikel-reihenfolge">Reihenfolge</Label><Input id="artikel-reihenfolge" inputMode="numeric" value={draft.sort_order} onChange={(e) => edit({ sort_order: e.target.value })} /></div>
+      {news
+        ? <div className="space-y-1"><Label htmlFor="artikel-datum">Datum</Label><Input id="artikel-datum" type="date" value={draft.day} onChange={(e) => edit({ day: e.target.value })} /></div>
+        : <div className="space-y-1"><Label htmlFor="artikel-reihenfolge">Reihenfolge</Label><Input id="artikel-reihenfolge" inputMode="numeric" value={draft.sort_order} onChange={(e) => edit({ sort_order: e.target.value })} /></div>}
     </div>
     <div className="grid grid-cols-[7rem_minmax(0,1fr)] items-center gap-3">
       <div className="aspect-[16/10] overflow-hidden rounded bg-muted">{draft.cover_url && <img src={draft.cover_url} alt="" className="size-full object-cover" />}</div>
@@ -277,7 +288,7 @@ function ArticlesEditor({ password }: { password: string }) {
     <div className="flex flex-wrap items-center gap-3">
       <Button disabled={saving.isPending} onClick={() => { setError(null); saving.mutate(draft); }}><Save />{saving.isPending ? "Speichert …" : "Speichern"}</Button>
       <Button variant="outline" onClick={() => setDraft(null)}>Zur Liste</Button>
-      {draft.id && draft.published && draft.slug && <Button asChild variant="ghost"><a href={`/wissenswertes/${draft.slug}`} target="_blank" rel="noopener noreferrer"><ExternalLink />Ansehen</a></Button>}
+      {draft.id && draft.published && draft.slug && <Button asChild variant="ghost"><a href={`/${path}/${draft.slug}`} target="_blank" rel="noopener noreferrer"><ExternalLink />Ansehen</a></Button>}
       {draft.id && <Button variant="outline" className="ml-auto text-destructive" disabled={dropping.isPending} onClick={() => { if (draft.id && window.confirm(`«${draft.title}» endgültig löschen?`)) dropping.mutate(draft.id); }}><Trash2 />Löschen</Button>}
     </div>
     <Status error={error} saved={saved} />
@@ -310,7 +321,7 @@ function ContactEditor({ password }: { password: string }) {
   const mark = useServerFn(setContactHandled);
   const remove = useServerFn(deleteContactMessage);
   const { data, isPending, isError } = useQuery({ queryKey: ["admin", "contact"], queryFn: () => list({ data: { password } }), refetchInterval: 60_000 });
-  const refresh = () => queryClient.invalidateQueries({ queryKey: ["admin", "contact"] });
+  const refresh = () => Promise.all([queryClient.invalidateQueries({ queryKey: ["admin", "contact"] }), queryClient.invalidateQueries({ queryKey: ["admin", "inbox"] })]);
   const marking = useMutation({ mutationFn: (input: { id: string; handled: boolean }) => mark({ data: { password, ...input } }), onSettled: refresh });
   const dropping = useMutation({ mutationFn: (id: string) => remove({ data: { password, id } }), onSettled: refresh });
   const open = data?.filter((item) => !item.handled).length ?? 0;
@@ -332,4 +343,48 @@ function ContactEditor({ password }: { password: string }) {
     </Card>
     <PageTextEditor password={password} pageKey="kontakt" title="Einleitung auf der Kontaktseite" hint="Kurzer Text über dem Formular." rows={4} />
   </div>;
+}
+
+/* ---------- Gästebuch ---------- */
+
+function GuestbookEditor({ password }: { password: string }) {
+  const queryClient = useQueryClient();
+  const list = useServerFn(listGuestbookAdmin);
+  const { data, isPending, isError } = useQuery({ queryKey: ["admin", "guestbook"], queryFn: () => list({ data: { password } }), refetchInterval: 60_000 });
+  const refresh = () => Promise.all([queryClient.invalidateQueries({ queryKey: ["admin", "guestbook"] }), queryClient.invalidateQueries({ queryKey: ["admin", "inbox"] }), queryClient.invalidateQueries({ queryKey: ["site", "guestbook"] })]);
+  const open = data?.filter((item) => !item.approved).length ?? 0;
+  return <Card title={`Gästebuch${open ? ` · ${open} warten auf Freigabe` : ""}`} hint="Neue Einträge erscheinen auf der Wetterseite erst nach deiner Freigabe. Die E-Mail-Adresse ist nur hier sichtbar.">
+    {isError && <p className="text-sm text-destructive">Das Gästebuch konnte nicht geladen werden.</p>}
+    {isPending && <p className="text-sm text-muted-foreground">Wird geladen …</p>}
+    {data?.length === 0 && <p className="text-sm text-muted-foreground">Noch keine Einträge.</p>}
+    <ul className="space-y-3">{data?.map((item) => <GuestbookRow key={item.id} item={item} password={password} onChanged={refresh} />)}</ul>
+    <Button asChild variant="outline"><a href="/gaestebuch" target="_blank" rel="noopener noreferrer"><ExternalLink />Gästebuch ansehen</a></Button>
+  </Card>;
+}
+
+function GuestbookRow({ item, password, onChanged }: { item: GuestbookAdminEntry; password: string; onChanged: () => unknown }) {
+  const update = useServerFn(updateGuestbookEntry);
+  const remove = useServerFn(deleteGuestbookEntry);
+  const [reply, setReply] = useState(item.reply);
+  const [error, setError] = useState<string | null>(null);
+  const saving = useMutation({ mutationFn: (approved: boolean) => update({ data: { password, id: item.id, approved, reply } }), onSuccess: () => setError(null), onError: (e) => setError(message(e, "Die Änderung konnte nicht gespeichert werden.")), onSettled: onChanged });
+  const dropping = useMutation({ mutationFn: () => remove({ data: { password, id: item.id } }), onError: (e) => setError(message(e, "Löschen fehlgeschlagen.")), onSettled: onChanged });
+  const busy = saving.isPending || dropping.isPending;
+  return <li className={`space-y-2 rounded-md border p-3 ${item.approved ? "border-border" : "border-destructive"}`}>
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 text-sm">
+      <p className="min-w-0 break-words font-medium">{item.name}{item.place && ` · ${item.place}`}{item.email && <span className="font-normal text-muted-foreground"> · {item.email}</span>}</p>
+      <time className="text-xs text-muted-foreground tabular-nums" dateTime={item.created_at}>{new Date(item.created_at).toLocaleString("de-CH", { dateStyle: "short", timeStyle: "short" })}</time>
+    </div>
+    {!item.approved && <p className="text-xs font-semibold text-destructive">Wartet auf Freigabe</p>}
+    <p className="whitespace-pre-wrap break-words text-sm">{item.message}</p>
+    <div className="space-y-1"><Label htmlFor={`gb-antwort-${item.id}`}>Deine Antwort (freiwillig, erscheint unter dem Eintrag)</Label><Textarea id={`gb-antwort-${item.id}`} value={reply} rows={2} maxLength={2000} className="text-sm" onChange={(e) => setReply(e.target.value)} /></div>
+    <div className="flex flex-wrap gap-2">
+      {item.approved
+        ? <><Button size="sm" variant="outline" disabled={busy || reply.trim() === item.reply} onClick={() => saving.mutate(true)}><Save />Antwort speichern</Button><Button size="sm" variant="outline" disabled={busy} onClick={() => saving.mutate(false)}><EyeOff />Verbergen</Button></>
+        : <Button size="sm" disabled={busy} onClick={() => saving.mutate(true)}><Check />Freigeben</Button>}
+      {item.email && <Button asChild size="sm" variant="outline"><a href={`mailto:${item.email}?subject=${encodeURIComponent("Dein Eintrag im Gästebuch von Oberthurgauer Wetter")}`}><Mail />E-Mail</a></Button>}
+      <Button size="sm" variant="outline" className="ml-auto text-destructive" disabled={busy} onClick={() => { if (window.confirm("Diesen Eintrag endgültig löschen?")) dropping.mutate(); }}><Trash2 />Löschen</Button>
+    </div>
+    {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
+  </li>;
 }

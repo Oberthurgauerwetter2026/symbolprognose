@@ -2,7 +2,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { queryOptions } from '@tanstack/react-query';
 import { z } from 'zod';
 import { LAYOUT_KEY, layoutSchema, normalizeLayout } from './tile-layout';
-import { articleSchema, CONTACT_BURST, CONTENT_BUCKET, contactSchema, galleryMetaSchema, PAGE_KEYS, pageTextSchema, videoSource, webcamsSchema, type Article, type ContactMessage, type GalleryItem, type PageKey } from './site-content';
+import { ARTICLE_KINDS, articleSchema, CONTACT_BURST, CONTENT_BUCKET, contactSchema, galleryMetaSchema, GUESTBOOK_BURST, guestbookSchema, PAGE_KEYS, pageTextSchema, videoSource, webcamsSchema, type AdminInbox, type Article, type ContactMessage, type GalleryItem, type GuestbookAdminEntry, type PageKey } from './site-content';
 
 /* ---------- Öffentlich lesen ---------- */
 
@@ -18,14 +18,31 @@ export const getGallery = createServerFn({ method: 'GET' }).handler(async () => 
 
 export const getArticleCards = createServerFn({ method: 'GET' }).handler(async () => {
   const { readArticleCards } = await import('./site-content.server');
-  return readArticleCards();
+  return readArticleCards('wissen');
+});
+
+export const getNewsCards = createServerFn({ method: 'GET' }).handler(async () => {
+  const { readArticleCards } = await import('./site-content.server');
+  return readArticleCards('news');
+});
+
+export const getGuestbook = createServerFn({ method: 'GET' }).handler(async () => {
+  const { readGuestbook } = await import('./site-content.server');
+  return readGuestbook();
 });
 
 export const getArticle = createServerFn({ method: 'GET' })
   .inputValidator((input: unknown) => z.object({ slug: z.string().max(80).regex(/^[a-z0-9-]+$/) }).parse(input))
   .handler(async ({ data }) => {
     const { readArticle } = await import('./site-content.server');
-    return readArticle(data.slug);
+    return readArticle(data.slug, 'wissen');
+  });
+
+export const getNewsPost = createServerFn({ method: 'GET' })
+  .inputValidator((input: unknown) => z.object({ slug: z.string().max(80).regex(/^[a-z0-9-]+$/) }).parse(input))
+  .handler(async ({ data }) => {
+    const { readArticle } = await import('./site-content.server');
+    return readArticle(data.slug, 'news');
   });
 
 export const getPageText = createServerFn({ method: 'GET' })
@@ -45,6 +62,9 @@ export const webcamsQuery = () => queryOptions({ queryKey: ['site', 'webcams'], 
 export const galleryQuery = () => queryOptions({ queryKey: ['site', 'gallery'], queryFn: () => getGallery(), staleTime: 60_000 });
 export const articleCardsQuery = () => queryOptions({ queryKey: ['site', 'articles'], queryFn: () => getArticleCards(), staleTime: 60_000 });
 export const articleQuery = (slug: string) => queryOptions({ queryKey: ['site', 'article', slug], queryFn: () => getArticle({ data: { slug } }), staleTime: 60_000 });
+export const newsCardsQuery = () => queryOptions({ queryKey: ['site', 'news'], queryFn: () => getNewsCards(), staleTime: 60_000 });
+export const newsPostQuery = (slug: string) => queryOptions({ queryKey: ['site', 'news', slug], queryFn: () => getNewsPost({ data: { slug } }), staleTime: 60_000 });
+export const guestbookQuery = () => queryOptions({ queryKey: ['site', 'guestbook'], queryFn: () => getGuestbook(), staleTime: 60_000 });
 export const pageTextQuery = (key: PageKey) => queryOptions({ queryKey: ['site', 'page', key], queryFn: () => getPageText({ data: { key } }), staleTime: 60_000 });
 
 /* ---------- Öffentlich schreiben: Kontakt ---------- */
@@ -60,6 +80,24 @@ export const sendContactMessage = createServerFn({ method: 'POST' })
     if (error) {
       console.error('contact message failed', error.code, error.message);
       return { ok: false as const, error: 'Die Nachricht konnte nicht gesendet werden. Bitte versuch es erneut.' };
+    }
+    return { ok: true as const };
+  });
+
+/* ---------- Öffentlich schreiben: Gästebuch ---------- */
+
+/** Ein neuer Eintrag wartet immer auf die Freigabe der Redaktion. */
+export const sendGuestbookEntry = createServerFn({ method: 'POST' })
+  .inputValidator((input: unknown) => guestbookSchema.parse(input))
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+    const since = new Date(Date.now() - 10 * 60_000).toISOString();
+    const { count } = await supabaseAdmin.from('guestbook_entries').select('id', { count: 'exact', head: true }).gte('created_at', since);
+    if ((count ?? 0) >= GUESTBOOK_BURST) return { ok: false as const, error: 'Gerade gehen sehr viele Einträge ein. Bitte versuch es in ein paar Minuten nochmals.' };
+    const { error } = await supabaseAdmin.from('guestbook_entries').insert({ name: data.name, place: data.place, email: data.email, message: data.message });
+    if (error) {
+      console.error('guestbook entry failed', error.code, error.message);
+      return { ok: false as const, error: 'Der Eintrag konnte nicht gesendet werden. Bitte versuch es erneut.' };
     }
     return { ok: true as const };
   });
@@ -127,13 +165,14 @@ export const uploadArticleImage = createServerFn({ method: 'POST' })
   });
 
 export const listArticlesAdmin = createServerFn({ method: 'POST' })
-  .inputValidator((input: unknown) => adminOnly.parse(input))
+  .inputValidator((input: unknown) => adminOnly.extend({ kind: z.enum(ARTICLE_KINDS) }).parse(input))
   .handler(async ({ data }): Promise<Article[]> => {
     const sb = await admin(data.password);
-    const { ARTICLE_COLUMNS } = await import('./site-content.server');
-    const { data: rows, error } = await sb.from('knowledge_articles').select(ARTICLE_COLUMNS).order('sort_order').order('title');
+    const { ARTICLE_COLUMNS, toArticles } = await import('./site-content.server');
+    const base = sb.from('knowledge_articles').select(ARTICLE_COLUMNS).eq('kind', data.kind);
+    const { data: rows, error } = await (data.kind === 'news' ? base.order('published_at', { ascending: false }).limit(1000) : base.order('sort_order').order('title'));
     if (error) throw new Error('Die Artikel konnten nicht geladen werden.');
-    return rows ?? [];
+    return toArticles(rows ?? []);
   });
 
 export const saveArticle = createServerFn({ method: 'POST' })
@@ -237,3 +276,49 @@ export const deleteContactMessage = createServerFn({ method: 'POST' })
   });
 
 export type { GalleryItem };
+
+/* ---------- Redaktion: Gästebuch ---------- */
+
+export const listGuestbookAdmin = createServerFn({ method: 'POST' })
+  .inputValidator((input: unknown) => adminOnly.parse(input))
+  .handler(async ({ data }): Promise<GuestbookAdminEntry[]> => {
+    const sb = await admin(data.password);
+    const { data: rows, error } = await sb.from('guestbook_entries').select('id,created_at,name,place,email,message,reply,approved').order('created_at', { ascending: false }).limit(500);
+    if (error) throw new Error('Das Gästebuch konnte nicht geladen werden.');
+    return rows ?? [];
+  });
+
+/** Freigeben, wieder verbergen oder beantworten. */
+export const updateGuestbookEntry = createServerFn({ method: 'POST' })
+  .inputValidator((input: unknown) => adminOnly.extend({ id: z.string().uuid(), approved: z.boolean(), reply: z.string().trim().max(2000) }).parse(input))
+  .handler(async ({ data }) => {
+    const sb = await admin(data.password);
+    const { error } = await sb.from('guestbook_entries').update({ approved: data.approved, reply: data.reply }).eq('id', data.id);
+    if (error) throw new Error('Die Änderung konnte nicht gespeichert werden.');
+    return { ok: true };
+  });
+
+export const deleteGuestbookEntry = createServerFn({ method: 'POST' })
+  .inputValidator((input: unknown) => adminOnly.extend({ id: z.string().uuid() }).parse(input))
+  .handler(async ({ data }) => {
+    const sb = await admin(data.password);
+    const { error } = await sb.from('guestbook_entries').delete().eq('id', data.id);
+    if (error) throw new Error('Der Eintrag konnte nicht gelöscht werden.');
+    return { ok: true };
+  });
+
+/* ---------- Redaktion: offene Eingänge ---------- */
+
+/** Was auf die Redaktion wartet: neue Leserfotos, unerledigte Nachrichten, Gästebucheinträge ohne Freigabe. */
+export const getAdminInbox = createServerFn({ method: 'POST' })
+  .inputValidator((input: unknown) => adminOnly.parse(input))
+  .handler(async ({ data }): Promise<AdminInbox> => {
+    const sb = await admin(data.password);
+    const [photos, contact, guestbook] = await Promise.all([
+      sb.from('photo_submissions').select('id', { count: 'exact', head: true }).eq('seen', false),
+      sb.from('contact_messages').select('id', { count: 'exact', head: true }).eq('handled', false),
+      sb.from('guestbook_entries').select('id', { count: 'exact', head: true }).eq('approved', false),
+    ]);
+    if (photos.error || contact.error || guestbook.error) throw new Error('Die Eingänge konnten nicht geladen werden.');
+    return { photos: photos.count ?? 0, contact: contact.count ?? 0, guestbook: guestbook.count ?? 0 };
+  });

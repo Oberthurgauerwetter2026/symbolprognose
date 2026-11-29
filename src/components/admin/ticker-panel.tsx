@@ -3,7 +3,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Film, ImagePlus, Pencil, Trash2, X } from "lucide-react";
 import { uploadVideo } from "@/lib/video-upload";
 import { checkVideo } from "@/lib/ticker-media";
-import { deletePhotoSubmission, listPhotoSubmissions } from "@/lib/photos.functions";
+import { deletePhotoSubmission, listPhotoSubmissions, markPhotoSubmissionsSeen } from "@/lib/photos.functions";
 import { creditLine } from "@/lib/photo-submit";
 import { shrinkImage } from "@/lib/image-shrink";
 import { createTickerPost, deleteTickerPost, updateTickerPost } from "@/lib/ticker.functions";
@@ -16,7 +16,7 @@ import { WP_TICKER_SNIPPETS } from "@/lib/ticker-wp";
 
 const shrink = (f: File) => shrinkImage(f);
 
-export function TickerPanel({ password }: { password: string }) {
+export function TickerPanel({ password, active = true }: { password: string; active?: boolean }) {
   const qc = useQueryClient();
   const { data = [] } = useQuery(tickerQuery());
   const [title, setTitle] = useState("");
@@ -29,6 +29,12 @@ export function TickerPanel({ password }: { password: string }) {
   const [link, setLink] = useState("");
   const [image, setImage] = useState<{ b64?: string; sub?: string; file?: File; video?: boolean; url: string } | null>(null);
   const subs = useQuery({ queryKey: ["photo-subs"], queryFn: () => listPhotoSubmissions({ data: { password } }), refetchInterval: 60_000 });
+  // Sobald die Einsendungen offen vor Augen liegen, gelten sie als gesehen: die Zahl am Reiter verschwindet, «Neu» bleibt bis zum nächsten Laden stehen.
+  const unseen = subs.data?.some((s) => !s.seen) ?? false;
+  useEffect(() => {
+    if (!active || !unseen) return;
+    void markPhotoSubmissionsSeen({ data: { password } }).then(() => qc.invalidateQueries({ queryKey: ["admin", "inbox"] })).catch(() => undefined);
+  }, [active, unseen, password, qc]);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const [editId, setEditId] = useState<string | null>(null);
@@ -64,12 +70,12 @@ export function TickerPanel({ password }: { password: string }) {
               <li key={s.id} className="flex gap-3">
                 {s.url && (s.video ? <video src={s.url} controls playsInline preload="metadata" className="h-20 w-28 shrink-0 rounded-lg bg-muted object-cover" /> : <img src={s.url} alt="" className="h-20 w-28 shrink-0 rounded-lg object-cover" />)}
                 <div className="min-w-0 flex-1 text-sm">
-                  <div className="font-medium">{creditLine(s)}</div>
+                  <div className="font-medium">{creditLine(s)}{!s.seen && <span className="ml-2 rounded-full bg-destructive px-2 py-0.5 text-[11px] font-semibold text-destructive-foreground">Neu</span>}</div>
                   <div className="text-xs text-muted-foreground">{new Date(s.created_at).toLocaleString("de-CH", { dateStyle: "short", timeStyle: "short" })}</div>
                   {s.note && <div className="mt-0.5 line-clamp-2 text-muted-foreground">{s.note}</div>}
                   <div className="mt-1 flex gap-3">
                     <button type="button" className="text-accent" onClick={() => { if (!s.url) return; setImage({ sub: s.id, url: s.url, video: s.video }); setText((t) => t || `${s.note ? s.note + "\n" : ""}${creditLine(s)}`); window.scrollTo({ top: 0, behavior: "smooth" }); }}>In Meldung übernehmen</button>
-                    <button type="button" className="text-muted-foreground" onClick={async () => { if (confirm("Einsendung löschen?")) { await deletePhotoSubmission({ data: { password, id: s.id } }); subs.refetch(); } }}>Löschen</button>
+                    <button type="button" className="text-muted-foreground" onClick={async () => { if (confirm("Einsendung löschen?")) { await deletePhotoSubmission({ data: { password, id: s.id } }); subs.refetch(); qc.invalidateQueries({ queryKey: ["admin", "inbox"] }); } }}>Löschen</button>
                   </div>
                 </div>
               </li>

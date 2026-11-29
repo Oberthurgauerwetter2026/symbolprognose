@@ -9,8 +9,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { contactSchema, groupByYear, videoSource, type Article, type ArticleCard, type GalleryItem, type Webcam } from '@/lib/site-content';
-import { sendContactMessage } from '@/lib/site-content.functions';
+import { contactSchema, groupByYear, guestbookSchema, videoSource, type Article, type ArticleCard, type GalleryItem, type GuestbookEntry, type Webcam } from '@/lib/site-content';
+import { sendContactMessage, sendGuestbookEntry } from '@/lib/site-content.functions';
 import { ContentBody } from './content-body';
 import { LikeButton, LikesError, LikesProvider } from '@/components/likes';
 
@@ -150,6 +150,94 @@ export function ArticleView({ article }: { article: Article }) {
       </header>
       <ContentBody body={article.body} />
     </article>
+  </SitePage>;
+}
+
+/* ---------- News ---------- */
+
+const longDate = (iso: string) => new Date(iso).toLocaleDateString('de-CH', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Zurich' });
+
+export function NewsListView({ posts }: { posts: ArticleCard[] }) {
+  return <SitePage title="News" narrow>
+    <header className="mb-8">
+      <h2 className="text-2xl font-semibold">Neues von Oberthurgauer Wetter</h2>
+      <p className="mt-3 leading-relaxed text-muted-foreground">Rückblicke, besondere Wetterlagen und Neuerungen auf der Wetterseite.</p>
+    </header>
+    {posts.length === 0 && <p className="text-sm text-muted-foreground">Noch keine Beiträge vorhanden.</p>}
+    <ul className="space-y-4">{posts.map((post, index) => <li key={post.slug}>
+      <Link to="/news/$slug" params={{ slug: post.slug }} className="group grid min-w-0 overflow-hidden rounded-md border border-border bg-card transition-colors hover:border-accent sm:grid-cols-[13rem_minmax(0,1fr)]">
+        {post.cover_url
+          ? <img src={post.cover_url} alt="" width={640} height={400} loading={index < 2 ? 'eager' : 'lazy'} className="aspect-[16/10] size-full bg-muted object-cover" />
+          : <div className="hidden bg-muted sm:block" />}
+        <div className="min-w-0 p-4 sm:p-5">
+          <time dateTime={post.published_at} className="text-xs text-muted-foreground">{longDate(post.published_at)}</time>
+          <h3 className="mt-1 flex items-start justify-between gap-3 text-lg font-semibold leading-snug"><span className="min-w-0">{post.title}</span><ArrowUpRight className="mt-1 size-4 shrink-0 text-accent" /></h3>
+          {post.summary && <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{post.summary}</p>}
+        </div>
+      </Link>
+    </li>)}</ul>
+  </SitePage>;
+}
+
+export function NewsPostView({ post }: { post: Article }) {
+  return <SitePage title="News" narrow>
+    <Link to="/news" className="mb-6 inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" />Alle News</Link>
+    <article>
+      <header className="mb-8 border-b border-border pb-6">
+        <h2 className="font-display text-3xl font-semibold leading-tight sm:text-4xl">{post.title}</h2>
+        <p className="mt-4 text-xs text-muted-foreground"><time dateTime={post.published_at}>{longDate(post.published_at)}</time> · Bruno Rutishauser</p>
+      </header>
+      <ContentBody body={post.body} />
+    </article>
+  </SitePage>;
+}
+
+/* ---------- Gästebuch ---------- */
+
+export function GuestbookView({ entries }: { entries: GuestbookEntry[] }) {
+  const send = useServerFn(sendGuestbookEntry);
+  const [form, setForm] = useState({ name: '', place: '', email: '', message: '', website: '' });
+  const [problem, setProblem] = useState<string | null>(null);
+  const mutation = useMutation({ mutationFn: (data: typeof form) => send({ data }), onSuccess: (result) => { if (!result.ok) setProblem(result.error); }, onError: () => setProblem('Der Eintrag konnte nicht gesendet werden. Bitte versuch es erneut.') });
+  const sent = mutation.data?.ok === true;
+  const set = (key: keyof typeof form) => (event: { target: { value: string } }) => setForm((value) => ({ ...value, [key]: event.target.value }));
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const parsed = guestbookSchema.safeParse(form);
+    if (!parsed.success) { setProblem(parsed.error.issues[0]?.message ?? 'Bitte prüf deine Angaben.'); return; }
+    setProblem(null);
+    mutation.mutate(form);
+  };
+  return <SitePage title="Gästebuch" narrow>
+    <header className="mb-8">
+      <h2 className="text-2xl font-semibold">Gästebuch</h2>
+      <p className="mt-3 leading-relaxed text-muted-foreground">Ein Gruss, ein Lob oder eine Anregung – ich freue mich über jeden Eintrag.</p>
+    </header>
+    {sent
+      ? <div role="status" className="rounded-md border border-border bg-card p-6"><CheckCircle2 className="mb-3 size-8 text-accent" /><h3 className="text-lg font-semibold">Danke für deinen Eintrag!</h3><p className="mt-2 text-sm text-muted-foreground">Er erscheint hier, sobald er freigegeben ist.</p></div>
+      : <form onSubmit={submit} noValidate className="space-y-5 rounded-md border border-border bg-card p-5 sm:p-6">
+        <h3 className="text-lg font-semibold">Neuer Eintrag</h3>
+        <div className="grid gap-5 sm:grid-cols-2">
+          <div className="space-y-2"><Label htmlFor="gb-name">Name</Label><Input id="gb-name" value={form.name} onChange={set('name')} autoComplete="name" maxLength={80} required /></div>
+          <div className="space-y-2"><Label htmlFor="gb-ort">Ort <span className="font-normal text-muted-foreground">(freiwillig)</span></Label><Input id="gb-ort" value={form.place} onChange={set('place')} autoComplete="address-level2" maxLength={80} /></div>
+        </div>
+        <div className="space-y-2"><Label htmlFor="gb-email">E-Mail <span className="font-normal text-muted-foreground">(wird nicht veröffentlicht)</span></Label><Input id="gb-email" type="email" value={form.email} onChange={set('email')} autoComplete="email" maxLength={200} required /></div>
+        <div className="space-y-2"><Label htmlFor="gb-text">Eintrag</Label><Textarea id="gb-text" value={form.message} onChange={set('message')} rows={5} maxLength={2000} required /></div>
+        <div className="hidden" aria-hidden="true"><label htmlFor="gb-website">Website</label><input id="gb-website" tabIndex={-1} autoComplete="off" value={form.website} onChange={set('website')} /></div>
+        {problem && <p role="alert" className="text-sm text-destructive">{problem}</p>}
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <p className="max-w-sm text-xs text-muted-foreground">Einträge erscheinen nach einer kurzen Prüfung.</p>
+          <Button type="submit" disabled={mutation.isPending}><Send />{mutation.isPending ? 'Wird gesendet …' : 'Eintragen'}</Button>
+        </div>
+      </form>}
+    <section aria-label="Einträge" className="mt-10">
+      <h3 className="mb-4 text-sm font-semibold text-muted-foreground">{entries.length} {entries.length === 1 ? 'Eintrag' : 'Einträge'}</h3>
+      <ul className="space-y-4">{entries.map((entry) => <li key={entry.id} className="rounded-md border border-border bg-card p-5">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-3"><p className="min-w-0 break-words font-semibold">{entry.name}{entry.place && <span className="font-normal text-muted-foreground"> · {entry.place}</span>}</p><time dateTime={entry.created_at} className="text-xs text-muted-foreground">{longDate(entry.created_at)}</time></div>
+        <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-relaxed">{entry.message}</p>
+        {entry.reply && <div className="mt-4 border-l-2 border-accent pl-4"><p className="text-xs font-semibold text-accent">Antwort von Bruno Rutishauser</p><p className="mt-1 whitespace-pre-wrap break-words text-sm leading-relaxed text-muted-foreground">{entry.reply}</p></div>}
+      </li>)}</ul>
+    </section>
   </SitePage>;
 }
 
