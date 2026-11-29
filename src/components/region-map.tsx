@@ -675,7 +675,10 @@ function RegionMapInner({
   filmstrip = false,
   showWarnBanner = true,
   tightTop = false,
+  timeControls = true,
 }: {
+  /** Tageswahl und Zeitstreifen unter der Karte; aus = feste Tagesübersicht von heute (Post-Seite). */
+  timeControls?: boolean;
   /** Ohne Warnung keinen leeren Streifen über der Karte reservieren (Post-Seite). */
   tightTop?: boolean;
   /** Startseite blendet den Balken aus: dort zeigt der Warnknopf in der Kopfzeile aktive Warnungen. */
@@ -1080,7 +1083,7 @@ function RegionMapInner({
         </MapContainer>
       </div>
 
-      {!bare && (
+      {!bare && timeControls && (
         <>
           {/* Stündlich-Toggle + Wochentage */}
           <DayTabs

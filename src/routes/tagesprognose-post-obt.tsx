@@ -67,7 +67,7 @@ function PostForecastPage() {
             </div>
           ) : (
             <Suspense fallback={<MapSkeleton regionHeight />}>
-              <LazyRegionMap filmstrip tightTop onSelectSpot={setSelected} />
+              <LazyRegionMap tightTop timeControls={false} onSelectSpot={setSelected} />
             </Suspense>
           )}
         </section>
