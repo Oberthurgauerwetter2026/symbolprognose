@@ -52,6 +52,7 @@ function pushRecent(p: RecentPlace): RecentPlace[] {
 export function LocationSearch({
   variant = "inline",
   bare = false,
+  preventMobileZoom = false,
   onSelect,
   placeholder = "Ort, PLZ suchen",
   className,
@@ -60,6 +61,8 @@ export function LocationSearch({
   variant?: "overlay" | "inline" | "glass";
   /** Embed-Modus: Navigation öffnet einen neuen Tab (nur ohne onSelect). */
   bare?: boolean;
+  /** Home opts in; existing embedded search fields retain their presentation. */
+  preventMobileZoom?: boolean;
   /** Wenn gesetzt, wird der Ort direkt übernommen statt navigiert. */
   onSelect?: (loc: GeoLocation) => void;
   placeholder?: string;
@@ -223,7 +226,8 @@ export function LocationSearch({
             placeholder={placeholder}
             aria-label="Ort für Lokalprognose suchen"
             className={cn(
-              "w-full min-w-0 border-0 bg-transparent text-sm font-medium focus:outline-none",
+              "w-full min-w-0 border-0 bg-transparent font-medium focus:outline-none",
+              preventMobileZoom ? "text-base lg:text-sm" : "text-sm",
               overlay
                 ? "h-8 text-primary-foreground placeholder:text-primary-foreground/70"
                 : glass

@@ -179,6 +179,10 @@ export function WarningPreview({ warnings }: { warnings: WarningDTO[] }) {
 /** Neustes Satellitenbild als ein einziges Bild; ist es noch nicht bereit, das vorherige. */
 export function SatellitePreview() {
   const view = PREVIEW_VIEWS.satellite;
+  // A reload can already have a browser-cached manifest absent from the SSR snapshot.
+  // Keep the first client frame identical, then show the live image after hydration.
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => setHydrated(true), []);
   const manifest = useQuery({ ...satelliteManifestQuery('alpen-ch'), refetchInterval: 5 * 60_000 });
   const [back, setBack] = useState(0);
   const frames = manifest.data?.frames ?? [];
@@ -187,8 +191,8 @@ export function SatellitePreview() {
   const src = manifest.data?.provider === 'eumetsat-wms' && frame
     ? `https://view.eumetsat.int/geoserver/wms?service=WMS&request=GetMap&version=1.3.0&layers=${encodeURIComponent(manifest.data.layer)}&styles=&format=image%2Fjpeg&crs=EPSG%3A3857&width=${view.w}&height=${view.h}&bbox=${previewWmsBbox(view)}&time=${encodeURIComponent(frame.time)}&format_options=${encodeURIComponent('antialias:full;interpolation:bicubic')}`
     : null;
-  const missing = manifest.isError || (manifest.isSuccess && !src);
+  const missing = hydrated && (manifest.isError || (manifest.isSuccess && !src));
   return <Frame view={view} dark note={missing ? 'Satellitenbild momentan nicht verfügbar' : null}>
-    {src && <img key={src} src={src} alt="" decoding="async" className={LAYER} onError={() => setBack(n => Math.min(n + 1, Math.max(0, frames.length - 1)))} />}
+    {hydrated && src && <img key={src} src={src} alt="" decoding="async" className={LAYER} onError={() => setBack(n => Math.min(n + 1, Math.max(0, frames.length - 1)))} />}
   </Frame>;
 }

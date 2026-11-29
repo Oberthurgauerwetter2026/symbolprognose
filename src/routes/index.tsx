@@ -4,7 +4,7 @@ import { Fragment, Suspense, useEffect, useLayoutEffect, useRef, useState, type 
 import { flushSync } from 'react-dom';
 import { getMorphCard, setMorphCard } from '@/lib/card-morph';
 import { describeHomeClick, rememberHomeAnchor, restoreHomePosition, takeHomeReturn, type HomeAnchor } from '@/lib/home-return';
-import { ArrowUpRight, BookOpen, Camera, Heart, Mail, MessageSquareText, Newspaper, MapPin, Search, Droplets, Snowflake, TriangleAlert } from 'lucide-react';
+import { ArrowUpRight, BookOpen, Camera, Heart, Mail, MessageSquareText, Newspaper, MapPin, LocateFixed, Search, Droplets, Snowflake, TriangleAlert } from 'lucide-react';
 import { DashboardLayout } from '@/components/dashboard-layout';
 import { ExtrasFooter } from '@/components/region-extras';
 import { WebcamTile } from '@/components/webcam-tile';
@@ -23,7 +23,7 @@ import { useIsDesktop } from '@/hooks/use-desktop';
 import { regionForecastQuery } from '@/lib/map-queries';
 import { tickerQuery } from '@/lib/ticker-query';
 import { visiblePosts } from '@/lib/ticker';
-import { HOME_POSITION_OPTIONS, previousPlaceName, readHomeLocation, resolveHomePlaceName, saveHomeLocation, type HomeLocation } from '@/lib/home-location';
+import { HomeLocationSelection, HOME_POSITION_OPTIONS, previousPlaceName, readHomeLocation, resolveHomePlaceName, saveHomeLocation, type HomeLocation } from '@/lib/home-location';
 import { weatherReportQuery } from '@/lib/weather-report.functions';
 import { getStationExtremes } from '@/lib/station-extremes.functions';
 import { nearestLiveStation } from '@/lib/weather-overview';
@@ -76,10 +76,10 @@ function WeatherOverview() {
   const { data: report } = useSuspenseQuery(weatherReportQuery());
   const [location, setLocation] = useState<HomeLocation | null>(null);
   const [previousLocation, setPreviousLocation] = useState(false);
-  const cachedLocation = useRef<HomeLocation | null>(null);
+  const locationSelection = useRef(new HomeLocationSelection());
+  const [manualLocation, setManualLocation] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const locationRequest = useRef(0);
-  const manualLocation = useRef(false);
   const locationInFlight = useRef(false);
   const [morph, setMorph] = useState<string | null>(() => getMorphCard());
   const openCard = (path: string) => { setMorphCard(path); flushSync(() => setMorph(path)); };
@@ -97,28 +97,35 @@ function WeatherOverview() {
     navigator.geolocation.getCurrentPosition(async p => {
       if (request !== locationRequest.current) return;
       locationInFlight.current = false;
-      const next = { name: previousPlaceName(cachedLocation.current, p.coords.latitude, p.coords.longitude), lat: p.coords.latitude, lon: p.coords.longitude };
-      setLocation(next); cachedLocation.current = next; setPreviousLocation(false); setLocating(false);
+      const next = { name: previousPlaceName(locationSelection.current.device, p.coords.latitude, p.coords.longitude), lat: p.coords.latitude, lon: p.coords.longitude };
+      setLocation(next); locationSelection.current.device = next; setPreviousLocation(false); setLocating(false);
       try { saveHomeLocation(window.localStorage, next, Date.now()); } catch { /* Storage can be unavailable. */ }
       const name = await resolveHomePlaceName(next.lat, next.lon);
       if (request !== locationRequest.current || !name) return;
       const resolved = { ...next, name };
-      setLocation(resolved); cachedLocation.current = resolved;
+      setLocation(resolved); locationSelection.current.device = resolved;
       try { saveHomeLocation(window.localStorage, resolved, Date.now()); } catch { /* Storage can be unavailable. */ }
     }, error => {
       if (request !== locationRequest.current) return;
       locationInFlight.current = false;
       setLocating(false);
-      setLocationError(cachedLocation.current ? '' : error.code === 1 ? 'Standort nicht freigegeben. Bitte einen Ort suchen.' : 'Standort momentan nicht ermittelbar. Bitte einen Ort suchen.');
+      setLocationError(locationSelection.current.device ? '' : error.code === 1 ? 'Standort nicht freigegeben. Bitte einen Ort suchen.' : 'Standort momentan nicht ermittelbar. Bitte einen Ort suchen.');
     }, HOME_POSITION_OPTIONS);
   }
   function chooseLocation(place: HomeLocation) {
     locationRequest.current++;
     locationInFlight.current = false;
-    manualLocation.current = true;
-    cachedLocation.current = place;
-    setLocation(place); setPreviousLocation(false); setLocating(false); setLocationError(''); setSearchOpen(false);
-    try { saveHomeLocation(window.localStorage, place, Date.now()); } catch { /* Storage unavailable. */ }
+    setManualLocation(true);
+    setLocation(locationSelection.current.choose(place)); setPreviousLocation(false); setLocating(false); setLocationError(''); setSearchOpen(false);
+  }
+  function returnToDeviceLocation() {
+    if (window.matchMedia(DESKTOP_QUERY).matches) return;
+    locationRequest.current++;
+    locationInFlight.current = false;
+    const previous = locationSelection.current.reset();
+    setManualLocation(false);
+    setLocation(previous); setPreviousLocation(previous !== null); setSearchOpen(false);
+    locate();
   }
   // Preserve the SSR snapshot, then restore the last place before the first client paint.
   useLayoutEffect(() => {
@@ -128,7 +135,7 @@ function WeatherOverview() {
     if (!window.matchMedia('(min-width: 1024px)').matches) {
       try {
         const cached = readHomeLocation(window.localStorage, Date.now());
-        cachedLocation.current = cached;
+        locationSelection.current.device = cached;
         if (cached) { setLocation(cached); setPreviousLocation(true); }
       } catch { /* GPS still works if local storage is blocked. */ }
       locate();
@@ -137,7 +144,7 @@ function WeatherOverview() {
   }, []);
   useEffect(() => {
     const resume = () => {
-      if (document.visibilityState !== 'visible' || manualLocation.current || window.matchMedia(DESKTOP_QUERY).matches) return;
+      if (document.visibilityState !== 'visible' || locationSelection.current.manual || window.matchMedia(DESKTOP_QUERY).matches) return;
       locate();
     };
     document.addEventListener('visibilitychange', resume);
@@ -227,7 +234,7 @@ function WeatherOverview() {
   }
   const grid = (mode: LayoutMode) => layout[mode].filter(item => item.visible).map(item => <Fragment key={item.id}>{renderTile(item, mode)}</Fragment>);
   const footerLinks = (mode: LayoutMode): TileId[] => footerTiles(layout[mode]);
-  return <DashboardLayout title="Oberthurgauer Wetter" subtitle="Dein Wetter. Ganz nah." headerAction={<><Button size="icon" variant="ghost" className="size-11 lg:hidden [&_svg]:size-7" title="Weiteren Ort suchen" aria-label="Weiteren Ort suchen" aria-expanded={searchOpen} onClick={() => setSearchOpen(open => !open)}><Search /></Button>{homeWarning && <Link to="/karten/warnungen" viewTransition onClick={() => openCard('/karten/warnungen')} title="Aktive Warnung – Warnkarte öffnen" aria-label={`${homeWarningText} – Warnkarte öffnen`} className="hidden h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold shadow-md ring-2 ring-white/70 lg:inline-flex" style={{ backgroundColor: LEVELS[3].color, color: LEVELS[3].textOnColor }}><TriangleAlert className="size-5 shrink-0" aria-hidden />Aktuelle Warnungen</Link>}</>}>
+  return <DashboardLayout title="Oberthurgauer Wetter" subtitle="Dein Wetter. Ganz nah." onRefresh={returnToDeviceLocation} headerAction={<><Button size="icon" variant="ghost" className="size-11 lg:hidden [&_svg]:size-7" title="Weiteren Ort suchen" aria-label="Weiteren Ort suchen" aria-expanded={searchOpen} onClick={() => setSearchOpen(open => !open)}><Search /></Button>{homeWarning && <Link to="/karten/warnungen" viewTransition onClick={() => openCard('/karten/warnungen')} title="Aktive Warnung – Warnkarte öffnen" aria-label={`${homeWarningText} – Warnkarte öffnen`} className="hidden h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold shadow-md ring-2 ring-white/70 lg:inline-flex" style={{ backgroundColor: LEVELS[3].color, color: LEVELS[3].textOnColor }}><TriangleAlert className="size-5 shrink-0" aria-hidden />Aktuelle Warnungen</Link>}</>}>
     <div ref={rootRef} onClickCapture={event => rememberHomeAnchor(describeHomeClick(event.currentTarget, event.target))} className="mx-auto max-w-6xl px-4 pb-8 pt-5 sm:px-8 sm:pt-8 lg:max-w-7xl">
      <div className="lg:grid lg:grid-cols-[minmax(0,1.75fr)_minmax(320px,1fr)] lg:items-stretch lg:gap-6">
       <div className="min-w-0 lg:flex lg:flex-col lg:pb-6">
@@ -236,13 +243,14 @@ function WeatherOverview() {
           <div className="min-w-0">
             <div className="flex items-center gap-2"><MapPin className="size-4 shrink-0" /><h1 className="min-w-0 break-words font-display text-2xl font-semibold sm:text-4xl">{location?.name ?? (locating ? 'Standort wird ermittelt …' : 'Ort wählen')}</h1>{homeWarning && <Link to="/karten/warnungen" viewTransition onClick={() => openCard('/karten/warnungen')} title="Aktive Warnung – Warnkarte öffnen" aria-label={`${homeWarningText} – Warnkarte öffnen`} className="ml-1 grid size-9 shrink-0 place-items-center rounded-full shadow-md ring-2 ring-white/70" style={{ backgroundColor: LEVELS[3].color, color: LEVELS[3].textOnColor }}><TriangleAlert className="size-5" aria-hidden /></Link>}</div>
             {previousLocation && <p role="status" className="mt-1 text-xs text-muted-foreground">Letzter Standort{locating ? ' · wird überprüft …' : ''}</p>}
+            {manualLocation && <Button size="icon" variant="ghost" className="mt-1 size-11" onClick={returnToDeviceLocation} title="Zu meinem Standort" aria-label="Zu meinem Standort"><LocateFixed className="size-5" /></Button>}
             <div className="mt-1 flex items-baseline"><span className="font-display text-4xl font-semibold tabular-nums">{station?.current != null ? `${station.current.toFixed(1)}°` : '—'}</span>{station?.rain != null && <span className="ml-3 flex items-center gap-1 text-sm font-medium tabular-nums" title="Niederschlag heute"><Droplets className="size-4 shrink-0" aria-hidden />{station.rain.toFixed(1)} mm heute</span>}</div>
             <p className="mt-2 text-xs text-muted-foreground">{station && nearest ? `Messstation ${station.name} · ${nearest.distance.toFixed(1)} km entfernt` : 'Momentan keine aktuelle Messung verfügbar.'}</p>
             {locationError && <p role="status" className="mt-2 text-xs text-destructive">{locationError}</p>}
           </div>
           <OverviewWeatherSymbol location={location} />
         </div>
-        {searchOpen && <div className="weather-surface relative z-30 mt-3 rounded-md bg-card p-3"><LocationSearch onSelect={place => chooseLocation({ name: place.name, lat: place.latitude, lon: place.longitude })} /><div className="mt-3 flex flex-wrap gap-1">{SPOTS.map(spot => <Button key={spot.id} size="sm" variant="ghost" onClick={() => chooseLocation({ name: spot.name, lat: spot.lat, lon: spot.lon })}>{spot.name}</Button>)}</div></div>}
+        {searchOpen && <div className="weather-surface relative z-30 mt-3 rounded-md bg-card p-3"><LocationSearch preventMobileZoom onSelect={place => chooseLocation({ name: place.name, lat: place.latitude, lon: place.longitude })} /><div className="mt-3 flex flex-wrap gap-1">{SPOTS.map(spot => <Button key={spot.id} size="sm" variant="ghost" onClick={() => chooseLocation({ name: spot.name, lat: spot.lat, lon: spot.lon })}>{spot.name}</Button>)}</div></div>}
         <OverviewHourlyForecast location={location} onOpen={() => openCard('/karten/lokal')} morph={morph === '/karten/lokal'} />
       </section>
 

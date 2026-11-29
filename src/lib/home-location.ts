@@ -4,6 +4,17 @@ export interface HomeLocation {
   lon: number;
 }
 
+/** A searched place is temporary and must never replace the last device position. */
+export class HomeLocationSelection {
+  device: HomeLocation | null = null;
+  searched: HomeLocation | null = null;
+
+  get value(): HomeLocation | null { return this.searched ?? this.device; }
+  get manual(): boolean { return this.searched !== null; }
+  choose(place: HomeLocation): HomeLocation { this.searched = place; return place; }
+  reset(): HomeLocation | null { this.searched = null; return this.device; }
+}
+
 export const HOME_LOCATION_KEY = 'owt-home-location-v1';
 export const HOME_POSITION_OPTIONS: PositionOptions = {
   enableHighAccuracy: false,

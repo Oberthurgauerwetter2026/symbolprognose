@@ -3,3 +3,6 @@
 - [x] Wettersymbol beim Wiederöffnen stabil halten und erst nach abgeschlossener Messprüfung ersetzen.
 - [x] Letzten Standort vor dem ersten Bild nach der Aktivierung bereitstellen; erfolgreiche neue Position nachführen und Ausfälle überbrücken.
 - [x] 23 Tests bestanden; Handyansicht mit aktuellen Wetterdaten, Ortungs-Ausfall, erneuter Ortung und manueller Ortswahl geprüft.
+- [x] Ortssuche auf dem Handy mit 16-px-Schrift gegen automatisches Zoomen; Einbettungen unverändert.
+- [x] Herunterziehen und Standort-Symbol kehren zum Geräteort zurück; Suchorte überschreiben ihn nicht.
+- [x] 13 Tests bestanden; echte Ortssuche, Knopf/Geste, Ortungs-Ausfall, neue Koordinaten, Neuladen und Desktop geprüft. Satelliten-Vorschau beim Neuladen ohne Hydrationsfehler.

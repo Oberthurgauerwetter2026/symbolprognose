@@ -1,11 +1,36 @@
 import { describe, expect, it, vi, afterEach } from 'vitest';
-import { HOME_LOCATION_KEY, HOME_POSITION_OPTIONS, previousPlaceName, readHomeLocation, resolveHomePlaceName, saveHomeLocation } from './home-location';
+import { HomeLocationSelection, HOME_LOCATION_KEY, HOME_POSITION_OPTIONS, previousPlaceName, readHomeLocation, resolveHomePlaceName, saveHomeLocation } from './home-location';
 
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 const place = { name: 'Amriswil', lat: 47.546, lon: 9.298 };
 const now = 1_800_000_000_000;
 
 describe('quick home location', () => {
+  it('returns immediately to the last device position after searching another town', () => {
+    const selection = new HomeLocationSelection();
+    selection.device = place;
+    selection.choose({ name: 'Samedan', lat: 46.533, lon: 9.872 });
+    expect(selection.value?.name).toBe('Samedan');
+    expect(selection.device).toEqual(place);
+    expect(selection.reset()).toEqual(place);
+    expect(selection.manual).toBe(false);
+    expect(selection.value?.name).toBe('Amriswil');
+  });
+  it('keeps the last device position when a new position is unavailable and follows a successful update', () => {
+    const selection = new HomeLocationSelection();
+    selection.device = place;
+    selection.choose({ name: 'Berg SG', lat: 47.578, lon: 9.405 });
+    selection.reset();
+    expect(selection.value).toEqual(place);
+    selection.device = { name: 'Horn', lat: 47.495, lon: 9.462 };
+    expect(selection.value).toEqual({ name: 'Horn', lat: 47.495, lon: 9.462 });
+  });
+  it('does not present a searched town as the device position when no device cache exists', () => {
+    const selection = new HomeLocationSelection();
+    selection.choose({ name: 'Samedan', lat: 46.533, lon: 9.872 });
+    expect(selection.reset()).toBeNull();
+    expect(selection.manual).toBe(false);
+  });
   it('allows a ten-minute device position without waiting for high-accuracy GPS', () => {
     expect(HOME_POSITION_OPTIONS).toEqual({ enableHighAccuracy: false, maximumAge: 600000, timeout: 6000 });
   });
