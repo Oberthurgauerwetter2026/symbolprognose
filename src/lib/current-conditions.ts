@@ -13,6 +13,22 @@ export const NOW_LABELS: Record<NowKind, string> = {
 
 const MINUTE = 60_000;
 
+/** Text zum MeteoSchweiz-Symbol der Lokalprognose: Symbol und Beschriftung stammen so aus demselben Code. */
+export function mchSymbolLabel(mchCode: number | null | undefined): string | null {
+  if (typeof mchCode !== 'number' || !Number.isFinite(mchCode) || mchCode < 1) return null;
+  const code = mchCode >= 100 ? mchCode - 100 : mchCode;
+  if (code === 1) return 'Klar';
+  if (code === 2 || code === 26) return 'Heiter';
+  if (code === 3 || code === 4 || code === 27) return 'Wechselnd bewölkt';
+  if (code === 6 || code === 29) return 'Nieselregen';
+  if (code >= 7 && code <= 9) return 'Regen';
+  if ([10, 11, 14, 15, 16, 35].includes(code)) return 'Schnee';
+  if (code >= 17 && code <= 23) return 'Schneeregen';
+  if ([12, 13, 24, 25].includes(code)) return 'Gewitter';
+  if ([30, 33, 34].includes(code)) return 'Nebel';
+  return 'Bewölkt';
+}
+
 /** Was das Radar jetzt am Punkt misst; ohne verlässlichen Ausblick keine Aussage. */
 export function radarPhaseNow(outlook: PointOutlook | null): PrecipPhase | null {
   if (!outlook) return null;

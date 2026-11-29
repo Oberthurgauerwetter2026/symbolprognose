@@ -1,5 +1,8 @@
 # Offene Aufgaben
 
+- [x] Stationspartner-Logos verkleinert; Radar-Ausblick überbrückt verzögerte Datenläufe (Messung bis 30 Min.); Symbol und Text der Startseite stammen aus demselben Code mit Messabgleich; 51 Tests bestanden, Handyansicht geprüft.
+- [ ] Radar-Datenlauf beschleunigen: Nowcast erscheint rund 10 Min. nach der Messung (extern, GitHub-Lauf); Laufzeiten dort prüfen.
+
 - [x] Weisse Uferkonturen in App-Karten und zugehörigen Kachelbildern entfernt; fünf Karten auf Handy/Desktop geprüft, Wind und WordPress-Einbettungen unverändert.
 
 - [x] Sechs Partnerlogos von der bisherigen Webseite am Ende der App-Startseite ergänzt, mit Instagram-Link und Bearbeitung in der Redaktion; Handy/Desktop mit allen Bildern und Links sowie Redaktionslogin, Speichern und öffentliche Anzeige geprüft; 16 Inhaltstests bestanden.

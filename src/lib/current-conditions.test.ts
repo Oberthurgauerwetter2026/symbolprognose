@@ -1,10 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { lv95ToWgs84, nearestSunStation, observedCondition, parseSunStations, radarPhaseNow, sunElevation, type SunStation } from './current-conditions';
+import { lv95ToWgs84, mchSymbolLabel, nearestSunStation, observedCondition, parseSunStations, radarPhaseNow, sunElevation, type SunStation } from './current-conditions';
 
 const noon = Date.parse('2026-06-21T11:25:00Z');
 const station = (over: Partial<SunStation> = {}): SunStation => ({ id: 'GUT', name: 'Güttingen', lat: 47.6019, lon: 9.2789, altitude: 440, minutes: 10, humidity: 60, t: noon - 10 * 60_000, ...over });
 
 describe('IST-Zustand am Ort', () => {
+  it('beschriftet das Prognosesymbol nach demselben Code wie das Bild', () => {
+    expect(mchSymbolLabel(115)).toBe('Schnee');
+    expect(mchSymbolLabel(15)).toBe('Schnee');
+    expect(mchSymbolLabel(21)).toBe('Schneeregen');
+    expect(mchSymbolLabel(108)).toBe('Regen');
+    expect(mchSymbolLabel(6)).toBe('Nieselregen');
+    expect(mchSymbolLabel(5)).toBe('Bewölkt');
+    expect(mchSymbolLabel(null)).toBeNull();
+    expect(mchSymbolLabel(undefined)).toBeNull();
+  });
   it('zeigt gemessenen Niederschlag, auch wenn das Modell Sonne meldet', () => {
     expect(observedCondition({ modelCode: 0, radarNow: 'rain', sun: { minutes: 10, humidity: 50 }, elevation: 40 })).toEqual({ kind: 'rain', source: 'radar' });
     expect(observedCondition({ modelCode: 3, radarNow: 'snow', sun: null, elevation: -20 })).toEqual({ kind: 'snow', source: 'radar' });

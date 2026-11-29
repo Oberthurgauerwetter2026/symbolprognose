@@ -1,13 +1,16 @@
 import { createServerFn } from '@tanstack/react-start';
 import { getRadarRegionMax } from './openmeteo-cache.server';
 import { fetchR2, r2ObjectUrlCandidates } from './r2-url.server';
-import type { PointRadarData } from './point-nowcast';
+import { MAX_OBSERVATION_AGE, type PointRadarData } from './point-nowcast';
+
+/** Nowcast und Phasenfeld erscheinen bis zu zwei Läufe nach dem Messbild; so lange gilt die vorherige Generation weiter. */
+const GENERATION_GAP = 25 * 60_000;
 import { isUsableMotion, nowcastSteps } from './radar-nowcast';
 
 /** Small manifest only: no map grids, forecasts, model inference or region maxima as point data. */
 export const getPointRadarFrames = createServerFn({ method: 'GET' }).handler(async (): Promise<PointRadarData | null> => {
   const regionData = await getRadarRegionMax();
-  const region = regionData && Date.now() - Date.parse(regionData.t) <= 20 * 60_000 ? regionData : null;
+  const region = regionData && Date.now() - Date.parse(regionData.t) <= MAX_OBSERVATION_AGE ? regionData : null;
   const candidates = [
     ...r2ObjectUrlCandidates(process.env['RADAR_MANIFEST_URL'], 'radar/frames.json'),
     ...r2ObjectUrlCandidates(process.env['RADAR_R2_PUBLIC_URL'], 'radar/frames.json'),
@@ -22,9 +25,9 @@ export const getPointRadarFrames = createServerFn({ method: 'GET' }).handler(asy
       if (!bbox || ![bbox.minLat, bbox.maxLat, bbox.minLon, bbox.maxLon].every(Number.isFinite) || !Array.isArray(manifest.frames)) continue;
       const latest = manifest.frames.filter(f => f.precipUrl && Number.isFinite(Date.parse(f.t))).sort((a, b) => Date.parse(b.t) - Date.parse(a.t))[0];
       if (!latest) return null;
-      const matchedRegion = region && Math.abs(Date.parse(latest.t) - Date.parse(region.t)) <= 15 * 60_000 ? region : null;
+      const matchedRegion = region && Math.abs(Date.parse(latest.t) - Date.parse(region.t)) <= GENERATION_GAP ? region : null;
       const sourceT = Date.parse(latest.t);
-      if (Date.now() - sourceT > 20 * 60_000) return null;
+      if (Date.now() - sourceT > MAX_OBSERVATION_AGE) return null;
       const proxy = (raw: string): string | null => {
         const path = new URL(raw).pathname.match(/\/(radar\/[A-Za-z0-9._\-/]+\.png)$/)?.[1];
         return path ? `/api/public/radar/proxy?path=${encodeURIComponent(path)}` : null;
@@ -36,12 +39,12 @@ export const getPointRadarFrames = createServerFn({ method: 'GET' }).handler(asy
       }
       for (const frame of matchedRegion?.nowcastFrames ?? []) {
         const t = Date.parse(frame.t);
-        if (frame.advected !== true || Math.abs(Date.parse(frame.sourceT) - sourceT) > 15 * 60_000 || t < Date.now() - 5 * 60_000 || t > Date.now() + 65 * 60_000) continue;
+        if (frame.advected !== true || Math.abs(Date.parse(frame.sourceT) - sourceT) > GENERATION_GAP || Date.now() - Date.parse(frame.sourceT) > MAX_OBSERVATION_AGE || t < Date.now() - 5 * 60_000 || t > Date.now() + 65 * 60_000) continue;
         const imageUrl = proxy(frame.precipUrl);
         if (imageUrl) frames.push({ t, url: imageUrl });
       }
       const phaseField = matchedRegion?.phaseField;
-      const phaseUrl = phaseField && Math.abs(Date.parse(phaseField.t) - sourceT) <= 15 * 60_000 ? proxy(phaseField.url) : null;
+      const phaseUrl = phaseField && Math.abs(Date.parse(phaseField.t) - sourceT) <= GENERATION_GAP ? proxy(phaseField.url) : null;
       // Match the map's pure-advection fallback only when no pre-advected
       // generation exists. Never substitute a missing pre-advected frame.
       const hasAdvected = matchedRegion?.nowcastFrames?.some(f => f.advected === true);

@@ -56,7 +56,9 @@ describe('point radar outlook', () => {
     expect(pointOutlook(dry().slice(0, 7), now, now)).toEqual({ phase: 'dry', minutes: 0, horizon: 30 });
   });
   it('rejects stale observations and absent point coverage', () => {
-    expect(pointOutlook(dry(), now - 21 * minute, now)).toBeNull();
+    expect(pointOutlook(dry(), now - 31 * minute, now)).toBeNull();
+    // Verzögerte Veröffentlichung: lückenlose Nowcast-Bilder einer 25 Min. alten Messung gelten noch.
+    expect(pointOutlook(dry(), now - 25 * minute, now)).toEqual({ phase: 'dry', minutes: 0, horizon: 60 });
     expect(pointOutlook([], now, now)).toBeNull();
   });
   it('uses the same categorical phase codes as radar', () => {
@@ -91,7 +93,7 @@ describe('measured large-area dry fallback', () => {
   });
   it('rejects missing, stale, future and invalid observations', () => {
     expect(regionalDryOutlook(null, now, now)).toBeNull();
-    expect(regionalDryOutlook(200, now - 21 * minute, now)).toBeNull();
+    expect(regionalDryOutlook(200, now - 31 * minute, now)).toBeNull();
     expect(regionalDryOutlook(200, now + minute, now)).toBeNull();
     expect(regionalDryOutlook(NaN, now, now)).toBeNull();
     expect(radarDryRadiusKm(new Uint8ClampedArray(0), width, height, bbox, location)).toBeNull();

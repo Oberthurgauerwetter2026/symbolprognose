@@ -2,12 +2,13 @@ import { useQuery } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { useLayoutEffect, useMemo, useState } from 'react';
 import { useOverviewForecast } from '@/components/use-overview-forecast';
+import { useMeasuredHourly } from '@/components/use-measured-hourly';
 import { currentWeatherSlot } from '@/lib/current-weather-slot';
 import { isDayAtIso, weatherLabel } from '@/lib/weather';
 import { IconClear, IconCloudy, IconFog, IconMostlyClear, IconPartlyCloudy, IconRain, IconSleet, IconSnow, IconThunderstorm, WeatherIcon } from '@/components/weather-icons';
 import { OverviewRadarOutlook, usePointRadarOutlook } from '@/components/overview-radar-outlook';
 import { getSunStations } from '@/lib/current-conditions.functions';
-import { NOW_LABELS, nearestSunStation, observedCondition, radarPhaseNow, sunElevation, type NowKind } from '@/lib/current-conditions';
+import { NOW_LABELS, mchSymbolLabel, nearestSunStation, observedCondition, radarPhaseNow, sunElevation, type NowKind } from '@/lib/current-conditions';
 import { readHomeSymbol, saveHomeSymbol, selectHomeSymbol, type HomeSymbol, type SavedHomeSymbol } from '@/lib/home-symbol';
 
 function ObservedIcon({ kind }: { kind: NowKind }) {
@@ -50,7 +51,9 @@ export function OverviewWeatherSymbol({ location }: { location: { lat: number; l
     sun: sunStations.data ? nearestSunStation(sunStations.data, location.lat, location.lon, now) : null,
     elevation: sunElevation(location.lat, location.lon, now),
   }) : null;
-  const mchCode = index !== null ? data?.hourly.weathercode_mch?.[index] : undefined;
+  // Gleicher Messabgleich wie die Stundenvorschau: bei 1–2 °C entscheidet die gemessene Luftsäule über Regen oder Schnee.
+  const measuredHour = useMeasuredHourly(data, location, new Date(now));
+  const mchCode = index !== null ? measuredHour.get(index)?.mchCode ?? data?.hourly.weathercode_mch?.[index] : undefined;
   const isDay = data && index !== null ? isDayAtIso(data.hourly.time[index] ?? '', data.daily) : false;
   const kind = condition?.kind;
   const source = condition?.source;
@@ -76,7 +79,7 @@ export function OverviewWeatherSymbol({ location }: { location: { lat: number; l
   }, [current, settling, lat, lon]);
   const display = selectHomeSymbol(current, saved, location, settling, Date.now());
   const shown = display?.condition;
-  const label = !display ? null : display.condition.kind === 'model' ? (display.code !== null ? weatherLabel(display.code) : null) : NOW_LABELS[display.condition.kind];
+  const label = !display ? null : display.condition.kind === 'model' ? mchSymbolLabel(display.mchCode) ?? (display.code !== null ? weatherLabel(display.code) : null) : NOW_LABELS[display.condition.kind];
   return <div className="flex w-28 shrink-0 flex-col items-center gap-1 text-foreground sm:w-40 [&_svg]:size-24 sm:[&_svg]:size-32" title={shown ? SOURCE_HINT[shown.source] : 'Aktuelles Wettersymbol'}>
     <div role="img" aria-label={label ? `Wetter aktuell: ${label}` : 'Wettersymbol nicht verfügbar'}>
     {shown && shown.kind !== 'model' ? <ObservedIcon kind={shown.kind} />

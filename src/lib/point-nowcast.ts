@@ -10,6 +10,8 @@ export type PointRadarData = {
   measurementUrl?: string;
 };
 const MINUTE = 60_000;
+/** Älter gilt die Messung als veraltet; der Nowcast reicht 120 Min. ab Messung, die Veröffentlichung braucht bis zu 15 Min. */
+export const MAX_OBSERVATION_AGE = 30 * MINUTE;
 
 /** Native categorical PNG alpha, identical to the radar's phase codes. */
 export function pointPhase(alpha: number): PrecipPhase {
@@ -22,7 +24,7 @@ export function pointPhase(alpha: number): PrecipPhase {
 
 /** No dry claim without uninterrupted, fresh measured/advected coverage. */
 export function pointOutlook(samples: PointSample[], sourceT: number, now: number): PointOutlook | null {
-  if (!Number.isFinite(sourceT) || now - sourceT > 20 * MINUTE || sourceT > now) return null;
+  if (!Number.isFinite(sourceT) || now - sourceT > MAX_OBSERVATION_AGE || sourceT > now) return null;
   const slots = samples.filter(s => s.t >= now - 5 * MINUTE && s.t <= now + 65 * MINUTE).sort((a, b) => a.t - b.t);
   const first = slots[0];
   if (!first || first.t > now + 5 * MINUTE || first.phase === null) return null;
@@ -102,7 +104,7 @@ export function radarDryRadiusKm(rgba: Uint8ClampedArray, width: number, height:
 
 /** Dry fallback only for absent nowcasts; allow 100 km/h approach, including observation age. */
 export function regionalDryOutlook(radiusKm: number | null, sourceT: number, now: number): PointOutlook | null {
-  if (radiusKm === null || !Number.isFinite(radiusKm) || !Number.isFinite(sourceT) || !Number.isFinite(now) || sourceT > now || now - sourceT > 20 * MINUTE) return null;
+  if (radiusKm === null || !Number.isFinite(radiusKm) || !Number.isFinite(sourceT) || !Number.isFinite(now) || sourceT > now || now - sourceT > MAX_OBSERVATION_AGE) return null;
   const ageMinutes = (now - sourceT) / MINUTE;
   for (const horizon of [60, 30]) {
     if (radiusKm >= (horizon + ageMinutes) * 100 / 60) return { phase: 'dry', minutes: 0, horizon };
