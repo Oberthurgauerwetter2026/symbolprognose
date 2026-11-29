@@ -66,7 +66,7 @@ export function temperatureColumn(input: { lat: number; lon: number; now: number
   for (const layer of input.model ?? []) {
     if (typeof layer.temperature === 'number' && layer.altitude >= 600 && layer.altitude <= 1800 && measured.every(altitude => Math.abs(altitude - layer.altitude) > 250)) levels.push({ altitude: layer.altitude, temperature: layer.temperature });
   }
-  return { lowland, ground, humidity: Number.isFinite(base.humidity) ? base.humidity : null, altitude: base.altitude, warm: levels.length ? Math.max(...levels.map(level => level.temperature)) : null };
+  return { lowland, ground, humidity: Number.isFinite(base.humidity) ? base.humidity : null, altitude: base.altitude, levels, warm: levels.length ? Math.max(...levels.map(level => level.temperature)) : null };
 }
 
 /**

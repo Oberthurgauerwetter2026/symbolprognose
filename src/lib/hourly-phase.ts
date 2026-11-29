@@ -1,9 +1,11 @@
 /** Gleicht die Stundenvorschau der nächsten Stunden mit der Messung ab: Temperatur, Kühlgrenze und Schichtung bis 1500 m entscheiden Schnee, Schneeregen oder Regen. */
 import type { LayerStation, ModelLayer } from './dry-layer';
+import { parseModelLayers } from './dry-layer';
 import { temperatureColumn } from './ground-phase';
 
 export type HourPhase = 'rain' | 'sleet' | 'snow';
-export interface HourColumn { ground: number; humidity: number | null; warm: number | null }
+export interface HourColumn { ground: number; humidity: number | null; warm: number | null; levels?: { altitude: number; temperature: number }[] }
+export interface TimedColumn { t: number; layers: ModelLayer[] }
 
 /** Kühlgrenze: bis hier fällt Schnee, bis zur zweiten Schwelle Schneeregen (wie beim Radar-Ausblick). */
 const SNOW_MAX = 1, SLEET_MAX = 2.5;
@@ -13,8 +15,8 @@ const MELT_PARTLY = 1.5, MELT_FULLY = 3;
 const COOLING_MM = 1;
 /** Grössere Abweichungen sind Stationsfehler oder ein anderer Standort, keine Modellkorrektur. */
 const MAX_BIAS = 5;
-/** Die Messung gilt zwei Stunden voll und verliert bis zur achten ihr Gewicht (dieselbe Luftmasse hält den Modellfehler); die Phase folgt ihr nur bei mindestens halbem Gewicht, also bis zur fünften Stunde. */
-const FULL_HOURS = 2, FADE_HOURS = 8, PHASE_WEIGHT = 0.5;
+/** Messbasis bleibt über den ganzen Streifen erhalten; nur der Modelltrend verändert die Luftmasse. */
+const MAX_HOURS = 8;
 /** Station und Ort müssen etwa gleich hoch liegen, sonst vergleicht man zwei Höhenstufen. */
 const MAX_HEIGHT_GAP = 150;
 const WARMTH: Record<HourPhase, number> = { snow: 0, sleet: 1, rain: 2 };
@@ -49,27 +51,51 @@ export function forecastPhase(code: number | undefined, mchCode: number | undefi
 export function hourColumn(input: { lat: number; lon: number; now: number; stations: LayerStation[]; model: ModelLayer[] | null; elevation: number | null }): HourColumn | null {
   const column = temperatureColumn(input);
   if (!column || (input.elevation !== null && Math.abs(column.altitude - input.elevation) > MAX_HEIGHT_GAP)) return null;
-  return { ground: column.ground, humidity: column.humidity, warm: column.warm };
+  return { ground: column.ground, humidity: column.humidity, warm: column.warm, levels: column.levels };
+}
+
+/** Jede Modellstunde behält ihre eigene Höhenschichtung; fehlende Stunden werden nicht fortgeschrieben. */
+export function modelColumnTimeline(doc: unknown): TimedColumn[] {
+  const time = (doc as { hourly?: { time?: unknown } } | null)?.hourly?.time;
+  if (!Array.isArray(time)) return [];
+  return time.flatMap(value => {
+    if (typeof value !== 'number' || !Number.isFinite(value)) return [];
+    const t = value * 1000, layers = parseModelLayers(doc, t);
+    return layers ? [{ t, layers }] : [];
+  });
+}
+
+/** Jede gemessene Höhenstufe folgt dem Trend ihrer nächsten Druckfläche, nicht dem Bodenmodell. */
+export function projectedWarm(column: HourColumn, current: ModelLayer[] | null, future: ModelLayer[] | null): number | null {
+  if (!column.levels?.length || !current?.length || !future?.length) return column.warm;
+  const temperatures = column.levels.map(level => {
+    const nearest = current.reduce((best, layer, i) => Math.abs(layer.altitude - level.altitude) < Math.abs((current[best]?.altitude ?? Infinity) - level.altitude) ? i : best, 0);
+    const start = current[nearest];
+    const end = start ? [...future].sort((a, b) => Math.abs(a.altitude - start.altitude) - Math.abs(b.altitude - start.altitude))[0] : undefined;
+    if (!start || !end || typeof start.temperature !== 'number' || typeof end.temperature !== 'number') return level.temperature;
+    if (Math.abs(end.altitude - start.altitude) > 400) return level.temperature;
+    return level.temperature + end.temperature - start.temperature;
+  });
+  return Math.max(...temperatures);
 }
 
 /**
  * Eine Vorschau-Stunde: Temperatur um die gemessene Abweichung des Modells korrigiert, Phase aus Kühlgrenze und Säule.
  * `phase` ist nur gesetzt, wenn die Messung dem Modell widerspricht. Ohne Höhenangabe wird die Phase nur wärmer, nie kälter.
  */
-export function adjustHour(input: { phase: HourPhase | null; temp: number; tempNow: number; precip: number | null; lead: number; column: HourColumn | null }): { temp: number; phase: HourPhase | null } {
+export function adjustHour(input: { phase: HourPhase | null; temp: number; tempNow: number; precip: number | null; lead: number; column: HourColumn | null; warm?: number | null }): { temp: number; phase: HourPhase | null } {
   const { column, lead } = input;
-  const weight = lead <= FULL_HOURS ? 1 : lead >= FADE_HOURS ? 0 : (FADE_HOURS - lead) / (FADE_HOURS - FULL_HOURS);
   const bias = column ? column.ground - input.tempNow : 0;
-  if (!column || weight <= 0 || Math.abs(bias) > MAX_BIAS) return { temp: input.temp, phase: null };
-  const temp = input.temp + weight * bias;
-  if (input.phase === null || weight < PHASE_WEIGHT) return { temp, phase: null };
+  if (!column || !Number.isFinite(lead) || lead < 0 || lead > MAX_HOURS || !Number.isFinite(bias) || Math.abs(bias) > MAX_BIAS) return { temp: input.temp, phase: null };
+  const temp = input.temp + bias;
+  if (input.phase === null) return { temp, phase: null };
 
   // Verdunstung kühlt die Luft: kräftiger Niederschlag bis zur Kühlgrenze, schwacher nur halb.
   const cooled = column.humidity === null ? temp : wetBulb(temp, column.humidity);
   const felt = (input.precip ?? 0) >= COOLING_MM ? cooled : (temp + cooled) / 2;
   const byGround: HourPhase = felt <= SNOW_MAX ? 'snow' : felt <= SLEET_MAX ? 'sleet' : 'rain';
-  // Die Säule von jetzt wandert mit dem Temperaturgang des Modells mit.
-  const warm = column.warm === null ? null : column.warm + (input.temp - input.tempNow);
+  // Ohne Höhenprognose bleibt die gemessene warme Schicht stehen; Bodenabkühlung darf sie nicht wegrechnen.
+  const warm = input.warm === undefined ? column.warm : input.warm;
   const phase: HourPhase = warm !== null && warm >= MELT_FULLY ? 'rain'
     : warm !== null && warm >= MELT_PARTLY ? (byGround === 'snow' ? 'sleet' : byGround)
     : warm === null && WARMTH[byGround] < WARMTH[input.phase] ? input.phase

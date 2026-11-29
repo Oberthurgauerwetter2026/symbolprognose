@@ -6,7 +6,7 @@ import { WeatherIcon } from '@/components/weather-icons';
 import { useOverviewForecast } from '@/components/use-overview-forecast';
 import { useMeasuredColumn } from '@/components/use-measured-column';
 import { currentWeatherSlot, upcomingWeatherSlots } from '@/lib/current-weather-slot';
-import { adjustHour, forecastPhase, hourColumn, type HourPhase } from '@/lib/hourly-phase';
+import { adjustHour, forecastPhase, hourColumn, projectedWarm, type HourPhase } from '@/lib/hourly-phase';
 import { isDayAtIso, weatherLabel } from '@/lib/weather';
 
 const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
@@ -26,8 +26,11 @@ export function OverviewHourlyForecast({ location, onOpen, morph }: {
   const forecast = useOverviewForecast(location);
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(new Date()), 60_000);
-    return () => window.clearInterval(timer);
+    const update = () => setNow(new Date());
+    const timer = window.setInterval(update, 60_000);
+    window.addEventListener('focus', update);
+    document.addEventListener('visibilitychange', update);
+    return () => { window.clearInterval(timer); window.removeEventListener('focus', update); document.removeEventListener('visibilitychange', update); };
   }, []);
   const data = forecast.data;
   const slots = data && location ? upcomingWeatherSlots(data.hourly.time, data.timezone, now) : [];
@@ -40,14 +43,19 @@ export function OverviewHourlyForecast({ location, onOpen, morph }: {
     const phase = forecastPhase(data.hourly.weathercode[index], data.hourly.weathercode_mch?.[index]);
     return finite(temp) && Number.isFinite(lead) ? [{ index, temp, lead, phase }] : [];
   }) : [];
-  const wintry = hours.some(hour => hour.lead < 8 && hour.phase !== null && (hour.phase !== 'rain' || hour.temp <= 6));
+  const wintry = hours.some(hour => hour.lead <= 8 && hour.phase !== null && (hour.phase !== 'rain' || hour.temp <= 6));
   const { stations, model } = useMeasuredColumn(location, wintry);
+  const timeline = model.data?.timeline ?? [];
+  // Prognosezeiten sind lokale Wandzeiten; Druckflächen tragen UTC. Nur der Stundenabstand verbindet beide.
+  const modelStartedAt = Math.floor(now.getTime() / 3_600_000) * 3_600_000;
+  const currentLayers = timeline.find(entry => entry.t === modelStartedAt)?.layers ?? null;
   const column = wintry && location && stations.data && !model.isPending
-    ? hourColumn({ lat: location.lat, lon: location.lon, now: now.getTime(), stations: stations.data.stations, model: model.data?.layers ?? null, elevation: model.data?.elevation ?? null })
+    ? hourColumn({ lat: location.lat, lon: location.lon, now: now.getTime(), stations: stations.data.stations, model: currentLayers, elevation: model.data?.elevation ?? null })
     : null;
-  const adjusted = new Map(column && data && finite(tempNow) ? hours.map(hour => {
+  const adjusted = new Map(column && data && finite(tempNow) && Math.abs(column.ground - tempNow) <= 5 ? hours.filter(hour => hour.lead <= 8).map(hour => {
     const rain = data.hourly.precipitation[hour.index];
-    return [hour.index, adjustHour({ phase: hour.phase, temp: hour.temp, tempNow, precip: finite(rain) ? rain : null, lead: hour.lead, column })] as const;
+    const futureLayers = timeline.find(entry => entry.t === modelStartedAt + hour.lead * 3_600_000)?.layers ?? null;
+    return [hour.index, adjustHour({ phase: hour.phase, temp: hour.temp, tempNow, precip: finite(rain) ? rain : null, lead: hour.lead, column, warm: projectedWarm(column, currentLayers, futureLayers) })] as const;
   }) : []);
   if (!location) return null;
   return <Button asChild variant="ghost" className={`weather-dark mt-4 block h-auto w-full overflow-hidden rounded-md border border-border bg-card p-0 text-left text-foreground hover:bg-card hover:text-foreground${morph ? ' morph-card' : ''}`}>
@@ -61,7 +69,9 @@ export function OverviewHourlyForecast({ location, onOpen, morph }: {
           const fit = adjusted.get(index);
           const temp = fit?.temp ?? data.hourly.temperature_2m[index];
           const rain = data.hourly.precipitation[index];
-          const measured = fit?.phase ? MEASURED[fit.phase] : null;
+          // Auch unveränderte, physikalisch bestätigte Schneephasen dürfen nicht am trockenen Temperatur-Gate scheitern.
+          const phase = fit ? fit.phase ?? forecastPhase(code, data.hourly.weathercode_mch?.[index]) : null;
+          const measured = phase ? MEASURED[phase] : null;
           const mchCode = measured ? (finite(rain) && rain < 0.5 ? measured.light : measured.code) : data.hourly.weathercode_mch?.[index];
           const validCode = typeof code === 'number' && Number.isFinite(code);
           return <span key={time} className="flex min-w-[76px] flex-1 flex-col items-center gap-1 border-r border-border px-2 py-3 text-center last:border-r-0">

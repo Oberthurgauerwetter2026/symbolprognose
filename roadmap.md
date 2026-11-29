@@ -7,3 +7,4 @@
 - [x] Herunterziehen und Standort-Symbol kehren zum Geräteort zurück; Suchorte überschreiben ihn nicht.
 - [x] 13 Tests bestanden; echte Ortssuche, Knopf/Geste, Ortungs-Ausfall, neue Koordinaten, Neuladen und Desktop geprüft. Satelliten-Vorschau beim Neuladen ohne Hydrationsfehler.
 - [x] Stundenvorschau der Startseite mit Messung abgleichen (Temperatur, Kühlgrenze, Schichtung bis 1500 m).
+- [x] Laufenden Messabgleich über alle acht Vorschau-Stunden erhalten; Boden- und Höhenmodelltrend getrennt prüfen und Schnee bei Abkühlung/Isothermie zulassen; 33 Tests und Handyansicht mit echten Wetterdaten geprüft.
