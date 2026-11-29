@@ -1,0 +1,104 @@
+/** IST-Zustand am Ort: Radar entscheidet über Niederschlag, die Sonnenscheinmessung über die Bewölkung, das Modell füllt nur Lücken. */
+import type { PointOutlook, PrecipPhase } from './point-nowcast';
+import { distanceKm } from './weather-overview';
+
+export type NowKind = 'clear' | 'mostly-clear' | 'partly-cloudy' | 'cloudy' | 'fog' | 'rain' | 'sleet' | 'snow' | 'freezing-rain' | 'thunder';
+export type NowCondition = { kind: NowKind; source: 'radar' | 'station' } | { kind: 'model'; source: 'model' };
+export interface SunStation { id: string; name: string; lat: number; lon: number; altitude: number; minutes: number; humidity: number | null; t: number }
+
+export const NOW_LABELS: Record<NowKind, string> = {
+  clear: 'Klar', 'mostly-clear': 'Heiter', 'partly-cloudy': 'Wechselnd bewölkt', cloudy: 'Bewölkt', fog: 'Nebel',
+  rain: 'Regen', sleet: 'Schneeregen', snow: 'Schnee', 'freezing-rain': 'Gefrierender Regen', thunder: 'Gewitter',
+};
+
+const MINUTE = 60_000;
+
+/** Was das Radar jetzt am Punkt misst; ohne verlässlichen Ausblick keine Aussage. */
+export function radarPhaseNow(outlook: PointOutlook | null): PrecipPhase | null {
+  if (!outlook) return null;
+  if (outlook.phase === 'dry') return 'dry';
+  return outlook.trend !== undefined || outlook.minutes === 0 ? outlook.phase : 'dry';
+}
+
+/** Nächste Tiefland-Station mit frischer Sonnenscheinmessung; Bergstationen stehen über dem Nebel. */
+export function nearestSunStation(stations: SunStation[], lat: number, lon: number, now: number): SunStation | null {
+  return stations
+    .filter(s => Number.isFinite(s.minutes) && s.altitude <= 900 && now - s.t >= 0 && now - s.t <= 30 * MINUTE)
+    .map(station => ({ station, distance: distanceKm(lat, lon, station) }))
+    .filter(entry => entry.distance <= 25)
+    .sort((a, b) => a.distance - b.distance)[0]?.station ?? null;
+}
+
+/** Sonnenhöhe in Grad über dem Horizont (Näherung, auf etwa ein halbes Grad genau). */
+export function sunElevation(lat: number, lon: number, now: number): number {
+  const rad = Math.PI / 180;
+  const days = now / 86_400_000 - 10957.5;
+  const mean = (357.529 + 0.98560028 * days) * rad;
+  const ecliptic = (280.459 + 0.98564736 * days) * rad + (1.915 * Math.sin(mean) + 0.02 * Math.sin(2 * mean)) * rad;
+  const obliquity = (23.439 - 0.00000036 * days) * rad;
+  const declination = Math.asin(Math.sin(obliquity) * Math.sin(ecliptic));
+  const ascension = Math.atan2(Math.cos(obliquity) * Math.sin(ecliptic), Math.cos(ecliptic));
+  const sidereal = (280.46061837 + 360.98564736629 * days + lon) * rad;
+  const hourAngle = sidereal - ascension;
+  return Math.asin(Math.sin(lat * rad) * Math.sin(declination) + Math.cos(lat * rad) * Math.cos(declination) * Math.cos(hourAngle)) / rad;
+}
+
+const isWet = (code: number) => (code >= 51 && code <= 67) || (code >= 71 && code <= 86) || code >= 95;
+
+/**
+ * Messung vor Modell: Niederschlag nur aus dem Radar, Sonne/Wolken aus der 10-Minuten-Sonnenscheindauer.
+ * Bei tiefer Sonne beweist fehlender Sonnenschein keine Wolken; nachts bleibt die Bewölkung beim Modell.
+ */
+export function observedCondition(input: { modelCode: number | null; radarNow: PrecipPhase | null; sun: Pick<SunStation, 'minutes' | 'humidity'> | null; elevation: number }): NowCondition | null {
+  const { modelCode, radarNow, sun, elevation } = input;
+  if (radarNow && radarNow !== 'dry') {
+    return { kind: radarNow === 'rain' && modelCode !== null && modelCode >= 95 ? 'thunder' : radarNow, source: 'radar' };
+  }
+  const modelWet = modelCode !== null && isWet(modelCode);
+  // Ohne Radar lässt sich ein vom Modell gemeldeter Niederschlag nicht widerlegen.
+  if (radarNow === null && modelWet) return { kind: 'model', source: 'model' };
+  if (sun && elevation > 0) {
+    if (sun.minutes >= 8) return { kind: modelCode === 0 ? 'clear' : 'mostly-clear', source: 'station' };
+    if (sun.minutes >= 3) return { kind: 'partly-cloudy', source: 'station' };
+    if (elevation >= 10) {
+      const foggy = (sun.humidity !== null && sun.humidity >= 97) || modelCode === 45 || modelCode === 48;
+      return { kind: foggy ? 'fog' : 'cloudy', source: 'station' };
+    }
+  }
+  if (radarNow === 'dry' && modelWet) return { kind: 'cloudy', source: 'radar' };
+  return modelCode === null ? null : { kind: 'model', source: 'model' };
+}
+
+/** Schweizer Landeskoordinaten (LV95) in Breite/Länge, Näherungsformel von swisstopo (Metergenauigkeit). */
+export function lv95ToWgs84(east: number, north: number): { lat: number; lon: number } {
+  const y = (east - 2_600_000) / 1_000_000, x = (north - 1_200_000) / 1_000_000;
+  const lon = 2.6779094 + 4.728982 * y + 0.791484 * y * x + 0.1306 * y * x * x - 0.0436 * y * y * y;
+  const lat = 16.9023892 + 3.238272 * x - 0.270978 * y * y - 0.002528 * x * x - 0.0447 * y * y * x - 0.014 * x * x * x;
+  return { lat: lat * 100 / 36, lon: lon * 100 / 36 };
+}
+
+interface MchFeature { id?: unknown; geometry?: { coordinates?: unknown }; properties?: { station_name?: unknown; value?: unknown; reference_ts?: unknown; altitude?: unknown } }
+/** Stationen der Ostschweiz aus den MeteoSchweiz-Messwertkarten; Feuchte nur vom selben Messzeitraum. */
+export function parseSunStations(sunshine: unknown, humidity: unknown): SunStation[] {
+  const features = (doc: unknown): MchFeature[] => {
+    const list = (doc as { features?: unknown } | null)?.features;
+    return Array.isArray(list) ? list as MchFeature[] : [];
+  };
+  const moist = new Map<string, { value: number; t: number }>();
+  for (const f of features(humidity)) {
+    const value = f.properties?.value, t = Date.parse(String(f.properties?.reference_ts));
+    if (typeof f.id === 'string' && typeof value === 'number' && Number.isFinite(value) && Number.isFinite(t)) moist.set(f.id, { value, t });
+  }
+  const out: SunStation[] = [];
+  for (const f of features(sunshine)) {
+    const coords = f.geometry?.coordinates, value = f.properties?.value, t = Date.parse(String(f.properties?.reference_ts));
+    if (typeof f.id !== 'string' || !Array.isArray(coords) || typeof value !== 'number' || !Number.isFinite(value) || !Number.isFinite(t)) continue;
+    const east = Number(coords[0]), north = Number(coords[1]);
+    if (!(east >= 2_690_000 && east <= 2_775_000 && north >= 1_225_000 && north <= 1_295_000)) continue;
+    const altitude = Number(f.properties?.altitude);
+    const wet = moist.get(f.id);
+    out.push({ id: f.id, name: typeof f.properties?.station_name === 'string' ? f.properties.station_name : f.id, ...lv95ToWgs84(east, north),
+      altitude: Number.isFinite(altitude) ? altitude : Infinity, minutes: value, humidity: wet && Math.abs(wet.t - t) <= 20 * MINUTE ? wet.value : null, t });
+  }
+  return out;
+}

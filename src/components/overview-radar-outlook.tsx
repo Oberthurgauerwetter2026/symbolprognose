@@ -66,7 +66,8 @@ async function samplePoint(data: PointRadarData, location: { lat: number; lon: n
   return { samples, dryRadiusKm };
 }
 
-export function OverviewRadarOutlook({ location }: { location: { lat: number; lon: number } | null }) {
+/** Punktgenauer Radar-Ausblick; gleiche Abfragen für Symbol und Ausblickzeile, darum nur einmal geladen. */
+export function usePointRadarOutlook(location: { lat: number; lon: number } | null) {
   const getFrames = useServerFn(getPointRadarFrames);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -84,6 +85,10 @@ export function OverviewRadarOutlook({ location }: { location: { lat: number; lo
     staleTime: 60_000,
   });
   const outlook = manifest.data && points.data ? pointOutlook(points.data.samples, manifest.data.sourceT, now) ?? regionalDryOutlook(points.data.dryRadiusKm, manifest.data.sourceT, now) : null;
-  const loading = manifest.isFetching || points.isFetching;
+  return { outlook, loading: manifest.isFetching || points.isFetching, now };
+}
+
+export function OverviewRadarOutlook({ location }: { location: { lat: number; lon: number } | null }) {
+  const { outlook, loading } = usePointRadarOutlook(location);
   return <p role="status" className="mt-1 text-center text-xs font-medium leading-snug" title="Radar-Nowcast · ungefähre Ankunft, keine Garantie für neu entstehende Schauer">{outlook ? pointOutlookLabel(outlook) : loading ? 'Radar-Ausblick lädt …' : pointOutlookLabel(null)}</p>;
 }
