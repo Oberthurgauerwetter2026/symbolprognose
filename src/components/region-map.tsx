@@ -1050,6 +1050,7 @@ function RegionMapInner({
           <GeoJSON
             data={LAKE}
             style={() => ({
+              className: "map-lake",
               color: "#5ba8c8",
               weight: 1.2,
               fillColor: "#d7e9ee",

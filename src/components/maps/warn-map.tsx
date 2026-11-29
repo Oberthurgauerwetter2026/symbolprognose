@@ -586,7 +586,7 @@ function WarnMapInner({ bare = false, snapshot = false, tall = false, className 
             {/* See deckend über den Grenzen: keine Grenzlinien im Wasser */}
             <GeoJSON
               data={LAKE}
-              style={() => ({ color: "#5ba8c8", weight: 1.2, fillColor: "#d7e9ee", fillOpacity: 1 })}
+              style={() => ({ className: "map-lake", color: "#5ba8c8", weight: 1.2, fillColor: "#d7e9ee", fillOpacity: 1 })}
               interactive={false}
             />
             <GeoJSON
