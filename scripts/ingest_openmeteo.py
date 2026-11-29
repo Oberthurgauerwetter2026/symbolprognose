@@ -576,6 +576,10 @@ def _render_frame_png(
     temp_c_row_major: list[float] | None = None,
     elev_row_major: list[float] | None = None,
     fzra_row_major: list[float] | None = None,
+    measured_context: dict | None = None,
+    frame_time: datetime | None = None,
+    raw_temp_row_major: list[float] | None = None,
+    dew_row_major: list[float] | None = None,
 ) -> bytes:
     """`mmh_row_major` ist [lat_asc * lon_asc] mit len = n_lat*n_lon.
     Rendert ein RGBA-PNG mit PRECIP_SCALE und feiner Geländephase; Zeile 0 = maxLat.
@@ -603,6 +607,7 @@ def _render_frame_png(
     arr = clean_precip_field(arr, PRECIP_SCALE, min_area_px=int(min(min_area_px, 2) * _scale * _scale), hole_area_px=int(2 * _scale * _scale))
 
     rgba = np.zeros((arr.shape[0], arr.shape[1], 4), dtype=np.uint8)
+    t_up = None
     for thresh, color in PRECIP_SCALE:
         mask = np.isfinite(arr) & (arr >= thresh)
         rgba[mask] = color
@@ -637,6 +642,18 @@ def _render_frame_png(
                     raw_e = np.where(np.isfinite(raw_e), raw_e, float(np.nanmedian(raw_e)))
                     e_up = _upsample_smooth(raw_e, FORECAST_OUT_H, FORECAST_OUT_W)
                     frac = terrain_fraction(frac, terrain_temp(t_up, e_up, dem))
+                    if measured_context is not None and frame_time is not None and raw_temp_row_major is not None and dew_row_major is not None:
+                        from _measured_phase import forecast_pixels
+                        def field(values, offset):
+                            raw = np.flipud(np.asarray(values, dtype=np.float32).reshape(n_lat, n_lon))
+                            if not np.isfinite(raw).all():
+                                return None
+                            return _upsample_smooth(raw + offset, FORECAST_OUT_H, FORECAST_OUT_W) - offset
+                        rt, rd = field(raw_temp_row_major, 60.), field(dew_row_major, 100.)
+                        if rt is not None and rd is not None:
+                            frac, t_up = forecast_pixels(measured_context, frame_time, frac,
+                                terrain_temp(rt, e_up, dem), terrain_temp(rd, e_up, dem),
+                                p_up, e_up, dem, _upsample_smooth)
             if frac.shape == rgba.shape[:2]:
                 rgba = apply_phase_alpha(rgba, frac)
     # Gefrierender Regen (0/1 pro Modellpunkt) glatt hochgerechnet, überschreibt.
@@ -646,6 +663,8 @@ def _render_frame_png(
             from _phase import apply_phase_alpha, load_dem, terrain_freezing_rain
             fz_up = _upsample_smooth(raw_fz, FORECAST_OUT_H, FORECAST_OUT_W)
             fz_up = terrain_freezing_rain(fz_up, load_dem(fz_up.shape))
+            if measured_context is not None and frame_time is not None and 0 <= (frame_time-measured_context['now']).total_seconds() <= 8*3600 and t_up is not None:
+                fz_up = np.where(t_up > 0., 0., fz_up)
             if fz_up.shape == rgba.shape[:2]:
                 rgba = apply_phase_alpha(rgba, None, fz_up)
     img = Image.fromarray(rgba, mode="RGBA")
@@ -870,6 +889,8 @@ def rasterize_forecast_pngs(
     import numpy as np
 
     miss_mask = np.asarray(missing_flags, dtype=bool).reshape(n_lat, n_lon)
+    from _measured_phase import forecast_context
+    measured = forecast_context(lats, lons, ref_times, per_pt_temp, per_pt_dew, now)
 
     # Eigene URLs für neue Inhalte; alte Bilder bleiben unverändert erreichbar.
     rendered: list[tuple[str, bytes, dict]] = []
@@ -918,6 +939,7 @@ def rasterize_forecast_pngs(
             print(f"forecast-pngs: CH1-Ende bei {t_iso} ({n_valid}/{n_pts} gültig) — Übergabe an CH2")
             break
         from _phase import freezing_rain_point, phase_temp
+        raw_temp = temp_vals.copy()
         fzra_vals = freezing_rain_point(
             frame_vals, snow_vals, temp_vals, fzl_vals, per_pt_elev,
         ).tolist()
@@ -932,6 +954,8 @@ def rasterize_forecast_pngs(
             n_lat, n_lon, grid.reshape(-1).tolist(), snow_cm_row_major=snow_vals,
             temp_c_row_major=temp_vals, elev_row_major=per_pt_elev,
             fzra_row_major=fzra_vals,
+            measured_context=measured, frame_time=t_dt,
+            raw_temp_row_major=raw_temp, dew_row_major=dew_vals,
         )
         stamp = t_dt.strftime("%Y%m%dT%H%M")
         key = forecast_png_key(stamp, png)
@@ -1093,6 +1117,8 @@ def rasterize_forecast_hourly_pngs(
     import numpy as np
 
     hourly_mask = np.asarray(hourly_missing, dtype=bool).reshape(n_lat, n_lon)
+    from _measured_phase import forecast_context
+    measured = forecast_context(lats, lons, ref_times, per_pt_temp_h, per_pt_dew_h, now)
 
     manifest_entries: list[dict] = []
     uploaded = 0
@@ -1139,6 +1165,7 @@ def rasterize_forecast_hourly_pngs(
         if n_valid < 0.9 * n_pts:
             raise ValueError(f"Missing hourly values at {t_iso}; retaining previous manifest")
         from _phase import phase_temp
+        raw_temp = temp_vals.copy()
         elev_h = (per_pt_elev_h + [float("nan")] * n_pts)[:n_pts]
         from _phase import freezing_rain_point
         fzra_vals = freezing_rain_point(frame_vals, snow_vals, temp_vals, fzl_vals, elev_h).tolist()
@@ -1155,6 +1182,8 @@ def rasterize_forecast_hourly_pngs(
                 snow_cm_row_major=snow_vals,
                 temp_c_row_major=temp_vals, elev_row_major=elev_h,
                 fzra_row_major=fzra_vals,
+                measured_context=measured, frame_time=t_dt,
+                raw_temp_row_major=raw_temp, dew_row_major=dew_vals,
             )
 
             key = forecast_png_key(stamp, png)

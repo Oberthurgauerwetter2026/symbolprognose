@@ -46,7 +46,7 @@ from pyproj import Transformer
 # Config
 # ---------------------------------------------------------------------------
 
-RADAR_INGEST_VERSION = "v31-wetbulb-fzl"
+RADAR_INGEST_VERSION = "v32-measured-column"
 
 # Mindestanzahl Radar-Pixel über der Schwelle, damit eine Gemeinde gewarnt wird.
 MIN_CELL_PIXELS = 8
@@ -77,6 +77,7 @@ BBOX_WGS = {"minLon": 7.4, "maxLon": 11.6, "minLat": 46.6, "maxLat": 48.6}
 # 7.4°–11.6° E × 46.6°–48.6° N (Basel–Ulm–Tirol), damit die MCH-typischen quadratischen
 # 1km-Rasterzellen sichtbar bleiben (statt geglätteter Heatmap).
 OUT_W, OUT_H = 420, 200
+PHASE_SHAPE = (400, 840)
 
 LOOKBACK = int(os.environ.get("RADAR_LOOKBACK_HOURS", "12"))
 RETENTION = int(os.environ.get("RADAR_RETENTION_HOURS", "24"))
@@ -596,15 +597,23 @@ def _apply_obs(ts: datetime, m: dict, tc, td, fz):
     try:
         from _obs import observations_at
         from _phase import observed_freezing_level, station_correct
-        obs = observations_at(ts)
+        reference = min(ts, datetime.now(timezone.utc))
+        obs = observations_at(reference)
         if not obs:
             return tc, td, fz
+        from _column_trend import project_aloft
         t_obs = [(a, b, c, t) for a, b, c, t, _d in obs]
         d_obs = [(a, b, c, d) for a, b, c, _t, d in obs if d is not None]
-        tc = station_correct(m["lat"], m["lon"], m["el"], tc, t_obs)
+        idx = int(np.argmin(abs(m['t'] - reference.timestamp())))
+        if abs(m['t'][idx]-reference.timestamp()) > 45*60:
+            return tc, td, fz
+        base_t = m['tc'][:, idx] if ts > reference else tc
+        base_d = m['td'][:, idx] if ts > reference else td
+        tc = tc + station_correct(m["lat"], m["lon"], m["el"], base_t, t_obs) - base_t
         if td is not None:
-            td = np.minimum(station_correct(m["lat"], m["lon"], m["el"], td, d_obs), tc)
-        fz = observed_freezing_level(m["el"], fz, t_obs)
+            td = np.minimum(td + station_correct(m["lat"], m["lon"], m["el"], base_d, d_obs) - base_d, tc)
+        aloft = project_aloft(obs, reference, ts)
+        fz = observed_freezing_level(m["el"], fz, [(a, b, c, t) for a, b, c, t, _ in aloft])
     except Exception as exc:  # noqa: BLE001
         print(f"  obs: Korrektur übersprungen ({exc!r})", flush=True)
     return tc, td, fz
@@ -616,7 +625,7 @@ def _apply_ground(ts: datetime, m: dict, pt):
     try:
         from _obs import ground_states_at
         from _phase import ground_frost_gate
-        ground = ground_states_at(ts)
+        ground = ground_states_at(min(ts, datetime.now(timezone.utc)))
         if not ground:
             return pt
         out = ground_frost_gate(m["lat"], m["lon"], m["el"], pt, ground)
@@ -628,7 +637,7 @@ def _apply_ground(ts: datetime, m: dict, pt):
         return pt
 
 
-def freezing_rain_at(ts: datetime) -> np.ndarray | None:
+def freezing_rain_at(ts: datetime, shape=(OUT_H, OUT_W)) -> np.ndarray | None:
     """Gefrierender-Regen-Feld (0..1, OUT_H×OUT_W) für den Messzeitpunkt."""
     from _phase import freezing_rain_point, idw_to_grid, load_dem, terrain_freezing_rain
 
@@ -650,8 +659,8 @@ def freezing_rain_at(ts: datetime) -> np.ndarray | None:
     pt = _apply_ground(ts, m, pt)
     if not pt.any():
         return None
-    lons = np.linspace(BBOX_WGS["minLon"], BBOX_WGS["maxLon"], OUT_W)
-    lats = np.linspace(BBOX_WGS["maxLat"], BBOX_WGS["minLat"], OUT_H)
+    lons = np.linspace(BBOX_WGS["minLon"], BBOX_WGS["maxLon"], shape[1])
+    lats = np.linspace(BBOX_WGS["maxLat"], BBOX_WGS["minLat"], shape[0])
     lon_g, lat_g = np.meshgrid(lons, lats)
     print(f"  phase: gefrierender Regen an {int(pt.sum())} Modellpunkten", flush=True)
     field = idw_to_grid(m["lat"], m["lon"], pt, lat_g, lon_g, k=4)
@@ -673,7 +682,7 @@ def sums_phase_at(ts: datetime):
 _TPIX: dict = {}
 
 
-def phase_fraction_at(ts: datetime) -> np.ndarray | None:
+def phase_fraction_at(ts: datetime, shape=(OUT_H, OUT_W)) -> np.ndarray | None:
     """Schneeanteil-Feld (OUT_H×OUT_W) für den Messzeitpunkt.
 
     Wie bei Wetterdiensten wird die Phase PRO MODELLPUNKT bestimmt (mit dessen
@@ -694,6 +703,7 @@ def phase_fraction_at(ts: datetime) -> np.ndarray | None:
         tc = np.nanmean(m["tc"][:, sel], axis=1)
         td = np.nanmean(m["td"][:, sel], axis=1)
         fz = np.nanmean(m["fz"][:, sel], axis=1)
+    raw_t, raw_d = tc.copy(), td.copy()
     tc, td, fz = _apply_obs(ts, m, tc, td, fz)
     # p = Summe ±30 min (≈ mm/h) → Feuchtkugel, Nullgradgrenze, Abkühlung.
     tc = phase_temp(tc, td, fz, m["el"], p)
@@ -705,8 +715,8 @@ def phase_fraction_at(ts: datetime) -> np.ndarray | None:
         el_ok.any() and float(np.nanmin(tc[el_ok] - (3500.0 - m["el"][el_ok]) * 0.0065)) <= 2.5
     ):
         return None  # nirgends Schnee/Schneeregen → reiner Regen
-    lons = np.linspace(BBOX_WGS["minLon"], BBOX_WGS["maxLon"], OUT_W)
-    lats = np.linspace(BBOX_WGS["maxLat"], BBOX_WGS["minLat"], OUT_H)
+    lons = np.linspace(BBOX_WGS["minLon"], BBOX_WGS["maxLon"], shape[1])
+    lats = np.linspace(BBOX_WGS["maxLat"], BBOX_WGS["minLat"], shape[0])
     lon_g, lat_g = np.meshgrid(lons, lats)
     frac = idw_to_grid(m["lat"], m["lon"], f_pt, lat_g, lon_g, k=4)
     from _phase import load_dem, terrain_fraction, terrain_temp
@@ -715,8 +725,31 @@ def phase_fraction_at(ts: datetime) -> np.ndarray | None:
         t_g = idw_to_grid(m["lat"][el_ok], m["lon"][el_ok], tc[el_ok], lat_g, lon_g, k=4)
         e_g = idw_to_grid(m["lat"][el_ok], m["lon"][el_ok], m["el"][el_ok], lat_g, lon_g, k=4)
         t_pix = terrain_temp(t_g, e_g, dem)
-        _TPIX[ts] = t_pix
         frac = terrain_fraction(frac, t_pix)
+        try:
+            from _obs import observations_at
+            from _column_trend import project_aloft
+            from _measured_phase import correct_pixels
+            reference = min(ts, datetime.now(timezone.utc))
+            ground_obs = observations_at(reference)
+            obs = project_aloft(ground_obs, reference, ts)
+            idx = int(np.argmin(abs(m['t'] - reference.timestamp())))
+            if abs(m['t'][idx]-reference.timestamp()) > 45*60:
+                raise ValueError('No fresh model baseline for observation trend')
+            def pixel(values):
+                valid = np.isfinite(values) & np.isfinite(m['el'])
+                if not valid.any():
+                    return np.full(shape, np.nan, dtype=np.float32)
+                return terrain_temp(idw_to_grid(m['lat'][valid], m['lon'][valid], values[valid], lat_g, lon_g, k=4), e_g, dem)
+            rt, rd = pixel(raw_t), pixel(raw_d)
+            bt = pixel(m['tc'][:, idx]) if ts > reference else rt
+            bd = pixel(m['td'][:, idx]) if ts > reference else rd
+            p_grid = idw_to_grid(m['lat'], m['lon'], p, lat_g, lon_g, k=4)
+            frac, t_pix = correct_pixels(frac, rt, rd, p_grid, lat_g, lon_g, dem, obs, bt, bd, ground_obs)
+        except Exception as exc:
+            print(f'phase: pixel observation correction unavailable ({exc!r})', flush=True)
+        if shape == (OUT_H, OUT_W):
+            _TPIX[ts] = t_pix
     return frac
 
 
@@ -730,6 +763,10 @@ def render_png(
     from _phase import apply_phase_alpha
     # Bereinige Speckles/Löcher pro Intensitätsband, bevor gefärbt wird.
     values = clean_precip_field(values, scale, min_area_px=9, hole_area_px=9)
+    # Finer phase contours without finer invented radar rainfall structure.
+    target_shape = snow_frac.shape if snow_frac is not None else (fzra.shape if fzra is not None else values.shape)
+    if target_shape == PHASE_SHAPE and values.shape == (OUT_H, OUT_W):
+        values = np.asarray(Image.fromarray(values).resize((target_shape[1], target_shape[0]), Image.Resampling.NEAREST))
     h, w = values.shape
     rgba = np.zeros((h, w, 4), dtype=np.uint8)
     for thresh, color in scale:
@@ -842,14 +879,14 @@ def process_asset(s3, asset: AssetRef) -> str | None:
     else:
         print(f"  ts-fallback: no h5 image_time, using filename {asset.ts.isoformat()}", flush=True)
     ts_iso = asset.ts.strftime("%Y%m%dT%H%M")
-    key = f"radar/{asset.product}/{ts_iso}.png"
+    key = f"radar/{asset.product}/{RADAR_INGEST_VERSION}/{ts_iso}.png" if asset.product == 'precip' else f"radar/{asset.product}/{ts_iso}.png"
     if head_exists(s3, key):
         return key
     converted, _applied = _to_mmh(values, meta, asset.product)
     cropped = sample_to_bbox(converted, meta)
     scale = PRECIP_SCALE if asset.product == "precip" else HAIL_SCALE
-    frac = phase_fraction_at(asset.ts) if asset.product == "precip" else None
-    fzra = freezing_rain_at(asset.ts) if asset.product == "precip" else None
+    frac = phase_fraction_at(asset.ts, PHASE_SHAPE) if asset.product == "precip" else None
+    fzra = freezing_rain_at(asset.ts, PHASE_SHAPE) if asset.product == "precip" else None
     png = render_png(cropped, scale, frac, fzra)
     upload_png(s3, key, png)
     print(f"  uploaded {key} ({len(png)} bytes)", flush=True)
@@ -1209,7 +1246,7 @@ def publish_tendency_frames(s3, loaded: list, motion: dict | None,
     if flow is not None:
         print("region-max: rigid nowcast translation active", flush=True)
     # Phase stays that of the measurement; the model handover is not corrected.
-    frac, fzra = phase_fraction_at(ts), freezing_rain_at(ts)
+    frac, fzra = phase_fraction_at(ts, PHASE_SHAPE), freezing_rain_at(ts, PHASE_SHAPE)
     out = []
     # Delayed observations may need up to 80 minutes lead to the next current hour.
     for lead in range(5, 121, 5):  # bis 120 min: deckt jeden Schritt bis :55 vor der Modellstunde
@@ -1224,7 +1261,7 @@ def publish_tendency_frames(s3, loaded: list, motion: dict | None,
                 field = advect(field, flow[0], flow[1], lead)
         # Phase am Zielzeitpunkt (Modellentwicklung + DEM + Stationen); Fallback Messphase.
         try:
-            t_frac, t_fzra = phase_fraction_at(target), freezing_rain_at(target)
+            t_frac, t_fzra = phase_fraction_at(target, PHASE_SHAPE), freezing_rain_at(target, PHASE_SHAPE)
         except Exception:
             t_frac, t_fzra = None, None
         if t_frac is None and t_fzra is None:
@@ -1246,7 +1283,7 @@ def publish_phase_field(s3, ts: datetime) -> dict | None:
     from _phase import phase_field_rgba
     from PIL import Image
     import io
-    frac, fzra = phase_fraction_at(ts), freezing_rain_at(ts)
+    frac, fzra = phase_fraction_at(ts, PHASE_SHAPE), freezing_rain_at(ts, PHASE_SHAPE)
     if frac is None:
         return None
     rgba = phase_field_rgba(frac.shape, frac, fzra)
@@ -1504,6 +1541,8 @@ def write_manifest(s3) -> None:
         for page in paginator.paginate(Bucket=BUCKET, Prefix=f"radar/{product}/"):
             for obj in page.get("Contents", []) or []:
                 k = obj["Key"]
+                if product == 'precip' and not k.startswith(f'radar/precip/{RADAR_INGEST_VERSION}/'):
+                    continue
                 tail = k.rsplit("/", 1)[-1].removesuffix(".png")
                 try:
                     ts = datetime.strptime(tail, "%Y%m%dT%H%M").replace(tzinfo=timezone.utc)
@@ -1517,6 +1556,8 @@ def write_manifest(s3) -> None:
                 else:
                     entry["hailUrl"] = url
     sorted_frames = sorted(frames.values(), key=lambda x: x["t"])
+    if not any('precipUrl' in f for f in sorted_frames):
+        raise ValueError('No current-generation radar images; retaining previous manifest')
     body: dict = {
         "bbox": BBOX_WGS,
         "generatedAt": datetime.now(tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -1560,11 +1601,9 @@ def main() -> int:
         if existing_version != RADAR_INGEST_VERSION:
             print(
                 f"version migration: {existing_version!r} → {RADAR_INGEST_VERSION!r}; "
-                f"purging old radar/*.png objects",
+                f"retaining old PNGs while publishing the new generation",
                 flush=True,
             )
-            purged = purge_all_radar_pngs(s3)
-            print(f"  purged {purged} old radar PNG objects", flush=True)
     except Exception as exc:
         print(f"version migration: no existing manifest or purge failed ({exc!r})", flush=True)
 

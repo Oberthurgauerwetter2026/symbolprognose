@@ -9,6 +9,10 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 
 import requests
+import io
+import zipfile
+import math
+from concurrent.futures import ThreadPoolExecutor
 
 MCH = [
     ("GUT", 47.6017, 9.2794, 440), ("ARH", 47.4836, 9.5669, 398),
@@ -43,6 +47,51 @@ STREAK_GAP = timedelta(minutes=90)
 GROUND_MAX_M = 900
 
 _SERIES: list | None = None
+
+# Actual DWD sites, not city-centre coordinates. North-shore air observations
+# include the lake's atmospheric influence without inventing water temperatures.
+DWD = [
+    (2712, 47.6952, 9.1307, 428),  # Konstanz
+    (4094, 47.8062, 9.6206, 441),  # Weingarten / Ravensburg
+    (6258, 47.6845, 9.4409, 461),  # Friedrichshafen-Unterraderach
+    (6263, 47.7738, 8.8219, 445),  # Singen
+]
+DWD_URL = 'https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/10_minutes/air_temperature/now'
+
+
+def parse_dwd(data: bytes) -> list:
+    """UTC 10-minute T/RH; missing -999 is never a cold observation."""
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        name = next(n for n in archive.namelist() if n.startswith('produkt_'))
+        lines = archive.read(name).decode('utf-8').strip().splitlines()
+    head = [c.strip() for c in lines[0].split(';')]
+    ti, tt, rh = (head.index(k) for k in ('MESS_DATUM', 'TT_10', 'RF_10'))
+    out = []
+    for line in lines[1:]:
+        c = [v.strip() for v in line.split(';')]
+        t, humidity = _f(c[tt]), _f(c[rh])
+        if t is None or not math.isfinite(t) or not -60 <= t <= 60:
+            continue
+        td = None
+        if humidity is not None and 0 < humidity <= 100:
+            g = math.log(humidity / 100) + 17.625 * t / (243.04 + t)
+            td = 243.04 * g / (17.625 - g)
+        out.append((datetime.strptime(c[ti], '%Y%m%d%H%M').replace(tzinfo=timezone.utc), t, td))
+    return out
+
+
+def _load_dwd() -> list:
+    def load(site):
+        sid, la, lo, alt = site
+        try:
+            r = requests.get(f'{DWD_URL}/10minutenwerte_TU_{sid:05d}_now.zip', timeout=20)
+            r.raise_for_status()
+            return la, lo, alt, parse_dwd(r.content)
+        except Exception as exc:
+            print(f'obs: DWD {sid} unavailable ({exc!r})', flush=True)
+            return None
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        return [r for r in pool.map(load, DWD) if r is not None]
 
 
 def _f(x):
@@ -99,7 +148,7 @@ def _load_own() -> list:
 def _series() -> list:
     global _SERIES
     if _SERIES is None:
-        _SERIES = _load_mch() + _load_own()
+        _SERIES = _load_mch() + _load_own() + _load_dwd()
         print(f"obs: {len(_SERIES)} Stationen geladen", flush=True)
     return _SERIES
 

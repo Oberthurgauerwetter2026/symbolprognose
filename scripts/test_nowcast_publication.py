@@ -58,7 +58,12 @@ class PublicationTests(unittest.TestCase):
     def test_unreliable_motion_keeps_original_advection(self):
         loaded, motion = self.observations()
         motion['quality'] = 0.4
-        self.assertEqual(ingest.publish_tendency_frames(FakeS3(), loaded, motion), [])
+        # Low quality suppresses growth/decay, not the guarded rigid vector.
+        with patch.object(ingest, 'phase_fraction_at', return_value=None), \
+             patch.object(ingest, 'freezing_rain_at', return_value=None):
+            frames = ingest.publish_tendency_frames(FakeS3(), loaded, motion)
+        self.assertEqual(len(frames), 24)
+        self.assertTrue(all(f['advected'] for f in frames))
 
 
 if __name__ == '__main__':

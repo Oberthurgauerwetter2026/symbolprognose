@@ -16,10 +16,10 @@ WIDTH, HEIGHT, ZOOM = 840, 400, 9
 BBOX = (7.4, 46.6, 11.6, 48.6)
 
 
-def build():
+def build(width=WIDTH, height=HEIGHT):
     west, south, east, north = BBOX
-    lon = np.linspace(west, east, WIDTH)
-    lat = np.linspace(north, south, HEIGHT)
+    lon = np.linspace(west, east, width)
+    lat = np.linspace(north, south, height)
     world = 256 * 2 ** ZOOM
     x = (lon + 180) / 360 * world - 0.5
     y = (1 - np.arcsinh(np.tan(np.deg2rad(lat))) / np.pi) / 2 * world - 0.5
@@ -54,10 +54,11 @@ def build():
            + (mosaic[iy[:, None]+1, ix] * (1-dx) + mosaic[iy[:, None]+1, ix+1] * dx) * dy)
     if not np.isfinite(dem).all() or dem.min() < 0 or dem.max() > 5000:
         raise ValueError('Invalid terrain elevations; refusing to publish DEM')
-    destination = Path(__file__).with_name('terrain_elev_840x400.npy')
+    destination = Path(__file__).with_name(f'terrain_elev_{width}x{height}.npy')
     np.save(destination, dem.astype(np.float32))
     print(f'{destination.name}: {dem.shape}, {len(pairs)} source tiles, {dem.min():.0f}–{dem.max():.0f} m')
 
 
 if __name__ == '__main__':
+    build(420, 200)
     build()

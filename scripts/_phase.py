@@ -315,7 +315,7 @@ def _km(lat1, lon1, lat2, lon2):
     return np.hypot((lat1 - lat2) * 111.0, (lon1 - lon2) * 111.0 * coslat)
 
 
-def station_correct(m_lat, m_lon, m_el, m_val, obs) -> np.ndarray:
+def station_correct(m_lat, m_lon, m_el, m_val, obs, max_alt=OBS_GROUND_MAX_M) -> np.ndarray:
     """Korrigiert ein bodennahes Modellfeld (2-m-Temperatur oder Taupunkt) mit
     Stationsmessungen. `obs` = Liste (lat, lon, alt, wert). Pro Station wird
     das Residuum Messung − Modell (höhenkorrigiert) bestimmt und mit Distanz-
@@ -331,7 +331,7 @@ def station_correct(m_lat, m_lon, m_el, m_val, obs) -> np.ndarray:
     num = np.zeros_like(v)
     den = np.zeros_like(v)
     for s_lat, s_lon, s_alt, s_val in obs:
-        if s_val is None or not np.isfinite(s_val) or s_alt > OBS_GROUND_MAX_M:
+        if s_val is None or not np.isfinite(s_val) or s_alt > max_alt:
             continue
         d = _km(lat, lon, s_lat, s_lon)
         near = ok & (d < 3 * OBS_RADIUS_KM)
@@ -343,11 +343,12 @@ def station_correct(m_lat, m_lon, m_el, m_val, obs) -> np.ndarray:
         model_at = float(((v[idx] + (el[idx] - s_alt) * LAPSE) * w).sum() / w.sum())
         r = float(np.clip(s_val - model_at, -OBS_RESID_MAX, OBS_RESID_MAX))
         wt = np.exp(-(d / OBS_RADIUS_KM) ** 2) * np.exp(-((el - s_alt) / OBS_DZ_M) ** 2)
-        wt = np.where(ok & (el <= OBS_GROUND_MAX_M), wt, 0.0)
+        wt = np.where(near & (el <= max_alt), wt, 0.0)
         num += wt * r
         den += wt
-    # +0.3: Einzelstation am Rand wirkt nur teilweise (sanfter Übergang).
-    return (v + num / (den + 0.3)).astype(np.float32)
+    # Full measured residual in well-covered lowlands, smooth fade at edge.
+    confidence = np.clip(den / 0.3, 0., 1.)
+    return (v + num / np.maximum(den, 1e-8) * confidence).astype(np.float32)
 
 
 def observed_freezing_level(m_el, m_fzl, obs) -> np.ndarray:
