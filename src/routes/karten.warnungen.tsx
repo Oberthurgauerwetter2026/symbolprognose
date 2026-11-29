@@ -37,7 +37,7 @@ function KartenWarnungenPage() {
     <DashboardLayout title={def.label}>
       <div className="mx-auto w-full max-w-6xl px-4 py-6">
         <MapTabs active="warnungen" />
-        <__WarnSuspense fallback={null}><LazyWarnMap /></__WarnSuspense>
+        <__WarnSuspense fallback={null}><LazyWarnMap tall /></__WarnSuspense>
       </div>
     </DashboardLayout>
   );

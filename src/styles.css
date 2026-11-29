@@ -325,8 +325,8 @@ html:has(.weather-page)::view-transition { background-color: var(--brand-blue); 
 .weather-header { background-color: var(--brand-blue); }
 /* Desktop detail maps use the available screen; no shared embed or phone sizing changes. */
 @media (min-width: 1024px) {
-  .weather-wide > .mx-auto, .weather-wide-header { max-width: 1600px; width: 100%; }
-  .weather-wide [data-desktop-map] { height: clamp(640px, calc(100svh - 260px), 1000px); }
+  .weather-wide > .mx-auto, .weather-wide-header { max-width: 1440px; width: 100%; }
+  .weather-wide [data-desktop-map] { height: clamp(560px, calc(100svh - 300px), 820px); }
 }
 .weather-surface { --background: var(--zinc-100); --foreground: var(--zinc-900); --muted-foreground: var(--zinc-500); --border: var(--zinc-200); --accent: var(--brand-blue); --accent-foreground: var(--zinc-50); --ring: var(--brand-blue); --destructive: #e62117; color: var(--foreground); }
 /* Geöffnete Detailseiten: Website-Blau als Grund, Bedienflächen nachtblau mit weisser Schrift. */

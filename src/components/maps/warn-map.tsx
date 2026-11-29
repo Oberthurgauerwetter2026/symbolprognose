@@ -233,10 +233,15 @@ export interface WarnMapProps {
   bare?: boolean;
   /** Widget-Modus: nur Karte und aktive Warnungen, ohne Filter und Push. */
   snapshot?: boolean;
+  /** Warnseite der App auf dem Desktop: Karte nutzt die Bildschirmhöhe, der Warntext wächst mit statt innen zu scrollen. */
+  tall?: boolean;
   className?: string;
 }
 
-function WarnMapInner({ bare = false, snapshot = false, className }: WarnMapProps) {
+const TALL_MAP = "@lg:h-[clamp(600px,calc(100svh_-_250px),880px)]";
+const TALL_PANEL = "@lg:min-h-[clamp(600px,calc(100svh_-_250px),880px)]";
+
+function WarnMapInner({ bare = false, snapshot = false, tall = false, className }: WarnMapProps) {
   /** Widget-Modus: nur Karte, jeder Klick führt auf die WP-Warnseite. */
   const widgetMode = snapshot;
   /** Kompaktes Embed-Layout ohne Banner/Push, aber mit Region-Klick und Panel. */
@@ -500,7 +505,7 @@ function WarnMapInner({ bare = false, snapshot = false, className }: WarnMapProp
                 "aspect-[4/3] h-auto min-h-[240px] max-h-[520px]"
               : bare
                 ? "h-[340px] @md:h-[600px] @lg:h-[600px]"
-                : "h-[340px] sm:h-[600px] @lg:h-[600px]",
+                : cn("h-[340px] sm:h-[600px]", tall ? TALL_MAP : "@lg:h-[600px]"),
           )}
         >
           {/* Schraffur-Muster für Vorinformationen (referenziert via fill="url(#…)") */}
@@ -702,7 +707,8 @@ function WarnMapInner({ bare = false, snapshot = false, className }: WarnMapProp
 
           className={cn(
             "space-y-3",
-            "@lg:flex @lg:h-[600px] @lg:flex-col",
+            "@lg:flex @lg:flex-col",
+            tall ? TALL_PANEL : "@lg:h-[600px]",
 
 
           )}
@@ -742,6 +748,7 @@ function WarnMapInner({ bare = false, snapshot = false, className }: WarnMapProp
               className={cn(
                 "max-h-[300px] overflow-y-auto pr-1 sm:max-h-none",
                 bare ? "@lg:min-h-0 @lg:flex-1" : "@lg:min-h-0 @lg:flex-1",
+                tall && "@lg:overflow-visible @lg:pr-0",
               )}
             >
 

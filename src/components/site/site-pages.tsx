@@ -12,6 +12,7 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } fr
 import { contactSchema, groupByYear, videoSource, type Article, type ArticleCard, type GalleryItem, type Webcam } from '@/lib/site-content';
 import { sendContactMessage } from '@/lib/site-content.functions';
 import { ContentBody } from './content-body';
+import { LikeButton, LikesError, LikesProvider } from '@/components/likes';
 
 export function SitePage({ title, narrow = false, children }: { title: string; narrow?: boolean; children: ReactNode }) {
   return <PublicWeatherLayout title={title}><div className={`mx-auto px-4 py-8 sm:px-8 ${narrow ? 'max-w-3xl' : 'max-w-6xl'}`}>{children}</div></PublicWeatherLayout>;
@@ -61,6 +62,10 @@ export function WebcamsView({ webcams }: { webcams: Webcam[] }) {
 /* ---------- Galerie ---------- */
 
 export function GalleryView({ items }: { items: GalleryItem[] }) {
+  return <LikesProvider type="gallery"><GalleryContent items={items} /></LikesProvider>;
+}
+
+function GalleryContent({ items }: { items: GalleryItem[] }) {
   const groups = groupByYear(items);
   const ordered = groups.flatMap((group) => group.items);
   const [selected, setSelected] = useState<number | null>(null);
@@ -76,6 +81,7 @@ export function GalleryView({ items }: { items: GalleryItem[] }) {
     {groups.length > 1 && <nav aria-label="Jahre" className="sticky top-[4.5rem] z-10 mb-6 flex gap-2 overflow-x-auto rounded-md border border-border bg-card/90 p-2 backdrop-blur">
       {groups.map((group) => <a key={group.year} href={`#jahr-${group.year}`} className="shrink-0 rounded-full border border-border px-3.5 py-1.5 text-sm font-medium tabular-nums hover:border-accent">{group.year}</a>)}
     </nav>}
+    <LikesError />
     {groups.length === 0 && <p className="text-sm text-muted-foreground">Noch keine Bilder vorhanden.</p>}
     {groups.map((group) => <section key={group.year} id={`jahr-${group.year}`} className="mb-10 scroll-mt-32" aria-labelledby={`jahr-titel-${group.year}`}>
       <h3 id={`jahr-titel-${group.year}`} className="mb-3 flex items-baseline gap-3 font-display text-2xl font-semibold tabular-nums">{group.year}<span className="text-sm font-normal text-muted-foreground">{group.items.length} {group.items.length === 1 ? 'Eintrag' : 'Einträge'}</span></h3>
@@ -83,20 +89,20 @@ export function GalleryView({ items }: { items: GalleryItem[] }) {
         position += 1;
         const index = position;
         const label = item.caption || (item.video_url ? `Video ${group.year}` : `Wetterfoto ${group.year}`);
-        return <button key={item.id} type="button" onClick={() => setSelected(index)} aria-label={`${label} vergrössern`} className="group relative overflow-hidden rounded-md bg-card text-left">
+        return <div key={item.id} className="relative"><button type="button" onClick={() => setSelected(index)} aria-label={`${label} vergrössern`} className="group relative block w-full overflow-hidden rounded-md bg-card text-left">
           {item.thumb_url
             ? <img src={item.thumb_url} alt={label} loading={index < 8 ? 'eager' : 'lazy'} width={640} height={480} className="aspect-[4/3] w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" />
             : <div className="aspect-[4/3] w-full" />}
           {item.video_url && <span className="absolute inset-0 grid place-items-center bg-black/25"><span className="grid size-12 place-items-center rounded-full bg-black/60 text-white"><Play className="size-5 translate-x-0.5" /></span></span>}
           {item.caption && <span className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/75 to-transparent px-2.5 pb-2 pt-6 text-xs leading-snug text-white">{item.caption}</span>}
-        </button>;
+        </button><LikeButton id={item.id} className="absolute right-1.5 top-1.5 bg-black/55 text-white hover:bg-black/75" /></div>;
       })}</div>
     </section>)}
     <Dialog open={active !== null} onOpenChange={(next) => { if (!next) setSelected(null); }}>
       <DialogContent className="weather-menu max-w-5xl border-border bg-card p-3 [&>button:last-child]:hidden" onKeyDown={(event) => { if (event.key === 'ArrowLeft') step(-1); if (event.key === 'ArrowRight') step(1); }}>
         <DialogTitle className="sr-only">{active?.video_url ? 'Video' : 'Wetterfoto'} vergrössert</DialogTitle>
         <DialogDescription className="sr-only">Eintrag aus der Galerie von Oberthurgauer Wetter.</DialogDescription>
-        <div className="flex items-center justify-between gap-2"><span className="text-sm tabular-nums text-muted-foreground">{active ? `${active.year} · ${(selected ?? 0) + 1} / ${ordered.length}` : ''}</span><DialogClose asChild><Button size="icon" variant="ghost" aria-label="Schliessen"><X /></Button></DialogClose></div>
+        <div className="flex items-center justify-between gap-2"><span className="text-sm tabular-nums text-muted-foreground">{active ? `${active.year} · ${(selected ?? 0) + 1} / ${ordered.length}` : ''}</span>{active && <LikeButton id={active.id} className="ml-auto border border-border hover:border-accent" />}<DialogClose asChild><Button size="icon" variant="ghost" aria-label="Schliessen"><X /></Button></DialogClose></div>
         {active && (video
           ? video.kind === 'frame'
             ? <iframe key={active.id} src={video.src} title={active.caption || 'Video'} allow="fullscreen; picture-in-picture" allowFullScreen className="aspect-video w-full rounded-md border-0" />

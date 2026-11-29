@@ -1,6 +1,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import { queryOptions } from '@tanstack/react-query';
 import { z } from 'zod';
+import { LAYOUT_KEY, layoutSchema, normalizeLayout } from './tile-layout';
 import { articleSchema, CONTACT_BURST, CONTENT_BUCKET, contactSchema, galleryMetaSchema, PAGE_KEYS, pageTextSchema, videoSource, webcamsSchema, type Article, type ContactMessage, type GalleryItem, type PageKey } from './site-content';
 
 /* ---------- Öffentlich lesen ---------- */
@@ -34,6 +35,12 @@ export const getPageText = createServerFn({ method: 'GET' })
     return { text: await readPageText(data.key) };
   });
 
+export const getHomeLayout = createServerFn({ method: 'GET' }).handler(async () => {
+  const { readHomeLayout } = await import('./site-content.server');
+  return normalizeLayout(await readHomeLayout());
+});
+
+export const homeLayoutQuery = () => queryOptions({ queryKey: ['site', 'home-layout'], queryFn: () => getHomeLayout(), staleTime: 60_000 });
 export const webcamsQuery = () => queryOptions({ queryKey: ['site', 'webcams'], queryFn: () => getWebcams(), staleTime: 60_000 });
 export const galleryQuery = () => queryOptions({ queryKey: ['site', 'gallery'], queryFn: () => getGallery(), staleTime: 60_000 });
 export const articleCardsQuery = () => queryOptions({ queryKey: ['site', 'articles'], queryFn: () => getArticleCards(), staleTime: 60_000 });
@@ -88,6 +95,16 @@ export const saveWebcams = createServerFn({ method: 'POST' })
     const sb = await admin(data.password);
     const { error } = await sb.from('site_content').upsert({ key: 'webcams', content: { items: data.items }, updated_at: new Date().toISOString() });
     if (error) throw new Error('Die Webcams konnten nicht gespeichert werden.');
+    return { ok: true };
+  });
+
+/** Kachel-Anordnung der Startseite für alle Besucher freischalten. */
+export const saveHomeLayout = createServerFn({ method: 'POST' })
+  .inputValidator((input: unknown) => adminOnly.extend({ layout: layoutSchema }).parse(input))
+  .handler(async ({ data }) => {
+    const sb = await admin(data.password);
+    const { error } = await sb.from('site_content').upsert({ key: LAYOUT_KEY, content: { layout: data.layout }, updated_at: new Date().toISOString() });
+    if (error) throw new Error('Die Anordnung konnte nicht veröffentlicht werden.');
     return { ok: true };
   });
 

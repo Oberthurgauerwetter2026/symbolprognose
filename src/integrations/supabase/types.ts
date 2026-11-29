@@ -206,6 +206,30 @@ export type Database = {
         }
         Relationships: []
       }
+      likes: {
+        Row: {
+          created_at: string
+          id: string
+          target_id: string
+          target_type: string
+          visitor_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          target_id: string
+          target_type: string
+          visitor_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          target_id?: string
+          target_type?: string
+          visitor_id?: string
+        }
+        Relationships: []
+      }
       photo_submissions: {
         Row: {
           author: string
@@ -474,7 +498,13 @@ export type Database = {
       }
     }
     Functions: {
-      [_ in never]: never
+      like_counts: {
+        Args: { p_type: string }
+        Returns: {
+          likes: number
+          target_id: string
+        }[]
+      }
     }
     Enums: {
       [_ in never]: never

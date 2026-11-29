@@ -1,12 +1,16 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { queryOptions, useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
-import { Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { getMorphCard, setMorphCard } from '@/lib/card-morph';
 import { describeHomeClick, rememberHomeAnchor, restoreHomePosition, takeHomeReturn, type HomeAnchor } from '@/lib/home-return';
-import { ArrowUpRight, MapPin, Search, Droplets, Snowflake, TriangleAlert } from 'lucide-react';
+import { ArrowUpRight, BookOpen, Camera, Heart, Mail, MapPin, Search, Droplets, Snowflake, TriangleAlert } from 'lucide-react';
 import { DashboardLayout } from '@/components/dashboard-layout';
-import { RegionExtras, ExtrasFooter } from '@/components/region-extras';
+import { ExtrasFooter } from '@/components/region-extras';
+import { WebcamTile } from '@/components/webcam-tile';
+import { homeLayoutQuery } from '@/lib/site-content.functions';
+import { defaultLayout, footerTiles, tileSpan, type LayoutMode, type Tile, type TileId } from '@/lib/tile-layout';
+import galleryPhoto from '@/assets/region-galerie-1.jpg.asset.json';
 import { Button } from '@/components/ui/button';
 import { WeatherReportTile } from '@/components/weather-report-view';
 import { OverviewWeatherSymbol } from '@/components/overview-weather-symbol';
@@ -45,14 +49,16 @@ export const Route = createFileRoute('/')({
       preloadRegionMap();
       void context.queryClient.prefetchQuery(regionForecastQuery());
     }
-    const [ticker] = await Promise.all([
+    const [ticker, layout] = await Promise.all([
       // Ticker reist als Loader-Daten mit, damit er schon in der ersten Auslieferung steht; ein Ausfall blockiert die Startseite nicht.
       context.queryClient.fetchQuery(tickerQuery()).catch(() => null),
+      // Veröffentlichte Kachel-Anordnung; fällt sie aus, gilt die Standardanordnung.
+      context.queryClient.fetchQuery(homeLayoutQuery()).catch(() => null),
       context.queryClient.ensureQueryData(stationsQuery()),
       context.queryClient.ensureQueryData(warningsQuery()),
       context.queryClient.ensureQueryData(weatherReportQuery()),
     ]);
-    return { ticker };
+    return { ticker, layout };
   },
   head: () => ({ meta: [
     { title: 'Oberthurgauer Wetter · Dein Wetter. Ganz nah.' },
@@ -143,36 +149,53 @@ function WeatherOverview() {
   const tile = (path: string, extra = '') => `weather-product group${extra}${morph === path ? ' morph-card' : ''}`;
   const title = (text: string, hint: string) => <div className="p-3 sm:p-4"><h2 className="flex items-center justify-between gap-1 font-semibold">{text}<ArrowUpRight className="size-4 shrink-0 text-accent" /></h2><p className="mt-1 text-xs text-muted-foreground">{hint}</p></div>;
   const image = (preview: ReactNode) => <div className="weather-product-image">{preview}</div>;
-  const iconPreview = (icon: ReactNode) => <div className="grid aspect-[1.45] place-items-center bg-(--overview-station) text-accent [&_svg]:size-10">{icon}</div>;
+  const iconPreview = (icon: ReactNode) => <div className="weather-product-image grid place-items-center bg-(--overview-station) text-accent [&_svg]:size-10">{icon}</div>;
   const radarTile = (extra = '') => <Link to="/karten/radar" viewTransition onClick={() => openCard('/karten/radar')} className={tile('/karten/radar', extra)} aria-label="Radar und Nowcast öffnen">
     {image(<RadarPreview />)}
     {title('Radar', 'Messung & Nowcast')}
   </Link>;
-  const windTile = <Link to="/karten/wind" viewTransition onClick={() => openCard('/karten/wind')} className={tile('/karten/wind')} aria-label="Windanimation öffnen">
-    {image(<WindPreview />)}
-    {title('Windanimation', 'Wind & Böen')}
-  </Link>;
-  const warnTile = <Link to="/karten/warnungen" viewTransition onClick={() => openCard('/karten/warnungen')} className={tile('/karten/warnungen')}>
-    {image(<WarningPreview warnings={warnings.warnings} />)}
-    {title('Warnungen', warnings.warning ? 'Momentan nicht verfügbar' : warningCount ? `${warningCount} aktive Meldungen` : 'Keine aktiven Warnungen')}
-  </Link>;
-  const stationTile = <Link to="/karten/messwerte" viewTransition onClick={() => openCard('/karten/messwerte')} className={tile('/karten/messwerte')} aria-label="Live-Messwerte öffnen">
-    {image(<StationPreview stations={stations} />)}
-    {title('Live-Messwerte', 'Temperatur · Wind · Regen')}
-  </Link>;
-  // Breite Kachel: die Kurve füllt die Zeilenhöhe, statt ein festes Seitenverhältnis zu erzwingen.
-  const seriesTile = (extra = '') => <Link to="/karten/stationen" viewTransition onClick={() => openCard('/karten/stationen')} className={tile('/karten/stationen', ` wide-tile flex flex-col [&_.weather-product-image]:flex-1${extra}`)} aria-label="Messwerte öffnen: Grafiken und Summen">
-    {image(<SeriesPreview stations={stations} />)}
-    {title('Messwerte', 'Grafiken & Summen der Stationen')}
-  </Link>;
-  const satTile = <Link to="/karten/satellit" viewTransition onClick={() => openCard('/karten/satellit')} className={tile('/karten/satellit')}>{image(<SatellitePreview />)}{title('Satellit', 'Wolken über der Schweiz')}</Link>;
   const tickerPosts = ticker.data ? visiblePosts(ticker.data, Date.now()) : null;
-  // Kachel als Fläche mit darübergelegtem Link: so bleibt «Foto / Video einsenden» ein eigener Link ohne verschachteltes <a>.
-  const tickerTile = (extra = '') => <div className={tile('/ticker', ` ticker-tile relative flex flex-col${extra}`)}>
-    <Link to="/ticker" viewTransition onClick={() => openCard('/ticker')} className="absolute inset-0 z-[1]" aria-label="Wetter-Ticker öffnen" />
-    <div className="flex-1 bg-(--overview-station) p-4">{tickerPosts ? <TickerTilePreview posts={tickerPosts} /> : <p className="text-sm text-muted-foreground">Der Ticker ist momentan nicht erreichbar.</p>}</div>
-    {title('Wetter-Ticker', tickerPosts?.length ? 'Neueste Meldungen' : 'Kurzmeldungen aus der Region')}
-  </div>;
+  // Schlichte Kachel ohne Bild: Symbol, Name und Hinweis.
+  const plain = (icon: ReactNode, name: string, hint: string) => <><div className="flex items-center justify-between p-3 pb-0 text-accent sm:p-4 sm:pb-0 [&>svg:first-child]:size-6">{icon}<ArrowUpRight className="size-4" /></div><div className="p-3 sm:p-4"><h2 className="font-semibold">{name}</h2><p className="mt-1 text-xs text-muted-foreground">{hint}</p></div></>;
+  const layout = loaded.layout ?? defaultLayout();
+  /** Eine Kachel der veröffentlichten Anordnung; Breite und Bildformat richten sich nach Gerät und gewählter Breite. */
+  function renderTile({ id, width }: Tile, mode: LayoutMode): ReactNode {
+    const span = tileSpan(mode, width);
+    const cols = span === 4 ? ' col-span-4' : span === 2 ? ' col-span-2' : '';
+    // Radar bleibt auf dem Handy in voller Breite gross; übrige breite Kacheln sind flacher.
+    const shape = mode === 'mobile'
+      ? (width === 'full' && id !== 'radar' ? ' [&_.weather-product-image]:aspect-[2.6]!' : '')
+      : span === 1 ? ' [&_.weather-product-image]:aspect-[1.5]!' : span === 2 ? ' flex flex-col [&_.weather-product-image]:aspect-[3.08]! [&_.weather-product-image]:flex-1' : ' [&_.weather-product-image]:aspect-[4.2]!';
+    const x = cols + shape;
+    const simple = mode === 'mobile';
+    switch (id) {
+      case 'radar': return radarTile(x);
+      case 'wind': return <Link to="/karten/wind" viewTransition onClick={() => openCard('/karten/wind')} className={tile('/karten/wind', x)} aria-label="Windanimation öffnen">{image(<WindPreview />)}{title('Windanimation', 'Wind & Böen')}</Link>;
+      case 'warnungen': return <Link to="/karten/warnungen" viewTransition onClick={() => openCard('/karten/warnungen')} className={tile('/karten/warnungen', x)}>{image(<WarningPreview warnings={warnings.warnings} />)}{title('Warnungen', warnings.warning ? 'Momentan nicht verfügbar' : warningCount ? `${warningCount} aktive Meldungen` : 'Keine aktiven Warnungen')}</Link>;
+      case 'messwerte': return <Link to="/karten/messwerte" viewTransition onClick={() => openCard('/karten/messwerte')} className={tile('/karten/messwerte', x)} aria-label="Live-Messwerte öffnen">{image(<StationPreview stations={stations} />)}{title('Live-Messwerte', 'Temperatur · Wind · Regen')}</Link>;
+      case 'stationen': return <Link to="/karten/stationen" viewTransition onClick={() => openCard('/karten/stationen')} className={tile('/karten/stationen', x)} aria-label="Messwerte öffnen: Grafiken und Summen">{image(<SeriesPreview stations={stations} />)}{title('Messwerte', 'Grafiken & Summen der Stationen')}</Link>;
+      case 'satellit': return <Link to="/karten/satellit" viewTransition onClick={() => openCard('/karten/satellit')} className={tile('/karten/satellit', x)}>{image(<SatellitePreview />)}{title('Satellit', 'Wolken über der Schweiz')}</Link>;
+      // Eingebettete Vorschau nur auf dem Desktop: auf dem Handy wäre sie zu schwer.
+      case 'summen': return <Link to="/karten/niederschlag" viewTransition onClick={() => openCard('/karten/niederschlag')} className={tile('/karten/niederschlag', x)}>{simple ? plain(<Droplets />, 'Regen & Schnee', 'Summen: gefallen und erwartet') : <>{image(desktop && <LivePreview src="/embed/niederschlag?clean=1" title="Niederschlagssummen" />)}{title('Regen & Schnee', 'Summen: gefallen und erwartet')}</>}</Link>;
+      case 'snowcast': return <Link to="/vertikalschnitt" viewTransition onClick={() => openCard('/vertikalschnitt')} className={tile('/vertikalschnitt', x)}>{simple ? plain(<Snowflake />, 'SnowCast', 'Schneefallgrenze im Schnitt') : <>{iconPreview(<Snowflake />)}{title('SnowCast', 'Schneefallgrenze im Schnitt')}</>}</Link>;
+      case 'region': return <Link to="/karten/region" viewTransition onClick={() => openCard('/karten/region')} className={tile('/karten/region', x)}>{plain(<MapPin />, 'Regionsprognose', 'Symbolkarte der Region')}</Link>;
+      // Kachel als Fläche mit darübergelegtem Link: so bleibt «Foto / Video einsenden» ein eigener Link ohne verschachteltes <a>.
+      case 'ticker': return <div className={tile('/ticker', ` ticker-tile relative flex flex-col${cols}`)}>
+        <Link to="/ticker" viewTransition onClick={() => openCard('/ticker')} className="absolute inset-0 z-[1]" aria-label="Wetter-Ticker öffnen" />
+        <div className="flex-1 bg-(--overview-station) p-4">{tickerPosts ? <TickerTilePreview posts={tickerPosts} /> : <p className="text-sm text-muted-foreground">Der Ticker ist momentan nicht erreichbar.</p>}</div>
+        {title('Wetter-Ticker', tickerPosts?.length ? 'Neueste Meldungen' : 'Kurzmeldungen aus der Region')}
+      </div>;
+      case 'bericht': return <div className={`min-w-0 [&>a]:h-full${cols}`}><WeatherReportTile {...report} morph={morph === '/wetterbericht'} onOpen={() => openCard('/wetterbericht')} /></div>;
+      case 'webcams': return <WebcamTile className={tile('/webcams', x)} onOpen={() => openCard('/webcams')} renderTitle={hint => title('Webcams', hint)} />;
+      case 'galerie': return <Link to="/galerie" viewTransition onClick={() => openCard('/galerie')} className={tile('/galerie', x)}>{image(<img src={galleryPhoto.url} alt="Quallenwolken über unserer Region" width={640} height={440} loading="lazy" decoding="async" className="absolute inset-0" />)}{title('Galerie', 'Wetter in Bildern')}</Link>;
+      case 'wissenswertes': return <Link to="/wissenswertes" viewTransition onClick={() => openCard('/wissenswertes')} className={tile('/wissenswertes', cols)}>{plain(<BookOpen />, 'Wissenswertes', 'Wetter einfach erklärt')}</Link>;
+      case 'unterstuetzen': return <Link to="/unterstuetzen" viewTransition onClick={() => openCard('/unterstuetzen')} className={tile('/unterstuetzen', cols)}>{plain(<Heart />, 'Unterstützen', 'TWINT oder Überweisung')}</Link>;
+      case 'foto': return <Link to="/foto-einsenden" className={tile('/foto-einsenden', cols)}>{plain(<Camera />, 'Foto / Video einsenden', 'Dein Wetterbild für den Ticker')}</Link>;
+      case 'kontakt': return <Link to="/kontakt" viewTransition onClick={() => openCard('/kontakt')} className={tile('/kontakt', cols)}>{plain(<Mail />, 'Kontakt', 'Nachricht an die Wetterredaktion')}</Link>;
+    }
+  }
+  const grid = (mode: LayoutMode) => layout[mode].filter(item => item.visible).map(item => <Fragment key={item.id}>{renderTile(item, mode)}</Fragment>);
+  const footerLinks = (mode: LayoutMode): TileId[] => footerTiles(layout[mode]);
   return <DashboardLayout title="Oberthurgauer Wetter" subtitle="Dein Wetter. Ganz nah." headerAction={<><Button size="icon" variant="ghost" className="size-11 lg:hidden [&_svg]:size-7" title="Weiteren Ort suchen" aria-label="Weiteren Ort suchen" aria-expanded={searchOpen} onClick={() => setSearchOpen(open => !open)}><Search /></Button>{homeWarning && <Link to="/karten/warnungen" viewTransition onClick={() => openCard('/karten/warnungen')} title="Aktive Warnung – Warnkarte öffnen" aria-label={`${homeWarningText} – Warnkarte öffnen`} className="hidden h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold shadow-md ring-2 ring-white/70 lg:inline-flex" style={{ backgroundColor: LEVELS[3].color, color: LEVELS[3].textOnColor }}><TriangleAlert className="size-5 shrink-0" aria-hidden />Aktuelle Warnungen</Link>}</>}>
     <div ref={rootRef} onClickCapture={event => rememberHomeAnchor(describeHomeClick(event.currentTarget, event.target))} className="mx-auto max-w-6xl px-4 pb-8 pt-5 sm:px-8 sm:pt-8 lg:max-w-7xl">
      <div className="lg:grid lg:grid-cols-[minmax(0,1.75fr)_minmax(320px,1fr)] lg:items-stretch lg:gap-6">
@@ -202,26 +225,9 @@ function WeatherOverview() {
       </aside>
      </div>
 
-      <section aria-label="Wetterprodukte" className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:hidden">
-        {radarTile(' col-span-2')}{windTile}{warnTile}{stationTile}{satTile}{seriesTile(' col-span-2 [&_.weather-product-image]:aspect-[2.6]!')}{tickerTile(' col-span-2')}
-      </section>
-      <div className="lg:hidden"><WeatherReportTile {...report} morph={morph === '/wetterbericht'} onOpen={() => openCard('/wetterbericht')} /></div>
-
-      <section aria-label="Weitere Wetterprodukte" className="hidden pb-6 lg:block"><h2 className="mb-4 text-lg font-semibold">Weitere Wetterprodukte</h2><div className="grid grid-cols-4 gap-4 [&>a:not(.wide-tile)>div:first-child]:aspect-[1.5]!">
-        {stationTile}{windTile}{warnTile}
-        {satTile}
-        <Link to="/karten/niederschlag" viewTransition onClick={() => openCard('/karten/niederschlag')} className={tile('/karten/niederschlag')}>{image(desktop && <LivePreview src="/embed/niederschlag?clean=1" title="Niederschlagssummen" />)}{title('Regen & Schnee', 'Summen: gefallen und erwartet')}</Link>
-        <Link to="/vertikalschnitt" viewTransition onClick={() => openCard('/vertikalschnitt')} className={tile('/vertikalschnitt')}>{iconPreview(<Snowflake />)}{title('SnowCast', 'Schneefallgrenze im Schnitt')}</Link>
-        {seriesTile(' col-span-2 [&_.weather-product-image]:aspect-auto! [&_.weather-product-image]:min-h-32')}
-        {tickerTile(' col-span-4')}
-      </div></section>
-      <section className="py-6 lg:hidden"><h2 className="mb-4 text-lg font-semibold">Mehr Wetter</h2><div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <Button asChild variant="outline" className="weather-dark h-14 justify-between px-3"><Link to="/karten/niederschlag"><span className="flex items-center gap-2"><Droplets />Regen & Schnee</span><ArrowUpRight /></Link></Button>
-        <Button asChild variant="outline" className="weather-dark h-14 justify-between px-3"><Link to="/karten/region"><span className="flex items-center gap-2"><MapPin />Regionsprognose</span><ArrowUpRight /></Link></Button>
-        <Button asChild variant="outline" className="weather-dark col-span-2 h-14 justify-between px-3 sm:col-span-1"><Link to="/vertikalschnitt"><span className="flex items-center gap-2"><Snowflake />SnowCast</span><ArrowUpRight /></Link></Button>
-      </div></section>
-      <RegionExtras onOpen={openCard} morph={morph} />
-      <footer className="border-t border-border pt-5 text-xs text-muted-foreground"><ExtrasFooter /><span>Oberthurgauer Wetter · Messwerte: eigene Stationen, MeteoSchweiz · Karten: swisstopo</span></footer>
+      <section aria-label="Wetterprodukte" className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:hidden">{grid('mobile')}</section>
+      <section aria-label="Weitere Wetterprodukte" className="hidden pb-6 lg:block"><h2 className="mb-4 text-lg font-semibold">Weitere Wetterprodukte</h2><div className="grid grid-cols-4 gap-4">{grid('desktop')}</div></section>
+      <footer className="border-t border-border pt-5 text-xs text-muted-foreground"><ExtrasFooter links={footerLinks('mobile')} className="flex lg:hidden" /><ExtrasFooter links={footerLinks('desktop')} className="hidden lg:flex" /><span>Oberthurgauer Wetter · Messwerte: eigene Stationen, MeteoSchweiz · Karten: swisstopo</span></footer>
     </div>
   </DashboardLayout>;
 }

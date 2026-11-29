@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { LikeButton } from "@/components/likes";
 import { ChevronDown, ArrowUpRight, Info, Camera, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { productById, productIds, productPreview, productUrl, widgetSplit, WIDGET_VISIBLE, type TickerProduct } from "@/lib/ticker";
@@ -121,6 +122,7 @@ function Entry({ post, latest, last }: { post: TickerPost; latest: boolean; last
             )}
           </div>
         </div>
+        <LikeButton id={post.id} className="mt-1 bg-ticker-foreground/10 text-ticker-foreground hover:bg-ticker-foreground/20" />
       </div>
     </li>
   );

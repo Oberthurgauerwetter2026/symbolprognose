@@ -34,9 +34,6 @@ function KartenNiederschlagPage() {
     <DashboardLayout title={def.label} subtitle={def.description}>
       <div className="mx-auto w-full max-w-6xl px-4 py-6">
         <MapTabs active="niederschlag" />
-        <p className="mb-4 max-w-2xl text-sm text-muted-foreground">
-          Rückblick: letzte 12 bis 72 Stunden · Prognose: nächste 12 bis 72 Stunden. Niederschlag im Rückblick: CombiPrecip und Stationsmessungen, ersatzweise Modellwerte. Neuschneeflächen: modellierte Mengen aus ICON-CH1/CH2.
-        </p>
         <PastSumsView />
       </div>
     </DashboardLayout>

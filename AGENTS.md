@@ -3,7 +3,7 @@
 - Home hourly previews share the current symbol's forecast cache and timezone; only future hours within eight hours appear. Main-app launch uses manifest home; standalone resume returns public product views home, leaving embeds/admin and the separate warning app unchanged.
 - Public home header actions pass from the route through the layout, so location search keeps its state without global events.
 - Home symbols use local forecast hours/timezone/icons; missing stays unavailable. Home uses quick WLAN/device positions (≤10 min); saved places stay labelled provisional until verified. Coordinates precede a bounded name lookup to avoid GPS delays.
-- Tile arrangement drafts are isolated in a local-only planning screen with phone/desktop layouts; never apply them to public pages or embeds implicitly, so planning cannot alter the existing website.
+- Home tile grids render from the published arrangement (site_content `kacheln`, tile-layout.ts; defaults on failure), changed only by the planning screen's password-checked publish; embeds never read it.
 - Public weather pages share a focused header with a direct home link and no sidebar/product tabs; station selections reuse the existing regional station map and query cache to keep navigation lightweight.
 - Home tile previews are light stills (tile-previews.tsx; bases: scripts/build_tile_previews.py) in the maps' palettes, no iframe/map per tile: embeds stutter on phones. Phone/desktop (lg) home layouts are separate; region map desktop-only (user choice); ticker tile on both.
 - Weather reports: one published row (public RLS read, admin-password writes); drafts in a separate service-role-only row, never on the public row (row-level policy would expose them); local drafts are text only.

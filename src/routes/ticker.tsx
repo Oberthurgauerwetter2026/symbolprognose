@@ -2,6 +2,7 @@ import { createFileRoute, Link, type ErrorComponentProps } from '@tanstack/react
 import { useQuery } from '@tanstack/react-query';
 import { DashboardLayout } from '@/components/dashboard-layout';
 import { TickerList } from '@/components/ticker/ticker-view';
+import { LikesError, LikesProvider } from '@/components/likes';
 import { visiblePosts } from '@/lib/ticker';
 import { tickerQuery } from '@/lib/ticker-query';
 import { APP_MANIFEST_LINK } from '@/lib/pwa-links';
@@ -24,7 +25,7 @@ function TickerPage() {
   // Loader-Daten als Startwert: der Zwischenspeicher reist nicht mit in den Browser.
   const { data } = useQuery({ ...tickerQuery(), initialData: Route.useLoaderData() });
   return <DashboardLayout title="Wetter-Ticker">
-    <div className="ticker-night mx-auto w-full max-w-3xl px-4 py-6"><TickerList posts={visiblePosts(data, Date.now())} /></div>
+    <div className="ticker-night mx-auto w-full max-w-3xl px-4 py-6"><LikesProvider type="ticker"><TickerList posts={visiblePosts(data, Date.now())} /><LikesError /></LikesProvider></div>
   </DashboardLayout>;
 }
 

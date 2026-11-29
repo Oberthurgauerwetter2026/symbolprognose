@@ -24,6 +24,11 @@ async function readContent(key: string): Promise<unknown> {
   return data?.content ?? null;
 }
 
+/** Veröffentlichte Kachel-Anordnung der Startseite (roh; geprüft wird in tile-layout.ts). */
+export async function readHomeLayout(): Promise<unknown> {
+  return (await readContent('kacheln') as { layout?: unknown } | null)?.layout ?? null;
+}
+
 export async function readWebcams(): Promise<Webcam[]> {
   return storedWebcams(await readContent('webcams'));
 }
