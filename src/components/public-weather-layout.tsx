@@ -39,7 +39,7 @@ export function PublicWeatherLayout({ title, home = false, wide = false, headerA
             } else markHomeReturn();
           }} aria-label="Schliessen und zur Wetterübersicht" title="Schliessen"><X className="size-6" /></Link></Button>
         </>}
-        {home && headerAction && <div className="ml-auto shrink-0">{headerAction}</div>}
+        {home && headerAction && <div className="ml-auto shrink-0 lg:ml-6">{headerAction}</div>}
       </div>
     </header>
     <main className={`weather-main min-w-0 overflow-x-clip${home ? '' : ' weather-detail morph-card min-h-[calc(100svh-4rem)]'}${wide ? ' weather-wide' : ''}`}>{children}</main>
