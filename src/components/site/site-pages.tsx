@@ -73,8 +73,8 @@ export function GalleryView({ items }: { items: GalleryItem[] }) {
       <h2 className="text-xl font-semibold">Wetter in Bildern</h2>
       <Button asChild variant="secondary"><Link to="/foto-einsenden"><Camera />Foto / Video einsenden</Link></Button>
     </header>
-    {groups.length > 1 && <nav aria-label="Jahre" className="sticky top-16 z-10 -mx-4 mb-6 flex gap-2 overflow-x-auto bg-background/90 px-4 py-3 backdrop-blur sm:-mx-8 sm:px-8">
-      {groups.map((group) => <a key={group.year} href={`#jahr-${group.year}`} className="shrink-0 rounded-full border border-border bg-card px-3.5 py-1.5 text-sm font-medium tabular-nums hover:border-accent">{group.year}</a>)}
+    {groups.length > 1 && <nav aria-label="Jahre" className="sticky top-[4.5rem] z-10 mb-6 flex gap-2 overflow-x-auto rounded-md border border-border bg-card/90 p-2 backdrop-blur">
+      {groups.map((group) => <a key={group.year} href={`#jahr-${group.year}`} className="shrink-0 rounded-full border border-border px-3.5 py-1.5 text-sm font-medium tabular-nums hover:border-accent">{group.year}</a>)}
     </nav>}
     {groups.length === 0 && <p className="text-sm text-muted-foreground">Noch keine Bilder vorhanden.</p>}
     {groups.map((group) => <section key={group.year} id={`jahr-${group.year}`} className="mb-10 scroll-mt-32" aria-labelledby={`jahr-titel-${group.year}`}>
@@ -85,7 +85,7 @@ export function GalleryView({ items }: { items: GalleryItem[] }) {
         const label = item.caption || (item.video_url ? `Video ${group.year}` : `Wetterfoto ${group.year}`);
         return <button key={item.id} type="button" onClick={() => setSelected(index)} aria-label={`${label} vergrössern`} className="group relative overflow-hidden rounded-md bg-card text-left">
           {item.thumb_url
-            ? <img src={item.thumb_url} alt={label} loading="lazy" width={640} height={480} className="aspect-[4/3] w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" />
+            ? <img src={item.thumb_url} alt={label} loading={index < 8 ? 'eager' : 'lazy'} width={640} height={480} className="aspect-[4/3] w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" />
             : <div className="aspect-[4/3] w-full" />}
           {item.video_url && <span className="absolute inset-0 grid place-items-center bg-black/25"><span className="grid size-12 place-items-center rounded-full bg-black/60 text-white"><Play className="size-5 translate-x-0.5" /></span></span>}
           {item.caption && <span className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/75 to-transparent px-2.5 pb-2 pt-6 text-xs leading-snug text-white">{item.caption}</span>}
