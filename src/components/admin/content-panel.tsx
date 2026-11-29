@@ -44,7 +44,7 @@ export default function ContentPanel({ password }: { password: string }) {
     {section === "kontakt" && <ContactEditor password={password} />}
     {section === "impressum" && <PageTextEditor password={password} pageKey="impressum" title="Impressum" hint="Leerzeile = neuer Absatz · «## Titel» = Zwischentitel · **fett**" rows={22} preview />}
     {section === "post" && <>
-      <Card title="Tagesprognose Post" hint="Eigene Seite für die Post CH AG mit Regionskarte und Spendenhinweis, gestaltet wie die bisherige Post-Seite. Sie ist auf der Wetterseite nirgends verlinkt. Die Adresse bleibt fest und darf nicht geändert werden.">
+      <Card title="Tagesprognose Post" hint="Eigene Seite für die Post CH AG mit Regionskarte und Spendenhinweis, aufgebaut wie die bisherige Post-Seite, im neuen Erscheinungsbild. Sie ist auf der Wetterseite nirgends verlinkt. Die Adresse bleibt fest und darf nicht geändert werden.">
         <p className="break-all rounded-md border border-border bg-muted px-3 py-2 font-mono text-sm">/tagesprognose-post-obt</p>
         <Button asChild variant="outline"><a href="/tagesprognose-post-obt" target="_blank" rel="noopener noreferrer"><ExternalLink />Seite ansehen</a></Button>
       </Card>

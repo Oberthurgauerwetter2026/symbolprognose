@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Suspense, useState } from "react";
 import { ArrowLeft } from "lucide-react";
+import { PublicWeatherLayout } from "@/components/public-weather-layout";
 import { WeatherWidget } from "@/components/weather-widget";
 import { ContentBody } from "@/components/site/content-body";
 import { LazyRegionMap, preloadRegionMap } from "@/components/maps/lazy-maps";
@@ -40,43 +41,40 @@ function PostForecastPage() {
   const [selected, setSelected] = useState<Spot | null>(null);
   const { data: note } = useQuery(pageTextQuery("post"));
 
-  // Helle Ansicht wie die bisherige Post-Seite: Karte links, Spendenhinweis rechts.
+  // Aufbau wie die bisherige Post-Seite (Karte links, Spendenhinweis rechts), im Erscheinungsbild der App.
   return (
-    <main className="min-h-svh bg-card text-foreground">
-      <div className="mx-auto grid w-full max-w-[1600px] gap-8 px-4 py-6 sm:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(16rem,22rem)] lg:gap-10">
+    <PublicWeatherLayout home>
+      <div className="mx-auto grid w-full max-w-7xl gap-8 px-4 py-6 sm:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(16rem,20rem)] lg:gap-10">
         <section className="min-w-0">
-          <h1 className="mb-4 inline-block rounded-sm bg-secondary px-2.5 py-1 text-xs font-semibold text-secondary-foreground shadow-xs">Wetter-Karte</h1>
+          <h1 className="mb-4 font-display text-xl font-semibold sm:text-2xl">Wetter-Karte</h1>
           {selected ? (
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-3">
                 <button
                   type="button"
                   onClick={() => setSelected(null)}
-                  className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border border-border bg-card px-4 text-sm font-semibold text-foreground transition-colors hover:bg-secondary"
+                  className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border border-border bg-card px-4 text-sm font-semibold text-foreground transition-colors hover:bg-accent"
                 >
                   <ArrowLeft className="size-4" aria-hidden="true" />
                   Zurück zur Karte
                 </button>
-                <span className="min-w-0 truncate text-sm font-semibold text-muted-foreground">{selected.name}</span>
+                <span className="min-w-0 truncate text-sm font-semibold">{selected.name}</span>
               </div>
               <WeatherWidget
-                compact
                 initialExtended
                 lockedLocation={{ name: selected.name, latitude: selected.lat, longitude: selected.lon }}
               />
             </div>
           ) : (
-            <div className="min-h-[480px]">
-              <Suspense fallback={<MapSkeleton />}>
-                <LazyRegionMap onSelectSpot={setSelected} />
-              </Suspense>
-            </div>
+            <Suspense fallback={<MapSkeleton regionHeight />}>
+              <LazyRegionMap filmstrip onSelectSpot={setSelected} />
+            </Suspense>
           )}
         </section>
 
-        <aside className="min-w-0 lg:pt-2">
+        <aside className="min-w-0 lg:pt-12">
           {note?.text.trim() && (
-            <div className="mb-6 font-semibold text-accent [&_div]:space-y-4 [&_div]:text-sm [&_strong]:text-accent">
+            <div className="mb-6 font-semibold [&_div]:space-y-4 [&_div]:text-sm">
               <ContentBody body={note.text} />
             </div>
           )}
@@ -86,10 +84,10 @@ function PostForecastPage() {
             width={361}
             height={600}
             loading="lazy"
-            className="w-44 max-w-full"
+            className="w-44 max-w-full rounded-md"
           />
         </aside>
       </div>
-    </main>
+    </PublicWeatherLayout>
   );
 }
