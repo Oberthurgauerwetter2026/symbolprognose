@@ -41,6 +41,23 @@ function WebcamCard({ cam, first, onOpen }: { cam: Webcam; first: boolean; onOpe
   </article>;
 }
 
+/** Grossansicht: Rundum-Bilder erscheinen als normaler Ausschnitt, der sich seitlich verschieben lässt, statt als schmaler Streifen. */
+function LargeWebcam({ cam }: { cam: Webcam }) {
+  const [wide, setWide] = useState<boolean | null>(null);
+  const alt = `Aktuelles Bild der Webcam ${cam.name}`;
+  const src = cam.large_url || cam.image_url;
+  if (wide) return <>
+    <div className="aspect-video max-h-[75svh] w-full overflow-x-auto overflow-y-hidden overscroll-x-contain" tabIndex={0} aria-label={`${alt}, seitlich verschiebbar`}>
+      <img src={src} alt={alt} referrerPolicy="no-referrer" className="h-full w-auto max-w-none" onLoad={(event) => {
+        const frame = event.currentTarget.parentElement;
+        if (frame) frame.scrollLeft = (frame.scrollWidth - frame.clientWidth) * cam.focus / 100;
+      }} />
+    </div>
+    <p className="text-xs text-muted-foreground">Rundum-Kamera: Bild seitlich verschieben für weitere Blickrichtungen.</p>
+  </>;
+  return <img src={src} alt={alt} referrerPolicy="no-referrer" className={`max-h-[75svh] w-full object-contain${wide === null ? ' invisible' : ''}`} onLoad={(event) => setWide(event.currentTarget.naturalWidth > event.currentTarget.naturalHeight * 2.5)} />;
+}
+
 export function WebcamsView({ webcams }: { webcams: Webcam[] }) {
   const [open, setOpen] = useState<Webcam | null>(null);
   return <SitePage title="Webcams aus der Region">
@@ -52,7 +69,7 @@ export function WebcamsView({ webcams }: { webcams: Webcam[] }) {
       <DialogContent className="weather-menu max-w-5xl border-border bg-card p-3 [&>button:last-child]:hidden">
         <div className="flex items-center justify-between gap-2"><DialogTitle className="text-base">Webcam {open?.name}</DialogTitle><DialogClose asChild><Button size="icon" variant="ghost" aria-label="Webcam schliessen"><X /></Button></DialogClose></div>
         <DialogDescription className="sr-only">Aktuelles Webcam-Bild in grosser Ansicht.</DialogDescription>
-        {open && <img src={open.large_url || open.image_url} alt={`Aktuelles Bild der Webcam ${open.name}`} referrerPolicy="no-referrer" className="max-h-[75svh] w-full object-contain" />}
+        {open && <LargeWebcam key={open.name + open.image_url} cam={open} />}
         {open?.source && <p className="text-xs text-muted-foreground">Quelle: {open.source}</p>}
       </DialogContent>
     </Dialog>
