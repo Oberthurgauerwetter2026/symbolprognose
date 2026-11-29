@@ -83,6 +83,9 @@ export const CONTACT_BURST = 10; // max. Nachrichten aller Besucher pro 10 Minut
 export interface ContactMessage { id: string; created_at: string; name: string; email: string; subject: string; message: string; handled: boolean }
 
 export const pageTextSchema = z.string().max(20000);
+/** Frei bearbeitbare Seitentexte; «post» ist der Hinweis auf der Post-Seite /tagesprognose-post-obt. */
+export const PAGE_KEYS = ['impressum', 'kontakt', 'post'] as const;
+export type PageKey = (typeof PAGE_KEYS)[number];
 
 /* ---------- Textformat der Artikel ---------- */
 

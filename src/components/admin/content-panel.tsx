@@ -8,13 +8,13 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ContentBody } from "@/components/site/content-body";
 import { shrinkImageSized } from "@/lib/image-shrink";
-import { articleSchema, galleryMetaSchema, groupByYear, slugify, webcamsSchema, type Article, type GalleryItem, type Webcam } from "@/lib/site-content";
+import { articleSchema, galleryMetaSchema, groupByYear, slugify, webcamsSchema, type Article, type GalleryItem, type PageKey, type Webcam } from "@/lib/site-content";
 import {
   addGalleryPhoto, addGalleryVideo, deleteArticle, deleteContactMessage, deleteGalleryItem, galleryQuery, listArticlesAdmin, listContactMessages,
   pageTextQuery, saveArticle, savePageText, saveWebcams, setContactHandled, updateGalleryItem, uploadArticleImage, webcamsQuery,
 } from "@/lib/site-content.functions";
 
-const SECTIONS = [["webcams", "Webcams"], ["galerie", "Galerie"], ["wissen", "Wissenswertes"], ["kontakt", "Kontakt"], ["impressum", "Impressum"]] as const;
+const SECTIONS = [["webcams", "Webcams"], ["galerie", "Galerie"], ["wissen", "Wissenswertes"], ["kontakt", "Kontakt"], ["impressum", "Impressum"], ["post", "Post-Seite"]] as const;
 type Section = (typeof SECTIONS)[number][0];
 
 const message = (error: unknown, fallback: string) => (error instanceof Error && error.message && !error.message.startsWith("[") ? error.message : fallback);
@@ -43,6 +43,13 @@ export default function ContentPanel({ password }: { password: string }) {
     {section === "wissen" && <ArticlesEditor password={password} />}
     {section === "kontakt" && <ContactEditor password={password} />}
     {section === "impressum" && <PageTextEditor password={password} pageKey="impressum" title="Impressum" hint="Leerzeile = neuer Absatz · «## Titel» = Zwischentitel · **fett**" rows={22} preview />}
+    {section === "post" && <>
+      <Card title="Tagesprognose Post" hint="Eigene Seite für die Post CH AG mit der Regionskarte im neuen Erscheinungsbild. Sie ist auf der Wetterseite nirgends verlinkt. Die Adresse bleibt fest und darf nicht geändert werden.">
+        <p className="break-all rounded-md border border-border bg-muted px-3 py-2 font-mono text-sm">/tagesprognose-post-obt</p>
+        <Button asChild variant="outline"><a href="/tagesprognose-post-obt" target="_blank" rel="noopener noreferrer"><ExternalLink />Seite ansehen</a></Button>
+      </Card>
+      <PageTextEditor password={password} pageKey="post" title="Hinweistext unter der Karte" hint="Optional. Leer lassen, wenn kein Hinweis erscheinen soll. Leerzeile = neuer Absatz · **fett**" rows={6} preview />
+    </>}
   </div>;
 }
 
@@ -279,7 +286,7 @@ function ArticlesEditor({ password }: { password: string }) {
 
 /* ---------- Kontakt & Impressum ---------- */
 
-function PageTextEditor({ password, pageKey, title, hint, rows, preview = false }: { password: string; pageKey: "impressum" | "kontakt"; title: string; hint: string; rows: number; preview?: boolean }) {
+function PageTextEditor({ password, pageKey, title, hint, rows, preview = false }: { password: string; pageKey: PageKey; title: string; hint: string; rows: number; preview?: boolean }) {
   const queryClient = useQueryClient();
   const { data, isPending, isError } = useQuery(pageTextQuery(pageKey));
   const [text, setText] = useState<string | null>(null);

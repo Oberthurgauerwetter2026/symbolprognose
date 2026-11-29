@@ -38,3 +38,4 @@
 - Sum-map model series come prefetched from R2 (ingest_model_series.py); live Open-Meteo only if missing/stale (worker IPs get throttled).
 - Overview tiles open via the View Transitions API (Link `viewTransition`, one shared `product-card` name on the tapped tile and the detail `<main>`); layouts derive their variant from their own route match, never from `location`, because the target location is set before the old page is captured and would duplicate the transition name.
 - Only /karten/messwerte passes `regionStyle` to ExtremesMap (Weather Hub look); the embed must stay unchanged for WordPress.
+- `/tagesprognose-post-obt` is a fixed, unlinked, noindex page for Post CH AG (app-style region map + editable note, site_content key `post`); never rename, redirect or gate the path, and leave `/embed/region` as is, because the Post security team whitelists that exact URL and its embedded content.

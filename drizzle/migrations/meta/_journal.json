@@ -78,6 +78,13 @@
       "when": 1795967035862,
       "tag": "0010_tighten_public_read_gallery_site_content",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1795967618729,
+      "tag": "0011_site_content_post_page_public_read",
+      "breakpoints": true
     }
   ]
 }

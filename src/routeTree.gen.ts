@@ -19,6 +19,7 @@ import { Route as GalerieRouteImport } from './routes/galerie'
 import { Route as ImpressumRouteImport } from './routes/impressum'
 import { Route as KarteRouteImport } from './routes/karte'
 import { Route as KontaktRouteImport } from './routes/kontakt'
+import { Route as TagesprognosePostObtRouteImport } from './routes/tagesprognose-post-obt'
 import { Route as TickerRouteImport } from './routes/ticker'
 import { Route as UnterstuetzenRouteImport } from './routes/unterstuetzen'
 import { Route as VertikalschnittRouteImport } from './routes/vertikalschnitt'
@@ -121,6 +122,11 @@ const KarteRoute = KarteRouteImport.update({
 const KontaktRoute = KontaktRouteImport.update({
   id: '/kontakt',
   path: '/kontakt',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TagesprognosePostObtRoute = TagesprognosePostObtRouteImport.update({
+  id: '/tagesprognose-post-obt',
+  path: '/tagesprognose-post-obt',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TickerRoute = TickerRouteImport.update({
@@ -411,6 +417,7 @@ export interface FileRoutesByFullPath {
   '/impressum': typeof ImpressumRoute
   '/karte': typeof KarteRoute
   '/kontakt': typeof KontaktRoute
+  '/tagesprognose-post-obt': typeof TagesprognosePostObtRoute
   '/ticker': typeof TickerRoute
   '/unterstuetzen': typeof UnterstuetzenRoute
   '/vertikalschnitt': typeof VertikalschnittRoute
@@ -476,6 +483,7 @@ export interface FileRoutesByTo {
   '/impressum': typeof ImpressumRoute
   '/karte': typeof KarteRoute
   '/kontakt': typeof KontaktRoute
+  '/tagesprognose-post-obt': typeof TagesprognosePostObtRoute
   '/ticker': typeof TickerRoute
   '/unterstuetzen': typeof UnterstuetzenRoute
   '/vertikalschnitt': typeof VertikalschnittRoute
@@ -542,6 +550,7 @@ export interface FileRoutesById {
   '/impressum': typeof ImpressumRoute
   '/karte': typeof KarteRoute
   '/kontakt': typeof KontaktRoute
+  '/tagesprognose-post-obt': typeof TagesprognosePostObtRoute
   '/ticker': typeof TickerRoute
   '/unterstuetzen': typeof UnterstuetzenRoute
   '/vertikalschnitt': typeof VertikalschnittRoute
@@ -609,6 +618,7 @@ export interface FileRouteTypes {
     | '/impressum'
     | '/karte'
     | '/kontakt'
+    | '/tagesprognose-post-obt'
     | '/ticker'
     | '/unterstuetzen'
     | '/vertikalschnitt'
@@ -674,6 +684,7 @@ export interface FileRouteTypes {
     | '/impressum'
     | '/karte'
     | '/kontakt'
+    | '/tagesprognose-post-obt'
     | '/ticker'
     | '/unterstuetzen'
     | '/vertikalschnitt'
@@ -739,6 +750,7 @@ export interface FileRouteTypes {
     | '/impressum'
     | '/karte'
     | '/kontakt'
+    | '/tagesprognose-post-obt'
     | '/ticker'
     | '/unterstuetzen'
     | '/vertikalschnitt'
@@ -805,6 +817,7 @@ export interface RootRouteChildren {
   ImpressumRoute: typeof ImpressumRoute
   KarteRoute: typeof KarteRoute
   KontaktRoute: typeof KontaktRoute
+  TagesprognosePostObtRoute: typeof TagesprognosePostObtRoute
   TickerRoute: typeof TickerRoute
   UnterstuetzenRoute: typeof UnterstuetzenRoute
   VertikalschnittRoute: typeof VertikalschnittRoute
@@ -930,6 +943,13 @@ declare module '@tanstack/react-router' {
       path: '/kontakt'
       fullPath: '/kontakt'
       preLoaderRoute: typeof KontaktRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tagesprognose-post-obt': {
+      id: '/tagesprognose-post-obt'
+      path: '/tagesprognose-post-obt'
+      fullPath: '/tagesprognose-post-obt'
+      preLoaderRoute: typeof TagesprognosePostObtRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/ticker': {
@@ -1317,6 +1337,7 @@ const rootRouteChildren: RootRouteChildren = {
   ImpressumRoute: ImpressumRoute,
   KarteRoute: KarteRoute,
   KontaktRoute: KontaktRoute,
+  TagesprognosePostObtRoute: TagesprognosePostObtRoute,
   TickerRoute: TickerRoute,
   UnterstuetzenRoute: UnterstuetzenRoute,
   VertikalschnittRoute: VertikalschnittRoute,

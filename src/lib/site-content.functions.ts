@@ -1,7 +1,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import { queryOptions } from '@tanstack/react-query';
 import { z } from 'zod';
-import { articleSchema, CONTACT_BURST, CONTENT_BUCKET, contactSchema, galleryMetaSchema, pageTextSchema, videoSource, webcamsSchema, type Article, type ContactMessage, type GalleryItem } from './site-content';
+import { articleSchema, CONTACT_BURST, CONTENT_BUCKET, contactSchema, galleryMetaSchema, PAGE_KEYS, pageTextSchema, videoSource, webcamsSchema, type Article, type ContactMessage, type GalleryItem, type PageKey } from './site-content';
 
 /* ---------- Öffentlich lesen ---------- */
 
@@ -28,7 +28,7 @@ export const getArticle = createServerFn({ method: 'GET' })
   });
 
 export const getPageText = createServerFn({ method: 'GET' })
-  .inputValidator((input: unknown) => z.object({ key: z.enum(['impressum', 'kontakt']) }).parse(input))
+  .inputValidator((input: unknown) => z.object({ key: z.enum(PAGE_KEYS) }).parse(input))
   .handler(async ({ data }) => {
     const { readPageText } = await import('./site-content.server');
     return { text: await readPageText(data.key) };
@@ -38,7 +38,7 @@ export const webcamsQuery = () => queryOptions({ queryKey: ['site', 'webcams'], 
 export const galleryQuery = () => queryOptions({ queryKey: ['site', 'gallery'], queryFn: () => getGallery(), staleTime: 60_000 });
 export const articleCardsQuery = () => queryOptions({ queryKey: ['site', 'articles'], queryFn: () => getArticleCards(), staleTime: 60_000 });
 export const articleQuery = (slug: string) => queryOptions({ queryKey: ['site', 'article', slug], queryFn: () => getArticle({ data: { slug } }), staleTime: 60_000 });
-export const pageTextQuery = (key: 'impressum' | 'kontakt') => queryOptions({ queryKey: ['site', 'page', key], queryFn: () => getPageText({ data: { key } }), staleTime: 60_000 });
+export const pageTextQuery = (key: PageKey) => queryOptions({ queryKey: ['site', 'page', key], queryFn: () => getPageText({ data: { key } }), staleTime: 60_000 });
 
 /* ---------- Öffentlich schreiben: Kontakt ---------- */
 
@@ -92,7 +92,7 @@ export const saveWebcams = createServerFn({ method: 'POST' })
   });
 
 export const savePageText = createServerFn({ method: 'POST' })
-  .inputValidator((input: unknown) => adminOnly.extend({ key: z.enum(['impressum', 'kontakt']), text: pageTextSchema }).parse(input))
+  .inputValidator((input: unknown) => adminOnly.extend({ key: z.enum(PAGE_KEYS), text: pageTextSchema }).parse(input))
   .handler(async ({ data }) => {
     const sb = await admin(data.password);
     const content = data.key === 'impressum' ? { body: data.text } : { intro: data.text };
