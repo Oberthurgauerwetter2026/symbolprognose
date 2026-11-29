@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { ExternalLink, LogOut, Newspaper, Radio, TriangleAlert, Wrench } from "lucide-react";
+import { ExternalLink, Images, LogOut, Newspaper, Radio, TriangleAlert, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ADMIN_TABS, type AdminTab } from "@/lib/admin-tabs";
@@ -9,16 +9,18 @@ import { useAdminSession } from "./use-admin-session";
 const TickerPanel = lazy(() => import("./ticker-panel").then((m) => ({ default: m.TickerPanel })));
 const ReportPanel = lazy(() => import("./report-panel"));
 const WarnAdminPanel = lazy(() => import("./warnings-panel").then((m) => ({ default: m.WarnAdminPanel })));
+const ContentPanel = lazy(() => import("./content-panel"));
 const ToolsPanel = lazy(() => import("./tools-panel"));
 
 const TAB_INFO: Record<AdminTab, { label: string; icon: typeof Radio }> = {
   ticker: { label: "Ticker", icon: Radio },
   bericht: { label: "Bericht", icon: Newspaper },
   warnungen: { label: "Warnungen", icon: TriangleAlert },
+  inhalte: { label: "Inhalte", icon: Images },
   werkzeuge: { label: "Werkzeuge", icon: Wrench },
 };
 
-/** Ein Redaktions-Tool für alle Inhalte: eine Anmeldung, vier Bereiche. */
+/** Ein Redaktions-Tool für alle Inhalte: eine Anmeldung, fünf Bereiche. */
 export function AdminHub({ tab, onTab }: { tab: AdminTab; onTab: (tab: AdminTab) => void }) {
   const { password, checking, login, logout } = useAdminSession();
   // Einmal geöffnete Bereiche bleiben geladen, damit angefangene Texte beim Wechseln nicht verloren gehen.
@@ -45,7 +47,7 @@ export function AdminHub({ tab, onTab }: { tab: AdminTab; onTab: (tab: AdminTab)
             <Button variant="ghost" size="icon" title="Abmelden" aria-label="Abmelden" onClick={logout}><LogOut /></Button>
           </div>
         </div>
-        <nav aria-label="Redaktionsbereiche" className="mx-auto grid max-w-7xl grid-cols-4 px-2">
+        <nav aria-label="Redaktionsbereiche" className="mx-auto grid max-w-7xl grid-cols-5 px-2">
           {ADMIN_TABS.map((id) => {
             const { label, icon: Icon } = TAB_INFO[id];
             const active = id === tab;
@@ -61,6 +63,7 @@ export function AdminHub({ tab, onTab }: { tab: AdminTab; onTab: (tab: AdminTab)
         {opened.includes("ticker") && <Pane active={tab === "ticker"}><TickerPanel password={password} /></Pane>}
         {opened.includes("bericht") && <Pane active={tab === "bericht"}><ReportPanel password={password} /></Pane>}
         {opened.includes("warnungen") && <Pane active={tab === "warnungen"}><WarnAdminPanel password={password} /></Pane>}
+        {opened.includes("inhalte") && <Pane active={tab === "inhalte"}><ContentPanel password={password} /></Pane>}
         {opened.includes("werkzeuge") && <Pane active={tab === "werkzeuge"}><ToolsPanel password={password} /></Pane>}
     </div>
   );

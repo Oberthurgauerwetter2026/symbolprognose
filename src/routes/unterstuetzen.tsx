@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { ExtraPage } from '@/components/region-extras';
+import { SupportPage } from '@/components/region-extras';
 
 export const Route = createFileRoute('/unterstuetzen')({
   head: () => ({ meta: [
@@ -9,5 +9,5 @@ export const Route = createFileRoute('/unterstuetzen')({
     { property: 'og:description', content: 'Danke für deinen Beitrag zu unserem Wetterangebot für die Region.' },
     { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary_large_image' },
   ] }),
-  component: () => <ExtraPage kind="unterstuetzen" />,
+  component: SupportPage,
 });

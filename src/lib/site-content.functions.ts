@@ -1,0 +1,222 @@
+import { createServerFn } from '@tanstack/react-start';
+import { queryOptions } from '@tanstack/react-query';
+import { z } from 'zod';
+import { articleSchema, CONTACT_BURST, CONTENT_BUCKET, contactSchema, galleryMetaSchema, pageTextSchema, videoSource, webcamsSchema, type Article, type ContactMessage, type GalleryItem } from './site-content';
+
+/* ---------- Öffentlich lesen ---------- */
+
+export const getWebcams = createServerFn({ method: 'GET' }).handler(async () => {
+  const { readWebcams } = await import('./site-content.server');
+  return readWebcams();
+});
+
+export const getGallery = createServerFn({ method: 'GET' }).handler(async () => {
+  const { readGallery } = await import('./site-content.server');
+  return readGallery();
+});
+
+export const getArticleCards = createServerFn({ method: 'GET' }).handler(async () => {
+  const { readArticleCards } = await import('./site-content.server');
+  return readArticleCards();
+});
+
+export const getArticle = createServerFn({ method: 'GET' })
+  .inputValidator((input: unknown) => z.object({ slug: z.string().max(80).regex(/^[a-z0-9-]+$/) }).parse(input))
+  .handler(async ({ data }) => {
+    const { readArticle } = await import('./site-content.server');
+    return readArticle(data.slug);
+  });
+
+export const getPageText = createServerFn({ method: 'GET' })
+  .inputValidator((input: unknown) => z.object({ key: z.enum(['impressum', 'kontakt']) }).parse(input))
+  .handler(async ({ data }) => {
+    const { readPageText } = await import('./site-content.server');
+    return { text: await readPageText(data.key) };
+  });
+
+export const webcamsQuery = () => queryOptions({ queryKey: ['site', 'webcams'], queryFn: () => getWebcams(), staleTime: 60_000 });
+export const galleryQuery = () => queryOptions({ queryKey: ['site', 'gallery'], queryFn: () => getGallery(), staleTime: 60_000 });
+export const articleCardsQuery = () => queryOptions({ queryKey: ['site', 'articles'], queryFn: () => getArticleCards(), staleTime: 60_000 });
+export const articleQuery = (slug: string) => queryOptions({ queryKey: ['site', 'article', slug], queryFn: () => getArticle({ data: { slug } }), staleTime: 60_000 });
+export const pageTextQuery = (key: 'impressum' | 'kontakt') => queryOptions({ queryKey: ['site', 'page', key], queryFn: () => getPageText({ data: { key } }), staleTime: 60_000 });
+
+/* ---------- Öffentlich schreiben: Kontakt ---------- */
+
+export const sendContactMessage = createServerFn({ method: 'POST' })
+  .inputValidator((input: unknown) => contactSchema.parse(input))
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+    const since = new Date(Date.now() - 10 * 60_000).toISOString();
+    const { count } = await supabaseAdmin.from('contact_messages').select('id', { count: 'exact', head: true }).gte('created_at', since);
+    if ((count ?? 0) >= CONTACT_BURST) return { ok: false as const, error: 'Gerade gehen sehr viele Nachrichten ein. Bitte versuch es in ein paar Minuten nochmals.' };
+    const { error } = await supabaseAdmin.from('contact_messages').insert({ name: data.name, email: data.email, subject: data.subject, message: data.message });
+    if (error) {
+      console.error('contact message failed', error.code, error.message);
+      return { ok: false as const, error: 'Die Nachricht konnte nicht gesendet werden. Bitte versuch es erneut.' };
+    }
+    return { ok: true as const };
+  });
+
+/* ---------- Redaktion ---------- */
+
+const password = z.string().max(200);
+const adminOnly = z.object({ password });
+const jpegBase64 = z.string().min(100).max(4_200_000);
+
+async function admin(pw: string) {
+  const { assertAdmin } = await import('./warnings.server');
+  assertAdmin(pw);
+  const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+  return supabaseAdmin;
+}
+
+function decodeJpeg(base64: string): Uint8Array {
+  const bin = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+  if (bin.length > 3_000_000 || bin[0] !== 0xff || bin[1] !== 0xd8 || bin[2] !== 0xff) throw new Error('Ungültiges Bild');
+  return bin;
+}
+
+async function storeJpeg(sb: Awaited<ReturnType<typeof admin>>, path: string, base64: string): Promise<string> {
+  const { error } = await sb.storage.from(CONTENT_BUCKET).upload(path, decodeJpeg(base64), { contentType: 'image/jpeg', cacheControl: '31536000' });
+  if (error) throw new Error('Das Bild konnte nicht hochgeladen werden.');
+  return sb.storage.from(CONTENT_BUCKET).getPublicUrl(path).data.publicUrl;
+}
+
+export const saveWebcams = createServerFn({ method: 'POST' })
+  .inputValidator((input: unknown) => adminOnly.extend({ items: webcamsSchema }).parse(input))
+  .handler(async ({ data }) => {
+    const sb = await admin(data.password);
+    const { error } = await sb.from('site_content').upsert({ key: 'webcams', content: { items: data.items }, updated_at: new Date().toISOString() });
+    if (error) throw new Error('Die Webcams konnten nicht gespeichert werden.');
+    return { ok: true };
+  });
+
+export const savePageText = createServerFn({ method: 'POST' })
+  .inputValidator((input: unknown) => adminOnly.extend({ key: z.enum(['impressum', 'kontakt']), text: pageTextSchema }).parse(input))
+  .handler(async ({ data }) => {
+    const sb = await admin(data.password);
+    const content = data.key === 'impressum' ? { body: data.text } : { intro: data.text };
+    const { error } = await sb.from('site_content').upsert({ key: data.key, content, updated_at: new Date().toISOString() });
+    if (error) throw new Error('Der Text konnte nicht gespeichert werden.');
+    return { ok: true };
+  });
+
+/** Bild für einen Artikel (Text oder Titelbild) hochladen; liefert die Bildadresse. */
+export const uploadArticleImage = createServerFn({ method: 'POST' })
+  .inputValidator((input: unknown) => adminOnly.extend({ imageBase64: jpegBase64 }).parse(input))
+  .handler(async ({ data }) => {
+    const sb = await admin(data.password);
+    return { url: await storeJpeg(sb, `wissen/uploads/${crypto.randomUUID()}.jpg`, data.imageBase64) };
+  });
+
+export const listArticlesAdmin = createServerFn({ method: 'POST' })
+  .inputValidator((input: unknown) => adminOnly.parse(input))
+  .handler(async ({ data }): Promise<Article[]> => {
+    const sb = await admin(data.password);
+    const { ARTICLE_COLUMNS } = await import('./site-content.server');
+    const { data: rows, error } = await sb.from('knowledge_articles').select(ARTICLE_COLUMNS).order('sort_order').order('title');
+    if (error) throw new Error('Die Artikel konnten nicht geladen werden.');
+    return rows ?? [];
+  });
+
+export const saveArticle = createServerFn({ method: 'POST' })
+  .inputValidator((input: unknown) => adminOnly.extend({ id: z.string().uuid().nullable(), article: articleSchema }).parse(input))
+  .handler(async ({ data }): Promise<{ ok: true; id: string } | { ok: false; error: string }> => {
+    const sb = await admin(data.password);
+    const row = { ...data.article, updated_at: new Date().toISOString() };
+    const query = data.id ? sb.from('knowledge_articles').update(row).eq('id', data.id) : sb.from('knowledge_articles').insert(row);
+    const { data: saved, error } = await query.select('id').single();
+    if (error?.code === '23505') return { ok: false, error: 'Diese Adresse wird schon von einem anderen Artikel verwendet.' };
+    if (error || !saved) throw new Error('Der Artikel konnte nicht gespeichert werden.');
+    return { ok: true, id: saved.id };
+  });
+
+export const deleteArticle = createServerFn({ method: 'POST' })
+  .inputValidator((input: unknown) => adminOnly.extend({ id: z.string().uuid() }).parse(input))
+  .handler(async ({ data }) => {
+    const sb = await admin(data.password);
+    const { data: row } = await sb.from('knowledge_articles').select('body,cover_url').eq('id', data.id).maybeSingle();
+    const { error } = await sb.from('knowledge_articles').delete().eq('id', data.id);
+    if (error) throw new Error('Der Artikel konnte nicht gelöscht werden.');
+    if (row) {
+      const { removeContentFiles } = await import('./site-content.server');
+      await removeContentFiles([row.cover_url, ...[...row.body.matchAll(/\]\((https:\/\/[^)\s]+)\)/g)].map((m) => m[1])]);
+    }
+    return { ok: true };
+  });
+
+export const addGalleryPhoto = createServerFn({ method: 'POST' })
+  .inputValidator((input: unknown) => adminOnly.extend(galleryMetaSchema.shape).extend({ imageBase64: jpegBase64, thumbBase64: jpegBase64, width: z.number().int().positive().max(10000), height: z.number().int().positive().max(10000) }).parse(input))
+  .handler(async ({ data }) => {
+    const sb = await admin(data.password);
+    const base = `galerie/${data.year}/${crypto.randomUUID()}`;
+    const image_url = await storeJpeg(sb, `${base}.jpg`, data.imageBase64);
+    const thumb_url = await storeJpeg(sb, `${base}-t.jpg`, data.thumbBase64);
+    // Neue Bilder stehen im Jahr zuvorderst.
+    const { data: first } = await sb.from('gallery_items').select('sort_order').eq('year', data.year).order('sort_order').limit(1).maybeSingle();
+    const { error } = await sb.from('gallery_items').insert({ year: data.year, caption: data.caption, image_url, thumb_url, width: data.width, height: data.height, sort_order: (first?.sort_order ?? 0) - 1 });
+    if (error) throw new Error('Das Foto konnte nicht gespeichert werden.');
+    return { ok: true };
+  });
+
+export const addGalleryVideo = createServerFn({ method: 'POST' })
+  .inputValidator((input: unknown) => adminOnly.extend(galleryMetaSchema.shape).extend({ video_url: z.string().trim().max(500).refine((url) => videoSource(url) !== null, 'Bitte eine YouTube-, Vimeo- oder MP4-Adresse angeben.') }).parse(input))
+  .handler(async ({ data }) => {
+    const sb = await admin(data.password);
+    const { data: last } = await sb.from('gallery_items').select('sort_order').eq('year', data.year).order('sort_order', { ascending: false }).limit(1).maybeSingle();
+    const { error } = await sb.from('gallery_items').insert({ year: data.year, caption: data.caption, video_url: data.video_url, sort_order: (last?.sort_order ?? 0) + 1 });
+    if (error) throw new Error('Das Video konnte nicht gespeichert werden.');
+    return { ok: true };
+  });
+
+export const updateGalleryItem = createServerFn({ method: 'POST' })
+  .inputValidator((input: unknown) => adminOnly.extend(galleryMetaSchema.shape).extend({ id: z.string().uuid() }).parse(input))
+  .handler(async ({ data }) => {
+    const sb = await admin(data.password);
+    const { error } = await sb.from('gallery_items').update({ year: data.year, caption: data.caption }).eq('id', data.id);
+    if (error) throw new Error('Die Änderung konnte nicht gespeichert werden.');
+    return { ok: true };
+  });
+
+export const deleteGalleryItem = createServerFn({ method: 'POST' })
+  .inputValidator((input: unknown) => adminOnly.extend({ id: z.string().uuid() }).parse(input))
+  .handler(async ({ data }) => {
+    const sb = await admin(data.password);
+    const { data: row } = await sb.from('gallery_items').select('image_url,thumb_url,video_url').eq('id', data.id).maybeSingle();
+    const { error } = await sb.from('gallery_items').delete().eq('id', data.id);
+    if (error) throw new Error('Der Eintrag konnte nicht gelöscht werden.');
+    if (row) {
+      const { removeContentFiles } = await import('./site-content.server');
+      await removeContentFiles([row.image_url, row.thumb_url, row.video_url]);
+    }
+    return { ok: true };
+  });
+
+export const listContactMessages = createServerFn({ method: 'POST' })
+  .inputValidator((input: unknown) => adminOnly.parse(input))
+  .handler(async ({ data }): Promise<ContactMessage[]> => {
+    const sb = await admin(data.password);
+    const { data: rows, error } = await sb.from('contact_messages').select('id,created_at,name,email,subject,message,handled').order('created_at', { ascending: false }).limit(200);
+    if (error) throw new Error('Die Nachrichten konnten nicht geladen werden.');
+    return rows ?? [];
+  });
+
+export const setContactHandled = createServerFn({ method: 'POST' })
+  .inputValidator((input: unknown) => adminOnly.extend({ id: z.string().uuid(), handled: z.boolean() }).parse(input))
+  .handler(async ({ data }) => {
+    const sb = await admin(data.password);
+    const { error } = await sb.from('contact_messages').update({ handled: data.handled }).eq('id', data.id);
+    if (error) throw new Error('Die Änderung konnte nicht gespeichert werden.');
+    return { ok: true };
+  });
+
+export const deleteContactMessage = createServerFn({ method: 'POST' })
+  .inputValidator((input: unknown) => adminOnly.extend({ id: z.string().uuid() }).parse(input))
+  .handler(async ({ data }) => {
+    const sb = await admin(data.password);
+    const { error } = await sb.from('contact_messages').delete().eq('id', data.id);
+    if (error) throw new Error('Die Nachricht konnte nicht gelöscht werden.');
+    return { ok: true };
+  });
+
+export type { GalleryItem };

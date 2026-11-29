@@ -71,6 +71,75 @@ export type Database = {
         }
         Relationships: []
       }
+      contact_messages: {
+        Row: {
+          created_at: string
+          email: string
+          handled: boolean
+          id: string
+          message: string
+          name: string
+          subject: string
+        }
+        Insert: {
+          created_at?: string
+          email: string
+          handled?: boolean
+          id?: string
+          message: string
+          name: string
+          subject?: string
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          handled?: boolean
+          id?: string
+          message?: string
+          name?: string
+          subject?: string
+        }
+        Relationships: []
+      }
+      gallery_items: {
+        Row: {
+          caption: string
+          created_at: string
+          height: number | null
+          id: string
+          image_url: string | null
+          sort_order: number
+          thumb_url: string | null
+          video_url: string | null
+          width: number | null
+          year: number
+        }
+        Insert: {
+          caption?: string
+          created_at?: string
+          height?: number | null
+          id?: string
+          image_url?: string | null
+          sort_order?: number
+          thumb_url?: string | null
+          video_url?: string | null
+          width?: number | null
+          year: number
+        }
+        Update: {
+          caption?: string
+          created_at?: string
+          height?: number | null
+          id?: string
+          image_url?: string | null
+          sort_order?: number
+          thumb_url?: string | null
+          video_url?: string | null
+          width?: number | null
+          year?: number
+        }
+        Relationships: []
+      }
       job_runs: {
         Row: {
           closed: number
@@ -98,6 +167,42 @@ export type Database = {
           note?: string | null
           notified?: number
           ran_at?: string
+        }
+        Relationships: []
+      }
+      knowledge_articles: {
+        Row: {
+          body: string
+          cover_url: string | null
+          id: string
+          published: boolean
+          slug: string
+          sort_order: number
+          summary: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          body?: string
+          cover_url?: string | null
+          id?: string
+          published?: boolean
+          slug: string
+          sort_order?: number
+          summary?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          body?: string
+          cover_url?: string | null
+          id?: string
+          published?: boolean
+          slug?: string
+          sort_order?: number
+          summary?: string
+          title?: string
+          updated_at?: string
         }
         Relationships: []
       }
@@ -154,6 +259,24 @@ export type Database = {
           id?: string
           p256dh?: string
           region_ids?: string[]
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      site_content: {
+        Row: {
+          content: Json
+          key: string
+          updated_at: string
+        }
+        Insert: {
+          content?: Json
+          key: string
+          updated_at?: string
+        }
+        Update: {
+          content?: Json
+          key?: string
           updated_at?: string
         }
         Relationships: []

@@ -1,5 +1,5 @@
 /** Bereiche des gemeinsamen Redaktions-Tools; die Reihenfolge ist die der Reiter. */
-export const ADMIN_TABS = ["ticker", "bericht", "warnungen", "werkzeuge"] as const;
+export const ADMIN_TABS = ["ticker", "bericht", "warnungen", "inhalte", "werkzeuge"] as const;
 export type AdminTab = (typeof ADMIN_TABS)[number];
 
 export function parseAdminTab(value: unknown): AdminTab | undefined {

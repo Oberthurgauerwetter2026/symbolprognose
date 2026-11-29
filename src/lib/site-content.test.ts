@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest';
+import { articleSchema, contactSchema, contentPath, groupByYear, parseBody, parseInline, slugify, storedWebcams, videoSource, webcamSchema } from './site-content';
+
+describe('webcams', () => {
+  const cam = { name: 'Arbon', source: 'wetter-arbon.ch', source_url: 'https://www.wetter-arbon.ch', image_url: 'https://webcam.example/bild.jpg', large_url: '' };
+  it('needs a place and a secure image address, the source link may stay empty', () => {
+    expect(webcamSchema.safeParse(cam).success).toBe(true);
+    expect(webcamSchema.safeParse({ ...cam, source_url: '' }).success).toBe(true);
+    expect(webcamSchema.safeParse({ ...cam, name: ' ' }).success).toBe(false);
+    expect(webcamSchema.safeParse({ ...cam, image_url: 'http://webcam.example/bild.jpg' }).success).toBe(false);
+  });
+  it('drops unusable stored entries instead of the whole list', () => {
+    expect(storedWebcams({ items: [cam, { name: 'Ohne Bild' }, null] })).toEqual([cam]);
+    expect(storedWebcams(null)).toEqual([]);
+  });
+});
+
+describe('gallery', () => {
+  it('shows the newest year first and keeps the saved order within a year', () => {
+    const items = [{ year: 2012, sort_order: 2, id: 'c' }, { year: 2026, sort_order: 5, id: 'b' }, { year: 2026, sort_order: 1, id: 'a' }];
+    expect(groupByYear(items).map((group) => [group.year, group.items.map((item) => item.id)])).toEqual([[2026, ['a', 'b']], [2012, ['c']]]);
+  });
+  it('embeds YouTube and Vimeo, plays MP4 files and refuses other addresses', () => {
+    expect(videoSource('https://www.youtube.com/watch?v=dv0KHFcqE1c')).toEqual({ kind: 'frame', src: 'https://www.youtube-nocookie.com/embed/dv0KHFcqE1c' });
+    expect(videoSource('https://vimeo.com/433275892')).toEqual({ kind: 'frame', src: 'https://player.vimeo.com/video/433275892' });
+    expect(videoSource('https://example.ch/film.mp4')).toEqual({ kind: 'file', src: 'https://example.ch/film.mp4' });
+    expect(videoSource('https://example.ch/seite')).toBeNull();
+    expect(videoSource('javascript:alert(1)')).toBeNull();
+  });
+});
+
+describe('contact form', () => {
+  const message = { name: 'Anna Muster', email: 'anna@example.ch', subject: '', message: 'Grüezi, eine Frage zum Radar.', website: '' };
+  it('requires name, valid e-mail and a message; the subject is optional', () => {
+    expect(contactSchema.safeParse(message).success).toBe(true);
+    expect(contactSchema.safeParse({ ...message, name: ' ' }).success).toBe(false);
+    expect(contactSchema.safeParse({ ...message, email: 'anna@' }).success).toBe(false);
+    expect(contactSchema.safeParse({ ...message, message: 'Hi' }).success).toBe(false);
+  });
+  it('rejects automatic senders that fill the hidden field and overlong messages', () => {
+    expect(contactSchema.safeParse({ ...message, website: 'https://spam.example' }).success).toBe(false);
+    expect(contactSchema.safeParse({ ...message, message: 'x'.repeat(4001) }).success).toBe(false);
+  });
+});
+
+describe('articles', () => {
+  it('builds an address from a title with umlauts', () => {
+    expect(slugify('Föhn & «Schwarze Bise»')).toBe('foehn-schwarze-bise');
+    expect(articleSchema.shape.slug.safeParse('Föhn').success).toBe(false);
+  });
+  it('splits a text into headings, paragraphs, lists and grouped pictures', () => {
+    const blocks = parseBody('## Was ist die Bise?\n\nEin **kalter** Wind.\nZweite Zeile.\n\n- Norden\n- Osten\n\n![Karte](https://x.ch/a.jpg)\n\n![](https://x.ch/b.mp4)\n\nSchluss.');
+    expect(blocks.map((block) => block.type)).toEqual(['heading', 'paragraph', 'list', 'media', 'paragraph']);
+    expect(blocks[0]).toEqual({ type: 'heading', text: 'Was ist die Bise?' });
+    expect(blocks[1]).toEqual({ type: 'paragraph', lines: [[{ text: 'Ein ' }, { text: 'kalter', bold: true }, { text: ' Wind.' }], [{ text: 'Zweite Zeile.' }]] });
+    expect(blocks[3]).toEqual({ type: 'media', items: [{ url: 'https://x.ch/a.jpg', caption: 'Karte', video: false }, { url: 'https://x.ch/b.mp4', caption: '', video: true }] });
+  });
+  it('links only to pages of the site or secure addresses', () => {
+    expect(parseInline('Mehr [hier](/wissenswertes/nebel).')).toEqual([{ text: 'Mehr ' }, { text: 'hier', href: '/wissenswertes/nebel' }, { text: '.' }]);
+    expect(parseInline('[böse](javascript:alert(1))').some((part) => part.href)).toBe(false);
+  });
+});
+
+describe('stored files', () => {
+  it('recognises own files and ignores foreign or unsafe addresses', () => {
+    expect(contentPath('https://x.supabase.co/storage/v1/object/public/inhalte/galerie/2026/a-t.jpg')).toBe('galerie/2026/a-t.jpg');
+    expect(contentPath('https://webcam.example/bild.jpg')).toBeNull();
+    expect(contentPath('https://x.supabase.co/storage/v1/object/public/inhalte/../ticker/a.jpg')).toBeNull();
+    expect(contentPath(null)).toBeNull();
+  });
+});

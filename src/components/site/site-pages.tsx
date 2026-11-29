@@ -1,0 +1,193 @@
+import { useState, type FormEvent, type ReactNode } from 'react';
+import { Link } from '@tanstack/react-router';
+import { useMutation } from '@tanstack/react-query';
+import { useServerFn } from '@tanstack/react-start';
+import { ArrowLeft, ArrowUpRight, Camera, CheckCircle2, ChevronLeft, ChevronRight, Play, Send, X } from 'lucide-react';
+import { PublicWeatherLayout } from '@/components/public-weather-layout';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { contactSchema, groupByYear, videoSource, type Article, type ArticleCard, type GalleryItem, type Webcam } from '@/lib/site-content';
+import { sendContactMessage } from '@/lib/site-content.functions';
+import { ContentBody } from './content-body';
+
+export function SitePage({ title, narrow = false, children }: { title: string; narrow?: boolean; children: ReactNode }) {
+  return <PublicWeatherLayout title={title}><div className={`mx-auto px-4 py-8 sm:px-8 ${narrow ? 'max-w-3xl' : 'max-w-6xl'}`}>{children}</div></PublicWeatherLayout>;
+}
+
+export function SiteMessage({ title, children }: { title: string; children: ReactNode }) {
+  return <SitePage title={title} narrow><p className="text-sm">{children} <Link to="/" className="underline">Zur Wetterübersicht</Link></p></SitePage>;
+}
+
+/* ---------- Webcams ---------- */
+
+function WebcamCard({ cam, first, onOpen }: { cam: Webcam; first: boolean; onOpen: () => void }) {
+  const [failed, setFailed] = useState(false);
+  return <article className="min-w-0 overflow-hidden rounded-md border border-border bg-card">
+    {failed
+      ? <div className="grid aspect-video place-items-center px-4 text-center text-sm text-muted-foreground">Bild momentan nicht verfügbar</div>
+      : <button type="button" onClick={onOpen} className="block w-full" aria-label={`Webcam ${cam.name} gross ansehen`}>
+        <img src={cam.image_url} alt={`Aktuelles Bild der Webcam ${cam.name}`} width={640} height={360} loading={first ? 'eager' : 'lazy'} referrerPolicy="no-referrer" onError={() => setFailed(true)} className="aspect-video w-full object-cover" />
+      </button>}
+    <div className="p-4">
+      <h3 className="font-semibold">{cam.name}</h3>
+      {cam.source && <p className="mt-1 text-xs text-muted-foreground">Quelle: {cam.source_url
+        ? <a href={cam.source_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 underline underline-offset-4">{cam.source}<ArrowUpRight className="size-3" /></a>
+        : cam.source}</p>}
+    </div>
+  </article>;
+}
+
+export function WebcamsView({ webcams }: { webcams: Webcam[] }) {
+  const [open, setOpen] = useState<Webcam | null>(null);
+  return <SitePage title="Webcams aus der Region">
+    <h2 className="mb-6 text-xl font-semibold">See, Landschaft und Wetter – live</h2>
+    {webcams.length === 0 && <p className="text-sm text-muted-foreground">Zurzeit sind keine Webcams hinterlegt.</p>}
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{webcams.map((cam, index) => <WebcamCard key={cam.name + cam.image_url} cam={cam} first={index < 3} onOpen={() => setOpen(cam)} />)}</div>
+    <p className="mt-6 text-xs text-muted-foreground">Die Bilder stammen direkt von den genannten Betreibern und werden von diesen aktualisiert.</p>
+    <Dialog open={open !== null} onOpenChange={(next) => { if (!next) setOpen(null); }}>
+      <DialogContent className="weather-menu max-w-5xl border-border bg-card p-3 [&>button:last-child]:hidden">
+        <div className="flex items-center justify-between gap-2"><DialogTitle className="text-base">Webcam {open?.name}</DialogTitle><DialogClose asChild><Button size="icon" variant="ghost" aria-label="Webcam schliessen"><X /></Button></DialogClose></div>
+        <DialogDescription className="sr-only">Aktuelles Webcam-Bild in grosser Ansicht.</DialogDescription>
+        {open && <img src={open.large_url || open.image_url} alt={`Aktuelles Bild der Webcam ${open.name}`} referrerPolicy="no-referrer" className="max-h-[75svh] w-full object-contain" />}
+        {open?.source && <p className="text-xs text-muted-foreground">Quelle: {open.source}</p>}
+      </DialogContent>
+    </Dialog>
+  </SitePage>;
+}
+
+/* ---------- Galerie ---------- */
+
+export function GalleryView({ items }: { items: GalleryItem[] }) {
+  const groups = groupByYear(items);
+  const ordered = groups.flatMap((group) => group.items);
+  const [selected, setSelected] = useState<number | null>(null);
+  const active = selected === null ? null : ordered[selected] ?? null;
+  const video = active?.video_url ? videoSource(active.video_url) : null;
+  const step = (by: number) => setSelected((index) => ((index ?? 0) + by + ordered.length) % ordered.length);
+  let position = -1;
+  return <SitePage title="Galerie">
+    <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
+      <h2 className="text-xl font-semibold">Wetter in Bildern</h2>
+      <Button asChild variant="secondary"><Link to="/foto-einsenden"><Camera />Foto / Video einsenden</Link></Button>
+    </header>
+    {groups.length > 1 && <nav aria-label="Jahre" className="sticky top-16 z-10 -mx-4 mb-6 flex gap-2 overflow-x-auto bg-background/90 px-4 py-3 backdrop-blur sm:-mx-8 sm:px-8">
+      {groups.map((group) => <a key={group.year} href={`#jahr-${group.year}`} className="shrink-0 rounded-full border border-border bg-card px-3.5 py-1.5 text-sm font-medium tabular-nums hover:border-accent">{group.year}</a>)}
+    </nav>}
+    {groups.length === 0 && <p className="text-sm text-muted-foreground">Noch keine Bilder vorhanden.</p>}
+    {groups.map((group) => <section key={group.year} id={`jahr-${group.year}`} className="mb-10 scroll-mt-32" aria-labelledby={`jahr-titel-${group.year}`}>
+      <h3 id={`jahr-titel-${group.year}`} className="mb-3 flex items-baseline gap-3 font-display text-2xl font-semibold tabular-nums">{group.year}<span className="text-sm font-normal text-muted-foreground">{group.items.length} {group.items.length === 1 ? 'Eintrag' : 'Einträge'}</span></h3>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">{group.items.map((item) => {
+        position += 1;
+        const index = position;
+        const label = item.caption || (item.video_url ? `Video ${group.year}` : `Wetterfoto ${group.year}`);
+        return <button key={item.id} type="button" onClick={() => setSelected(index)} aria-label={`${label} vergrössern`} className="group relative overflow-hidden rounded-md bg-card text-left">
+          {item.thumb_url
+            ? <img src={item.thumb_url} alt={label} loading="lazy" width={640} height={480} className="aspect-[4/3] w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" />
+            : <div className="aspect-[4/3] w-full" />}
+          {item.video_url && <span className="absolute inset-0 grid place-items-center bg-black/25"><span className="grid size-12 place-items-center rounded-full bg-black/60 text-white"><Play className="size-5 translate-x-0.5" /></span></span>}
+          {item.caption && <span className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/75 to-transparent px-2.5 pb-2 pt-6 text-xs leading-snug text-white">{item.caption}</span>}
+        </button>;
+      })}</div>
+    </section>)}
+    <Dialog open={active !== null} onOpenChange={(next) => { if (!next) setSelected(null); }}>
+      <DialogContent className="weather-menu max-w-5xl border-border bg-card p-3 [&>button:last-child]:hidden" onKeyDown={(event) => { if (event.key === 'ArrowLeft') step(-1); if (event.key === 'ArrowRight') step(1); }}>
+        <DialogTitle className="sr-only">{active?.video_url ? 'Video' : 'Wetterfoto'} vergrössert</DialogTitle>
+        <DialogDescription className="sr-only">Eintrag aus der Galerie von Oberthurgauer Wetter.</DialogDescription>
+        <div className="flex items-center justify-between gap-2"><span className="text-sm tabular-nums text-muted-foreground">{active ? `${active.year} · ${(selected ?? 0) + 1} / ${ordered.length}` : ''}</span><DialogClose asChild><Button size="icon" variant="ghost" aria-label="Schliessen"><X /></Button></DialogClose></div>
+        {active && (video
+          ? video.kind === 'frame'
+            ? <iframe key={active.id} src={video.src} title={active.caption || 'Video'} allow="fullscreen; picture-in-picture" allowFullScreen className="aspect-video w-full rounded-md border-0" />
+            : <video key={active.id} src={video.src} controls playsInline poster={active.thumb_url ?? undefined} className="max-h-[70svh] w-full rounded-md" />
+          : active.image_url && <img key={active.id} src={active.image_url} alt={active.caption || `Wetterfoto ${active.year}`} className="max-h-[70svh] w-full object-contain" />)}
+        <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3">
+          <Button size="icon" variant="secondary" aria-label="Vorheriger Eintrag" onClick={() => step(-1)}><ChevronLeft /></Button>
+          <p className="min-w-0 text-center text-sm">{active?.caption}</p>
+          <Button size="icon" variant="secondary" aria-label="Nächster Eintrag" onClick={() => step(1)}><ChevronRight /></Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  </SitePage>;
+}
+
+/* ---------- Wissenswertes ---------- */
+
+export function ArticleListView({ articles }: { articles: ArticleCard[] }) {
+  return <SitePage title="Wissenswertes">
+    <header className="mb-8 max-w-2xl">
+      <h2 className="text-2xl font-semibold">Unser Wetter verstehen</h2>
+      <p className="mt-3 leading-relaxed text-muted-foreground">Wie entstehen Gewitter, warum weht die Bise aus Nordost und was hat der Bodensee damit zu tun? Wetterwissen aus der Region – verständlich erklärt, mit Fotos und Grafiken.</p>
+    </header>
+    {articles.length === 0 && <p className="text-sm text-muted-foreground">Noch keine Artikel vorhanden.</p>}
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{articles.map((article, index) => <Link key={article.slug} to="/wissenswertes/$slug" params={{ slug: article.slug }} className="group flex min-w-0 flex-col overflow-hidden rounded-md border border-border bg-card transition-colors hover:border-accent">
+      {article.cover_url
+        ? <img src={article.cover_url} alt="" width={640} height={400} loading={index < 3 ? 'eager' : 'lazy'} className="aspect-[16/10] w-full bg-muted object-cover" />
+        : <div className="aspect-[16/10] w-full bg-muted" />}
+      <div className="flex flex-1 flex-col p-4">
+        <h3 className="flex items-start justify-between gap-3 font-semibold leading-snug"><span className="min-w-0">{article.title}</span><ArrowUpRight className="mt-0.5 size-4 shrink-0 text-accent" /></h3>
+        {article.summary && <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{article.summary}</p>}
+      </div>
+    </Link>)}</div>
+  </SitePage>;
+}
+
+export function ArticleView({ article }: { article: Article }) {
+  return <SitePage title="Wissenswertes" narrow>
+    <Link to="/wissenswertes" className="mb-6 inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" />Alle Themen</Link>
+    <article>
+      <header className="mb-8 border-b border-border pb-6">
+        <h2 className="font-display text-3xl font-semibold leading-tight sm:text-4xl">{article.title}</h2>
+        {article.summary && <p className="mt-3 text-lg leading-relaxed text-muted-foreground">{article.summary}</p>}
+        <p className="mt-4 text-xs text-muted-foreground">Bruno Rutishauser · Oberthurgauer Wetter</p>
+      </header>
+      <ContentBody body={article.body} />
+    </article>
+  </SitePage>;
+}
+
+/* ---------- Kontakt ---------- */
+
+export function ContactView({ intro }: { intro: string }) {
+  const send = useServerFn(sendContactMessage);
+  const [form, setForm] = useState({ name: '', email: '', subject: '', message: '', website: '' });
+  const [problem, setProblem] = useState<string | null>(null);
+  const mutation = useMutation({ mutationFn: (data: typeof form) => send({ data }), onSuccess: (result) => { if (!result.ok) setProblem(result.error); }, onError: () => setProblem('Die Nachricht konnte nicht gesendet werden. Bitte versuch es erneut.') });
+  const sent = mutation.data?.ok === true;
+  const set = (key: keyof typeof form) => (event: { target: { value: string } }) => setForm((value) => ({ ...value, [key]: event.target.value }));
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const parsed = contactSchema.safeParse(form);
+    if (!parsed.success) { setProblem(parsed.error.issues[0]?.message ?? 'Bitte prüf deine Angaben.'); return; }
+    setProblem(null);
+    mutation.mutate(form);
+  };
+  return <SitePage title="Kontakt" narrow>
+    <header className="mb-8">
+      <h2 className="text-2xl font-semibold">Schreib mir</h2>
+      {intro && <p className="mt-3 leading-relaxed text-muted-foreground">{intro}</p>}
+    </header>
+    {sent
+      ? <div role="status" className="rounded-md border border-border bg-card p-6"><CheckCircle2 className="mb-3 size-8 text-accent" /><h3 className="text-lg font-semibold">Danke für deine Nachricht!</h3><p className="mt-2 text-sm text-muted-foreground">Sie ist angekommen. Ich melde mich so bald wie möglich bei dir.</p></div>
+      : <form onSubmit={submit} noValidate className="space-y-5 rounded-md border border-border bg-card p-5 sm:p-6">
+        <div className="grid gap-5 sm:grid-cols-2">
+          <div className="space-y-2"><Label htmlFor="kontakt-name">Name</Label><Input id="kontakt-name" value={form.name} onChange={set('name')} autoComplete="name" maxLength={100} required /></div>
+          <div className="space-y-2"><Label htmlFor="kontakt-email">E-Mail</Label><Input id="kontakt-email" type="email" value={form.email} onChange={set('email')} autoComplete="email" maxLength={200} required /></div>
+        </div>
+        <div className="space-y-2"><Label htmlFor="kontakt-betreff">Betreff <span className="font-normal text-muted-foreground">(freiwillig)</span></Label><Input id="kontakt-betreff" value={form.subject} onChange={set('subject')} maxLength={150} /></div>
+        <div className="space-y-2"><Label htmlFor="kontakt-nachricht">Nachricht</Label><Textarea id="kontakt-nachricht" value={form.message} onChange={set('message')} rows={7} maxLength={4000} required /></div>
+        <div className="hidden" aria-hidden="true"><label htmlFor="kontakt-website">Website</label><input id="kontakt-website" tabIndex={-1} autoComplete="off" value={form.website} onChange={set('website')} /></div>
+        {problem && <p role="alert" className="text-sm text-destructive">{problem}</p>}
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <p className="max-w-sm text-xs text-muted-foreground">Deine Angaben werden nur zur Beantwortung deiner Nachricht verwendet.</p>
+          <Button type="submit" disabled={mutation.isPending}><Send />{mutation.isPending ? 'Wird gesendet …' : 'Nachricht senden'}</Button>
+        </div>
+      </form>}
+    <p className="mt-6 text-sm text-muted-foreground">Ein Wetterfoto oder -video schickst du am besten über <Link to="/foto-einsenden" className="underline underline-offset-4">Foto / Video einsenden</Link>.</p>
+  </SitePage>;
+}
+
+export function ImprintView({ body }: { body: string }) {
+  return <SitePage title="Impressum" narrow><ContentBody body={body} /></SitePage>;
+}

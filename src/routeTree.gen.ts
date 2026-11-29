@@ -16,14 +16,15 @@ import { Route as AdminWarnungenRouteImport } from './routes/admin-warnungen'
 import { Route as EmbedInfoRouteImport } from './routes/embed-info'
 import { Route as FotoEinsendenRouteImport } from './routes/foto-einsenden'
 import { Route as GalerieRouteImport } from './routes/galerie'
+import { Route as ImpressumRouteImport } from './routes/impressum'
 import { Route as KarteRouteImport } from './routes/karte'
+import { Route as KontaktRouteImport } from './routes/kontakt'
 import { Route as TickerRouteImport } from './routes/ticker'
 import { Route as UnterstuetzenRouteImport } from './routes/unterstuetzen'
 import { Route as VertikalschnittRouteImport } from './routes/vertikalschnitt'
 import { Route as WarnkarteRouteImport } from './routes/warnkarte'
 import { Route as WebcamsRouteImport } from './routes/webcams'
 import { Route as WetterberichtRouteImport } from './routes/wetterbericht'
-import { Route as WissenswertesRouteImport } from './routes/wissenswertes'
 import { Route as AdminAnordnungRouteImport } from './routes/admin_.anordnung'
 import { Route as AdminBerichtRouteImport } from './routes/admin_.bericht'
 import { Route as EmbedAllRouteImport } from './routes/embed.all'
@@ -54,6 +55,8 @@ import { Route as KartenSatellitRouteImport } from './routes/karten.satellit'
 import { Route as KartenStationenRouteImport } from './routes/karten.stationen'
 import { Route as KartenWarnungenRouteImport } from './routes/karten.warnungen'
 import { Route as KartenWindRouteImport } from './routes/karten.wind'
+import { Route as WissenswertesIndexRouteImport } from './routes/wissenswertes.index'
+import { Route as WissenswertesSlugRouteImport } from './routes/wissenswertes.$slug'
 import { Route as ApiPublicAdminManifestRouteImport } from './routes/api/public/admin-manifest'
 import { Route as ApiPublicAdminTickerManifestRouteImport } from './routes/api/public/admin-ticker-manifest'
 import { Route as ApiPublicWarnkarteManifestRouteImport } from './routes/api/public/warnkarte-manifest'
@@ -105,9 +108,19 @@ const GalerieRoute = GalerieRouteImport.update({
   path: '/galerie',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ImpressumRoute = ImpressumRouteImport.update({
+  id: '/impressum',
+  path: '/impressum',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const KarteRoute = KarteRouteImport.update({
   id: '/karte',
   path: '/karte',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const KontaktRoute = KontaktRouteImport.update({
+  id: '/kontakt',
+  path: '/kontakt',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TickerRoute = TickerRouteImport.update({
@@ -138,11 +151,6 @@ const WebcamsRoute = WebcamsRouteImport.update({
 const WetterberichtRoute = WetterberichtRouteImport.update({
   id: '/wetterbericht',
   path: '/wetterbericht',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const WissenswertesRoute = WissenswertesRouteImport.update({
-  id: '/wissenswertes',
-  path: '/wissenswertes',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminAnordnungRoute = AdminAnordnungRouteImport.update({
@@ -295,6 +303,16 @@ const KartenWindRoute = KartenWindRouteImport.update({
   path: '/karten/wind',
   getParentRoute: () => rootRouteImport,
 } as any)
+const WissenswertesIndexRoute = WissenswertesIndexRouteImport.update({
+  id: '/wissenswertes/',
+  path: '/wissenswertes/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WissenswertesSlugRoute = WissenswertesSlugRouteImport.update({
+  id: '/wissenswertes/$slug',
+  path: '/wissenswertes/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicAdminManifestRoute = ApiPublicAdminManifestRouteImport.update({
   id: '/api/public/admin-manifest',
   path: '/api/public/admin-manifest',
@@ -390,14 +408,15 @@ export interface FileRoutesByFullPath {
   '/embed-info': typeof EmbedInfoRoute
   '/foto-einsenden': typeof FotoEinsendenRoute
   '/galerie': typeof GalerieRoute
+  '/impressum': typeof ImpressumRoute
   '/karte': typeof KarteRoute
+  '/kontakt': typeof KontaktRoute
   '/ticker': typeof TickerRoute
   '/unterstuetzen': typeof UnterstuetzenRoute
   '/vertikalschnitt': typeof VertikalschnittRoute
   '/warnkarte': typeof WarnkarteRoute
   '/webcams': typeof WebcamsRoute
   '/wetterbericht': typeof WetterberichtRoute
-  '/wissenswertes': typeof WissenswertesRoute
   '/admin/anordnung': typeof AdminAnordnungRoute
   '/admin/bericht': typeof AdminBerichtRoute
   '/embed/all': typeof EmbedAllRoute
@@ -428,6 +447,8 @@ export interface FileRoutesByFullPath {
   '/karten/stationen': typeof KartenStationenRoute
   '/karten/warnungen': typeof KartenWarnungenRoute
   '/karten/wind': typeof KartenWindRoute
+  '/wissenswertes/$slug': typeof WissenswertesSlugRoute
+  '/wissenswertes/': typeof WissenswertesIndexRoute
   '/api/public/admin-manifest': typeof ApiPublicAdminManifestRoute
   '/api/public/admin-ticker-manifest': typeof ApiPublicAdminTickerManifestRoute
   '/api/public/warnkarte-manifest': typeof ApiPublicWarnkarteManifestRoute
@@ -452,14 +473,15 @@ export interface FileRoutesByTo {
   '/embed-info': typeof EmbedInfoRoute
   '/foto-einsenden': typeof FotoEinsendenRoute
   '/galerie': typeof GalerieRoute
+  '/impressum': typeof ImpressumRoute
   '/karte': typeof KarteRoute
+  '/kontakt': typeof KontaktRoute
   '/ticker': typeof TickerRoute
   '/unterstuetzen': typeof UnterstuetzenRoute
   '/vertikalschnitt': typeof VertikalschnittRoute
   '/warnkarte': typeof WarnkarteRoute
   '/webcams': typeof WebcamsRoute
   '/wetterbericht': typeof WetterberichtRoute
-  '/wissenswertes': typeof WissenswertesRoute
   '/admin/anordnung': typeof AdminAnordnungRoute
   '/admin/bericht': typeof AdminBerichtRoute
   '/embed/all': typeof EmbedAllRoute
@@ -490,6 +512,8 @@ export interface FileRoutesByTo {
   '/karten/stationen': typeof KartenStationenRoute
   '/karten/warnungen': typeof KartenWarnungenRoute
   '/karten/wind': typeof KartenWindRoute
+  '/wissenswertes/$slug': typeof WissenswertesSlugRoute
+  '/wissenswertes': typeof WissenswertesIndexRoute
   '/api/public/admin-manifest': typeof ApiPublicAdminManifestRoute
   '/api/public/admin-ticker-manifest': typeof ApiPublicAdminTickerManifestRoute
   '/api/public/warnkarte-manifest': typeof ApiPublicWarnkarteManifestRoute
@@ -515,14 +539,15 @@ export interface FileRoutesById {
   '/embed-info': typeof EmbedInfoRoute
   '/foto-einsenden': typeof FotoEinsendenRoute
   '/galerie': typeof GalerieRoute
+  '/impressum': typeof ImpressumRoute
   '/karte': typeof KarteRoute
+  '/kontakt': typeof KontaktRoute
   '/ticker': typeof TickerRoute
   '/unterstuetzen': typeof UnterstuetzenRoute
   '/vertikalschnitt': typeof VertikalschnittRoute
   '/warnkarte': typeof WarnkarteRoute
   '/webcams': typeof WebcamsRoute
   '/wetterbericht': typeof WetterberichtRoute
-  '/wissenswertes': typeof WissenswertesRoute
   '/admin_/anordnung': typeof AdminAnordnungRoute
   '/admin_/bericht': typeof AdminBerichtRoute
   '/embed/all': typeof EmbedAllRoute
@@ -553,6 +578,8 @@ export interface FileRoutesById {
   '/karten/stationen': typeof KartenStationenRoute
   '/karten/warnungen': typeof KartenWarnungenRoute
   '/karten/wind': typeof KartenWindRoute
+  '/wissenswertes/$slug': typeof WissenswertesSlugRoute
+  '/wissenswertes/': typeof WissenswertesIndexRoute
   '/api/public/admin-manifest': typeof ApiPublicAdminManifestRoute
   '/api/public/admin-ticker-manifest': typeof ApiPublicAdminTickerManifestRoute
   '/api/public/warnkarte-manifest': typeof ApiPublicWarnkarteManifestRoute
@@ -579,14 +606,15 @@ export interface FileRouteTypes {
     | '/embed-info'
     | '/foto-einsenden'
     | '/galerie'
+    | '/impressum'
     | '/karte'
+    | '/kontakt'
     | '/ticker'
     | '/unterstuetzen'
     | '/vertikalschnitt'
     | '/warnkarte'
     | '/webcams'
     | '/wetterbericht'
-    | '/wissenswertes'
     | '/admin/anordnung'
     | '/admin/bericht'
     | '/embed/all'
@@ -617,6 +645,8 @@ export interface FileRouteTypes {
     | '/karten/stationen'
     | '/karten/warnungen'
     | '/karten/wind'
+    | '/wissenswertes/$slug'
+    | '/wissenswertes/'
     | '/api/public/admin-manifest'
     | '/api/public/admin-ticker-manifest'
     | '/api/public/warnkarte-manifest'
@@ -641,14 +671,15 @@ export interface FileRouteTypes {
     | '/embed-info'
     | '/foto-einsenden'
     | '/galerie'
+    | '/impressum'
     | '/karte'
+    | '/kontakt'
     | '/ticker'
     | '/unterstuetzen'
     | '/vertikalschnitt'
     | '/warnkarte'
     | '/webcams'
     | '/wetterbericht'
-    | '/wissenswertes'
     | '/admin/anordnung'
     | '/admin/bericht'
     | '/embed/all'
@@ -679,6 +710,8 @@ export interface FileRouteTypes {
     | '/karten/stationen'
     | '/karten/warnungen'
     | '/karten/wind'
+    | '/wissenswertes/$slug'
+    | '/wissenswertes'
     | '/api/public/admin-manifest'
     | '/api/public/admin-ticker-manifest'
     | '/api/public/warnkarte-manifest'
@@ -703,14 +736,15 @@ export interface FileRouteTypes {
     | '/embed-info'
     | '/foto-einsenden'
     | '/galerie'
+    | '/impressum'
     | '/karte'
+    | '/kontakt'
     | '/ticker'
     | '/unterstuetzen'
     | '/vertikalschnitt'
     | '/warnkarte'
     | '/webcams'
     | '/wetterbericht'
-    | '/wissenswertes'
     | '/admin_/anordnung'
     | '/admin_/bericht'
     | '/embed/all'
@@ -741,6 +775,8 @@ export interface FileRouteTypes {
     | '/karten/stationen'
     | '/karten/warnungen'
     | '/karten/wind'
+    | '/wissenswertes/$slug'
+    | '/wissenswertes/'
     | '/api/public/admin-manifest'
     | '/api/public/admin-ticker-manifest'
     | '/api/public/warnkarte-manifest'
@@ -766,14 +802,15 @@ export interface RootRouteChildren {
   EmbedInfoRoute: typeof EmbedInfoRoute
   FotoEinsendenRoute: typeof FotoEinsendenRoute
   GalerieRoute: typeof GalerieRoute
+  ImpressumRoute: typeof ImpressumRoute
   KarteRoute: typeof KarteRoute
+  KontaktRoute: typeof KontaktRoute
   TickerRoute: typeof TickerRoute
   UnterstuetzenRoute: typeof UnterstuetzenRoute
   VertikalschnittRoute: typeof VertikalschnittRoute
   WarnkarteRoute: typeof WarnkarteRoute
   WebcamsRoute: typeof WebcamsRoute
   WetterberichtRoute: typeof WetterberichtRoute
-  WissenswertesRoute: typeof WissenswertesRoute
   AdminAnordnungRoute: typeof AdminAnordnungRoute
   AdminBerichtRoute: typeof AdminBerichtRoute
   EmbedAllRoute: typeof EmbedAllRoute
@@ -804,6 +841,8 @@ export interface RootRouteChildren {
   KartenStationenRoute: typeof KartenStationenRoute
   KartenWarnungenRoute: typeof KartenWarnungenRoute
   KartenWindRoute: typeof KartenWindRoute
+  WissenswertesSlugRoute: typeof WissenswertesSlugRoute
+  WissenswertesIndexRoute: typeof WissenswertesIndexRoute
   ApiPublicAdminManifestRoute: typeof ApiPublicAdminManifestRoute
   ApiPublicAdminTickerManifestRoute: typeof ApiPublicAdminTickerManifestRoute
   ApiPublicWarnkarteManifestRoute: typeof ApiPublicWarnkarteManifestRoute
@@ -872,11 +911,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof GalerieRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/impressum': {
+      id: '/impressum'
+      path: '/impressum'
+      fullPath: '/impressum'
+      preLoaderRoute: typeof ImpressumRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/karte': {
       id: '/karte'
       path: '/karte'
       fullPath: '/karte'
       preLoaderRoute: typeof KarteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/kontakt': {
+      id: '/kontakt'
+      path: '/kontakt'
+      fullPath: '/kontakt'
+      preLoaderRoute: typeof KontaktRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/ticker': {
@@ -919,13 +972,6 @@ declare module '@tanstack/react-router' {
       path: '/wetterbericht'
       fullPath: '/wetterbericht'
       preLoaderRoute: typeof WetterberichtRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/wissenswertes': {
-      id: '/wissenswertes'
-      path: '/wissenswertes'
-      fullPath: '/wissenswertes'
-      preLoaderRoute: typeof WissenswertesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin_/anordnung': {
@@ -1138,6 +1184,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof KartenWindRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/wissenswertes/': {
+      id: '/wissenswertes/'
+      path: '/wissenswertes'
+      fullPath: '/wissenswertes/'
+      preLoaderRoute: typeof WissenswertesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/wissenswertes/$slug': {
+      id: '/wissenswertes/$slug'
+      path: '/wissenswertes/$slug'
+      fullPath: '/wissenswertes/$slug'
+      preLoaderRoute: typeof WissenswertesSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/admin-manifest': {
       id: '/api/public/admin-manifest'
       path: '/api/public/admin-manifest'
@@ -1254,14 +1314,15 @@ const rootRouteChildren: RootRouteChildren = {
   EmbedInfoRoute: EmbedInfoRoute,
   FotoEinsendenRoute: FotoEinsendenRoute,
   GalerieRoute: GalerieRoute,
+  ImpressumRoute: ImpressumRoute,
   KarteRoute: KarteRoute,
+  KontaktRoute: KontaktRoute,
   TickerRoute: TickerRoute,
   UnterstuetzenRoute: UnterstuetzenRoute,
   VertikalschnittRoute: VertikalschnittRoute,
   WarnkarteRoute: WarnkarteRoute,
   WebcamsRoute: WebcamsRoute,
   WetterberichtRoute: WetterberichtRoute,
-  WissenswertesRoute: WissenswertesRoute,
   AdminAnordnungRoute: AdminAnordnungRoute,
   AdminBerichtRoute: AdminBerichtRoute,
   EmbedAllRoute: EmbedAllRoute,
@@ -1292,6 +1353,8 @@ const rootRouteChildren: RootRouteChildren = {
   KartenStationenRoute: KartenStationenRoute,
   KartenWarnungenRoute: KartenWarnungenRoute,
   KartenWindRoute: KartenWindRoute,
+  WissenswertesSlugRoute: WissenswertesSlugRoute,
+  WissenswertesIndexRoute: WissenswertesIndexRoute,
   ApiPublicAdminManifestRoute: ApiPublicAdminManifestRoute,
   ApiPublicAdminTickerManifestRoute: ApiPublicAdminTickerManifestRoute,
   ApiPublicWarnkarteManifestRoute: ApiPublicWarnkarteManifestRoute,
