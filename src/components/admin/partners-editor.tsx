@@ -33,7 +33,7 @@ export default function PartnersEditor({ password }: { password: string }) {
     next[index] = b; next[target] = a; change({ items: next });
   };
   return <div className="space-y-5">
-    <header><h2 className="text-lg font-semibold">Sponsoren & Stationspartner</h2><p className="mt-1 text-sm text-muted-foreground">Logos und Instagram erscheinen unten auf der Startseite.</p></header>
+    <header><h2 className="text-lg font-semibold">Stationspartner</h2><p className="mt-1 text-sm text-muted-foreground">Logos und Instagram erscheinen unten auf der Startseite.</p></header>
     <div className="grid gap-3 sm:grid-cols-2">
       <div className="space-y-1"><Label htmlFor="partners-title">Überschrift</Label><Input id="partners-title" value={content.title} onChange={(e) => change({ title: e.target.value })} /></div>
       <div className="space-y-1"><Label htmlFor="partners-instagram">Instagram-Adresse (leer = ausgeblendet)</Label><Input id="partners-instagram" type="url" value={content.instagram_url} onChange={(e) => change({ instagram_url: e.target.value })} /></div>

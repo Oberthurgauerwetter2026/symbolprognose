@@ -4,7 +4,7 @@ import type { Partners } from '@/lib/partners';
 
 export function PartnersFooter({ content }: { content: Partners | null | undefined }) {
   if (!content || (!content.items.length && !content.instagram_url)) return null;
-  return <section aria-label="Sponsoren und Stationspartner" className="border-t border-border py-6 sm:py-8">
+  return <section aria-label="Stationspartner" className="border-t border-border py-6 sm:py-8">
     <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
       {content.title && <h2 className="text-lg font-semibold">{content.title}</h2>}
       {content.instagram_url && <Button asChild variant="secondary" size="sm"><a href={content.instagram_url} target="_blank" rel="noopener noreferrer"><Instagram className="size-4" />Instagram</a></Button>}

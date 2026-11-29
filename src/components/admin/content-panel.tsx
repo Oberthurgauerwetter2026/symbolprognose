@@ -16,7 +16,7 @@ import {
   pageTextQuery, saveArticle, savePageText, saveWebcams, setContactHandled, updateGalleryItem, updateGuestbookEntry, uploadArticleImage, webcamsQuery,
 } from "@/lib/site-content.functions";
 
-const SECTIONS = [["news", "News"], ["webcams", "Webcams"], ["galerie", "Galerie"], ["wissen", "Wissenswertes"], ["gaestebuch", "Gästebuch"], ["partner", "Sponsoren"], ["kontakt", "Kontakt"], ["impressum", "Impressum"], ["post", "Post-Seite"]] as const;
+const SECTIONS = [["news", "News"], ["webcams", "Webcams"], ["galerie", "Galerie"], ["wissen", "Wissenswertes"], ["gaestebuch", "Gästebuch"], ["partner", "Stationspartner"], ["kontakt", "Kontakt"], ["impressum", "Impressum"], ["post", "Post-Seite"]] as const;
 type Section = (typeof SECTIONS)[number][0];
 
 const message = (error: unknown, fallback: string) => (error instanceof Error && error.message && !error.message.startsWith("[") ? error.message : fallback);
