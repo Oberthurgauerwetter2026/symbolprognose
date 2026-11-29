@@ -130,6 +130,62 @@ def test_station_network_covers_thurgau_and_north_shore():
     assert {s[0] for s in DWD} >= {2712, 4094, 6258, 6263}
 
 
+def test_station_directories_cover_the_whole_map_extent_only():
+    import _obs
+    assert _obs.MAP_BBOX == (7.4, 46.6, 11.6, 48.6)
+    mch = ('station_abbr;station_height_masl;station_coordinates_wgs84_lat;station_coordinates_wgs84_lon\n'
+           'BER;553.0;46.990744;7.464061\nCHU;556.0;46.870381;9.530675\nLUG;273.0;46.004217;8.960322\n')
+    assert [s[0] for s in _obs.parse_mch_sites(mch)] == ['BER', 'CHU']
+    dwd = ('Stations_id von_datum bis_datum Stationshoehe geoBreite geoLaenge Stationsname\n'
+           '----------- --------- --------- ------------- --------- --------- -----\n'
+           '03927 20040801 20261129            977     47.8009   11.0109 Hohenpeissenberg Bayern Frei\n'
+           '00044 20070208 20261129             44     52.9336    8.2370 Grossenkneten Niedersachsen Frei\n'
+           '01443 20040801 20250101            237     48.0232    7.8343 Freiburg Baden Frei\n')
+    assert _obs.parse_dwd_sites(dwd, NOW.replace(year=2026, month=11, day=29)) == [(3927, 47.8009, 11.0109, 977.)]
+    at = {'stations': [
+        {'id': '11101', 'lat': 47.499, 'lon': 9.746, 'altitude': 424., 'is_active': True},
+        {'id': '11035', 'lat': 48.249, 'lon': 16.356, 'altitude': 198., 'is_active': True},
+        {'id': '11105', 'lat': 47.27, 'lon': 9.6, 'altitude': 438., 'is_active': False}]}
+    assert _obs.parse_at_sites(at) == [('11101', 47.499, 9.746, 424.)]
+
+
+def test_directory_only_adds_stations_to_the_verified_core():
+    import _obs
+    merged = _obs._merge(MCH, [('GUT', 0., 0., 0.), ('BER', 46.99, 7.46, 553.), ('BER', 1., 1., 1.)])
+    assert merged[:len(MCH)] == MCH and [s[0] for s in merged[len(MCH):]] == ['BER']
+    with patch('_obs.requests.get', side_effect=OSError('offline')):
+        assert _obs._mch_sites() == MCH and _obs._dwd_sites() == DWD and _obs._load_at() == []
+
+
+def test_austrian_series_keep_missing_values_out():
+    import _obs
+    doc = {'timestamps': ['2026-11-29T22:10+00:00', '2026-11-29T22:20+00:00'], 'features': [
+        {'properties': {'station': '11101', 'parameters': {'TL': {'data': [1.9, None]}, 'TP': {'data': [1.2, None]}}}},
+        {'properties': {'station': '99999', 'parameters': {'TL': {'data': [5., 5.]}}}}]}
+    (la, lo, alt, ser), = _obs.parse_at_series(doc, [('11101', 47.499, 9.746, 424.)])
+    assert (la, lo, alt) == (47.499, 9.746, 424.) and [(t, d) for _, t, d in ser] == [(1.9, 1.2)]
+
+
+def test_late_german_batches_still_reach_the_newest_frame():
+    import _obs
+    late = [(NOW-timedelta(minutes=40), 3., 2.)]
+    with patch('_obs._SERIES', [(47.8, 9.6, 441., late, _obs.DWD_MAX_GAP), (47.55, 9.32, 437., late)]):
+        assert observations_at(NOW) == [(47.8, 9.6, 441., 3., 2.)]
+    with patch('_obs._SERIES', [(47.8, 9.6, 441., [(NOW-timedelta(minutes=61), 3., 2.)], _obs.DWD_MAX_GAP)]):
+        assert observations_at(NOW) == []
+
+
+def test_distant_station_corrects_its_own_surroundings_and_nothing_else():
+    lat = np.array([[46.95, 46.95, 47.55]], dtype=np.float32)
+    lon = np.array([[7.45, 8.60, 9.32]], dtype=np.float32)
+    dem = np.full((1, 3), 550., dtype=np.float32)
+    cold = np.full((1, 3), -1., dtype=np.float32)
+    snow = np.ones((1, 3), dtype=np.float32)
+    frac, _ = correct_pixels(snow, cold, cold, np.ones((1, 3), dtype=np.float32), lat, lon, dem,
+                             [(46.95, 7.45, 550., 4., 4.)])
+    assert frac[0, 0] == 0. and frac[0, 1] == 1. and frac[0, 2] == 1.
+
+
 def test_finer_radar_png_keeps_native_intensity_and_encodes_local_phase():
     rain = np.ones((radar.OUT_H, radar.OUT_W), dtype=np.float32)
     fraction = np.zeros(radar.PHASE_SHAPE, dtype=np.float32)

@@ -17,8 +17,13 @@ def load_profiles():
         return _CACHE
     _CACHE = []
     try:
-        from _obs import MCH
-        sites = [s for s in MCH if s[3] >= 700]
+        # Coarse fixed grid over the whole map: pressure-level trends are
+        # smooth, and one point per mountain station would exceed API limits.
+        from _obs import MAP_BBOX
+        west, south, east, north = MAP_BBOX
+        sites = [(None, round(la, 3), round(lo, 3))
+                 for la in np.linspace(south + .35, north - .35, 3)
+                 for lo in np.linspace(west + .5, east - .5, 4)]
         fields = [f'{v}_{p}hPa' for p in LEVELS for v in ('temperature', 'geopotential_height')]
         r = requests.get('https://api.open-meteo.com/v1/forecast', params={
             'latitude': ','.join(str(s[1]) for s in sites),

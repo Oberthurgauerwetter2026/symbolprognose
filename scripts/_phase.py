@@ -315,6 +315,13 @@ def _km(lat1, lon1, lat2, lon2):
     return np.hypot((lat1 - lat2) * 111.0, (lon1 - lon2) * 111.0 * coslat)
 
 
+def near_index(lat, lon, s_lat, s_lon, km):
+    """Flat indices inside the lat/lon box that contains the `km` circle."""
+    dlat = km / 111.0
+    dlon = km / (111.0 * np.cos(np.deg2rad(47.5)))
+    return np.flatnonzero((np.abs(lat - s_lat) <= dlat) & (np.abs(lon - s_lon) <= dlon))
+
+
 def station_correct(m_lat, m_lon, m_el, m_val, obs, max_alt=OBS_GROUND_MAX_M) -> np.ndarray:
     """Korrigiert ein bodennahes Modellfeld (2-m-Temperatur oder Taupunkt) mit
     Stationsmessungen. `obs` = Liste (lat, lon, alt, wert). Pro Station wird
@@ -333,19 +340,25 @@ def station_correct(m_lat, m_lon, m_el, m_val, obs, max_alt=OBS_GROUND_MAX_M) ->
     for s_lat, s_lon, s_alt, s_val in obs:
         if s_val is None or not np.isfinite(s_val) or s_alt > max_alt:
             continue
-        d = _km(lat, lon, s_lat, s_lon)
-        near = ok & (d < 3 * OBS_RADIUS_KM)
-        if near.sum() == 0:
+        # Work only on the station's neighbourhood: with stations across the
+        # whole map a full-grid pass per station would dominate the ingest.
+        ni = near_index(lat, lon, s_lat, s_lon, 3 * OBS_RADIUS_KM)
+        ni = ni[ok[ni]]
+        if ni.size == 0:
             continue
-        idx = np.argsort(np.where(near, d, np.inf))[:4]
-        idx = idx[near[idx]]
-        w = 1.0 / np.maximum(d[idx], 0.5) ** 2
-        model_at = float(((v[idx] + (el[idx] - s_alt) * LAPSE) * w).sum() / w.sum())
+        d = _km(lat[ni], lon[ni], s_lat, s_lon)
+        keep = d < 3 * OBS_RADIUS_KM
+        ni, d = ni[keep], d[keep]
+        if ni.size == 0:
+            continue
+        k = np.argsort(d, kind="stable")[:4]
+        w = 1.0 / np.maximum(d[k], 0.5) ** 2
+        model_at = float(((v[ni[k]] + (el[ni[k]] - s_alt) * LAPSE) * w).sum() / w.sum())
         r = float(np.clip(s_val - model_at, -OBS_RESID_MAX, OBS_RESID_MAX))
-        wt = np.exp(-(d / OBS_RADIUS_KM) ** 2) * np.exp(-((el - s_alt) / OBS_DZ_M) ** 2)
-        wt = np.where(near & (el <= max_alt), wt, 0.0)
-        num += wt * r
-        den += wt
+        wt = np.exp(-(d / OBS_RADIUS_KM) ** 2) * np.exp(-((el[ni] - s_alt) / OBS_DZ_M) ** 2)
+        wt = np.where(el[ni] <= max_alt, wt, 0.0)
+        num[ni] += wt * r
+        den[ni] += wt
     # Full measured residual in well-covered lowlands, smooth fade at edge.
     confidence = np.clip(den / 0.3, 0., 1.)
     return (v + num / np.maximum(den, 1e-8) * confidence).astype(np.float32)

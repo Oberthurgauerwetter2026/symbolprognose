@@ -1,7 +1,7 @@
 """Shared pixel-level observation/trend correction for radar and forecast PNGs."""
 from datetime import datetime, timedelta, timezone
 import numpy as np
-from _phase import (LAPSE, _km, phase_temp, station_correct, terrain_temp,
+from _phase import (LAPSE, _km, near_index, phase_temp, station_correct, terrain_temp,
                     terrain_fraction, OBS_RADIUS_KM, OBS_DZ_M)
 
 
@@ -39,11 +39,14 @@ def correct_pixels(frac, temp, dew, precip, lat, lon, dem, obs, baseline_temp=No
     # Do not let an uncorrected model freezing level cool a warm observation
     # back down. Evaporative/precipitation cooling remains active.
     eff = phase_temp(t, td, precip_mmh=precip)
-    weight = np.zeros(shape, dtype=np.float32)
+    lat_f, lon_f, dem_f = flat(lat), flat(lon), flat(dem)
+    weight = np.zeros(lat_f.shape, dtype=np.float32)
     for a, b, c, _ in t_obs + aloft_t:
-        dist = _km(lat, lon, a, b)
-        w = np.exp(-(dist / OBS_RADIUS_KM)**2) * np.exp(-((dem-c)/OBS_DZ_M)**2)
-        weight += np.where(dist < 3*OBS_RADIUS_KM, w, 0.)
+        ni = near_index(lat_f, lon_f, a, b, 3*OBS_RADIUS_KM)
+        dist = _km(lat_f[ni], lon_f[ni], a, b)
+        w = np.exp(-(dist / OBS_RADIUS_KM)**2) * np.exp(-((dem_f[ni]-c)/OBS_DZ_M)**2)
+        weight[ni] += np.where(dist < 3*OBS_RADIUS_KM, w, 0.)
+    weight = weight.reshape(shape)
     confidence = np.clip(weight / .3, 0, 1)
     # Smooth temperature-based boundary near actual ground measurements.
     result = frac * (1-confidence) + thermal_fraction(eff) * confidence
@@ -53,16 +56,20 @@ def correct_pixels(frac, temp, dew, precip, lat, lon, dem, obs, baseline_temp=No
     result = np.where(confidence > 1e-6, terrain_fraction(result, eff), frac)
     # terrain_fraction can reinstate snow at a cold surface under a warm
     # measured layer; apply the melting constraint after that operation.
+    result = np.asarray(result, dtype=np.float32).reshape(-1).copy()
+    t_f = flat(t)
     for a, b, c, value, _ in obs:
         if 700 <= c <= 1800 and value > .5:
             # Positive degree-metres along the measured surface-to-station
             # segment, with a triangular warm part if the surface is cold.
-            upper, lower = value-.5, t-.5
-            depth = np.clip(c-dem, 0., 1000.)
+            ni = near_index(lat_f, lon_f, a, b, 80.)
+            upper, lower = value-.5, t_f[ni]-.5
+            depth = np.clip(c-dem_f[ni], 0., 1000.)
             energy = np.where(lower >= 0., .5*(upper+lower)*depth,
                               .5*upper**2/np.maximum(upper-lower, .01)*depth)
-            melt = np.clip((energy-200.)/600., 0., 1.) * np.clip((80.-_km(lat, lon, a, b))/35., 0., 1.)
-            result = np.minimum(result, 1-melt)
+            melt = np.clip((energy-200.)/600., 0., 1.) * np.clip((80.-_km(lat_f[ni], lon_f[ni], a, b))/35., 0., 1.)
+            result[ni] = np.minimum(result[ni], 1-melt)
+    result = result.reshape(shape)
     return np.clip(result, 0, 1).astype(np.float32), eff
 
 

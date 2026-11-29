@@ -1,8 +1,11 @@
 """Live-Stationsmessungen (2-m-Temperatur, Taupunkt) für die Radar-Phase.
 
-Quellen: MeteoSchweiz SMN `t_now` (10 min) und die eigenen Weather-Hub-
-Stationen. Ergebnis pro Zeitpunkt: Liste (lat, lon, alt, T, Td). Fehlt eine
-Quelle, wird sie still übersprungen — die Phase fällt dann aufs Modell zurück.
+Quellen im ganzen Kartenausschnitt: MeteoSchweiz SMN `t_now` (10 min), die
+eigenen Weather-Hub-Stationen, DWD (10 min) und GeoSphere Austria (TAWES).
+Die Stationslisten kommen aus den amtlichen Verzeichnissen; die festen Listen
+unten sind der Kern, der auch bei einem Verzeichnisausfall geladen wird.
+Ergebnis pro Zeitpunkt: Liste (lat, lon, alt, T, Td). Fehlt eine Quelle,
+wird sie still übersprungen — die Phase fällt dann aufs Modell zurück.
 """
 from __future__ import annotations
 
@@ -12,7 +15,90 @@ import requests
 import io
 import zipfile
 import math
+import csv
 from concurrent.futures import ThreadPoolExecutor
+
+# Kartenausschnitt (west, south, east, north) wie ingest_openmeteo._bbox();
+# Stationen knapp ausserhalb stützen noch die Randpixel.
+MAP_BBOX = (7.4, 46.6, 11.6, 48.6)
+AREA_MARGIN_DEG = 0.25
+MCH_META_URL = "https://data.geo.admin.ch/ch.meteoschweiz.ogd-smn/ogd-smn_meta_stations.csv"
+AT_URL = "https://dataset.api.hub.geosphere.at/v1/station"
+AT_SET = "tawes-v1-10min"
+
+
+def in_area(lat: float, lon: float) -> bool:
+    west, south, east, north = MAP_BBOX
+    m = AREA_MARGIN_DEG
+    return south - m <= lat <= north + m and west - m <= lon <= east + m
+
+
+def _merge(core: list, found: list) -> list:
+    """Kernliste zuerst (geprüfte Koordinaten), Verzeichnis ergänzt nur neue IDs."""
+    seen = {s[0] for s in core}
+    return list(core) + [s for s in found if s[0] not in seen and not seen.add(s[0])]
+
+
+def parse_mch_sites(text: str) -> list:
+    out = []
+    for row in csv.DictReader(io.StringIO(text), delimiter=";"):
+        la, lo, alt = (_f(row.get(k)) for k in (
+            "station_coordinates_wgs84_lat", "station_coordinates_wgs84_lon", "station_height_masl"))
+        sid = (row.get("station_abbr") or "").strip().upper()
+        if sid and None not in (la, lo, alt) and in_area(la, lo):
+            out.append((sid, la, lo, alt))
+    return out
+
+
+def parse_dwd_sites(text: str, today: datetime) -> list:
+    """Nur Stationen, die bis in die letzten drei Tage geliefert haben."""
+    out = []
+    for line in text.splitlines():
+        c = line.split()
+        if len(c) < 6 or not c[0].isdigit():
+            continue
+        try:
+            end = datetime.strptime(c[2], "%Y%m%d").replace(tzinfo=timezone.utc)
+        except ValueError:
+            continue
+        alt, la, lo = _f(c[3]), _f(c[4]), _f(c[5])
+        if None in (alt, la, lo) or today - end > timedelta(days=3) or not in_area(la, lo):
+            continue
+        out.append((int(c[0]), la, lo, alt))
+    return out
+
+
+def parse_at_sites(doc: dict) -> list:
+    out = []
+    for st in doc.get("stations", []):
+        la, lo, alt = _f(st.get("lat")), _f(st.get("lon")), _f(st.get("altitude"))
+        if st.get("is_active") and None not in (la, lo, alt) and in_area(la, lo):
+            out.append((str(st["id"]), la, lo, alt))
+    return out
+
+
+def parse_at_series(doc: dict, sites: list) -> list:
+    """GeoSphere-Antwort → (lat, lon, alt, Reihe); fehlende Werte bleiben None."""
+    by_id = {s[0]: s for s in sites}
+    times = [datetime.fromisoformat(t).astimezone(timezone.utc) for t in doc.get("timestamps", [])]
+    out = []
+    for feat in doc.get("features", []):
+        props = feat.get("properties", {})
+        site = by_id.get(str(props.get("station")))
+        par = props.get("parameters", {})
+        temp = par.get("TL", {}).get("data") or []
+        dew = par.get("TP", {}).get("data") or []
+        if site is None or len(temp) != len(times):
+            continue
+        ser = []
+        for i, ts in enumerate(times):
+            t = _f(temp[i])
+            if t is None or not -60 <= t <= 60:
+                continue
+            ser.append((ts, t, _f(dew[i]) if i < len(dew) else None))
+        if ser:
+            out.append((site[1], site[2], site[3], ser))
+    return out
 
 MCH = [
     ("GUT", 47.6017, 9.2794, 440), ("ARH", 47.4836, 9.5669, 398),
@@ -37,6 +123,9 @@ OWN = [
     ("2f0d7491-788a-494c-a03c-0b4fc96460e5", 47.5076, 9.3806, 440),
 ]
 MAX_GAP = timedelta(minutes=20)
+# DWD publishes its 10-minute files in batches up to ~45 min late; without
+# this allowance German stations would never reach the newest radar frame.
+DWD_MAX_GAP = timedelta(minutes=60)
 # Untergrund: so lange Dauerfrost gilt als sicher gefroren; ab SOIL_WARM_C
 # (5 cm Tiefe) liefert der Boden noch Wärme nach.
 FROST_HOURS = timedelta(hours=3)
@@ -80,18 +169,49 @@ def parse_dwd(data: bytes) -> list:
     return out
 
 
+def _dwd_sites() -> list:
+    try:
+        r = requests.get(f'{DWD_URL}/zehn_now_tu_Beschreibung_Stationen.txt', timeout=20)
+        r.raise_for_status()
+        return _merge(DWD, parse_dwd_sites(r.content.decode('latin1'), datetime.now(timezone.utc)))
+    except Exception as exc:
+        print(f'obs: DWD station list unavailable ({exc!r}); core list only', flush=True)
+        return list(DWD)
+
+
 def _load_dwd() -> list:
     def load(site):
         sid, la, lo, alt = site
         try:
             r = requests.get(f'{DWD_URL}/10minutenwerte_TU_{sid:05d}_now.zip', timeout=20)
             r.raise_for_status()
-            return la, lo, alt, parse_dwd(r.content)
+            return la, lo, alt, parse_dwd(r.content), DWD_MAX_GAP
         except Exception as exc:
             print(f'obs: DWD {sid} unavailable ({exc!r})', flush=True)
             return None
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        return [r for r in pool.map(load, DWD) if r is not None]
+    with ThreadPoolExecutor(max_workers=12) as pool:
+        return [r for r in pool.map(load, _dwd_sites()) if r is not None]
+
+
+def _load_at() -> list:
+    """Vorarlberg/Tirol: eine Sammelabfrage für alle Stationen im Ausschnitt."""
+    try:
+        r = requests.get(f'{AT_URL}/current/{AT_SET}/metadata', timeout=20)
+        r.raise_for_status()
+        sites = parse_at_sites(r.json())
+        if not sites:
+            return []
+        now = datetime.now(timezone.utc)
+        r = requests.get(f'{AT_URL}/historical/{AT_SET}', params={
+            'parameters': 'TL,TP', 'station_ids': ','.join(s[0] for s in sites),
+            'start': (now - timedelta(hours=8)).strftime('%Y-%m-%dT%H:%M'),
+            'end': now.strftime('%Y-%m-%dT%H:%M'),
+        }, timeout=30)
+        r.raise_for_status()
+        return parse_at_series(r.json(), sites)
+    except Exception as exc:
+        print(f'obs: GeoSphere Austria unavailable ({exc!r})', flush=True)
+        return []
 
 
 def _f(x):
@@ -101,9 +221,19 @@ def _f(x):
         return None
 
 
+def _mch_sites() -> list:
+    try:
+        r = requests.get(MCH_META_URL, timeout=20)
+        r.raise_for_status()
+        return _merge(MCH, parse_mch_sites(r.content.decode("latin1")))
+    except Exception as exc:  # noqa: BLE001
+        print(f"obs: MCH station list unavailable ({exc!r}); core list only", flush=True)
+        return list(MCH)
+
+
 def _load_mch() -> list:
-    out = []
-    for sid, la, lo, alt in MCH:
+    def load(site):
+        sid, la, lo, alt = site
         s = sid.lower()
         try:
             r = requests.get(
@@ -119,10 +249,12 @@ def _load_mch() -> list:
                 c = ln.split(";")
                 ts = datetime.strptime(c[it], "%d.%m.%Y %H:%M").replace(tzinfo=timezone.utc)
                 ser.append((ts, _f(c[iT]), _f(c[iD]), _f(c[iS]) if iS is not None and iS < len(c) else None))
-            out.append((la, lo, alt, ser))
+            return la, lo, alt, ser
         except Exception as exc:  # noqa: BLE001
             print(f"obs: MCH {sid} unavailable ({exc!r})", flush=True)
-    return out
+            return None
+    with ThreadPoolExecutor(max_workers=12) as pool:
+        return [r for r in pool.map(load, _mch_sites()) if r is not None]
 
 
 def _load_own() -> list:
@@ -148,7 +280,7 @@ def _load_own() -> list:
 def _series() -> list:
     global _SERIES
     if _SERIES is None:
-        _SERIES = _load_mch() + _load_own() + _load_dwd()
+        _SERIES = _load_mch() + _load_own() + _load_dwd() + _load_at()
         print(f"obs: {len(_SERIES)} Stationen geladen", flush=True)
     return _SERIES
 
@@ -184,7 +316,7 @@ def ground_frozen(ser: list, ts: datetime) -> bool | None:
 def ground_states_at(ts: datetime) -> list:
     """(lat, lon, alt, gefroren) je Bodenstation mit klarer Aussage."""
     res = []
-    for la, lo, alt, ser in _series():
+    for la, lo, alt, ser in (item[:4] for item in _series()):
         if alt > GROUND_MAX_M:
             continue
         state = ground_frozen(ser, ts)
@@ -196,9 +328,11 @@ def ground_states_at(ts: datetime) -> list:
 def observations_at(ts: datetime) -> list:
     """(lat, lon, alt, T, Td) je Station, nächster Messwert ≤ 20 min von ts."""
     res = []
-    for la, lo, alt, ser in _series():
+    for item in _series():
+        la, lo, alt, ser = item[:4]
+        gap = item[4] if len(item) > 4 else MAX_GAP
         best = min(ser, key=lambda x: abs(x[0] - ts), default=None)
-        if best is None or abs(best[0] - ts) > MAX_GAP or best[1] is None:
+        if best is None or abs(best[0] - ts) > gap or best[1] is None:
             continue
         # Plausibilität: Taupunkt nie über Temperatur.
         td = best[2] if best[2] is not None and best[2] <= best[1] + 0.1 else None
