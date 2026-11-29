@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { photoPushPayload, validatePhotoPushDevice } from "./photo-push";
+import { inboxPushPayload, photoPushPayload, validatePhotoPushDevice } from "./photo-push";
 
 const device = {
   endpoint: "https://fcm.googleapis.com/fcm/send/test",
@@ -30,4 +30,15 @@ test("iPhone: Standard-Base64 mit + und / sowie ohne Padding wird akzeptiert", (
   const d = v2({ endpoint: "https://api.push.apple.com/3/device/abc", p256dh: b(pk), auth: b(auth).replace(/=+$/, "") });
   assert.doesNotMatch(d.p256dh, /[+/=]/);
   assert.equal(d.auth, "_____________________w");
+});
+
+test("contact and guestbook notifications open the content inbox, stay distinct and short", () => {
+  const contact = inboxPushPayload("contact", { id: "a", name: "Anna", subject: "Frage", message: "x".repeat(400) });
+  const guest = inboxPushPayload("guestbook", { id: "a", name: "Anna", message: "Toll!" });
+  assert.equal(contact.url, "/admin?tab=inhalte");
+  assert.equal(guest.url, "/admin?tab=inhalte");
+  assert.notEqual(contact.tag, guest.tag);
+  assert.ok(contact.body.length <= 200);
+  assert.match(contact.body, /^Von Anna · Frage/);
+  assert.equal(guest.body, "Von Anna · Toll!");
 });

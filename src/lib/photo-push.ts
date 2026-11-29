@@ -29,3 +29,14 @@ export function photoPushPayload(photo: { id: string; author: string; place: str
     tag: `leserfoto-${photo.id}`,
   };
 }
+
+/** Contact requests and guestbook entries reach the same editor devices as reader photos. */
+export function inboxPushPayload(kind: "contact" | "guestbook", entry: { id: string; name: string; subject?: string; message: string }) {
+  const text = [entry.subject, entry.message].filter(Boolean).join(" · ").replace(/\s+/g, " ").trim();
+  return {
+    title: kind === "contact" ? "✉️ Neue Kontaktanfrage" : "📖 Neuer Gästebucheintrag",
+    body: `Von ${entry.name}${text ? ` · ${text}` : ""}`.slice(0, 200),
+    url: "/admin?tab=inhalte",
+    tag: `${kind === "contact" ? "anfrage" : "gaestebuch"}-${entry.id}`,
+  };
+}

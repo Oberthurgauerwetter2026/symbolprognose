@@ -62,7 +62,7 @@ export function PhotoPushOptIn({ password }: { password: string }) {
         } else {
           await setPhotoPushDevice({ data: { password, device, enabled: false } });
           // Do not unsubscribe the shared worker: weather-warning subscriptions stay active.
-          setEnabled(false); setMessage("Leserfoto-Benachrichtigungen auf diesem Gerät ausgeschaltet.");
+          setEnabled(false); setMessage("Mitteilungen auf diesem Gerät ausgeschaltet.");
         }
         return;
       }
@@ -78,7 +78,7 @@ export function PhotoPushOptIn({ password }: { password: string }) {
       const key = Uint8Array.from(raw, (char) => char.charCodeAt(0));
       const sub = await registration.pushManager.getSubscription() ?? await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
       await setPhotoPushDevice({ data: { password, device: deviceKeys(sub), enabled: true } });
-      setEnabled(true); setMessage("Neue Leserfotos werden auf diesem Gerät gemeldet.");
+      setEnabled(true); setMessage("Neue Fotos, Anfragen und Gästebucheinträge werden auf diesem Gerät gemeldet.");
     } catch (error) {
       setMessage(error instanceof DOMException
         ? "Der Browser konnte Benachrichtigungen nicht aktivieren. Bitte den veröffentlichten Admin-Ticker öffnen und Benachrichtigungen in den Website-Einstellungen erlauben."
@@ -87,8 +87,9 @@ export function PhotoPushOptIn({ password }: { password: string }) {
   };
 
   return (
-    <section className="space-y-3 border-y border-border py-4" aria-label="Leserfoto-Benachrichtigungen">
-      <div className="flex items-center gap-2 font-semibold"><BellRing className="size-4 text-accent" /> Neue Leserfotos</div>
+    <section className="space-y-3 border-y border-border py-4" aria-label="Mitteilungen aufs Handy">
+      <div className="flex items-center gap-2 font-semibold"><BellRing className="size-4 text-accent" /> Mitteilung aufs Handy</div>
+      <p className="text-sm text-muted-foreground">Bei neuen Leserfotos, Kontaktanfragen und Gästebucheinträgen.</p>
       {limitation ? <p className="text-sm text-muted-foreground">{limitation}</p> : (
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant={enabled ? "outline" : "default"} disabled={checking || busy} onClick={() => act()}>

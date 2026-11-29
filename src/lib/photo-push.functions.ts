@@ -38,7 +38,7 @@ export const testPhotoPush = createServerFn({ method: "POST" })
     const { data: row, error } = await sb.from("admin_photo_push_subscriptions").select("endpoint").eq("endpoint", device.endpoint).eq("auth", device.auth).maybeSingle();
     if (error || !row) throw new Error("Bitte Benachrichtigungen zuerst aktivieren.");
     const { sendPush } = await import("@/lib/push.server");
-    const sent = await sendPush(device, { title: "Leserfoto-Benachrichtigungen aktiv", body: "Dieses Gerät erhält neue Fotoeinsendungen.", url: "/admin-ticker", tag: "leserfoto-test" }, "admin_photo_push_subscriptions");
+    const sent = await sendPush(device, { title: "Mitteilungen aktiv", body: "Dieses Gerät erhält neue Fotos, Anfragen und Gästebucheinträge.", url: "/admin-ticker", tag: "leserfoto-test" }, "admin_photo_push_subscriptions");
     if (!sent) throw new Error("Testnachricht konnte nicht zugestellt werden. Bitte erneut aktivieren.");
     return { ok: true };
   });

@@ -76,10 +76,17 @@ export const sendContactMessage = createServerFn({ method: 'POST' })
     const since = new Date(Date.now() - 10 * 60_000).toISOString();
     const { count } = await supabaseAdmin.from('contact_messages').select('id', { count: 'exact', head: true }).gte('created_at', since);
     if ((count ?? 0) >= CONTACT_BURST) return { ok: false as const, error: 'Gerade gehen sehr viele Nachrichten ein. Bitte versuch es in ein paar Minuten nochmals.' };
-    const { error } = await supabaseAdmin.from('contact_messages').insert({ name: data.name, email: data.email, subject: data.subject, message: data.message });
+    const { data: row, error } = await supabaseAdmin.from('contact_messages').insert({ name: data.name, email: data.email, subject: data.subject, message: data.message }).select('id').single();
     if (error) {
       console.error('contact message failed', error.code, error.message);
       return { ok: false as const, error: 'Die Nachricht konnte nicht gesendet werden. Bitte versuch es erneut.' };
+    }
+    try {
+      const { notifyInboxEntry } = await import('@/lib/push.server');
+      await notifyInboxEntry('contact', { id: row.id, name: data.name, subject: data.subject, message: data.message });
+    } catch {
+      // The entry is saved; a failed phone notification must not invite a second submission.
+      console.warn('contact notification failed');
     }
     return { ok: true as const };
   });
@@ -94,10 +101,17 @@ export const sendGuestbookEntry = createServerFn({ method: 'POST' })
     const since = new Date(Date.now() - 10 * 60_000).toISOString();
     const { count } = await supabaseAdmin.from('guestbook_entries').select('id', { count: 'exact', head: true }).gte('created_at', since);
     if ((count ?? 0) >= GUESTBOOK_BURST) return { ok: false as const, error: 'Gerade gehen sehr viele Einträge ein. Bitte versuch es in ein paar Minuten nochmals.' };
-    const { error } = await supabaseAdmin.from('guestbook_entries').insert({ name: data.name, place: data.place, email: data.email, message: data.message });
+    const { data: row, error } = await supabaseAdmin.from('guestbook_entries').insert({ name: data.name, place: data.place, email: data.email, message: data.message }).select('id').single();
     if (error) {
       console.error('guestbook entry failed', error.code, error.message);
       return { ok: false as const, error: 'Der Eintrag konnte nicht gesendet werden. Bitte versuch es erneut.' };
+    }
+    try {
+      const { notifyInboxEntry } = await import('@/lib/push.server');
+      await notifyInboxEntry('guestbook', { id: row.id, name: data.name, message: data.message });
+    } catch {
+      // The entry is saved; a failed phone notification must not invite a second submission.
+      console.warn('guestbook notification failed');
     }
     return { ok: true as const };
   });

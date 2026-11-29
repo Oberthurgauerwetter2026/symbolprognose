@@ -54,14 +54,26 @@ export async function sendPush(
   }
 }
 
-/** Awaited by submission handling: an accepted photo must outlive notification failures. */
-export async function notifyPhotoSubmission(photo: { id: string; author: string; place: string; note: string }): Promise<number> {
+type AdminPayload = { title: string; body: string; url: string; tag: string };
+
+async function notifyAdminDevices(payload: AdminPayload): Promise<number> {
   const sb = await adminClient();
   const { data: devices, error } = await sb.from("admin_photo_push_subscriptions").select("endpoint, p256dh, auth");
-  if (error) throw new Error("Photo notification device lookup failed");
-  const { photoPushPayload } = await import("@/lib/photo-push");
-  const results = await Promise.all((devices ?? []).map((device) => sendPush(device as SubRow, photoPushPayload(photo), "admin_photo_push_subscriptions")));
+  if (error) throw new Error("Admin notification device lookup failed");
+  const results = await Promise.all((devices ?? []).map((device) => sendPush(device as SubRow, payload, "admin_photo_push_subscriptions")));
   return results.filter(Boolean).length;
+}
+
+/** Awaited by submission handling: an accepted photo must outlive notification failures. */
+export async function notifyPhotoSubmission(photo: { id: string; author: string; place: string; note: string }): Promise<number> {
+  const { photoPushPayload } = await import("@/lib/photo-push");
+  return notifyAdminDevices(photoPushPayload(photo));
+}
+
+/** Same editor devices as reader photos; callers swallow failures because the entry is already saved. */
+export async function notifyInboxEntry(kind: "contact" | "guestbook", entry: { id: string; name: string; subject?: string; message: string }): Promise<number> {
+  const { inboxPushPayload } = await import("@/lib/photo-push");
+  return notifyAdminDevices(inboxPushPayload(kind, entry));
 }
 
 /** Benachrichtigt alle Abos, die mindestens eine betroffene Gemeinde abonniert haben. */
