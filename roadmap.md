@@ -8,3 +8,4 @@
 - [x] 13 Tests bestanden; echte Ortssuche, Knopf/Geste, Ortungs-Ausfall, neue Koordinaten, Neuladen und Desktop geprüft. Satelliten-Vorschau beim Neuladen ohne Hydrationsfehler.
 - [x] Stundenvorschau der Startseite mit Messung abgleichen (Temperatur, Kühlgrenze, Schichtung bis 1500 m).
 - [x] Laufenden Messabgleich über alle acht Vorschau-Stunden erhalten; Boden- und Höhenmodelltrend getrennt prüfen und Schnee bei Abkühlung/Isothermie zulassen; 33 Tests und Handyansicht mit echten Wetterdaten geprüft.
+- [x] Denselben laufenden Acht-Stunden-Abgleich in die ausführliche App-Lokalprognose übernommen; 32 Tests bestanden, Übergang mit echten Prognosedaten und kontrolliert frischen Messwerten auf Handy/Computer verglichen; Einbettung ohne neue Messabfragen geprüft.

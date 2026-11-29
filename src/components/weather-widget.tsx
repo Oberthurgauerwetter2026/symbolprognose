@@ -22,6 +22,8 @@ import { SITE_URL } from "@/lib/site-url";
 import { getPrecisePosition } from "@/lib/precise-geolocation";
 
 import { WeatherIcon } from "@/components/weather-icons";
+import { useMeasuredHourly } from "@/components/use-measured-hourly";
+import type { MeasuredHours } from "@/lib/measured-hourly";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { ScrollEdgeShadows } from "@/components/ui/scroll-edge-shadows";
@@ -144,7 +146,7 @@ function WeatherWidgetInner({
   compactAutoLocation?: boolean;
   /** Entfernt nur im eigenständigen iframe den Seitenhintergrund. */
   transparent?: boolean;
-  /** Compact dark presentation only for the app; existing embeds keep their layout. */
+  /** App presentation and measured hourly adjustments; existing embeds stay raw. */
   appView?: boolean;
 } = {}) {
   const [location, setLocation] = useState<StoredLocation | null>(() => {
@@ -268,15 +270,16 @@ function WeatherWidgetInner({
   const FORECAST_VERSION = "v13";
   const forecast = useQuery({
     queryKey: ["forecast", FORECAST_VERSION, location?.latitude ?? 0, location?.longitude ?? 0],
-    queryFn: () =>
-      getForecast({
-        data: { lat: location!.latitude, lon: location!.longitude, v: FORECAST_VERSION },
-      }),
+    queryFn: () => {
+      if (!location) throw new Error("Kein Standort");
+      return getForecast({ data: { lat: location.latitude, lon: location.longitude, v: FORECAST_VERSION } });
+    },
     enabled: !!location,
     staleTime: 5 * 60 * 1000,
     gcTime: 30 * 60 * 1000,
+    refetchInterval: appView ? 5 * 60_000 : false,
   });
-
+  const measured = useMeasuredHourly(forecast.data, location ? { lat: location.latitude, lon: location.longitude } : null, now, appView);
 
   const days = useMemo(() => {
     if (!forecast.data) return [];
@@ -371,6 +374,7 @@ function WeatherWidgetInner({
           {forecast.data && (
             <DetailPanel
               forecast={forecast.data}
+              measured={measured}
               hourlyIndices={allHourly}
               days={days}
               selectedDayIdx={selectedDayIdx}
@@ -486,7 +490,7 @@ function WeatherWidgetInner({
 
             {!showFullForecast ? (
               <>
-                <CompactHourlyStrip forecast={forecast.data} hourlyIndices={allHourly} />
+                <CompactHourlyStrip forecast={forecast.data} hourlyIndices={allHourly} measured={measured} />
                 <div className="flex justify-center pt-1">
                   <Button type="button" onClick={() => setShowFullForecast(true)}>
                     Ganze Prognose anzeigen
@@ -503,6 +507,7 @@ function WeatherWidgetInner({
 
                 <DetailPanel
                   forecast={forecast.data}
+                  measured={measured}
                   hourlyIndices={allHourly}
                   days={days}
                   selectedDayIdx={selectedDayIdx}
@@ -726,9 +731,11 @@ function Header({
 function CompactHourlyStrip({
   forecast,
   hourlyIndices,
+  measured,
 }: {
   forecast: import("@/lib/weather").ForecastResponse;
   hourlyIndices: { idx: number; cadence: "1h" | "3h" }[];
+  measured: MeasuredHours;
 }) {
   const scrollerRef = useRef<HTMLDivElement>(null);
   const h = forecast.hourly;
@@ -746,9 +753,10 @@ function CompactHourlyStrip({
           className="flex touch-pan-x overflow-x-auto overscroll-x-contain overscroll-y-none no-scrollbar"
         >
           {slots.map(({ idx }) => {
+            const fit = measured.get(idx);
             const precipitation = h.precipitation?.[idx] ?? 0;
             const code = h.weathercode[idx] ?? 0;
-            const mchCode = h.weathercode_mch?.[idx];
+            const mchCode = fit?.mchCode ?? h.weathercode_mch?.[idx];
             const wmoIsWet =
               (code >= 51 && code <= 67) || (code >= 71 && code <= 86) || code >= 95;
             const mchBase =
@@ -783,13 +791,13 @@ function CompactHourlyStrip({
                     mchCode={mchCode}
                     isDay={isDayAtIso(h.time[idx], forecast.daily)}
                     size={40}
-                    temp={h.temperature_2m[idx]}
+                    {...(!fit?.phase ? { temp: fit?.temp ?? h.temperature_2m[idx] } : {})}
                     precip={precipitation}
                   />
                 </span>
 
                 <span className="text-base font-bold tabular-nums text-zinc-900">
-                  {Math.round(h.temperature_2m[idx])}°
+                  {Math.round(fit?.temp ?? h.temperature_2m[idx])}°
                 </span>
                 <span className="text-[11px] font-semibold tabular-nums text-zinc-600">
                   {statusText}
@@ -1088,6 +1096,7 @@ function DaySummaryBar({
 
 function DetailPanel({
   forecast,
+  measured,
   hourlyIndices,
   days,
   selectedDayIdx,
@@ -1099,6 +1108,7 @@ function DetailPanel({
   snow,
 }: {
   forecast: import("@/lib/weather").ForecastResponse;
+  measured: MeasuredHours;
   hourlyIndices: { idx: number; cadence: "1h" | "3h" }[];
   days: { iso: string; date: Date; idx: number }[];
   selectedDayIdx: number;
@@ -1335,6 +1345,8 @@ function DetailPanel({
             <div className="flex">
               {hourlyIndices.map((s, i) => {
                 const { idx, cadence } = s;
+                const fit = measured.get(idx);
+                const temperature = fit?.temp ?? h.temperature_2m[idx];
                 const iso = h.time[idx];
                 const prev = i > 0 ? hourlyIndices[i - 1] : null;
                 const prevIso = prev ? h.time[prev.idx] : null;
@@ -1386,11 +1398,13 @@ function DetailPanel({
                     <div
                       data-local-hour-icon
                       className="flex h-16 items-center justify-center"
-                      title={weatherLabel(h.weathercode?.[idx] ?? 0)}
+                      title={fit?.label ?? weatherLabel(h.weathercode?.[idx] ?? 0)}
+                      role="img"
+                      aria-label={fit?.label ?? weatherLabel(h.weathercode?.[idx] ?? 0)}
                     >
                       <WeatherIcon
                         code={h.weathercode?.[idx] ?? 0}
-                        mchCode={h.weathercode_mch?.[idx]}
+                        mchCode={fit?.mchCode ?? h.weathercode_mch?.[idx]}
                         isDay={isDayAtIso(iso, forecast.daily)}
                         size={cadence === "1h" ? 48 : 64}
                         precip={h.precipitation?.[idx]}
@@ -1400,12 +1414,12 @@ function DetailPanel({
                         cloudLow={h.cloud_cover_low?.[idx]}
                         cloudMid={h.cloud_cover_mid?.[idx]}
                         cloudHigh={h.cloud_cover_high?.[idx]}
-                        temp={h.temperature_2m?.[idx]}
+                        {...(!fit?.phase ? { temp: temperature } : {})}
                       />
                     </div>
                     <div data-local-hour-temp className="flex h-6 items-center justify-center text-lg font-bold tabular-nums text-zinc-900">
-                      {Number.isFinite(h.temperature_2m?.[idx])
-                        ? `${h.temperature_2m[idx].toFixed(1)}°`
+                      {typeof temperature === "number" && Number.isFinite(temperature)
+                        ? `${temperature.toFixed(1)}°`
                         : "–"}
                     </div>
                     <div data-local-hour-wind className="flex min-h-[2rem] items-center justify-center">
