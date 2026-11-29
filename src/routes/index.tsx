@@ -54,9 +54,9 @@ export const Route = createFileRoute('/')({
     return { ticker };
   },
   head: () => ({ meta: [
-    { title: 'Oberthurgauer Wetter · Wetter für deine Region' },
+    { title: 'Oberthurgauer Wetter · Dein Wetter. Ganz nah.' },
     { name: 'description', content: 'Aktuelle Temperaturen in deiner Nähe, Radar, Wind, Warnungen und der aktuelle Wetterbericht für den Oberthurgau.' },
-    { property: 'og:title', content: 'Oberthurgauer Wetter · Wetter für deine Region' },
+    { property: 'og:title', content: 'Oberthurgauer Wetter · Dein Wetter. Ganz nah.' },
     { property: 'og:description', content: 'Lokale Messwerte, Wetterwarnungen, Animationen und Wetterbericht auf einen Blick.' },
     { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary_large_image' },
   ], links: [APP_MANIFEST_LINK] }),
@@ -172,7 +172,7 @@ function WeatherOverview() {
     <div className="flex-1 bg-(--overview-station) p-4">{tickerPosts ? <TickerTilePreview posts={tickerPosts} /> : <p className="text-sm text-muted-foreground">Der Ticker ist momentan nicht erreichbar.</p>}</div>
     {title('Wetter-Ticker', tickerPosts?.length ? 'Neueste Meldungen' : 'Kurzmeldungen aus der Region')}
   </div>;
-  return <DashboardLayout title="Oberthurgauer Wetter" subtitle="Wetter für deine Region" headerAction={<><Button size="icon" variant="ghost" className="size-11 lg:hidden [&_svg]:size-7" title="Weiteren Ort suchen" aria-label="Weiteren Ort suchen" aria-expanded={searchOpen} onClick={() => setSearchOpen(open => !open)}><Search /></Button>{homeWarning && <Link to="/karten/warnungen" viewTransition onClick={() => openCard('/karten/warnungen')} title="Aktive Warnung – Warnkarte öffnen" aria-label={`${homeWarningText} – Warnkarte öffnen`} className="hidden size-10 place-items-center rounded-full shadow-md ring-2 ring-white/70 lg:grid" style={{ backgroundColor: LEVELS[3].color, color: LEVELS[3].textOnColor }}><TriangleAlert className="size-5" aria-hidden /></Link>}</>}>
+  return <DashboardLayout title="Oberthurgauer Wetter" subtitle="Dein Wetter. Ganz nah." headerAction={<><Button size="icon" variant="ghost" className="size-11 lg:hidden [&_svg]:size-7" title="Weiteren Ort suchen" aria-label="Weiteren Ort suchen" aria-expanded={searchOpen} onClick={() => setSearchOpen(open => !open)}><Search /></Button>{homeWarning && <Link to="/karten/warnungen" viewTransition onClick={() => openCard('/karten/warnungen')} title="Aktive Warnung – Warnkarte öffnen" aria-label={`${homeWarningText} – Warnkarte öffnen`} className="hidden size-10 place-items-center rounded-full shadow-md ring-2 ring-white/70 lg:grid" style={{ backgroundColor: LEVELS[3].color, color: LEVELS[3].textOnColor }}><TriangleAlert className="size-5" aria-hidden /></Link>}</>}>
     <div ref={rootRef} onClickCapture={event => rememberHomeAnchor(describeHomeClick(event.currentTarget, event.target))} className="mx-auto max-w-6xl px-4 pb-8 pt-5 sm:px-8 sm:pt-8 lg:max-w-7xl">
      <div className="lg:grid lg:grid-cols-[minmax(0,1.75fr)_minmax(320px,1fr)] lg:items-stretch lg:gap-6">
       <div className="min-w-0 lg:flex lg:flex-col lg:pb-6">
