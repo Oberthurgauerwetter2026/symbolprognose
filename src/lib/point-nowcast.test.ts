@@ -15,6 +15,36 @@ describe('point radar outlook', () => {
   it('reports current precipitation at minute zero', () => {
     expect(pointOutlook([{ t: now, phase: 'snow' }], now, now)?.minutes).toBe(0);
   });
+  it.each(['rain', 'sleet', 'snow', 'freezing-rain'] as const)('detects %s ending in 15 minutes from ten confirmed dry minutes', phase => {
+    const samples = dry().map(s => ({ ...s, phase: s.t < now + 15 * minute ? phase : 'dry' as const }));
+    expect(pointOutlook(samples, now, now)).toEqual({ phase, minutes: 15, horizon: 60, trend: 'ending' });
+  });
+  it('detects ongoing rain with continuous wet coverage for 30 minutes', () => {
+    const samples = dry().slice(0, 7).map(s => ({ ...s, phase: 'rain' as const }));
+    expect(pointOutlook(samples, now, now)).toEqual({ phase: 'rain', minutes: 0, horizon: 60, trend: 'continuing' });
+  });
+  it('does not infer an end or persistence across an unreadable image', () => {
+    const samples = dry();
+    samples[0] = { t: now, phase: 'rain' };
+    samples[1] = { t: now + 5 * minute, phase: null };
+    expect(pointOutlook(samples, now, now)).toEqual({ phase: 'rain', minutes: 0, horizon: 60 });
+  });
+  it('does not infer an end across a missing time slot', () => {
+    const samples = dry().filter((_, i) => i !== 2);
+    samples[0] = { t: now, phase: 'snow' };
+    expect(pointOutlook(samples, now, now)).toEqual({ phase: 'snow', minutes: 0, horizon: 60 });
+  });
+  it('does not mistake a five-minute dry break for the end', () => {
+    const samples = dry().map(s => ({ ...s, phase: 'rain' as const }));
+    const withBreak: PointSample[] = samples;
+    withBreak[3] = { t: now + 15 * minute, phase: 'dry' };
+    withBreak[4] = { t: now + 20 * minute, phase: 'dry' };
+    expect(pointOutlook(withBreak, now, now)?.trend).toBe('continuing');
+  });
+  it('keeps the end unknown when dry confirmation is too short', () => {
+    expect(pointOutlook([{ t: now, phase: 'rain' }, { t: now + 5 * minute, phase: 'dry' }], now, now))
+      .toEqual({ phase: 'rain', minutes: 0, horizon: 60 });
+  });
   it('does not infer dry or arrival across missing images', () => {
     const samples = dry();
     samples[2] = { t: now + 10 * minute, phase: null };

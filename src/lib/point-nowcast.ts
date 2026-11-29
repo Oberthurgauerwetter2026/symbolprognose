@@ -1,6 +1,6 @@
 export type PrecipPhase = 'dry' | 'rain' | 'sleet' | 'snow' | 'freezing-rain';
 export type PointSample = { t: number; phase: PrecipPhase | null };
-export type PointOutlook = { phase: PrecipPhase; minutes: number; horizon: number };
+export type PointOutlook = { phase: PrecipPhase; minutes: number; horizon: number; trend?: 'ending' | 'continuing' };
 export type PointRadarFrame = { t: number; url: string; bbox?: PointRadarData['bbox']; shifted?: boolean };
 export type PointRadarData = {
   sourceT: number;
@@ -26,6 +26,25 @@ export function pointOutlook(samples: PointSample[], sourceT: number, now: numbe
   const slots = samples.filter(s => s.t >= now - 5 * MINUTE && s.t <= now + 65 * MINUTE).sort((a, b) => a.t - b.t);
   const first = slots[0];
   if (!first || first.t > now + 5 * MINUTE || first.phase === null) return null;
+  if (first.phase !== 'dry' && first.t <= now) {
+    let previous = first;
+    let dryStart: number | null = null;
+    for (const sample of slots) {
+      if (sample.phase === null || sample.t - previous.t > 5 * MINUTE) break;
+      previous = sample;
+      if (sample.phase === 'dry') {
+        dryStart ??= sample.t;
+        // Confirm at least ten dry minutes, not a single transient dry pixel.
+        if (sample.t - dryStart >= 10 * MINUTE && dryStart <= now + 60 * MINUTE) {
+          return { phase: first.phase, minutes: Math.max(0, Math.round((dryStart - now) / MINUTE / 5) * 5), horizon: 60, trend: 'ending' };
+        }
+      } else {
+        dryStart = null;
+      }
+    }
+    return { phase: first.phase, minutes: 0, horizon: 60,
+      ...(previous.t - now >= 30 * MINUTE && dryStart === null ? { trend: 'continuing' as const } : {}) };
+  }
   let previous = first;
   for (const sample of slots) {
     if (sample.phase === null || sample.t - previous.t > 5 * MINUTE) break;
@@ -41,8 +60,10 @@ export function pointOutlook(samples: PointSample[], sourceT: number, now: numbe
 
 export function pointOutlookLabel(outlook: PointOutlook | null): string {
   if (!outlook) return 'Radar-Ausblick nicht verfügbar';
-  if (outlook.phase === 'dry') return `Voraussichtlich trocken in den nächsten ${outlook.horizon} Min.`;
+  if (outlook.phase === 'dry') return `Trocken in den nächsten ${outlook.horizon} Min.`;
   const names = { rain: 'Regen', sleet: 'Schneeregen', snow: 'Schnee', 'freezing-rain': 'Gefrierender Regen' };
+  if (outlook.trend === 'ending') return `Trocken in ca. ${outlook.minutes} Min.`;
+  if (outlook.trend === 'continuing') return `${names[outlook.phase]} hält vorerst an`;
   return outlook.minutes === 0 ? `${names[outlook.phase]} aktuell` : `${names[outlook.phase]} in ca. ${outlook.minutes} Min.`;
 }
 

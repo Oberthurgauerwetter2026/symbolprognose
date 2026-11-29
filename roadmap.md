@@ -1,3 +1,6 @@
+# Situational radar outlook
+- [x] Use minutes for approaching precipitation, confirmed end and dry coverage. An end requires ten continuously dry minutes; incomplete images never imply an end. All 27 tests pass; current Amriswil data show 30 dry minutes at 402×591 px without overflow or page errors. Wet scenarios verified with controlled samples, not a live precipitation event. Not published.
+
 # Faster mobile location
 - [x] Quick device position (WLAN/device cache ≤10 min), labelled last-place preview, direct municipality lookup bounded to 3 s. Six tests pass; real Horn lookup/readings, cached Amriswil → Horn, reload, manual selection during pending GPS, denied permission and desktop map/no geolocation verified at 390/1557 px. Physical phone speed not measured. Browser reported an existing satellite-preview hydration mismatch; unrelated satellite code unchanged. Not published.
 
