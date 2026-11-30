@@ -1,5 +1,7 @@
 # Offene Aufgaben
 
+- [x] Desktop-Produktseiten: verlinktes Logo und aktiver Warnbutton im Header, Produkttitel darunter; zehn Produkte, Startseiten-Link, X-Rückkehr und unveränderte Handy-Kopfzeile geprüft; neun Rückkehrtests bestanden.
+
 - [x] X lässt die Detailseite wieder in ihre Kachel zurückschrumpfen; die Übersicht wird erst fertig aufgebaut und an der Öffnungsstelle aufgenommen. Acht Rückkehrtests; Handy (Home, Karten) und Computer im Browser geprüft: kein Zwischenbild, keine Verschiebung nach der Animation. Echtes iPhone nicht verfügbar.
 
 - [x] Lokalprognose: Symbole 46 px, Temperaturen 22 px, grössere Tageskachelschrift; native seitliche Wischbewegung ohne vertikales Wippen. Echte Prognosedaten auf drei Handygrössen, alle sieben Tageswechsel, Computer und unveränderte Einbettung geprüft; sieben Regressionstests bestanden. Echtes iPhone nicht verfügbar.
