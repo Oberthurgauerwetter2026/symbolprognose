@@ -37,9 +37,8 @@ import { pickHomeWarning } from '@/lib/home-warning';
 import { getHazard, LEVELS, type HazardId, type WarnLevel } from '@/lib/warnings-config';
 import { SPOTS } from '@/data/spots';
 import { APP_MANIFEST_LINK } from '@/lib/pwa-links';
-import { LivePreview } from '@/components/live-preview';
 import { SeriesPreview } from '@/components/stations/series-preview';
-import { RadarPreview, SatellitePreview, StationPreview, WarningPreview, WindPreview } from '@/components/tile-previews';
+import { RadarPreview, RegionPreview, SatellitePreview, StationPreview, SumsPreview, WarningPreview, WindPreview } from '@/components/tile-previews';
 
 const stationsQuery = () => queryOptions({ queryKey: ['overview-stations'], queryFn: () => getStationExtremes(), staleTime: 60000, refetchInterval: 120000 });
 const warningsQuery = () => queryOptions({ queryKey: ['overview-warnings'], queryFn: () => listWarnings({ data: { includeTest: true } }), staleTime: 30000, refetchInterval: 60000 });
@@ -273,9 +272,9 @@ function WeatherOverview() {
       case 'stationen': return <Link to="/karten/stationen" viewTransition onClick={() => openCard('/karten/stationen')} className={tile('/karten/stationen', x)} aria-label="Messwerte öffnen: Grafiken und Summen">{image(<SeriesPreview stations={stations} />)}{title('Messwerte', 'Grafiken & Summen der Stationen')}</Link>;
       case 'satellit': return <Link to="/karten/satellit" viewTransition onClick={() => openCard('/karten/satellit')} className={tile('/karten/satellit', x)}>{image(<SatellitePreview />)}{title('Satellit', 'Wolken über der Schweiz')}</Link>;
       // Eingebettete Vorschau nur auf dem Desktop: auf dem Handy wäre sie zu schwer.
-      case 'summen': return <Link to="/karten/niederschlag" viewTransition onClick={() => openCard('/karten/niederschlag')} className={tile('/karten/niederschlag', x)}>{simple ? plain(<Droplets />, 'Regen & Schnee', 'Summen: gefallen und erwartet') : <>{image(desktop && <LivePreview src="/embed/niederschlag?clean=1" title="Niederschlagssummen" />)}{title('Regen & Schnee', 'Summen: gefallen und erwartet')}</>}</Link>;
+      case 'summen': return <Link to="/karten/niederschlag" viewTransition onClick={() => openCard('/karten/niederschlag')} className={tile('/karten/niederschlag', x)}>{image(<SumsPreview />)}{title('Regen & Schnee', 'Summen: gefallen und erwartet')}</Link>;
       case 'snowcast': return <Link to="/vertikalschnitt" viewTransition onClick={() => openCard('/vertikalschnitt')} className={tile('/vertikalschnitt', x)}>{simple ? plain(<Snowflake />, 'SnowCast', 'Schneefallgrenze im Schnitt') : <>{iconPreview(<Snowflake />)}{title('SnowCast', 'Schneefallgrenze im Schnitt')}</>}</Link>;
-      case 'region': return <Link to="/karten/region" viewTransition onClick={() => openCard('/karten/region')} className={tile('/karten/region', x)}>{plain(<MapPin />, 'Regionsprognose', 'Symbolkarte der Region')}</Link>;
+      case 'region': return <Link to="/karten/region" viewTransition onClick={() => openCard('/karten/region')} className={tile('/karten/region', x)}>{image(<RegionPreview />)}{title('Regionsprognose', 'Symbolkarte der Region')}</Link>;
       // Kachel als Fläche mit darübergelegtem Link: so bleibt «Foto / Video einsenden» ein eigener Link ohne verschachteltes <a>.
       case 'ticker': return <div className={tile('/ticker', ` ticker-tile relative flex flex-col${cols}`)}>
         <Link to="/ticker" viewTransition onClick={() => openCard('/ticker')} className="absolute inset-0 z-[1]" aria-label="Wetter-Ticker öffnen" />

@@ -305,3 +305,15 @@ export const getPastPrecipSums = createServerFn({ method: "GET" }).handler(async
   // Kompakt übertragen (Base64-Int16), Client entpackt in pastPrecipQuery.
   return { packed: JSON.stringify(packDeep(await cachedSums(load, Date.now(), waitUntil))) };
 });
+
+/** Leichte Fläche für das Kachel-Standbild «Regen & Schnee» (nur 12 h Regen, nur der Kachelausschnitt). */
+export const getSumsPreview = createServerFn({ method: "GET" }).handler(async () => {
+  const { pastRainSurface, cropGrid, SUMS_PREVIEW_HOURS } = await import("./sums-preview");
+  const { PREVIEW_VIEWS, mercatorLat, mercatorLon } = await import("./tile-preview");
+  const view = PREVIEW_VIEWS.sums;
+  setResponseHeader("Cache-Control", "public, max-age=300, s-maxage=300, stale-while-revalidate=1800");
+  const surface = cropGrid(pastRainSurface(await cachedSums(load, Date.now()), SUMS_PREVIEW_HOURS), {
+    minLat: mercatorLat(view.y1), maxLat: mercatorLat(view.y0), minLon: mercatorLon(view.x0), maxLon: mercatorLon(view.x1),
+  });
+  return { packed: JSON.stringify(packDeep(surface)) };
+});

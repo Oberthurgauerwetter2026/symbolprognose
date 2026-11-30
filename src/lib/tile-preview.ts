@@ -1,6 +1,8 @@
 import bases from '@/data/preview-bases.json';
 import { DISPLAY_SCALE, FZRA_SCALE, SCALE, SLEET_SCALE, SNOW_SCALE, phaseFromAlpha } from './radar-palette';
 import { windColor } from './wind-scale';
+import { ACCUM_CLASSES, classIndexForAccum } from './accum-classes';
+import { sampleAccumCell } from '@/components/maps/accum-sampling';
 
 /**
  * Kachel-Standbilder der Startseite: eine einmal fotografierte Kartengrundlage
@@ -13,7 +15,7 @@ export interface PreviewView {
   /** Bildausschnitt [x0, y0, x1, y1] als Bruchteil, der sichtbar bleiben muss. */
   focus?: number[];
 }
-export type PreviewId = 'radar' | 'wind' | 'warn' | 'stations' | 'satellite';
+export type PreviewId = 'radar' | 'wind' | 'warn' | 'stations' | 'satellite' | 'sums' | 'region';
 export const PREVIEW_VIEWS = bases as Record<PreviewId, PreviewView>;
 
 export const mercatorX = (lon: number) => (lon + 180) / 360;
@@ -123,6 +125,33 @@ export function renderWindStill(wind: WindNow, view: PreviewView, outW: number, 
       const [r, g, b] = windColor(gust);
       const o = (py * outW + px) * 4;
       out[o] = r; out[o + 1] = g; out[o + 2] = b; out[o + 3] = 255;
+    }
+  }
+  return out;
+}
+
+/**
+ * Summenfläche (mm) im Raster des Kachelausschnitts: gleiche Abtastung und
+ * gleiche Mengenklassen wie die Summenkarte, also weiche Konturen mit harten
+ * Farbstufen. Unter der ersten Klasse und bei fehlenden Werten bleibt das Bild leer.
+ */
+export function renderSumsStill(values: number[], gridLat: number[], gridLon: number[], view: PreviewView, outW: number, outH: number): Uint8ClampedArray {
+  const out = new Uint8ClampedArray(outW * outH * 4);
+  const nLat = gridLat.length, nLon = gridLon.length;
+  if (nLat < 2 || nLon < 2 || values.length !== nLat * nLon) return out;
+  const lat0 = gridLat[0]!, latSpan = gridLat[nLat - 1]! - lat0, lon0 = gridLon[0]!, lonSpan = gridLon[nLon - 1]! - lon0;
+  for (let py = 0; py < outH; py++) {
+    const fy = ((mercatorLat(view.y0 + ((py + 0.5) / outH) * (view.y1 - view.y0)) - lat0) / latSpan) * (nLat - 1);
+    if (!(fy >= 0 && fy <= nLat - 1)) continue;
+    const y0 = Math.min(nLat - 2, Math.floor(fy));
+    for (let px = 0; px < outW; px++) {
+      const fx = ((mercatorLon(view.x0 + ((px + 0.5) / outW) * (view.x1 - view.x0)) - lon0) / lonSpan) * (nLon - 1);
+      if (!(fx >= 0 && fx <= nLon - 1)) continue;
+      const x0 = Math.min(nLon - 2, Math.floor(fx));
+      const step = ACCUM_CLASSES[classIndexForAccum(sampleAccumCell(values, nLat, nLon, y0, x0, fx - x0, fy - y0))];
+      if (!step) continue;
+      const o = (py * outW + px) * 4;
+      out[o] = step.rgb[0]; out[o + 1] = step.rgb[1]; out[o + 2] = step.rgb[2]; out[o + 3] = 255;
     }
   }
   return out;

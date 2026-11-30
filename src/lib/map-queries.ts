@@ -10,7 +10,8 @@ import { queryOptions } from "@tanstack/react-query";
 import { SPOTS } from "@/data/spots";
 import { getAggregatedForecastBatch } from "@/lib/forecast-aggregated.functions";
 import { getRadarFrames } from "@/lib/radar.functions";
-import { getPastPrecipSums, type PastSums } from "@/lib/precip-past.functions";
+import { getPastPrecipSums, getSumsPreview, type PastSums } from "@/lib/precip-past.functions";
+import type { SumsSurface } from "@/lib/sums-preview";
 import { unpackDeep } from "@/lib/sums-pack";
 import {
   getSatelliteManifest,
@@ -114,5 +115,16 @@ export const pastPrecipQuery = () =>
     queryKey: ["past-precip-sums", 7],
     queryFn: () => getPastPrecipSums(),
     select: unpackPastSums,
+    staleTime: 15 * 60_000,
+  });
+
+const unpackSumsPreview = (d: { packed: string }) => unpackDeep<SumsSurface>(JSON.parse(d.packed));
+
+/** Zugeschnittene 12-h-Regenfläche für das Kachel-Standbild der Startseite. */
+export const sumsPreviewQuery = () =>
+  queryOptions({
+    queryKey: ["sums-preview", 1],
+    queryFn: () => getSumsPreview(),
+    select: unpackSumsPreview,
     staleTime: 15 * 60_000,
   });

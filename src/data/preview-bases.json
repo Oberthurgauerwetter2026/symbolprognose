@@ -53,5 +53,24 @@
   "y1": 0.3619384765624999,
   "top": "/previews/satellite-top.webp",
   "wmsLayer": "mtg_fd%3Argb_geocolour"
+ },
+ "sums": {
+  "w": 880,
+  "h": 620,
+  "x0": 0.5234985352231334,
+  "y0": 0.34820556639081535,
+  "x1": 0.5282459563206492,
+  "y1": 0.3515503403458833,
+  "base": "/previews/sums-base.webp",
+  "top": "/previews/sums-top.webp"
+ },
+ "region": {
+  "w": 880,
+  "h": 608,
+  "x0": 0.5250701904296875,
+  "y0": 0.3488655090332031,
+  "x1": 0.5267486572265625,
+  "y1": 0.3500251770019531,
+  "base": "/previews/region-base.webp"
  }
 }

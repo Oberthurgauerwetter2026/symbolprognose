@@ -1,12 +1,14 @@
 import { useQuery } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { MarkerPill, markerSize, pillValues, spotMarkerPosition } from '@/components/region-marker';
 import warnRegions from '@/data/preview-warn-regions.json';
-import { satelliteManifestQuery } from '@/lib/map-queries';
+import { SPOTS } from '@/data/spots';
+import { regionForecastQuery, satelliteManifestQuery, sumsPreviewQuery } from '@/lib/map-queries';
 import { getPointRadarFrames } from '@/lib/point-nowcast.functions';
 import { stationColor, stationTextColor } from '@/lib/station-colors';
 import { formatStationValue, type StationExtreme } from '@/lib/station-extremes';
-import { PREVIEW_VIEWS, previewPoint, previewWmsBbox, renderRadarStill, renderWindStill, sampleGrid, mercatorLat, mercatorLon, type PreviewView } from '@/lib/tile-preview';
+import { PREVIEW_VIEWS, previewPoint, previewWmsBbox, renderRadarStill, renderSumsStill, renderWindStill, sampleGrid, mercatorLat, mercatorLon, type PreviewView } from '@/lib/tile-preview';
 import { LEVELS, slugifyRegion } from '@/lib/warnings-config';
 import type { WarningDTO } from '@/lib/warnings.functions';
 import { getWindNow } from '@/lib/wind.functions';
@@ -194,5 +196,53 @@ export function SatellitePreview() {
   const missing = hydrated && (manifest.isError || (manifest.isSuccess && !src));
   return <Frame view={view} dark note={missing ? 'Satellitenbild momentan nicht verfügbar' : null}>
     {hydrated && src && <img key={src} src={src} alt="" decoding="async" className={LAYER} onError={() => setBack(n => Math.min(n + 1, Math.max(0, frames.length - 1)))} />}
+  </Frame>;
+}
+
+/** Gefallener Regen der letzten 12 h wie auf der Summenkarte, ohne Legende. Fehlen die Mengen, steht das da – nie «trocken». */
+export function SumsPreview() {
+  const view = PREVIEW_VIEWS.sums;
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => setHydrated(true), []);
+  const sums = useQuery({ ...sumsPreviewQuery(), refetchInterval: 30 * 60_000 });
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const data = sums.data;
+  const usable = !!data && data.values.some(v => Number.isFinite(v) && v >= 0);
+  useEffect(() => {
+    if (!data || !usable) return;
+    paint(canvas.current, renderSumsStill(data.values, data.gridLat, data.gridLon, view, OUT_W, outH(view)), OUT_W, outH(view));
+  }, [data, usable]);
+  const missing = hydrated && (sums.isError || (sums.isSuccess && !usable));
+  return <Frame view={view} note={missing ? 'Summen momentan nicht verfügbar' : null}>
+    <canvas ref={canvas} className={LAYER} style={{ opacity: missing ? 0 : 0.8 }} />
+  </Frame>;
+}
+
+/** Tagesübersicht von heute mit den Ortsmarken der Regionskarte (gleiche Marke, gleiche Lage). */
+export function RegionPreview() {
+  const view = PREVIEW_VIEWS.region;
+  // Ein Neuladen kann die Prognose schon im Browser-Cache haben, die erste Auslieferung nicht: Marken erst nach dem Start.
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => setHydrated(true), []);
+  const forecast = useQuery({ ...regionForecastQuery(), refetchInterval: 15 * 60_000 });
+  // Die Grundlage ist in doppelter Auflösung fotografiert; Marken stehen im Kartenmass und wachsen mit dem Bild.
+  const mapW = view.w / 2, mapH = view.h / 2;
+  const zoom = Math.log2(mapW / (view.x1 - view.x0) / 256);
+  const size = markerSize(true);
+  const data = hydrated ? forecast.data : undefined;
+  const spots = SPOTS.filter(s => !s.minZoom || zoom >= s.minZoom - 0.01);
+  const missing = hydrated && (forecast.isError || (forecast.isSuccess && !spots.some(s => data?.[s.id])));
+  return <Frame view={view} note={missing ? 'Prognose momentan nicht verfügbar' : null}>
+    {data && <div className="pointer-events-none absolute left-0 top-0 origin-top-left" style={{ width: mapW, height: mapH, scale: `tan(atan2(100cqw, ${mapW}px))` }}>
+      {spots.map(spot => {
+        const spotData = data[spot.id];
+        if (!spotData) return null;
+        const [lat, lon] = spotMarkerPosition(spot, true);
+        const { x, y } = previewPoint(view, lat, lon);
+        return <div key={spot.id} className="absolute flex -translate-x-1/2 -translate-y-1/2 items-center justify-center" style={{ left: x * mapW, top: y * mapH, width: size.w, height: size.h }}>
+          <MarkerPill name={spot.name} {...pillValues(spotData, 'daily', 0, 0, true)} compact />
+        </div>;
+      })}
+    </div>}
   </Frame>;
 }

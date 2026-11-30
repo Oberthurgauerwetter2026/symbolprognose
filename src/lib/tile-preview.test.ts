@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { DISPLAY_SCALE, SCALE, SNOW_SCALE } from './radar-palette';
-import { mercatorLat, mercatorLon, previewPoint, renderRadarStill, sampleGrid, type PreviewView } from './tile-preview';
+import { ACCUM_CLASSES } from './accum-classes';
+import { cropGrid, pastRainSurface } from './sums-preview';
+import { mercatorLat, mercatorLon, previewPoint, renderRadarStill, renderSumsStill, sampleGrid, type PreviewView } from './tile-preview';
 
 const view: PreviewView = { w: 100, h: 100, x0: 0.524, y0: 0.348, x1: 0.528, y1: 0.351 };
 const box = { minLat: mercatorLat(view.y1), maxLat: mercatorLat(view.y0), minLon: mercatorLon(view.x0), maxLon: mercatorLon(view.x1) };
@@ -29,5 +31,27 @@ describe('Kachel-Standbilder', () => {
   it('liefert ausserhalb des Windgitters keinen Wert', () => {
     expect(sampleGrid([1, 2, 3, 4], [47, 48], [9, 10], 47.5, 9.5)).toBeCloseTo(2.5);
     expect(sampleGrid([1, 2, 3, 4], [47, 48], [9, 10], 49, 9.5)).toBeNull();
+  });
+  it('färbt Summen in den Mengenklassen der Summenkarte und lässt Trockenes leer', () => {
+    const lat = [box.minLat, box.maxLat], lon = [box.minLon, box.maxLon];
+    expect(centre(renderSumsStill([5, 5, 5, 5], lat, lon, view, 10, 10))).toEqual([...ACCUM_CLASSES[2]!.rgb, 255]);
+    expect(centre(renderSumsStill([0, 0, 0, 0], lat, lon, view, 10, 10))).toEqual([0, 0, 0, 0]);
+    expect(centre(renderSumsStill([-1, 5, 5, 5], lat, lon, view, 10, 10))).toEqual([0, 0, 0, 0]);
+  });
+  it('nimmt die Radarfläche, bei mehr als 25 % fehlenden Stunden die Modellfläche', () => {
+    const radar = { gridLat: [47, 48], gridLon: [9, 10], rain: { 12: [4, 4, 4, 4] }, missingHours: { 12: 3 }, t: '', source: '' };
+    const base = { gridLat: [46, 49], gridLon: [8, 11], rain: { 12: [1, 1, 1, 1] }, stations: [] };
+    expect(pastRainSurface({ ...base, radar }, 12).values).toEqual([4, 4, 4, 4]);
+    expect(pastRainSurface({ ...base, radar: { ...radar, missingHours: { 12: 4 } } }, 12).values).toEqual([1, 1, 1, 1]);
+    expect(pastRainSurface({ ...base, radar: null }, 12).gridLat).toEqual([46, 49]);
+  });
+  it('schneidet die Fläche samt Rand auf den Kachelausschnitt zu', () => {
+    const gridLat = [40, 41, 42, 43, 44, 45], gridLon = [0, 1, 2, 3, 4, 5];
+    const values = gridLat.flatMap(a => gridLon.map(o => a * 10 + o));
+    const cut = cropGrid({ gridLat, gridLon, values }, { minLat: 42, maxLat: 43, minLon: 2, maxLon: 3 }, 1);
+    expect(cut.gridLat).toEqual([41, 42, 43, 44]);
+    expect(cut.gridLon).toEqual([1, 2, 3, 4]);
+    expect(cut.values[0]).toBe(411);
+    expect(cut.values).toHaveLength(16);
   });
 });

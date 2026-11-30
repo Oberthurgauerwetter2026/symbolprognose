@@ -6,9 +6,10 @@ Ausschnitt nach public/previews/ bzw. src/data/preview-bases.json. Die Kacheln
 legen darauf nur noch die aktuellen Daten – ohne eigene Karten-Instanz.
 
 Neu ausführen, wenn sich Kartenstil, Ausschnitt oder Ortsbeschriftung ändern:
-    python3 scripts/build_tile_previews.py
+    python3 scripts/build_tile_previews.py            # alle Kacheln
+    python3 scripts/build_tile_previews.py sums region  # nur die genannten
 """
-import asyncio, io, json, math, re
+import asyncio, io, json, math, re, sys
 from pathlib import Path
 from PIL import Image
 from playwright.async_api import async_playwright, expect
@@ -23,11 +24,18 @@ VIEWS = {
     "warn": ("/embed/warnungen?clean=1", 440, 304 + 44, True, True),
     "stations": ("/embed/stationen-extrem?stat=current&clean=1&region=1", 760, 330 + 44, True, False),
     "satellite": ("/embed/satellit-loop?clean=1", 440, 304 + 44, False, True),
+    "sums": ("/embed/niederschlag?clean=1", 440, 304 + 44, True, True),
+    "region": ("/embed/region", 440, 304 + 44, True, False),
 }
-HIDE_ALWAYS = ".leaflet-control-container{display:none!important}"
-BASE_CSS = HIDE_ALWAYS + ".leaflet-marker-pane,.leaflet-overlay-pane canvas,.leaflet-pane canvas,.pointer-events-none.rounded-full{display:none!important}"
+ONLY = set(sys.argv[1:])
+META = ROOT / "src" / "data" / "preview-bases.json"
+# Legende und kartennahe Knöpfe liegen über der Karte und gehören nie ins Standbild.
+HIDE_ALWAYS = ".leaflet-control-container,[data-map-legend],.leaflet-container .absolute.right-3.top-3{display:none!important}"
+# Karten ohne clean-Modus: vor dem Aufbau aufs Kachelformat bringen, die Karte passt ihren Ausschnitt selbst an.
+LAYOUT_CSS = {"region": "div:has(> .leaflet-container){height:304px!important;margin-left:0!important;margin-right:0!important;width:100%!important}"}
+BASE_CSS = HIDE_ALWAYS + ".precip-accum-overlay,.leaflet-marker-pane,.leaflet-overlay-pane canvas,.leaflet-pane canvas,.pointer-events-none.rounded-full{display:none!important}"
 TOP_CSS = HIDE_ALWAYS + (
-    ".leaflet-tile-pane,.leaflet-pane canvas{display:none!important}"
+    ".leaflet-tile-pane,.leaflet-pane canvas,.precip-accum-overlay{display:none!important}"
     "html,body,body *{background:transparent!important}"
     ".leaflet-overlay-pane path:not([fill='none']){display:none!important}"
 )
@@ -69,12 +77,16 @@ async def shot(page, css, transparent):
 
 async def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    meta = {}
+    meta = json.loads(META.read_text()) if ONLY and META.exists() else {}
     async with async_playwright() as p:
         browser = await p.chromium.launch(headless=True)
         for name, (path, w, h, base, top) in VIEWS.items():
+            if ONLY and name not in ONLY:
+                continue
             ctx = await browser.new_context(viewport={"width": w, "height": h}, device_scale_factor=2)
             page = await ctx.new_page()
+            if name in LAYOUT_CSS:
+                await page.add_init_script("document.addEventListener('DOMContentLoaded',()=>{const s=document.createElement('style');s.textContent=%s;document.head.appendChild(s)})" % json.dumps(LAYOUT_CSS[name]))
             await page.goto(ORIGIN + path)
             await expect(page.locator(".leaflet-tile-loaded").first).to_be_visible(timeout=30000)
             await expect(page.locator(".leaflet-tile-pane img.leaflet-tile:not(.leaflet-tile-loaded)")).to_have_count(0, timeout=30000)
@@ -105,6 +117,9 @@ async def main():
             print(name, entry)
             await ctx.close()
         await browser.close()
+    META.write_text(json.dumps(meta, indent=1) + "\n")
+    if ONLY and "warn" not in ONLY:
+        return
     # Gemeindeflächen der Warnkarte als SVG-Pfade im Bildraster der Grundlage.
     warn = meta["warn"]
     def px(lon, lat):
@@ -128,6 +143,6 @@ async def main():
     pad = 40
     warn["focus"] = [max(0, (min(xs) - pad) / warn["w"]), max(0, (min(ys) - pad) / warn["h"]), min(1, (max(xs) + pad) / warn["w"]), min(1, (max(ys) + pad) / warn["h"])]
     (ROOT / "src" / "data" / "preview-warn-regions.json").write_text(json.dumps(regions, separators=(",", ":")) + "\n")
-    (ROOT / "src" / "data" / "preview-bases.json").write_text(json.dumps(meta, indent=1) + "\n")
+    META.write_text(json.dumps(meta, indent=1) + "\n")
 
 asyncio.run(main())
