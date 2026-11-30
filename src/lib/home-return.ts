@@ -34,6 +34,9 @@ export const HOME_RETURN_LIMIT_MS = 600;
 const HOME_RETURN_POLL_MS = 25;
 let homeShown: ((busy: () => boolean) => void) | null = null;
 let reposition: (() => void) | null = null;
+let returnFinished: Promise<void> | null = null;
+/** Schwere Kachel-Einbettungen erst starten, wenn das Zurückschrumpfen beendet ist. */
+export function afterHomeReturn(): Promise<void> { return returnFinished ?? Promise.resolve(); }
 /**
  * Die Übersicht steht an ihrer Rückkehrstelle (Layout-Effekt der Startseite).
  * `busy` meldet, ob noch ein sichtbarer Platzhalter steht, der die Seite gleich verschiebt.
@@ -50,6 +53,7 @@ export function runHomeReturn(navigate: () => Promise<unknown>): void {
   markHomeReturn();
   if (typeof document.startViewTransition !== 'function') { void navigate(); return; }
   const html = document.documentElement;
+  const source = document.querySelector?.('.morph-card')?.getBoundingClientRect();
   html.classList.add('home-return');
   const transition = document.startViewTransition(async () => {
     const deadline = Date.now() + HOME_RETURN_LIMIT_MS;
@@ -61,9 +65,23 @@ export function runHomeReturn(navigate: () => Promise<unknown>): void {
       // Zeitgesteuert statt über Bildwechsel: während der Aufnahme ruht das Rendern der Seite.
       while ((busy === null || (busy as () => boolean)()) && Date.now() < deadline) await pause(HOME_RETURN_POLL_MS);
       reposition?.();
+      const target = document.querySelector?.('.morph-card')?.getBoundingClientRect();
+      if (source && target && window.matchMedia('(min-width: 1024px)').matches && target.width > 0 && target.height > 0) {
+        // Nur Verschieben/Skalieren statt Breite/Höhe pro Frame neu zu zeichnen.
+        html.style.setProperty('--home-return-from', `translate(${source.left}px, ${source.top}px) scale(${source.width / target.width}, ${source.height / target.height})`);
+        html.style.setProperty('--home-return-to', `translate(${target.left}px, ${target.top}px)`);
+        html.classList.add('home-return-transform');
+      }
     } finally { homeShown = null; }
   });
-  void transition.finished.catch(() => undefined).finally(() => html.classList.remove('home-return'));
+  const finished = transition.finished.catch(() => undefined).finally(() => {
+    html.classList.remove('home-return');
+    html.classList.remove('home-return-transform');
+    html.style?.removeProperty('--home-return-from');
+    html.style?.removeProperty('--home-return-to');
+    if (returnFinished === finished) returnFinished = null;
+  });
+  returnFinished = finished;
 }
 
 /** Liefert die gemerkte Stelle genau einmal und nur nach einem Schliessen. */

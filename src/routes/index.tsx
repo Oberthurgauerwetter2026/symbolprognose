@@ -63,10 +63,10 @@ export const Route = createFileRoute('/')({
     }
     const [ticker, layout, partners] = await Promise.all([
       // Ticker reist als Loader-Daten mit, damit er schon in der ersten Auslieferung steht; ein Ausfall blockiert die Startseite nicht.
-      context.queryClient.fetchQuery(tickerQuery()).catch(() => null),
+      context.queryClient.ensureQueryData(tickerQuery()).catch(() => null),
       // Veröffentlichte Kachel-Anordnung; fällt sie aus, gilt die Standardanordnung.
-      context.queryClient.fetchQuery(homeLayoutQuery()).catch(() => null),
-      context.queryClient.fetchQuery(partnersQuery()).catch(() => null),
+      context.queryClient.ensureQueryData(homeLayoutQuery()).catch(() => null),
+      context.queryClient.ensureQueryData(partnersQuery()).catch(() => null),
       context.queryClient.ensureQueryData(stationsQuery()),
       context.queryClient.ensureQueryData(warningsQuery()),
       context.queryClient.ensureQueryData(weatherReportQuery()),

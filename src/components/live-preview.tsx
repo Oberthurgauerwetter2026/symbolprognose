@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { afterHomeReturn } from '@/lib/home-return';
 
 /**
  * Echtzeit-Vorschau als eingebettete Originalkarte (reine Kartenansicht `clean=1`) ohne
@@ -19,14 +20,16 @@ export function LivePreview({ src, title }: { src: string; title: string }) {
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
+    let disposed = false;
     const observer = new IntersectionObserver(entries => {
       // Einmal geladen bleibt die Karte stehen – kein Verschwinden beim Scrollen.
       if (entries.some(entry => entry.isIntersecting)) { setNear(true); observer.disconnect(); }
     }, { rootMargin: '300px 0px' });
-    observer.observe(el);
+    // Keine zweite Karten-App während der Schliessanimation hochfahren.
+    void afterHomeReturn().then(() => { if (!disposed) observer.observe(el); });
     const resize = new ResizeObserver(() => setZoom(Math.min(1, el.clientWidth / MIN_MAP_WIDTH) || 1));
     resize.observe(el);
-    return () => { observer.disconnect(); resize.disconnect(); };
+    return () => { disposed = true; observer.disconnect(); resize.disconnect(); };
   }, []);
   return <div ref={ref} className="absolute inset-0 overflow-hidden bg-muted" data-live-preview>
     {near && <iframe src={src} title={title} tabIndex={-1} aria-hidden="true" onLoad={event => { try { event.currentTarget.contentDocument?.documentElement.classList.add('app-map-tint'); } catch { /* fremde Herkunft */ } setLoaded(true); }}

@@ -497,6 +497,24 @@ html:has(.weather-page) [data-weather-filmstrip] > div:first-child span:last-chi
 /* Rückweg: die grosse Ansicht füllt die schrumpfende Fläche von oben, die Kachel blendet erst gegen Ende ein. */
 html.home-return::view-transition-old(product-card) { width: 100%; height: 100%; object-fit: cover; object-position: top center; animation-duration: 340ms; animation-timing-function: ease-in; }
 html.home-return::view-transition-new(product-card) { width: 100%; height: auto; object-fit: fill; animation-duration: 420ms; animation-timing-function: ease-in; }
+/* Desktop: alle Ebenen enden gemeinsam, ohne teuren Schatten auf der schrumpfenden Grossaufnahme. */
+@media (min-width: 1024px) {
+  html.home-return::view-transition-group(product-card) { animation-duration: 340ms; animation-timing-function: cubic-bezier(0.22, 0.9, 0.24, 1); }
+  html.home-return-transform::view-transition-group(product-card) { animation-name: home-return-scale; transform-origin: top left; }
+  html.home-return::view-transition-image-pair(product-card) { box-shadow: none; }
+  html.home-return::view-transition-old(product-card),
+  html.home-return::view-transition-new(product-card),
+  html.home-return::view-transition-old(root),
+  html.home-return::view-transition-new(root),
+  html.home-return::view-transition-group(weather-header) { animation-duration: 340ms; }
+  /* Nur die Produktaufnahme bewegt sich; kein zweites Vollbild gleichzeitig überblenden. */
+  html.home-return::view-transition-old(root) { animation: none; opacity: 0; }
+  html.home-return::view-transition-new(root) { animation: none; opacity: 1; mix-blend-mode: normal; }
+}
+@keyframes home-return-scale {
+  from { transform: var(--home-return-from); }
+  to { transform: var(--home-return-to); }
+}
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }

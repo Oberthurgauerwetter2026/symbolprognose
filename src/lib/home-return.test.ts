@@ -74,7 +74,7 @@ describe('Zurückschrumpfen beim Schliessen', () => {
       documentElement: { classList: { add: (name: string) => classes.add(name), remove: (name: string) => classes.delete(name) } },
       ...(withTransitions ? { startViewTransition: (fn: () => Promise<void>) => { update = fn; return { finished }; } } : {}),
     });
-    return { classes, run: () => update!(), finish };
+    return { classes, run: () => { if (!update) throw new Error('Kein Übergang gestartet'); return update(); }, finish };
   }
 
   it('nimmt die Übersicht erst auf, wenn sie steht und kein Platzhalter mehr nachrückt', async () => {
@@ -121,5 +121,18 @@ describe('Zurückschrumpfen beim Schliessen', () => {
     const navigate = vi.fn(async () => undefined);
     runHomeReturn(navigate);
     expect(navigate).toHaveBeenCalledOnce();
+  });
+
+  it('startet schwere Vorschauen erst nach der Schliessanimation', async () => {
+    const { afterHomeReturn, runHomeReturn, notifyHomeShown } = await import('./home-return');
+    const page = stubDocument(true);
+    runHomeReturn(async () => { notifyHomeShown(); });
+    const preview = vi.fn();
+    const started = afterHomeReturn().then(preview);
+    await page.run();
+    expect(preview).not.toHaveBeenCalled();
+    page.finish();
+    await started;
+    expect(preview).toHaveBeenCalledOnce();
   });
 });
