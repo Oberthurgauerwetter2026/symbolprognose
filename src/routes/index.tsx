@@ -93,6 +93,8 @@ const MORE_ROWS = [
 
 function WeatherOverview() {
   const tab: HomeTab = Route.useSearch().reiter ?? 'home';
+  // Angetippter Reiter federt einmal; nur durch Antippen, nicht beim Laden der Seite.
+  const [bounce, setBounce] = useState<HomeTab | null>(null);
   // Für das X der Detailseiten merken; beim Reiterwechsel oben beginnen (nicht beim ersten Aufbau: dort gilt die Rückkehrstelle).
   const shownTab = useRef(tab);
   useLayoutEffect(() => {
@@ -264,7 +266,7 @@ function WeatherOverview() {
       case 'radar': return radarTile(x);
       case 'wind': return <Link to="/karten/wind" viewTransition onClick={() => openCard('/karten/wind')} className={tile('/karten/wind', x)} aria-label="Windanimation öffnen">{image(<WindPreview />)}{title('Windanimation', 'Wind & Böen')}</Link>;
       case 'warnungen': return <Link to="/karten/warnungen" viewTransition onClick={() => openCard('/karten/warnungen')} className={tile('/karten/warnungen', x)}>{image(<WarningPreview warnings={warnings.warnings} />)}{title('Warnungen', warnings.warning ? 'Momentan nicht verfügbar' : warningCount ? `${warningCount} aktive Meldungen` : 'Keine aktiven Warnungen')}</Link>;
-      case 'messwerte': return <Link to="/karten/messwerte" viewTransition onClick={() => openCard('/karten/messwerte')} className={tile('/karten/messwerte', x)} aria-label="Live-Messwerte öffnen">{image(<StationPreview stations={stations} />)}{title('Live-Messwerte', 'Temperatur · Wind · Regen')}</Link>;
+      case 'messwerte': return <Link to="/karten/messwerte" viewTransition onClick={() => openCard('/karten/messwerte')} className={tile('/karten/messwerte', x)} aria-label="Live-Messwerte öffnen">{image(<StationPreview stations={stations} />)}{title('Live-Messwerte', 'Temperatur · Regen · Wind')}</Link>;
       case 'stationen': return <Link to="/karten/stationen" viewTransition onClick={() => openCard('/karten/stationen')} className={tile('/karten/stationen', x)} aria-label="Messwerte öffnen: Grafiken und Summen">{image(<SeriesPreview stations={stations} />)}{title('Messwerte', 'Grafiken & Summen der Stationen')}</Link>;
       case 'satellit': return <Link to="/karten/satellit" viewTransition onClick={() => openCard('/karten/satellit')} className={tile('/karten/satellit', x)}>{image(<SatellitePreview />)}{title('Satellit', 'Wolken über der Schweiz')}</Link>;
       // Eingebettete Vorschau nur auf dem Desktop: auf dem Handy wäre sie zu schwer.
@@ -341,7 +343,7 @@ function WeatherOverview() {
     </div>
     {/* Der Link selbst hielte Home in jedem Reiter für aktiv (leere Suche passt immer): explicitUndefined schaltet das ab, aria-current kommt vom Reiter. */}
     <nav aria-label="Hauptbereiche" className="home-tabbar">
-      {HOME_TABS.map(item => <Link key={item} to="/" search={{ reiter: item === 'home' ? undefined : item }} replace activeOptions={{ exact: true, includeSearch: true, explicitUndefined: true }} aria-current={item === tab ? 'page' : undefined}>{TAB_ICONS[item]}<span>{HOME_TAB_NAMES[item]}</span></Link>)}
+      {HOME_TABS.map(item => <Link key={item} to="/" search={{ reiter: item === 'home' ? undefined : item }} replace activeOptions={{ exact: true, includeSearch: true, explicitUndefined: true }} aria-current={item === tab ? 'page' : undefined} data-bounce={bounce === item ? '' : undefined} onClick={() => setBounce(item)} onAnimationEnd={() => setBounce(null)}>{TAB_ICONS[item]}<span>{HOME_TAB_NAMES[item]}</span></Link>)}
     </nav>
     <AnnouncementPopup />
   </DashboardLayout>;

@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { lazy, Suspense } from 'react';
-import { CloudRain, Map as MapIcon, Table2, Thermometer, Wind, type LucideIcon } from 'lucide-react';
+import { CloudRain, Map as MapIcon, Table2, Thermometer, type LucideIcon } from 'lucide-react';
+import { WindsockIcon } from '@/components/warnings/hazard-icons';
 import { SourceFooter } from '@/components/source-footer';
 import { sumsQuery } from '@/lib/station-series-query';
 import { rainSumScale } from '@/lib/station-colors';
@@ -13,7 +14,7 @@ export type SumMetric = 'temperature' | 'rain' | 'wind';
 export type TempStat = 'avg' | 'min' | 'max';
 export interface SumState { metric: SumMetric; period: SumPeriod; anchor: string; from: string; to: string; tempStat: TempStat; view: 'map' | 'table' }
 
-const METRICS: { id: SumMetric; label: string; icon: LucideIcon }[] = [{ id: 'temperature', label: 'Temperatur', icon: Thermometer }, { id: 'rain', label: 'Niederschlag', icon: CloudRain }, { id: 'wind', label: 'Wind', icon: Wind }];
+const METRICS: { id: SumMetric; label: string; icon: LucideIcon | typeof WindsockIcon }[] = [{ id: 'temperature', label: 'Temperatur', icon: Thermometer }, { id: 'rain', label: 'Niederschlag', icon: CloudRain }, { id: 'wind', label: 'Wind', icon: WindsockIcon }];
 const PERIODS: { id: SumPeriod; label: string }[] = [{ id: 'now', label: 'Aktuell' }, { id: 'today', label: 'Heute' }, { id: 'yesterday', label: 'Gestern' }, { id: 'month', label: 'Monat' }, { id: 'year', label: 'Jahr' }, { id: 'custom', label: 'Frei' }];
 const TEMP_STATS: { id: TempStat; label: string }[] = [{ id: 'avg', label: 'Mittel' }, { id: 'min', label: 'Minimum' }, { id: 'max', label: 'Maximum' }];
 const DAY = new Intl.DateTimeFormat('de-CH', { timeZone: 'UTC', day: 'numeric', month: 'numeric', year: 'numeric' });
@@ -37,7 +38,7 @@ export function StationSums({ live, state, today, onChange }: { live: StationExt
   const pending = !now && sums.isPending, failed = !now && sums.data?.failed === true;
   const note = pending ? 'Messwerte werden geladen …' : failed ? 'Die Messwerte sind momentan nicht erreichbar.' : shown.length ? '' : 'Für diesen Zeitraum liegen keine Messwerte vor.';
   const columns: { stat: ExtremeStat; label: string }[] = now
-    ? [{ stat: 'current', label: 'Temperatur' }, { stat: 'wind', label: 'Wind' }, { stat: 'rainRate', label: 'Niederschlag' }]
+    ? [{ stat: 'current', label: 'Temperatur' }, { stat: 'rainRate', label: 'Niederschlag' }, { stat: 'wind', label: 'Wind' }]
     : [{ stat: 'current', label: 'Mittel' }, { stat: 'min', label: 'Min' }, { stat: 'max', label: 'Max' }, { stat: 'rain', label: 'Regen' }, { stat: 'gust', label: 'Böe' }];
   return <section aria-label="Summen">
     <div className="rounded-md bg-card p-3 shadow-md">

@@ -19,10 +19,10 @@ export const Route = createFileRoute('/karten/messwerte')({
   // Nicht warten: Kopfzeile und Bedienung stehen sofort, die Messwerte füllen die Karte nach.
   loader: ({ context }) => { void context.queryClient.prefetchQuery(readingsQuery()); },
   head: () => ({ meta: [
-    { title: 'Live-Messwerte: Temperatur, Wind und Regen · Oberthurgauer Wetter' },
-    { name: 'description', content: 'Aktuelle Temperaturen, Wind mit Richtung und Böenspitzen sowie aktueller Niederschlag und Tagessummen der Wetterstationen im Oberthurgau.' },
+    { title: 'Live-Messwerte: Temperatur, Regen und Wind · Oberthurgauer Wetter' },
+    { name: 'description', content: 'Aktuelle Temperaturen, aktueller Niederschlag und Tagessummen sowie Wind mit Richtung und Böenspitzen der Wetterstationen im Oberthurgau.' },
     { property: 'og:title', content: 'Live-Messwerte · Oberthurgauer Wetter' },
-    { property: 'og:description', content: 'Temperatur, Wind und Niederschlag der regionalen Wetterstationen auf einer Karte.' },
+    { property: 'og:description', content: 'Temperatur, Niederschlag und Wind der regionalen Wetterstationen auf einer Karte.' },
     { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary_large_image' },
   ], links: [APP_MANIFEST_LINK] }),
   component: StationReadingsPage,
@@ -48,8 +48,8 @@ function StationReadingsPage() {
       <Tabs value={metric} onValueChange={setMetric}>
         <TabsList aria-label="Messgrösse" className="grid h-12 w-full grid-cols-3 gap-1 bg-accent/10 p-1">
           <TabsTrigger value="temperature" className="h-10 gap-1.5 px-1 text-xs data-[state=active]:bg-accent data-[state=active]:text-accent-foreground sm:text-sm"><Thermometer className="size-4" />Temperatur</TabsTrigger>
-          <TabsTrigger value="wind" className="h-10 gap-1.5 px-1 text-xs data-[state=active]:bg-accent data-[state=active]:text-accent-foreground sm:text-sm"><WindsockIcon className="size-4" aria-hidden />Wind</TabsTrigger>
           <TabsTrigger value="rain" className="h-10 gap-1.5 px-1 text-xs data-[state=active]:bg-accent data-[state=active]:text-accent-foreground sm:text-sm"><Droplets className="size-4" />Niederschlag</TabsTrigger>
+          <TabsTrigger value="wind" className="h-10 gap-1.5 px-1 text-xs data-[state=active]:bg-accent data-[state=active]:text-accent-foreground sm:text-sm"><WindsockIcon className="size-4" aria-hidden />Wind</TabsTrigger>
         </TabsList>
       </Tabs>
       <div className="flex min-h-14 flex-wrap items-center justify-between gap-2 py-3">
