@@ -54,4 +54,19 @@ describe('home tabs', () => {
     expect(tabs.mehr).toContain('kontakt');
     expect(TILE_IDS.filter(id => !Object.values(tabs).flat().includes(id))).toEqual([]);
   });
+  it('nimmt die Breite je Reiter einzeln und lässt andere Reiter unverändert', () => {
+    const layout = normalizeLayout({ ...defaultLayout(), tabWidths: { home: { radar: 'small', ticker: 'small' }, karten: { wind: 'full' }, mehr: { radar: 'riesig' } } });
+    const width = (tab: Parameters<typeof tabTiles>[1], id: string) => tabTiles(layout.mobile, tab, layout.tabs, layout.tabWidths).find(tile => tile.id === id)?.width;
+    expect([width('home', 'radar'), width('home', 'ticker'), width('home', 'bericht')]).toEqual(['small', 'small', 'full']);
+    expect([width('karten', 'wind'), width('karten', 'radar'), width('karten', 'warnungen')]).toEqual(['full', 'full', 'small']);
+    expect(width('region', 'ticker')).toBe('full');
+    expect(layout.tabWidths.mehr).toEqual({});
+    expect(layoutSchema.safeParse(layout).success).toBe(true);
+  });
+  it('liest eine ältere Anordnung ohne Breiten und Navigations-Schalter unverändert', () => {
+    const old = defaultLayout() as Partial<ReturnType<typeof defaultLayout>>;
+    delete old.tabWidths; delete old.navHidden;
+    expect(normalizeLayout(old)).toEqual(normalizeLayout(defaultLayout()));
+    expect(normalizeLayout(old).navHidden).toEqual([]);
+  });
 });

@@ -4,15 +4,14 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Button } from '@/components/ui/button';
 import { useQuery } from '@tanstack/react-query';
 import { homeLayoutQuery } from '@/lib/site-content.functions';
-import { defaultLayout } from '@/lib/tile-layout';
 import { visibleSiteNav } from '@/lib/site-nav';
 
 /** Navigation der Desktop-Kopfzeile; das Handy nutzt die Reiterleiste der Startseite. */
 export function HeaderNav() {
   const layout = useQuery(homeLayoutQuery());
   const groups = layout.data
-    ? visibleSiteNav(layout.data.desktop)
-    : layout.isError ? visibleSiteNav(defaultLayout().desktop) : [];
+    ? visibleSiteNav(layout.data.navHidden)
+    : layout.isError ? visibleSiteNav([]) : [];
   return <nav aria-label="Hauptnavigation" className="hidden shrink-0 items-center gap-1 lg:flex">
     {groups.map(group => <DropdownMenu key={group.name} modal={false}>
       <DropdownMenuTrigger asChild>

@@ -1,4 +1,4 @@
-import type { Tile, TileId } from './tile-layout';
+import type { TileId } from './tile-layout';
 
 /**
  * Navigation der Desktop-Kopfzeile: jede Rubrik steht in genau einer Gruppe.
@@ -34,11 +34,14 @@ export const SITE_NAV = [
   ] },
 ] as const satisfies readonly { name: string; items: readonly { id: TileId | null; to: string; name: string }[] }[];
 
-/** Menü-Sichtbarkeit folgt der veröffentlichten Desktop-Anordnung, nicht dem lokalen Entwurf. */
-export function visibleSiteNav(tiles: readonly Tile[]) {
-  const visible = new Set(tiles.filter(tile => tile.visible).map(tile => tile.id));
+/**
+ * Menü-Sichtbarkeit hat einen eigenen Schalter je Rubrik (veröffentlichte `navHidden`), unabhängig
+ * von den Kacheln: eine Rubrik ohne Kachel bleibt im Menü, bis sie dort ausdrücklich ausgeblendet wird.
+ */
+export function visibleSiteNav(hidden: readonly TileId[]) {
+  const off = new Set<TileId>(hidden);
   return SITE_NAV.map(group => ({
     name: group.name,
-    items: group.items.filter(item => item.id === null || visible.has(item.id)),
+    items: group.items.filter(item => item.id === null || !off.has(item.id)),
   })).filter(group => group.items.length > 0);
 }

@@ -17,20 +17,20 @@ describe('Navigation der Kopfzeile', () => {
     expect(new Set(paths).size).toBe(paths.length);
     expect(paths.some(path => path.startsWith('/admin'))).toBe(false);
   });
-  it.each(TILE_IDS)('blendet die ausgeblendete Desktop-Kachel %s auch im Menü aus', id => {
-    const tiles = defaultLayout().desktop.map(tile => ({ ...tile, visible: tile.id !== id }));
-    const shown = visibleSiteNav(tiles).flatMap(group => group.items);
+  it.each(TILE_IDS)('blendet %s nur aus, wenn der Navigations-Schalter aus ist', id => {
+    const shown = visibleSiteNav([id]).flatMap(group => group.items);
     expect(shown.some(item => item.id === id)).toBe(false);
     expect(shown.filter(item => item.id !== null)).toHaveLength(TILE_IDS.length - 1);
   });
-  it('zeigt eine wieder eingeblendete Kachel erneut, unabhängig von der Reihenfolge', () => {
-    const tiles = defaultLayout().desktop.map(tile => ({ ...tile, visible: tile.id === 'wind' })).reverse();
-    const shown = visibleSiteNav(tiles).flatMap(group => group.items);
-    expect(shown.filter(item => item.id !== null).map(item => item.id)).toEqual(['wind']);
+  it('zeigt Rubriken ohne Desktop-Kachel weiterhin im Menü', () => {
+    const layout = defaultLayout();
+    expect(layout.desktop.find(tile => tile.id === 'bericht')?.visible).toBe(false);
+    const shown = visibleSiteNav(layout.navHidden).flatMap(group => group.items.map(item => item.id));
+    expect(shown).toContain('bericht');
+    expect(shown).toContain('wissenswertes');
   });
   it('behält Lokalprognose und Impressum ohne eigene Kachel und entfernt leere Gruppen', () => {
-    const hidden = defaultLayout().desktop.map(tile => ({ ...tile, visible: false }));
-    const groups = visibleSiteNav(hidden);
+    const groups = visibleSiteNav(TILE_IDS);
     expect(groups.map(group => group.name)).toEqual(['Karten', 'Mehr']);
     expect(groups.flatMap(group => group.items.map(item => item.to))).toEqual(['/karten/lokal', '/impressum']);
   });

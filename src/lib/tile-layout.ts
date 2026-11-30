@@ -20,7 +20,13 @@ export const TAB_TILES: Record<HomeTab, readonly TileId[]> = {
 };
 const tabList = z.array(z.enum(TILE_IDS)).max(TILE_IDS.length);
 const tabsSchema = z.object({ home: tabList, karten: tabList, region: tabList, mehr: tabList });
-export const layoutSchema = z.object({ version: z.literal(2), mobile: tilesSchema, desktop: tilesSchema, tabs: tabsSchema, partnersOnHome: z.boolean() });
+/** Breite einer Kachel in einem einzelnen Handy-Reiter (zwei Spalten: halb oder ganz). */
+export const TAB_WIDTHS = ['small', 'full'] as const;
+export type TabWidth = typeof TAB_WIDTHS[number];
+export type TabWidths = Record<HomeTab, Partial<Record<TileId, TabWidth>>>;
+const widthMap = z.partialRecord(z.enum(TILE_IDS), z.enum(TAB_WIDTHS));
+const tabWidthsSchema = z.object({ home: widthMap, karten: widthMap, region: widthMap, mehr: widthMap });
+export const layoutSchema = z.object({ version: z.literal(2), mobile: tilesSchema, desktop: tilesSchema, tabs: tabsSchema, tabWidths: tabWidthsSchema, navHidden: tabList, partnersOnHome: z.boolean() });
 export type Tile = z.infer<typeof tileSchema>;
 export type TileLayout = z.infer<typeof layoutSchema>;
 export type LayoutMode = 'mobile' | 'desktop';
@@ -35,7 +41,40 @@ const DESKTOP: Preset[] = [['messwerte', 'small'], ['wind', 'small'], ['warnunge
 const make = (preset: Preset[]): Tile[] => preset.map(([id, width, visible = true]) => ({ id, width, visible }));
 
 export function defaultLayout(): TileLayout {
-  return { version: 2, mobile: make(MOBILE), desktop: make(DESKTOP), tabs: defaultTabs(), partnersOnHome: false };
+  return { version: 2, mobile: make(MOBILE), desktop: make(DESKTOP), tabs: defaultTabs(), tabWidths: emptyTabWidths(), navHidden: [], partnersOnHome: false };
+}
+
+export function emptyTabWidths(): TabWidths {
+  return { home: {}, karten: {}, region: {}, mehr: {} };
+}
+
+/** Gespeicherte Reiter-Breiten lesen; Unbekanntes entfällt, dann gilt die Standardbreite des Reiters. */
+export function normalizeTabWidths(input: unknown): TabWidths {
+  const widths = emptyTabWidths();
+  if (!input || typeof input !== 'object') return widths;
+  const stored = input as Partial<Record<HomeTab, unknown>>;
+  for (const tab of HOME_TABS) {
+    const map = stored[tab];
+    if (!map || typeof map !== 'object') continue;
+    for (const id of TILE_IDS) {
+      const value = (map as Record<string, unknown>)[id];
+      if (value === 'small' || value === 'full') widths[tab][id] = value;
+    }
+  }
+  return widths;
+}
+
+/**
+ * Breite einer Kachel in einem Handy-Reiter. Ohne eigene Angabe bleibt alles wie bisher:
+ * Home zeigt ganze Breite, die übrigen Reiter die allgemeine Handy-Breite der Kachel.
+ */
+export function tabWidth(tab: HomeTab, tile: Pick<Tile, 'id' | 'width'>, widths: TabWidths): TabWidth {
+  return widths[tab][tile.id] ?? (tab === 'home' || tile.width === 'full' ? 'full' : 'small');
+}
+
+/** Rubriken, die in der Desktop-Navigation fehlen sollen; unabhängig von den Kacheln. */
+export function normalizeNavHidden(input: unknown): TileId[] {
+  return Array.isArray(input) ? TILE_IDS.filter(id => input.includes(id)) : [];
 }
 
 export function defaultTabs(): TabTiles {
@@ -87,9 +126,9 @@ function normalizeTiles(input: unknown, fallback: Tile[]): Tile[] {
 /** Gespeicherte Anordnung lesen; Unbrauchbares fällt auf die Standardanordnung zurück statt die Startseite zu leeren. */
 export function normalizeLayout(input: unknown): TileLayout {
   const base = defaultLayout();
-  const stored = input as { mobile?: unknown; desktop?: unknown; tabs?: unknown; partnersOnHome?: unknown } | null;
+  const stored = input as { mobile?: unknown; desktop?: unknown; tabs?: unknown; tabWidths?: unknown; navHidden?: unknown; partnersOnHome?: unknown } | null;
   if (!stored || typeof stored !== 'object') return base;
-  return { version: 2, mobile: normalizeTiles(stored.mobile, base.mobile), desktop: normalizeTiles(stored.desktop, base.desktop), tabs: normalizeTabs(stored.tabs), partnersOnHome: stored.partnersOnHome === true };
+  return { version: 2, mobile: normalizeTiles(stored.mobile, base.mobile), desktop: normalizeTiles(stored.desktop, base.desktop), tabs: normalizeTabs(stored.tabs), tabWidths: normalizeTabWidths(stored.tabWidths), navHidden: normalizeNavHidden(stored.navHidden), partnersOnHome: stored.partnersOnHome === true };
 }
 
 /** Spalten einer Kachel: Handy hat zwei Spalten, Desktop vier. */
