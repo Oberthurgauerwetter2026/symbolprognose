@@ -28,6 +28,44 @@ export function rememberHomeAnchor(next: HomeAnchor): void { anchor = next; clos
 export const hasHomeAnchor = (): boolean => anchor !== null;
 /** Der Nutzer schliesst die Detailseite mit dem X. */
 export function markHomeReturn(): void { closing = anchor !== null; }
+
+/** Längste Wartezeit auf die fertig aufgebaute Übersicht, bevor der Browser sie aufnimmt. */
+export const HOME_RETURN_LIMIT_MS = 600;
+const HOME_RETURN_POLL_MS = 25;
+let homeShown: ((busy: () => boolean) => void) | null = null;
+let reposition: (() => void) | null = null;
+/**
+ * Die Übersicht steht an ihrer Rückkehrstelle (Layout-Effekt der Startseite).
+ * `busy` meldet, ob noch ein sichtbarer Platzhalter steht, der die Seite gleich verschiebt.
+ */
+export function notifyHomeShown(busy: () => boolean = () => false): void { homeShown?.(busy); }
+/**
+ * X mit Zurückschrumpfen in die Kachel: Der Browser hält das Bild der Detailseite
+ * fest, bis die Übersicht aufgebaut ist, kein Platzhalter mehr nachrückt und sie an
+ * der Öffnungsstelle steht – erst dann nimmt er sie auf. So ist nie ein
+ * Zwischenzustand (Seitenanfang, andere Karte, Sprung) zu sehen. Ohne View
+ * Transitions wird direkt gewechselt.
+ */
+export function runHomeReturn(navigate: () => Promise<unknown>): void {
+  markHomeReturn();
+  if (typeof document.startViewTransition !== 'function') { void navigate(); return; }
+  const html = document.documentElement;
+  html.classList.add('home-return');
+  const transition = document.startViewTransition(async () => {
+    const deadline = Date.now() + HOME_RETURN_LIMIT_MS;
+    const pause = (ms: number) => new Promise<void>(resolve => { setTimeout(resolve, ms); });
+    let busy: (() => boolean) | null = null;
+    homeShown = next => { busy = next; };
+    try {
+      await navigate();
+      // Zeitgesteuert statt über Bildwechsel: während der Aufnahme ruht das Rendern der Seite.
+      while ((busy === null || (busy as () => boolean)()) && Date.now() < deadline) await pause(HOME_RETURN_POLL_MS);
+      reposition?.();
+    } finally { homeShown = null; }
+  });
+  void transition.finished.catch(() => undefined).finally(() => html.classList.remove('home-return'));
+}
+
 /** Liefert die gemerkte Stelle genau einmal und nur nach einem Schliessen. */
 export function takeHomeReturn(): HomeAnchor | null {
   const result = closing ? anchor : null;
@@ -70,7 +108,9 @@ export function restoreHomePosition(root: HTMLElement, target: HomeAnchor, done:
   };
   const events = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const;
   const observer = new ResizeObserver(apply);
+  reposition = apply;
   const release = () => {
+    if (reposition === apply) reposition = null;
     observer.disconnect();
     window.clearTimeout(timer);
     for (const name of events) window.removeEventListener(name, finish);

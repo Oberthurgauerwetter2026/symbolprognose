@@ -1,5 +1,7 @@
 # Offene Aufgaben
 
+- [x] X lässt die Detailseite wieder in ihre Kachel zurückschrumpfen; die Übersicht wird erst fertig aufgebaut und an der Öffnungsstelle aufgenommen. Acht Rückkehrtests; Handy (Home, Karten) und Computer im Browser geprüft: kein Zwischenbild, keine Verschiebung nach der Animation. Echtes iPhone nicht verfügbar.
+
 - [x] Lokalprognose: Symbole 46 px, Temperaturen 22 px, grössere Tageskachelschrift; native seitliche Wischbewegung ohne vertikales Wippen. Echte Prognosedaten auf drei Handygrössen, alle sieben Tageswechsel, Computer und unveränderte Einbettung geprüft; sieben Regressionstests bestanden. Echtes iPhone nicht verfügbar.
 
 - [x] Handy-Startseite: gläserne Reiterleiste mit Home, Karten, Region, Mehr; Fusszeile und Stationspartner auf dem Handy unter «Mehr»; X führt in den Ausgangsreiter zurück. 13 Tests, vier Reiter auf Handygrösse, Computer und Einbettungs-Weiterleitung geprüft.

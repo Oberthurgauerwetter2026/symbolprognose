@@ -61,3 +61,65 @@ describe('Rückkehr an die Stelle der geöffneten Kachel', () => {
     expect(takeHomeReturn()?.path).toBe('/karten/radar');
   });
 });
+
+describe('Zurückschrumpfen beim Schliessen', () => {
+  afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
+
+  function stubDocument(withTransitions: boolean) {
+    const classes = new Set<string>();
+    let update: (() => Promise<void>) | null = null;
+    let finish: () => void = () => undefined;
+    const finished = new Promise<void>(resolve => { finish = resolve; });
+    vi.stubGlobal('document', {
+      documentElement: { classList: { add: (name: string) => classes.add(name), remove: (name: string) => classes.delete(name) } },
+      ...(withTransitions ? { startViewTransition: (fn: () => Promise<void>) => { update = fn; return { finished }; } } : {}),
+    });
+    return { classes, run: () => update!(), finish };
+  }
+
+  it('nimmt die Übersicht erst auf, wenn sie steht und kein Platzhalter mehr nachrückt', async () => {
+    vi.useFakeTimers();
+    const { notifyHomeShown, runHomeReturn } = await import('./home-return');
+    const page = stubDocument(true);
+    const navigate = vi.fn(async () => undefined);
+    runHomeReturn(navigate);
+    expect(page.classes.has('home-return')).toBe(true);
+    let captured = false;
+    const done = page.run().then(() => { captured = true; });
+    await vi.advanceTimersByTimeAsync(100);
+    expect(navigate).toHaveBeenCalledOnce();
+    expect(captured).toBe(false);
+    let placeholder = true;
+    notifyHomeShown(() => placeholder);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(captured).toBe(false);
+    placeholder = false;
+    await vi.advanceTimersByTimeAsync(50);
+    await done;
+    expect(captured).toBe(true);
+    page.finish();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(page.classes.has('home-return')).toBe(false);
+  });
+
+  it('wartet höchstens die Obergrenze auf die Übersicht', async () => {
+    vi.useFakeTimers();
+    const { HOME_RETURN_LIMIT_MS, runHomeReturn } = await import('./home-return');
+    const page = stubDocument(true);
+    runHomeReturn(async () => undefined);
+    let captured = false;
+    void page.run().then(() => { captured = true; });
+    await vi.advanceTimersByTimeAsync(HOME_RETURN_LIMIT_MS - 50);
+    expect(captured).toBe(false);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(captured).toBe(true);
+  });
+
+  it('wechselt ohne View Transitions direkt', async () => {
+    const { runHomeReturn } = await import('./home-return');
+    stubDocument(false);
+    const navigate = vi.fn(async () => undefined);
+    runHomeReturn(navigate);
+    expect(navigate).toHaveBeenCalledOnce();
+  });
+});

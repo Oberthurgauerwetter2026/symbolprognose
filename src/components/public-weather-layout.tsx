@@ -4,7 +4,7 @@ import { useClearAppBadge } from '@/hooks/use-clear-app-badge';
 import { Link, useRouter } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { PullToRefresh } from '@/components/pull-to-refresh';
-import { hasHomeAnchor, homeReturnSearch, markHomeReturn } from '@/lib/home-return';
+import { hasHomeAnchor, homeReturnSearch, runHomeReturn } from '@/lib/home-return';
 import { X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import logoAsset from '@/assets/wetter-logo-symbol.png.asset.json';
@@ -27,7 +27,10 @@ export function PublicWeatherLayout({ title, home = false, wide = false, mobileF
           {headerAction}
           <Button asChild variant="ghost" size="icon" className="size-11 shrink-0 rounded-full border border-border text-foreground hover:bg-foreground/15 hover:text-foreground"><Link to="/" search={homeReturnSearch()} viewTransition={false} resetScroll={!hasHomeAnchor()} onClick={event => {
             if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-            markHomeReturn();
+            // Eigener Übergang statt des Router-Übergangs: aufgenommen wird erst die fertig positionierte Übersicht.
+            event.preventDefault();
+            const resetScroll = !hasHomeAnchor();
+            runHomeReturn(() => router.navigate({ to: '/', search: homeReturnSearch(), viewTransition: false, resetScroll }));
           }} aria-label="Schliessen und zur Wetterübersicht" title="Schliessen"><X className="size-6" /></Link></Button>
         </>}
         {home && headerAction && <div className="ml-auto shrink-0 lg:ml-6">{headerAction}</div>}

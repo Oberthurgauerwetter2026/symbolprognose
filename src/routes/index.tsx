@@ -3,7 +3,7 @@ import { queryOptions, useQuery, useQueryClient, useSuspenseQuery } from '@tanst
 import { Fragment, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { getMorphCard, setMorphCard } from '@/lib/card-morph';
-import { describeHomeClick, rememberHomeAnchor, rememberHomeTab, restoreHomePosition, takeHomeReturn, type HomeAnchor } from '@/lib/home-return';
+import { describeHomeClick, notifyHomeShown, rememberHomeAnchor, rememberHomeTab, restoreHomePosition, takeHomeReturn, type HomeAnchor } from '@/lib/home-return';
 import { BookOpen, Camera, Ellipsis, Heart, House, Images, Map as MapIcon, Mail, MessageSquareText, Newspaper, Scale, MapPin, LocateFixed, Search, Share2, Smartphone, Droplets, Snowflake, TriangleAlert } from 'lucide-react';
 import { toast } from 'sonner';
 import { SITE_URL } from '@/lib/site-url';
@@ -218,9 +218,13 @@ function WeatherOverview() {
   useLayoutEffect(() => {
     const target = takeHomeReturn() ?? pendingReturn.current;
     const root = rootRef.current;
-    if (!target || !root) return;
+    if (!target || !root) { notifyHomeShown(); return; }
     pendingReturn.current = target;
-    return restoreHomePosition(root, target, () => { pendingReturn.current = null; });
+    const release = restoreHomePosition(root, target, () => { pendingReturn.current = null; });
+    // Erst ohne sichtbaren Kartenplatzhalter darf der Browser die Übersicht für das Zurückschrumpfen aufnehmen:
+    // die Regionskarte ist höher als ihr Platzhalter und schöbe die Kacheln sonst nach der Aufnahme weiter.
+    notifyHomeShown(() => Array.from(root.querySelectorAll('[aria-busy="true"]')).some(el => el.getClientRects().length > 0));
+    return release;
   }, []);
   const warningCount = warnings.warnings.length;
   // Warnhinweis im Standortblock: Warnung am Ort zuerst, sonst die wichtigste der Region.

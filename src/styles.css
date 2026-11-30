@@ -484,7 +484,7 @@ html:has(.weather-page) [data-weather-filmstrip] > div:first-child span:last-chi
 @media (min-width: 640px) { .weather-station-preview > svg { display: block; } }
 @media (min-width: 640px) { .weather-station-preview > div { grid-template-columns: repeat(2,minmax(0,1fr)); } }
 
-/* Kachel-Morph nur beim Öffnen; X kehrt ohne Übergangsaufnahme zurück. */
+/* Kachel-Morph: die angetippte Kachel wächst zur Vollansicht; das X lässt sie wieder in die Kachel zurückschrumpfen (html.home-return, lib/home-return.ts). */
 .morph-card { view-transition-name: product-card; }
 .morph-header { view-transition-name: weather-header; }
 ::view-transition-group(product-card) { animation-duration: 420ms; animation-timing-function: cubic-bezier(0.22, 0.9, 0.24, 1); }
@@ -494,6 +494,9 @@ html:has(.weather-page) [data-weather-filmstrip] > div:first-child span:last-chi
 ::view-transition-old(product-card) { width: 100%; height: auto; animation-duration: 200ms; }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 260ms; }
 ::view-transition-group(weather-header) { z-index: 2; animation-duration: 260ms; }
+/* Rückweg: die grosse Ansicht füllt die schrumpfende Fläche von oben, die Kachel blendet erst gegen Ende ein. */
+html.home-return::view-transition-old(product-card) { width: 100%; height: 100%; object-fit: cover; object-position: top center; animation-duration: 340ms; animation-timing-function: ease-in; }
+html.home-return::view-transition-new(product-card) { width: 100%; height: auto; object-fit: fill; animation-duration: 420ms; animation-timing-function: ease-in; }
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
