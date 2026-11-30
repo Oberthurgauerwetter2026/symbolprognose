@@ -24,22 +24,33 @@ function surface(w: WarningDTO): React.CSSProperties {
     : { backgroundColor: lvl.color, color: lvl.textOnColor };
 }
 
+/** Zeitbänder lassen die dunkle Seitenfläche leicht durchscheinen. */
+function bandSurface(w: WarningDTO): React.CSSProperties {
+  const lvl = levelOf(w);
+  const solid = `color-mix(in srgb, ${lvl.color} 82%, transparent)`;
+  return w.advisory
+    ? {
+        backgroundImage: `repeating-linear-gradient(135deg, ${solid} 0 6px, color-mix(in srgb, ${lvl.color} 52%, transparent) 6px 12px)`,
+        color: lvl.textOnColor,
+      }
+    : { backgroundColor: solid, color: lvl.textOnColor };
+}
+
 export function LocalWarningButton({ warnings, onOpen }: { warnings: WarningDTO[]; onOpen: () => void }) {
   const top = warnings[0];
   if (!top) return null;
   const single = warnings.length === 1;
-  const Icon = single ? getHazard(top.hazard as HazardId).icon : TriangleAlert;
   return (
     <button
       type="button"
       onClick={onOpen}
       data-local-warning-button
+      title={single ? titleOf(top) : `${warnings.length} aktive Warnungen`}
       aria-label={single ? `${titleOf(top)} anzeigen` : `${warnings.length} Warnungen anzeigen`}
-      className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold shadow-sm"
-      style={surface(top)}
+      className="grid size-9 shrink-0 place-items-center rounded-full shadow-md ring-2 ring-white/70"
+      style={{ backgroundColor: LEVELS[3].color, color: LEVELS[3].textOnColor }}
     >
-      <Icon width={15} height={15} strokeWidth={2.2} aria-hidden />
-      {single ? `${getHazard(top.hazard as HazardId).label} · ${levelOf(top).short}` : `${warnings.length} Warnungen`}
+      <TriangleAlert className="size-5" aria-hidden />
     </button>
   );
 }
@@ -87,13 +98,11 @@ export function WarningBands({
               title={`${titleOf(w)} · ${formatRange(w.validFrom, w.validTo)}`}
               aria-label={`${titleOf(w)}, ${formatRange(w.validFrom, w.validTo)}`}
               className={cn(
-                "relative flex h-6 overflow-clip p-0 text-left",
+                "relative flex h-6 overflow-clip rounded-none p-0 text-left",
                 growMinPx ? "" : "shrink-0",
-                span.continuesBefore ? "rounded-l-none" : "rounded-l-full",
-                span.continuesAfter ? "rounded-r-none" : "rounded-r-full",
               )}
               style={{
-                ...surface(w),
+                ...bandSurface(w),
                 ...(growMinPx ? { flex: `${covered.length} 1 0%`, minWidth: covered.length * growMinPx } : {}),
               }}
             >
