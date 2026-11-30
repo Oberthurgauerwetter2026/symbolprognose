@@ -915,7 +915,7 @@ function SatelliteMapInner({
 
       {/* Map */}
 
-      <div data-desktop-map={!bare || undefined} className={cn("relative", bare ? "h-full min-h-[400px]" : "h-[620px]")}>
+      <div data-desktop-map={!bare || undefined} className={cn("relative", bare ? "h-full min-h-[400px]" : tabs ? "h-[clamp(220px,calc(100svh-300px),480px)] sm:h-[620px]" : "h-[620px]")}>
         <MapContainer
           center={region.center}
           zoom={region.zoom}

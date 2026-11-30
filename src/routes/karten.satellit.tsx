@@ -32,7 +32,7 @@ function KartenSatellitPage() {
   const def = getMap("satellit");
   return (
     <DashboardLayout title={def.label} subtitle={def.description}>
-      <div className="mx-auto w-full max-w-6xl px-4 py-6">
+      <div className="mx-auto w-full max-w-6xl px-4 py-3 sm:py-6">
         <MapTabs active="satellit" />
         <Suspense fallback={<MapSkeleton height={720} />}>
           <LazySatelliteMap tabs />
