@@ -53,7 +53,7 @@ export function AnnouncementPopup() {
     } finally { sharePending.current = false; setSharing(false); }
   }
   return <Dialog open onOpenChange={next => { if (!next) close(); }}>
-    <DialogContent className="weather-detail max-h-[85svh] overflow-y-auto bg-card text-card-foreground sm:max-w-lg">
+    <DialogContent className="weather-detail max-h-[85svh] w-[calc(100%-2rem)] overflow-y-auto rounded-lg bg-card text-card-foreground sm:max-w-lg">
       <DialogHeader>
         <DialogTitle className="pr-6 text-left font-display text-xl">{data.title || 'Mitteilung'}</DialogTitle>
         <DialogDescription className="sr-only">Mitteilung von Oberthurgauer Wetter</DialogDescription>
