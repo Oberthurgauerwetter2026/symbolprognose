@@ -4,7 +4,9 @@ import { Fragment, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { flushSync } from 'react-dom';
 import { getMorphCard, setMorphCard } from '@/lib/card-morph';
 import { describeHomeClick, rememberHomeAnchor, rememberHomeTab, restoreHomePosition, takeHomeReturn, type HomeAnchor } from '@/lib/home-return';
-import { BookOpen, Camera, Ellipsis, Heart, House, Images, Map as MapIcon, Mail, MessageSquareText, Newspaper, Scale, MapPin, LocateFixed, Search, Droplets, Snowflake, TriangleAlert } from 'lucide-react';
+import { BookOpen, Camera, Ellipsis, Heart, House, Images, Map as MapIcon, Mail, MessageSquareText, Newspaper, Scale, MapPin, LocateFixed, Search, Share2, Smartphone, Droplets, Snowflake, TriangleAlert } from 'lucide-react';
+import { toast } from 'sonner';
+import { SITE_URL } from '@/lib/site-url';
 import { DashboardLayout } from '@/components/dashboard-layout';
 import { ExtrasFooter } from '@/components/region-extras';
 import { PartnersFooter } from '@/components/site/partners-footer';
@@ -104,6 +106,32 @@ function WeatherOverview() {
   const locationSelection = useRef(new HomeLocationSelection());
   const [manualLocation, setManualLocation] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const sharePending = useRef(false);
+  async function shareSite(app: boolean) {
+    if (sharePending.current) return;
+    sharePending.current = true;
+    setSharing(true);
+    const url = `${SITE_URL}/`;
+    const text = app
+      ? 'Oberthurgauer Wetter als App: Dein Wetter. Ganz nah.'
+      : 'Dein Wetter. Ganz nah. – Aktuelles Wetter aus dem Oberthurgau.';
+    try {
+      if (typeof navigator.share === 'function') {
+        await navigator.share({ title: 'Oberthurgauer Wetter · Dein Wetter. Ganz nah.', text, url });
+      } else {
+        await navigator.clipboard.writeText(url);
+        toast.success('Link kopiert');
+      }
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === 'AbortError')) {
+        toast.error('Teilen ist auf diesem Gerät momentan nicht möglich.');
+      }
+    } finally {
+      sharePending.current = false;
+      setSharing(false);
+    }
+  }
   const locationRequest = useRef(0);
   const locationInFlight = useRef(false);
   const [morph, setMorph] = useState<string | null>(() => getMorphCard());
@@ -298,6 +326,8 @@ function WeatherOverview() {
 
       {(tab !== 'mehr' || mobileTiles.length > 0) && <section aria-label="Wetterprodukte" className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:hidden">{grid('mobile')}</section>}
       {tab === 'mehr' && <nav aria-label="Mehr" className="weather-dark mb-6 divide-y divide-border overflow-hidden rounded-lg border border-border bg-card lg:hidden">
+          <Button variant="ghost" disabled={sharing} onClick={() => void shareSite(false)} className="h-auto min-h-14 w-full justify-start gap-3 rounded-none px-4 py-3 text-left text-base font-semibold [&>svg]:size-5 [&>svg]:text-accent"><Share2 aria-hidden /><span className="min-w-0 whitespace-normal">Webseite teilen</span></Button>
+          <Button variant="ghost" disabled={sharing} onClick={() => void shareSite(true)} className="h-auto min-h-14 w-full justify-start gap-3 rounded-none px-4 py-3 text-left text-base font-semibold [&>svg]:size-5 [&>svg]:text-accent"><Smartphone aria-hidden /><span className="min-w-0 whitespace-normal">App weiterempfehlen</span></Button>
           {moreRows.map(row => <Link key={row.to} to={row.to} viewTransition onClick={() => openCard(row.to)} className="flex min-h-14 items-center gap-3 px-4 py-3 [&>svg]:size-5 [&>svg]:shrink-0 [&>svg]:text-accent">{row.icon}<span className="min-w-0"><span className="block font-semibold">{row.name}</span><span className="block text-xs text-muted-foreground">{row.hint}</span></span></Link>)}
         </nav>}
       <section aria-label="Weitere Wetterprodukte" className="hidden pb-6 lg:block"><h2 className="mb-4 text-lg font-semibold">Weitere Wetterprodukte</h2><div className="grid grid-cols-4 gap-4">{grid('desktop')}</div></section>
