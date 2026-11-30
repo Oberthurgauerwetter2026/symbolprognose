@@ -2,12 +2,19 @@ import { Link } from '@tanstack/react-router';
 import { ChevronDown } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Button } from '@/components/ui/button';
-import { SITE_NAV } from '@/lib/site-nav';
+import { useQuery } from '@tanstack/react-query';
+import { homeLayoutQuery } from '@/lib/site-content.functions';
+import { defaultLayout } from '@/lib/tile-layout';
+import { visibleSiteNav } from '@/lib/site-nav';
 
 /** Navigation der Desktop-Kopfzeile; das Handy nutzt die Reiterleiste der Startseite. */
 export function HeaderNav() {
+  const layout = useQuery(homeLayoutQuery());
+  const groups = layout.data
+    ? visibleSiteNav(layout.data.desktop)
+    : layout.isError ? visibleSiteNav(defaultLayout().desktop) : [];
   return <nav aria-label="Hauptnavigation" className="hidden shrink-0 items-center gap-1 lg:flex">
-    {SITE_NAV.map(group => <DropdownMenu key={group.name} modal={false}>
+    {groups.map(group => <DropdownMenu key={group.name} modal={false}>
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" className="h-10 gap-1 rounded-full px-4 text-base font-semibold text-foreground hover:bg-foreground/15 hover:text-foreground data-[state=open]:bg-foreground/15">{group.name}<ChevronDown className="size-4" aria-hidden /></Button>
       </DropdownMenuTrigger>

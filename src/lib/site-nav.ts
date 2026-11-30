@@ -1,4 +1,4 @@
-import type { TileId } from './tile-layout';
+import type { Tile, TileId } from './tile-layout';
 
 /**
  * Navigation der Desktop-Kopfzeile: jede Rubrik steht in genau einer Gruppe.
@@ -33,3 +33,12 @@ export const SITE_NAV = [
     { id: null, to: '/impressum', name: 'Impressum' },
   ] },
 ] as const satisfies readonly { name: string; items: readonly { id: TileId | null; to: string; name: string }[] }[];
+
+/** Menü-Sichtbarkeit folgt der veröffentlichten Desktop-Anordnung, nicht dem lokalen Entwurf. */
+export function visibleSiteNav(tiles: readonly Tile[]) {
+  const visible = new Set(tiles.filter(tile => tile.visible).map(tile => tile.id));
+  return SITE_NAV.map(group => ({
+    name: group.name,
+    items: group.items.filter(item => item.id === null || visible.has(item.id)),
+  })).filter(group => group.items.length > 0);
+}
