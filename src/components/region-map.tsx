@@ -2,7 +2,7 @@ import { withErrorBoundary } from "@/components/app-error-boundary";
 import { SourceFooter } from "@/components/source-footer";
 import { ForeignReliefLayers } from "@/components/maps/foreign-relief-layers";
 import { RadarPageGradient } from "@/components/maps/radar-page-gradient";
-import { LAKE_FULL } from "@/components/maps/radar-base-geo";
+import { LAKE_FULL, REGION_HOLES } from "@/components/maps/radar-base-geo";
 import { DockZoomControl } from "@/components/maps/map-dock";
 import { FilmstripTimeline } from "@/components/maps/filmstrip-timeline";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -123,7 +123,7 @@ const OUTSIDE_MASK: FeatureCollection = (() => {
       }
     }
   };
-  collect(REGION);
+  holes.push(...REGION_HOLES);
   collect(LAKE);
   const world: number[][] = [
     [-180, -85],

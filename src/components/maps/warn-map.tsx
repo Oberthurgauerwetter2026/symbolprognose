@@ -2,7 +2,7 @@ import { withErrorBoundary } from "@/components/app-error-boundary";
 import { SourceFooter } from "@/components/source-footer";
 import { ForeignReliefLayers } from "./foreign-relief-layers";
 import { RadarPageGradient } from "./radar-page-gradient";
-import { LAKE_FULL } from "./radar-base-geo";
+import { LAKE_FULL, REGION_HOLES } from "./radar-base-geo";
 import { DockZoomControl } from "./map-dock";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
@@ -149,8 +149,8 @@ const REGION_META = REGION_FC.features.map((f) => {
   return { id: slugifyRegion(name), name, feature: f, center: labelPoint(f) };
 });
 
-function maskOf(sources: FeatureCollection[]): FeatureCollection {
-  const holes: number[][][] = [];
+function maskOf(sources: FeatureCollection[], extraHoles: number[][][] = []): FeatureCollection {
+  const holes: number[][][] = [...extraHoles];
   for (const fc of sources) {
     for (const f of fc.features) {
       const g = f.geometry;
@@ -175,7 +175,7 @@ function maskOf(sources: FeatureCollection[]): FeatureCollection {
   return { type: "FeatureCollection", features: [feat] };
 }
 
-const OUTSIDE_MASK: FeatureCollection = maskOf([REGION_FC, LAKE]);
+const OUTSIDE_MASK: FeatureCollection = maskOf([LAKE], REGION_HOLES);
 const OUTSIDE_CH_MASK: FeatureCollection = maskOf([SWITZERLAND, LAKE]);
 
 const REGION_OUTLINE: FeatureCollection = {

@@ -16,33 +16,6 @@ export const LAKE_FULL = lakeFullData as unknown as FeatureCollection;
 export const SWITZERLAND = switzerlandData as unknown as FeatureCollection;
 export const THURGAU = thurgauData as unknown as FeatureCollection;
 
-export const OUTSIDE_MASK: FeatureCollection = (() => {
-  const holes: number[][][] = [];
-  const collect = (fc: FeatureCollection) => {
-    for (const f of fc.features) {
-      const g = f.geometry;
-      if (!g) continue;
-      if (g.type === "Polygon" && g.coordinates[0]) holes.push(g.coordinates[0]);
-      else if (g.type === "MultiPolygon") for (const p of g.coordinates) if (p[0]) holes.push(p[0]);
-    }
-  };
-  collect(REGION);
-  collect(LAKE);
-  const world = [
-    [-180, -85],
-    [180, -85],
-    [180, 85],
-    [-180, 85],
-    [-180, -85],
-  ];
-  const feat: Feature<Polygon> = {
-    type: "Feature",
-    properties: {},
-    geometry: { type: "Polygon", coordinates: [world, ...holes] },
-  };
-  return { type: "FeatureCollection", features: [feat] };
-})();
-
 export const REGION_OUTLINE: FeatureCollection = (() => {
   const rings: number[][][] = [];
   for (const f of REGION.features) {
@@ -115,6 +88,51 @@ export const REGION_OUTLINE: FeatureCollection = (() => {
     type: "Feature",
     properties: {},
     geometry: { type: "MultiLineString", coordinates: lines },
+  };
+  return { type: "FeatureCollection", features: [feat] };
+})();
+
+/**
+ * Region as dissolved outer rings (no municipality borders) for mask holes: Leaflet simplifies each ring on its own,
+ * so per-municipality holes left hairline slivers of mask tint between neighbours ("cracks" in the light area).
+ */
+export const REGION_HOLES: number[][][] = (() => {
+  const lines = (REGION_OUTLINE.features[0]?.geometry as { coordinates: number[][][] } | undefined)?.coordinates ?? [];
+  const closed = (r: number[][]) => r.length >= 4 && r[0]![0] === r[r.length - 1]![0] && r[0]![1] === r[r.length - 1]![1];
+  if (lines.length > 0 && lines.every(closed)) return lines;
+  const rings: number[][][] = [];
+  for (const f of REGION.features) {
+    const g = f.geometry;
+    if (!g) continue;
+    if (g.type === "Polygon" && g.coordinates[0]) rings.push(g.coordinates[0]);
+    else if (g.type === "MultiPolygon") for (const q of g.coordinates) if (q[0]) rings.push(q[0]);
+  }
+  return rings;
+})();
+
+export const OUTSIDE_MASK: FeatureCollection = (() => {
+  const holes: number[][][] = [];
+  const collect = (fc: FeatureCollection) => {
+    for (const f of fc.features) {
+      const g = f.geometry;
+      if (!g) continue;
+      if (g.type === "Polygon" && g.coordinates[0]) holes.push(g.coordinates[0]);
+      else if (g.type === "MultiPolygon") for (const p of g.coordinates) if (p[0]) holes.push(p[0]);
+    }
+  };
+  holes.push(...REGION_HOLES);
+  collect(LAKE);
+  const world = [
+    [-180, -85],
+    [180, -85],
+    [180, 85],
+    [-180, 85],
+    [-180, -85],
+  ];
+  const feat: Feature<Polygon> = {
+    type: "Feature",
+    properties: {},
+    geometry: { type: "Polygon", coordinates: [world, ...holes] },
   };
   return { type: "FeatureCollection", features: [feat] };
 })();

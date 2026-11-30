@@ -15,6 +15,7 @@ import { SegmentBar } from "@/components/maps/segment-bar";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { attachCanvasZoomAnim, detachCanvasZoomAnim } from "./canvas-zoom-anim";
+import { REGION_HOLES } from "./radar-base-geo";
 import type { Feature, FeatureCollection, Polygon } from "geojson";
 import { Pause, Play, ChevronLeft, ChevronRight, Settings, Info, X, Plus, Minus } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -92,8 +93,8 @@ function buildHourlyWindFrames(frames: WindFrame[]): WindFrame[] {
 
 // --- Outline / mask GeoJSON wie Radar ---
 const OUTSIDE_MASK: FeatureCollection = (() => {
-  const holes: number[][][] = [];
-  for (const fc of [REGION, LAKE]) {
+  const holes: number[][][] = [...REGION_HOLES];
+  for (const fc of [LAKE]) {
     for (const f of fc.features) {
       const g = f.geometry;
       if (!g) continue;
