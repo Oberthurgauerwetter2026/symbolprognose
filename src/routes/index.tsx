@@ -300,7 +300,7 @@ function WeatherOverview() {
       {/* Handy: Stationspartner und Fusszeile stehen nur im Reiter «Mehr»; Desktop unverändert. */}
       <div className={tab === 'mehr' ? '' : 'hidden lg:block'}>
         <PartnersFooter content={partners.data} />
-        <footer className="border-t border-border pt-5 text-xs text-muted-foreground"><ExtrasFooter links={footerLinks('desktop')} className="hidden lg:flex" /><span>Oberthurgauer Wetter · Messwerte: eigene Stationen, MeteoSchweiz · Karten: swisstopo</span><Link to="/admin" className="mt-3 block underline lg:hidden">Redaktion</Link></footer>
+        <footer className="border-t border-border pt-5 text-xs text-muted-foreground"><ExtrasFooter links={footerLinks('desktop')} className="hidden lg:flex" /><span>Oberthurgauer Wetter · Messwerte: eigene Stationen, MeteoSchweiz · Karten: swisstopo</span></footer>
       </div>
     </div>
     {/* Der Link selbst hielte Home in jedem Reiter für aktiv (leere Suche passt immer): explicitUndefined schaltet das ab, aria-current kommt vom Reiter. */}
