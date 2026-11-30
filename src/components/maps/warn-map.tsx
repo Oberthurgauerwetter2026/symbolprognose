@@ -906,8 +906,6 @@ function WarnMapInner({ bare = false, snapshot = false, tall = false, mobileShee
               style={() => ({ className: "map-lake", color: "#5ba8c8", weight: 1.2, fillColor: "#d7e9ee", fillOpacity: 1 })}
               interactive={false}
             />
-            {/* Ganzer See als eine Fläche: nur in der App sichtbar (styles.css), in Einbettungen unsichtbar. */}
-            <GeoJSON data={LAKE_FULL} style={() => ({ className: "map-lake-full", stroke: false, fillOpacity: 0, smoothFactor: 0 })} interactive={false} />
             <GeoJSON
               ref={(r) => {
                 geoRef.current = r;
@@ -935,6 +933,8 @@ function WarnMapInner({ bare = false, snapshot = false, tall = false, mobileShee
               }}
 
             />
+            {/* Ganzer See als eine Fläche über den Gemeindeflächen (deren Farbe sonst am Hafen ins Wasser ragt): nur in der App sichtbar (styles.css), in Einbettungen unsichtbar. */}
+            <GeoJSON data={LAKE_FULL} style={() => ({ className: "map-lake-full", stroke: false, fillOpacity: 0, smoothFactor: 0 })} interactive={false} />
             <GeoJSON
               data={REGION_OUTLINE}
               style={() => ({ color: "#1f4d80", weight: 2, opacity: 0.9, fill: false })}
