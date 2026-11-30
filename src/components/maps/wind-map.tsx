@@ -11,6 +11,7 @@ import {
   useMap,
 } from "react-leaflet";
 import { MapGrabber, dockBtn, DOCK_CLASS } from "./map-dock";
+import { SegmentBar } from "@/components/maps/segment-bar";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { attachCanvasZoomAnim, detachCanvasZoomAnim } from "./canvas-zoom-anim";
@@ -1007,6 +1008,12 @@ function fmtWidgetTime(d: Date): string {
   return `Prognose: ${wd}, ${hh}:${mm}`;
 }
 
+const WIND_SEGMENTS = [
+  { value: "speed", label: "Mittelwind" },
+  { value: "gust", label: "Böen" },
+  { value: "max", label: "Stärkste Böen 24 h" },
+] as const;
+
 function WindMapInner({
   bare = false,
   snapshot = false,
@@ -1120,6 +1127,17 @@ function WindMapInner({
 
   return (
     <div className={cn("@container", bare ? "relative flex h-full w-full flex-col" : "space-y-3")}>
+      {tabs && !snapshot && (
+        <SegmentBar
+          label="Windart"
+          value={measure === "speed" ? "speed" : maxOn ? "max" : "gust"}
+          options={WIND_SEGMENTS}
+          onChange={(next) => {
+            setMeasure(next === "speed" ? "speed" : "gust");
+            if (next !== "speed") setMaxOn(next === "max");
+          }}
+        />
+      )}
       <div
         data-desktop-map={!bare || undefined}
         className={cn(
@@ -1245,32 +1263,12 @@ function WindMapInner({
           </button>
         </div>
 
-        {tabs && !snapshot && (
-          <div role="group" aria-label="Windart" className="absolute left-3 top-3 z-[450] inline-flex rounded-full bg-white/90 p-0.5 shadow backdrop-blur">
-            {([["speed", "Mittelwind"], ["gust", "Böen"]] as const).map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                aria-pressed={measure === key}
-                onClick={() => setMeasure(key)}
-                className={cn(
-                  "rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors",
-                  measure === key ? "bg-[#2561a1] text-white" : "text-neutral-800 hover:bg-neutral-100",
-                )}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        )}
-
-        {!snapshot && measure === "gust" && <button
+        {!snapshot && !tabs && measure === "gust" && <button
           type="button"
           onClick={() => setMaxOn((v) => !v)}
           aria-pressed={maxOn}
           className={cn(
-            "absolute left-3 z-[450] rounded-full px-3 py-1 text-[11px] font-semibold shadow backdrop-blur",
-            tabs ? "top-14" : "top-3",
+            "absolute left-3 top-3 z-[450] rounded-full px-3 py-1 text-[11px] font-semibold shadow backdrop-blur",
             maxOn ? "bg-[#2561a1] text-white" : "bg-white/90 text-neutral-800",
           )}
         >

@@ -35,7 +35,7 @@ function KartenSatellitPage() {
       <div className="mx-auto w-full max-w-6xl px-4 py-6">
         <MapTabs active="satellit" />
         <Suspense fallback={<MapSkeleton height={720} />}>
-          <LazySatelliteMap />
+          <LazySatelliteMap tabs />
         </Suspense>
       </div>
     </DashboardLayout>

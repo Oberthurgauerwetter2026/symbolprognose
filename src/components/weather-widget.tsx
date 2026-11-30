@@ -33,6 +33,7 @@ import { regionIdForPoint, warningsForRegion } from "@/lib/warnings-lookup";
 import { WarningBadge } from "@/components/warnings/warning-badge";
 import { formatRange } from "@/lib/warnings-config";
 import type { WarningDTO } from "@/lib/warnings.functions";
+import { LocalWarningButton, LocalWarningDialog, WarningBands } from "@/components/warnings/local-warning-timeline";
 
 
 /* Windsack-Icon – gemeinsam mit der Warnkarte. */
@@ -117,6 +118,8 @@ function useNow(intervalMs = 60_000): Date {
   }, [intervalMs]);
   return now;
 }
+
+const NO_WARNINGS: WarningDTO[] = [];
 
 function WeatherWidgetInner({
   initialDayIdx,
@@ -356,6 +359,11 @@ function WeatherWidgetInner({
     return warningsForRegion(allWarnings, rid);
   }, [allWarnings, location]);
 
+  // App-Ansicht: Warnungen als Knopf beim Ort und als Bänder über den Stunden; Einbettungen behalten den Kasten.
+  const [warningsOpen, setWarningsOpen] = useState(false);
+  const bandWarnings = appView ? localWarnings : NO_WARNINGS;
+  const openWarnings = () => setWarningsOpen(true);
+
   if (detailOnly) {
     const wrapperPad = compact
       ? "py-1 px-1"
@@ -444,9 +452,20 @@ function WeatherWidgetInner({
           snow={snow}
           onToggleSnow={setSnow}
           showFullForecast={showFullForecast}
+          warnings={bandWarnings}
+          onOpenWarnings={openWarnings}
         />
 
-        <WarningStrip warnings={localWarnings} />
+        {appView ? (
+          <LocalWarningDialog
+            warnings={localWarnings}
+            open={warningsOpen}
+            onOpenChange={setWarningsOpen}
+            placeName={location?.name ?? null}
+          />
+        ) : (
+          <WarningStrip warnings={localWarnings} />
+        )}
 
 
 
@@ -490,7 +509,7 @@ function WeatherWidgetInner({
 
             {!showFullForecast ? (
               <>
-                <CompactHourlyStrip forecast={forecast.data} hourlyIndices={allHourly} measured={measured} />
+                <CompactHourlyStrip forecast={forecast.data} hourlyIndices={allHourly} measured={measured} warnings={bandWarnings} onOpenWarnings={openWarnings} />
                 <div className="flex justify-center pt-1">
                   <Button type="button" onClick={() => setShowFullForecast(true)}>
                     Ganze Prognose anzeigen
@@ -517,6 +536,8 @@ function WeatherWidgetInner({
                   now={now}
                   extended={extended}
                   snow={snow}
+                  warnings={bandWarnings}
+                  onOpenWarnings={openWarnings}
                 />
 
                 {canCollapseToCompact && (
@@ -620,7 +641,11 @@ function Header({
   snow,
   onToggleSnow,
   showFullForecast,
+  warnings,
+  onOpenWarnings,
 }: {
+  warnings: WarningDTO[];
+  onOpenWarnings: () => void;
   locationName: string | null;
   locationCoords: { name: string; latitude: number; longitude: number } | null;
   hideSearch: boolean;
@@ -660,7 +685,7 @@ function Header({
           </button>
         </div>
         {locationName && (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-accent px-2.5 py-0.5 text-base font-semibold text-accent-foreground shadow-sm">
               <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden />
               {locationName}
@@ -684,6 +709,7 @@ function Header({
                 />
               </button>
             )}
+            <LocalWarningButton warnings={warnings} onOpen={onOpenWarnings} />
           </div>
         )}
         {locationName && !persistent && (
@@ -732,15 +758,23 @@ function CompactHourlyStrip({
   forecast,
   hourlyIndices,
   measured,
+  warnings,
+  onOpenWarnings,
 }: {
   forecast: import("@/lib/weather").ForecastResponse;
   hourlyIndices: { idx: number; cadence: "1h" | "3h" }[];
   measured: MeasuredHours;
+  warnings: WarningDTO[];
+  onOpenWarnings: () => void;
 }) {
   const scrollerRef = useRef<HTMLDivElement>(null);
   const h = forecast.hourly;
   const slots = hourlyIndices.slice(0, 8);
   if (!slots.length) return null;
+  const bandSlots = slots.map(({ idx }) => {
+    const startMs = new Date(h.time[idx]).getTime();
+    return { startMs, endMs: startMs + 3600_000, className: "min-w-[76px] flex-1" };
+  });
 
   return (
     <section className="overflow-hidden rounded-md border border-zinc-200 bg-zinc-50">
@@ -750,8 +784,11 @@ function CompactHourlyStrip({
       <div className="relative overflow-hidden">
         <div
           ref={scrollerRef}
-          className="flex touch-pan-x overflow-x-auto overscroll-x-contain overscroll-y-none no-scrollbar"
+          className="touch-pan-x overflow-x-auto overscroll-x-contain overscroll-y-none no-scrollbar"
         >
+          <div className="inline-flex min-w-full flex-col">
+          <WarningBands warnings={warnings} slots={bandSlots} growMinPx={76} onOpen={onOpenWarnings} />
+          <div className="flex">
           {slots.map(({ idx }) => {
             const fit = measured.get(idx);
             const precipitation = h.precipitation?.[idx] ?? 0;
@@ -805,6 +842,8 @@ function CompactHourlyStrip({
               </div>
             );
           })}
+          </div>
+          </div>
         </div>
         <ScrollEdgeShadows scrollRef={scrollerRef} />
       </div>
@@ -1106,7 +1145,11 @@ function DetailPanel({
   now,
   extended,
   snow,
+  warnings = NO_WARNINGS,
+  onOpenWarnings,
 }: {
+  warnings?: WarningDTO[];
+  onOpenWarnings?: () => void;
   forecast: import("@/lib/weather").ForecastResponse;
   measured: MeasuredHours;
   hourlyIndices: { idx: number; cadence: "1h" | "3h" }[];
@@ -1341,6 +1384,22 @@ function DetailPanel({
             className="h-full touch-pan-x overflow-x-auto overscroll-x-contain overscroll-y-none no-scrollbar scroll-smooth snap-x"
           >
             <div className="inline-flex min-w-full flex-col">
+            {onOpenWarnings && (
+              <WarningBands
+                warnings={warnings}
+                onOpen={onOpenWarnings}
+                className="bg-card"
+                slots={hourlyIndices.map(({ idx, cadence }) => {
+                  const startMs = new Date(h.time[idx]).getTime();
+                  return {
+                    startMs,
+                    endMs: startMs + (cadence === "1h" ? 3600_000 : 3 * 3600_000),
+                    className: slotWidthClass(cadence),
+                    wide: cadence === "3h",
+                  };
+                })}
+              />
+            )}
             {/* Hour slots */}
             <div className="flex">
               {hourlyIndices.map((s, i) => {

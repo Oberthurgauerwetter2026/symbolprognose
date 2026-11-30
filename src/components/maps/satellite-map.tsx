@@ -22,6 +22,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { SegmentBar } from "@/components/maps/segment-bar";
 import switzerlandData from "@/data/switzerland.json";
 import {
   SATELLITE_REGIONS,
@@ -283,6 +284,9 @@ const MAX_RETRIES = 3;
 const WINDOW_BACK = 3;
 /** Kachel-Ebenen in Abspielrichtung (Vorladen für flüssige Animation). */
 const WINDOW_AHEAD = 6;
+/** Handy: weniger Ebenen in einfacher Auflösung — sonst stockt der Zeitraffer und der Browser beendet die Seite. */
+const LOW_MEMORY_WINDOW_BACK = 1;
+const LOW_MEMORY_WINDOW_AHEAD = 3;
 
 function FrameStack({
   provider,
@@ -295,6 +299,7 @@ function FrameStack({
   onProgress,
   onOutage,
   noSupersample = false,
+  lowMemory = false,
   mountedLoadedRef,
 }: {
   provider: "eumetsat-wms" | "gibs-wmts";
@@ -307,6 +312,7 @@ function FrameStack({
   onProgress: (loadedIndices: number[], total: number) => void;
   onOutage?: (outage: boolean) => void;
   noSupersample?: boolean;
+  lowMemory?: boolean;
   /** Aktuell montierte + geladene Zeitschritte (für Autoplay-Sprünge). */
   mountedLoadedRef?: React.MutableRefObject<Set<number>>;
 }) {
@@ -515,17 +521,19 @@ function FrameStack({
       // Ringförmig: am Ende der Zeitachse sind die ersten Zeitschritte schon
       // vorgeladen, damit der Loop-Wrap kein leeres Bild zeigt.
       const wrap = (i: number) => ((i % n) + n) % n;
+      const back = lowMemory ? LOW_MEMORY_WINDOW_BACK : WINDOW_BACK;
+      const ahead = lowMemory ? LOW_MEMORY_WINDOW_AHEAD : WINDOW_AHEAD;
       const keep = new Set<number>();
-      for (let d = -WINDOW_BACK; d <= WINDOW_AHEAD; d++) keep.add(wrap(c + d));
+      for (let d = -back; d <= ahead; d++) keep.add(wrap(c + d));
       for (let i = 0; i < n; i++) {
         if (!keep.has(i)) unmountFrame(i);
       }
       // Reihenfolge: aktiver Frame, dann in Abspielrichtung, dann zurück.
       queue = [];
       const order = [c];
-      for (let d = 1; d <= Math.max(WINDOW_AHEAD, WINDOW_BACK); d++) {
-        if (d <= WINDOW_AHEAD) order.push(wrap(c + d));
-        if (d <= WINDOW_BACK) order.push(wrap(c - d));
+      for (let d = 1; d <= Math.max(ahead, back); d++) {
+        if (d <= ahead) order.push(wrap(c + d));
+        if (d <= back) order.push(wrap(c - d));
       }
       for (const i of order) {
         if (layersRef.current[i]) continue;
@@ -557,7 +565,7 @@ function FrameStack({
     };
 
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [map, provider, effectiveLayer, tileMatrixSet, framesKey, clampedInitialIndex, noSupersample]);
+  }, [map, provider, effectiveLayer, tileMatrixSet, framesKey, clampedInitialIndex, noSupersample, lowMemory]);
 
   // Fenster mitziehen; Sichtbarkeit erst wenn der Ziel-Frame geladen ist.
   useEffect(() => {
@@ -585,15 +593,22 @@ function fmtBubble(d: Date): string {
 function SatelliteMapInner({
   bare = false,
   loop = false,
+  tabs = false,
   lightningInitiallyActive,
 }: {
   bare?: boolean;
   loop?: boolean;
+  /** App-Seite: Ausschnittwahl als Leiste über der Karte. */
+  tabs?: boolean;
   lightningInitiallyActive?: boolean;
 } = {}) {
   const [regionId, setRegionId] = useState<SatelliteRegionId>("alpen-ch");
   const region = useMemo(() => getRegion(regionId), [regionId]);
   const isMobile = useIsMobile();
+  // Nur App-Seite; einmal beim Start bestimmt, damit die Bildebenen nicht nachträglich neu aufgebaut werden.
+  const [lowMemory] = useState(
+    () => tabs && typeof window !== "undefined" && (window.innerWidth < 768 || window.matchMedia("(pointer: coarse)").matches),
+  );
 
   const wrapperRef = useRef<HTMLDivElement>(null);
   // Nur arbeiten, wenn das Widget wirklich sichtbar ist: im Embed auf einer
@@ -749,7 +764,9 @@ function SatelliteMapInner({
         // beim Wechsel kurz der leere Hintergrund erscheinen.
         const mounted = mountedLoadedRef.current;
         let next = i;
-        for (let step = 1; step <= total; step++) {
+        // Handy: nur vorwärts im geladenen Fenster suchen, sonst spränge das Bild zurück.
+        const reach = lowMemory ? Math.min(total, LOW_MEMORY_WINDOW_AHEAD) : total;
+        for (let step = 1; step <= reach; step++) {
           const cand = (i + step) % total;
           if (mounted.has(cand)) {
             next = cand;
@@ -761,7 +778,7 @@ function SatelliteMapInner({
       });
     }, speedMs);
     return () => window.clearInterval(t);
-  }, [playing, speedMs, total, ready, frames, visible]);
+  }, [playing, speedMs, total, ready, frames, visible, lowMemory]);
 
 
 
@@ -805,6 +822,16 @@ function SatelliteMapInner({
   const showSwiss = regionId === "alpen-ch" || regionId === "europa-geocolour";
 
   return (
+    <>
+    {tabs && !loop && (
+      <SegmentBar
+        label="Ausschnitt"
+        className="mb-3"
+        value={regionId}
+        options={SATELLITE_REGIONS.map((r) => ({ value: r.id, label: r.shortLabel }))}
+        onChange={setRegionId}
+      />
+    )}
     <div
       ref={wrapperRef}
       data-satellite-frame
@@ -818,7 +845,7 @@ function SatelliteMapInner({
       <div className="pointer-events-none absolute left-3 right-3 top-3 z-[500] flex items-start justify-between gap-2">
 
         <div className="pointer-events-auto flex min-w-0 items-center gap-2">
-          <div className="flex max-w-full items-center gap-0.5 overflow-x-auto rounded-full border border-neutral-200/80 bg-white/90 p-0.5 shadow-sm backdrop-blur">
+          {!tabs && <div className="flex max-w-full items-center gap-0.5 overflow-x-auto rounded-full border border-neutral-200/80 bg-white/90 p-0.5 shadow-sm backdrop-blur">
             {SATELLITE_REGIONS.map((r) => {
               const active = r.id === regionId;
               return (
@@ -843,7 +870,7 @@ function SatelliteMapInner({
                 </button>
               );
             })}
-          </div>
+          </div>}
           {!ready && total > 0 && (
             <div className="hidden sm:inline-flex items-center rounded-full border border-neutral-200/80 bg-white/90 px-3 h-8 text-xs font-medium shadow-sm backdrop-blur">
               <Loader2 className="mr-1.5 h-3 w-3 animate-spin" />
@@ -920,7 +947,8 @@ function SatelliteMapInner({
               initialIndex={safeInitialIndex}
               onProgress={(indices) => setLoadedIdx(indices)}
               onOutage={setOutage}
-              noSupersample={loop}
+              noSupersample={loop || lowMemory}
+              lowMemory={lowMemory}
               mountedLoadedRef={mountedLoadedRef}
             />
           )}
@@ -1116,6 +1144,7 @@ function SatelliteMapInner({
         {showLightning ? <> · Blitze: {BlitzortungLink}</> : null}
       </SourceFooter>
     </div>
+    </>
   );
 }
 

@@ -1,7 +1,8 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { queryOptions, useQuery } from '@tanstack/react-query';
 import { lazy, Suspense, useState } from 'react';
-import { Thermometer, Wind, Droplets } from 'lucide-react';
+import { Thermometer, Droplets } from 'lucide-react';
+import { WindsockIcon } from '@/components/warnings/hazard-icons';
 import { DashboardLayout } from '@/components/dashboard-layout';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
@@ -47,7 +48,7 @@ function StationReadingsPage() {
       <Tabs value={metric} onValueChange={setMetric}>
         <TabsList aria-label="Messgrösse" className="grid h-12 w-full grid-cols-3 gap-1 bg-accent/10 p-1">
           <TabsTrigger value="temperature" className="h-10 gap-1.5 px-1 text-xs data-[state=active]:bg-accent data-[state=active]:text-accent-foreground sm:text-sm"><Thermometer className="size-4" />Temperatur</TabsTrigger>
-          <TabsTrigger value="wind" className="h-10 gap-1.5 px-1 text-xs data-[state=active]:bg-accent data-[state=active]:text-accent-foreground sm:text-sm"><Wind className="size-4" />Wind</TabsTrigger>
+          <TabsTrigger value="wind" className="h-10 gap-1.5 px-1 text-xs data-[state=active]:bg-accent data-[state=active]:text-accent-foreground sm:text-sm"><WindsockIcon className="size-4" aria-hidden />Wind</TabsTrigger>
           <TabsTrigger value="rain" className="h-10 gap-1.5 px-1 text-xs data-[state=active]:bg-accent data-[state=active]:text-accent-foreground sm:text-sm"><Droplets className="size-4" />Niederschlag</TabsTrigger>
         </TabsList>
       </Tabs>
