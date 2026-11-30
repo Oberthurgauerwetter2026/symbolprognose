@@ -20,7 +20,12 @@ export function DashboardLayout({
   // Pfad der eigenen Route, nicht des Navigationsziels: sonst kippt das Layout schon vor dem Seitenwechsel.
   const pathname = useMatch({ strict: false, select: (match) => match.pathname.replace(/(.)\/$/, "$1") });
   if (pathname === "/" || pathname.startsWith("/karten/") || pathname === "/wetterbericht" || pathname === "/vertikalschnitt" || pathname === "/ticker") {
-    return <PublicWeatherLayout home={pathname === "/"} wide={pathname.startsWith('/karten/')} mobileFit={pathname.startsWith('/karten/')} headerAction={headerAction} {...(onRefresh ? { onRefresh } : {})} {...(title ? { title } : {})}>{children}</PublicWeatherLayout>;
+    const titleContainerClassName = pathname === '/wetterbericht' ? 'max-w-3xl'
+      : pathname === '/ticker' ? 'max-w-3xl px-4'
+      : pathname === '/vertikalschnitt' ? 'max-w-[1500px] px-4'
+      : pathname === '/karten/messwerte' || pathname === '/karten/stationen' ? 'weather-wide-header px-8'
+      : undefined;
+    return <PublicWeatherLayout home={pathname === "/"} wide={pathname.startsWith('/karten/')} mobileFit={pathname.startsWith('/karten/')} headerAction={headerAction} {...(titleContainerClassName ? { titleContainerClassName } : {})} {...(onRefresh ? { onRefresh } : {})} {...(title ? { title } : {})}>{children}</PublicWeatherLayout>;
   }
   return (
     <SidebarProvider>

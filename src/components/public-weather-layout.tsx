@@ -11,7 +11,7 @@ import { HeaderWarningButton } from '@/components/warnings/header-warning-button
 import { HeaderNav } from '@/components/site/header-nav';
 import logoAsset from '@/assets/wetter-logo-symbol.png.asset.json';
 
-export function PublicWeatherLayout({ title, home = false, wide = false, mobileFit = false, headerAction, onRefresh, children }: { title?: string; home?: boolean; wide?: boolean; mobileFit?: boolean; headerAction?: ReactNode; onRefresh?: () => void; children: ReactNode }) {
+export function PublicWeatherLayout({ title, home = false, wide = false, mobileFit = false, titleContainerClassName, headerAction, onRefresh, children }: { title?: string; home?: boolean; wide?: boolean; mobileFit?: boolean; titleContainerClassName?: string; headerAction?: ReactNode; onRefresh?: () => void; children: ReactNode }) {
   const mainRef = useRef<HTMLElement>(null);
   useMobileProductFit(mainRef, mobileFit);
   useClearAppBadge();
@@ -45,7 +45,7 @@ export function PublicWeatherLayout({ title, home = false, wide = false, mobileF
       </div>
     </header>
     <main ref={mainRef} className={`weather-main min-w-0 overflow-x-clip${home ? '' : ' weather-detail morph-card min-h-[calc(100svh-4rem)]'}${wide ? ' weather-wide' : ''}${mobileFit ? ' weather-mobile-product' : ''}`}>
-      {!home && title && <div className={`mx-auto hidden max-w-6xl px-8 pt-6 lg:block${wide ? ' weather-wide-header' : ''}`}><h1 className="break-words font-display text-2xl font-semibold leading-tight">{title}</h1></div>}
+      {!home && title && <div className={`mx-auto hidden pt-6 lg:block ${titleContainerClassName ?? (wide ? 'weather-wide-header px-4' : 'max-w-6xl px-8')}`}><h1 className="break-words font-display text-2xl font-semibold leading-tight">{title}</h1></div>}
       {children}
     </main>
   </div>;

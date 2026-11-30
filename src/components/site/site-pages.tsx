@@ -15,7 +15,7 @@ import { ContentBody } from './content-body';
 import { LikeButton, LikesError, LikesProvider } from '@/components/likes';
 
 export function SitePage({ title, narrow = false, children }: { title: string; narrow?: boolean; children: ReactNode }) {
-  return <PublicWeatherLayout title={title}><div className={`mx-auto px-4 py-8 sm:px-8 ${narrow ? 'max-w-3xl' : 'max-w-6xl'}`}>{children}</div></PublicWeatherLayout>;
+  return <PublicWeatherLayout title={title} titleContainerClassName={`${narrow ? 'max-w-3xl' : 'max-w-6xl'} px-8`}><div className={`mx-auto px-4 py-8 sm:px-8 ${narrow ? 'max-w-3xl' : 'max-w-6xl'}`}>{children}</div></PublicWeatherLayout>;
 }
 
 export function SiteMessage({ title, children }: { title: string; children: ReactNode }) {

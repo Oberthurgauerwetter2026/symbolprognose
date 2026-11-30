@@ -1,5 +1,7 @@
 # Offene Aufgaben
 
+- [x] Desktop-Titel am linken Inhaltsrand ausgerichtet: Wetterbericht, Ticker, schmale Leseseiten und breite Karten; 20 Seiten im Browser ohne Randabweichung oder Seitenfehler geprüft, Handy-Kopfzeile unverändert.
+
 - [x] Desktop-Produktseiten: verlinktes Logo und aktiver Warnbutton im Header, Produkttitel darunter; zehn Produkte, Startseiten-Link, X-Rückkehr und unveränderte Handy-Kopfzeile geprüft; neun Rückkehrtests bestanden.
 
 - [x] X lässt die Detailseite wieder in ihre Kachel zurückschrumpfen; die Übersicht wird erst fertig aufgebaut und an der Öffnungsstelle aufgenommen. Acht Rückkehrtests; Handy (Home, Karten) und Computer im Browser geprüft: kein Zwischenbild, keine Verschiebung nach der Animation. Echtes iPhone nicht verfügbar.
