@@ -65,8 +65,8 @@ describe('home tabs', () => {
   });
   it('liest eine ältere Anordnung ohne Breiten und Navigations-Schalter unverändert', () => {
     const old = defaultLayout() as Partial<ReturnType<typeof defaultLayout>>;
-    delete old.tabWidths; delete old.navHidden;
+    delete old.tabWidths; delete old.nav;
     expect(normalizeLayout(old)).toEqual(normalizeLayout(defaultLayout()));
-    expect(normalizeLayout(old).navHidden).toEqual([]);
+    expect(normalizeLayout(old).nav).toEqual(defaultLayout().nav);
   });
 });
