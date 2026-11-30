@@ -10,6 +10,7 @@ import { SITE_URL } from '@/lib/site-url';
 import { DashboardLayout } from '@/components/dashboard-layout';
 import { ExtrasFooter } from '@/components/region-extras';
 import { PartnersFooter } from '@/components/site/partners-footer';
+import { AnnouncementPopup } from '@/components/site/announcement-popup';
 import { WebcamTile } from '@/components/webcam-tile';
 import { homeLayoutQuery, partnersQuery } from '@/lib/site-content.functions';
 import { footerTiles, normalizeLayout, tileSpan, type LayoutMode, type Tile, type TileId } from '@/lib/tile-layout';
@@ -342,5 +343,6 @@ function WeatherOverview() {
     <nav aria-label="Hauptbereiche" className="home-tabbar">
       {HOME_TABS.map(item => <Link key={item} to="/" search={{ reiter: item === 'home' ? undefined : item }} replace activeOptions={{ exact: true, includeSearch: true, explicitUndefined: true }} aria-current={item === tab ? 'page' : undefined}>{TAB_ICONS[item]}<span>{HOME_TAB_NAMES[item]}</span></Link>)}
     </nav>
+    <AnnouncementPopup />
   </DashboardLayout>;
 }

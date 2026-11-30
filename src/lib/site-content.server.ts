@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import type { Database } from '@/integrations/supabase/types';
 import { storedPartners } from './partners';
+import { ANNOUNCEMENT_KEY, storedAnnouncement } from './announcement';
 import { CONTENT_BUCKET, contentPath, storedWebcams, type Article, type ArticleCard, type ArticleKind, type GuestbookEntry, type GalleryItem, type PageKey, type Webcam } from './site-content';
 
 /** Öffentlicher Lesezugriff auf die Rubriken; nur was die Zugriffsregeln freigeben. */
@@ -36,6 +37,10 @@ export async function readWebcams(): Promise<Webcam[]> {
 
 export async function readPartners() {
   return storedPartners(await readContent('partner'));
+}
+
+export async function readAnnouncement() {
+  return storedAnnouncement(await readContent(ANNOUNCEMENT_KEY));
 }
 
 export async function readPageText(key: PageKey): Promise<string> {

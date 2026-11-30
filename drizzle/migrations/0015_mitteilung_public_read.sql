@@ -1,0 +1,1 @@
+CREATE POLICY "Mitteilung ist oeffentlich lesbar" ON public.site_content FOR SELECT TO anon, authenticated USING (key = 'mitteilung');
