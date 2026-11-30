@@ -27,7 +27,8 @@ const FILLS = ['temp', 'dew', 'hum', 'pres', 'wind', 'gust'] as const;
 const GRID = 'rgba(255,255,255,0.14)', TICK = { fill: 'rgba(255,255,255,0.82)', fontSize: 11 };
 const NAMES: Record<string, string> = { temp: 'Temperatur', tmin: 'Minimum', tmax: 'Maximum', dew: 'Taupunkt', hum: 'Feuchte', pres: 'Luftdruck', wind: 'Mittelwind', gust: 'Böe', rain: 'Niederschlag', sum: 'Summe' };
 const UNITS: Record<string, string> = { temp: '°C', tmin: '°C', tmax: '°C', dew: '°C', hum: '%', pres: 'hPa', wind: 'km/h', gust: 'km/h', rain: 'mm', sum: 'mm' };
-const TIP = { contentStyle: { background: 'var(--tile-dark)', border: '1px solid rgba(255,255,255,0.25)', borderRadius: 8, padding: '6px 10px', fontSize: 13, color: '#fff' }, labelStyle: { fontWeight: 700, marginBottom: 2, color: '#fff' }, itemStyle: { padding: 0, fontVariantNumeric: 'tabular-nums' as const }, cursor: { stroke: 'rgba(255,255,255,0.5)' } };
+// Nur die Höhe fixieren: Recharts führt x weiterhin mit und hält das Fenster an den Rändern im Diagramm.
+const TIP = { position: { y: 8 }, isAnimationActive: false, contentStyle: { background: 'var(--tile-dark)', border: '1px solid rgba(255,255,255,0.25)', borderRadius: 8, padding: '6px 10px', fontSize: 13, color: '#fff' }, labelStyle: { fontWeight: 700, marginBottom: 2, color: '#fff' }, itemStyle: { padding: 0, fontVariantNumeric: 'tabular-nums' as const }, cursor: { stroke: 'rgba(255,255,255,0.5)' } };
 
 const zurich = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('de-CH', { timeZone: 'Europe/Zurich', ...options });
 const HOUR = zurich({ hour: '2-digit' }), DAY = zurich({ day: 'numeric', month: 'numeric' }), MONTH = zurich({ month: 'short' }), MONTH_YEAR = zurich({ month: 'short', year: '2-digit' });
