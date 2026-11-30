@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { queryOptions, useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
-import { Fragment, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { getMorphCard, setMorphCard } from '@/lib/card-morph';
 import { describeHomeClick, rememberHomeAnchor, rememberHomeTab, restoreHomePosition, takeHomeReturn, type HomeAnchor } from '@/lib/home-return';
@@ -10,7 +10,7 @@ import { ExtrasFooter } from '@/components/region-extras';
 import { PartnersFooter } from '@/components/site/partners-footer';
 import { WebcamTile } from '@/components/webcam-tile';
 import { homeLayoutQuery, partnersQuery } from '@/lib/site-content.functions';
-import { defaultLayout, footerTiles, tileSpan, type LayoutMode, type Tile, type TileId } from '@/lib/tile-layout';
+import { footerTiles, normalizeLayout, tileSpan, type LayoutMode, type Tile, type TileId } from '@/lib/tile-layout';
 import { HOME_TABS, HOME_TAB_NAMES, parseHomeTab, tabTiles, type HomeTab } from '@/lib/home-tabs';
 import galleryPhoto from '@/assets/region-galerie-1.jpg.asset.json';
 import { Button } from '@/components/ui/button';
@@ -81,11 +81,11 @@ export const Route = createFileRoute('/')({
 });
 
 const MORE_ROWS = [
-  { to: '/unterstuetzen', icon: <Heart aria-hidden />, name: 'Unterstützen', hint: 'TWINT oder Überweisung' },
-  { to: '/wissenswertes', icon: <BookOpen aria-hidden />, name: 'Wissenswertes', hint: 'Wetter einfach erklärt' },
-  { to: '/gaestebuch', icon: <MessageSquareText aria-hidden />, name: 'Gästebuch', hint: 'Grüsse und Rückmeldungen' },
-  { to: '/kontakt', icon: <Mail aria-hidden />, name: 'Kontakt', hint: 'Nachricht an die Wetterredaktion' },
-  { to: '/impressum', icon: <Scale aria-hidden />, name: 'Impressum', hint: 'Angaben zum Angebot' },
+  { id: 'unterstuetzen', to: '/unterstuetzen', icon: <Heart aria-hidden />, name: 'Unterstützen', hint: 'TWINT oder Überweisung' },
+  { id: 'wissenswertes', to: '/wissenswertes', icon: <BookOpen aria-hidden />, name: 'Wissenswertes', hint: 'Wetter einfach erklärt' },
+  { id: 'gaestebuch', to: '/gaestebuch', icon: <MessageSquareText aria-hidden />, name: 'Gästebuch', hint: 'Grüsse und Rückmeldungen' },
+  { id: 'kontakt', to: '/kontakt', icon: <Mail aria-hidden />, name: 'Kontakt', hint: 'Nachricht an die Wetterredaktion' },
+  { id: null, to: '/impressum', icon: <Scale aria-hidden />, name: 'Impressum', hint: 'Angaben zum Angebot' },
 ] as const;
 
 function WeatherOverview() {
@@ -219,7 +219,8 @@ function WeatherOverview() {
   const tickerPosts = ticker.data ? visiblePosts(ticker.data, Date.now()) : null;
   // Schlichte Kachel ohne Bild: Symbol, Name und Hinweis.
   const plain = (icon: ReactNode, name: string, hint: string) => <><div className="flex items-center justify-between p-3 pb-0 text-accent sm:p-4 sm:pb-0 [&>svg:first-child]:size-6">{icon}</div><div className="p-3 sm:p-4"><h2 className="font-semibold">{name}</h2><p className="mt-1 text-xs text-muted-foreground">{hint}</p></div></>;
-  const layout = loaded.layout ?? defaultLayout();
+  // Auch eine ältere Antwort ohne Reiter-Zuteilung wird vollständig (Standard-Reiter).
+  const layout = useMemo(() => normalizeLayout(loaded.layout), [loaded.layout]);
   /** Eine Kachel der veröffentlichten Anordnung; Breite und Bildformat richten sich nach Gerät und gewählter Breite. */
   function renderTile({ id, width }: Tile, mode: LayoutMode): ReactNode {
     const span = tileSpan(mode, width);
@@ -258,7 +259,11 @@ function WeatherOverview() {
       case 'kontakt': return <Link to="/kontakt" viewTransition onClick={() => openCard('/kontakt')} className={tile('/kontakt', cols)}>{plain(<Mail />, 'Kontakt', 'Nachricht an die Wetterredaktion')}</Link>;
     }
   }
-  const grid = (mode: LayoutMode) => (mode === 'mobile' ? tabTiles(layout.mobile, tab) : layout.desktop).filter(item => item.visible).map(item => <Fragment key={item.id}>{renderTile(item, mode)}</Fragment>);
+  // «Mehr» zeigt seine Rubriken als Zeilen; dorthin zugeteilte Kacheln ohne Zeile stehen als Kacheln darüber.
+  const moreRows = MORE_ROWS.filter(row => row.id === null || layout.tabs.mehr.includes(row.id));
+  const rowIds = new Set<TileId | null>(MORE_ROWS.map(row => row.id));
+  const mobileTiles = tabTiles(layout.mobile, tab, layout.tabs).filter(item => tab !== 'mehr' || !rowIds.has(item.id));
+  const grid = (mode: LayoutMode) => (mode === 'mobile' ? mobileTiles : layout.desktop).filter(item => item.visible).map(item => <Fragment key={item.id}>{renderTile(item, mode)}</Fragment>);
   const footerLinks = (mode: LayoutMode): TileId[] => footerTiles(layout[mode]);
   return <DashboardLayout title="Oberthurgauer Wetter" subtitle="Dein Wetter. Ganz nah." onRefresh={returnToDeviceLocation} headerAction={<>{tab === 'home' && <Button size="icon" variant="ghost" className="size-11 lg:hidden [&_svg]:size-7" title="Weiteren Ort suchen" aria-label="Weiteren Ort suchen" aria-expanded={searchOpen} onClick={() => setSearchOpen(open => !open)}><Search /></Button>}{homeWarning && <Link to="/karten/warnungen" viewTransition onClick={() => openCard('/karten/warnungen')} title="Aktive Warnung – Warnkarte öffnen" aria-label={`${homeWarningText} – Warnkarte öffnen`} className="hidden h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold shadow-md ring-2 ring-white/70 lg:inline-flex" style={{ backgroundColor: LEVELS[3].color, color: LEVELS[3].textOnColor }}><TriangleAlert className="size-5 shrink-0" aria-hidden />Aktuelle Warnungen</Link>}</>}>
     <div ref={rootRef} onClickCapture={event => rememberHomeAnchor(describeHomeClick(event.currentTarget, event.target))} className="mx-auto max-w-6xl px-4 pb-28 pt-5 sm:px-8 sm:pt-8 lg:max-w-7xl lg:pb-8">
@@ -291,13 +296,13 @@ function WeatherOverview() {
       </aside>
      </div>
 
-      {tab === 'mehr'
-        ? <nav aria-label="Mehr" className="weather-dark mb-6 divide-y divide-border overflow-hidden rounded-lg border border-border bg-card lg:hidden">
-          {MORE_ROWS.map(row => <Link key={row.to} to={row.to} viewTransition onClick={() => openCard(row.to)} className="flex min-h-14 items-center gap-3 px-4 py-3 [&>svg]:size-5 [&>svg]:shrink-0 [&>svg]:text-accent">{row.icon}<span className="min-w-0"><span className="block font-semibold">{row.name}</span><span className="block text-xs text-muted-foreground">{row.hint}</span></span></Link>)}
-        </nav>
-        : <section aria-label="Wetterprodukte" className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:hidden">{grid('mobile')}</section>}
+      {(tab !== 'mehr' || mobileTiles.length > 0) && <section aria-label="Wetterprodukte" className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:hidden">{grid('mobile')}</section>}
+      {tab === 'mehr' && <nav aria-label="Mehr" className="weather-dark mb-6 divide-y divide-border overflow-hidden rounded-lg border border-border bg-card lg:hidden">
+          {moreRows.map(row => <Link key={row.to} to={row.to} viewTransition onClick={() => openCard(row.to)} className="flex min-h-14 items-center gap-3 px-4 py-3 [&>svg]:size-5 [&>svg]:shrink-0 [&>svg]:text-accent">{row.icon}<span className="min-w-0"><span className="block font-semibold">{row.name}</span><span className="block text-xs text-muted-foreground">{row.hint}</span></span></Link>)}
+        </nav>}
       <section aria-label="Weitere Wetterprodukte" className="hidden pb-6 lg:block"><h2 className="mb-4 text-lg font-semibold">Weitere Wetterprodukte</h2><div className="grid grid-cols-4 gap-4">{grid('desktop')}</div></section>
-      {/* Handy: Stationspartner und Fusszeile stehen nur im Reiter «Mehr»; Desktop unverändert. */}
+      {/* Handy: Fusszeile nur im Reiter «Mehr», Stationspartner dort und auf Wunsch der Redaktion auch auf Home; Desktop unverändert. */}
+      {tab === 'home' && layout.partnersOnHome && <div className="lg:hidden"><PartnersFooter content={partners.data} /></div>}
       <div className={tab === 'mehr' ? '' : 'hidden lg:block'}>
         <PartnersFooter content={partners.data} />
         <footer className="border-t border-border pt-5 text-xs text-muted-foreground"><ExtrasFooter links={footerLinks('desktop')} className="hidden lg:flex" /><span>Oberthurgauer Wetter · Messwerte: eigene Stationen, MeteoSchweiz · Karten: swisstopo</span></footer>

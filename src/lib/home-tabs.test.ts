@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defaultLayout, TILE_IDS } from './tile-layout';
+import { defaultLayout, layoutSchema, normalizeLayout, normalizeTabs, TILE_IDS, toggleTabTile } from './tile-layout';
 import { parseHomeTab, tabTiles, TAB_TILES } from './home-tabs';
 
 const ids = (tab: Parameters<typeof tabTiles>[1], tiles = defaultLayout().mobile) => tabTiles(tiles, tab).map(tile => tile.id);
@@ -27,5 +27,31 @@ describe('home tabs', () => {
   it('reaches every tile through some tab', () => {
     const reachable = new Set(Object.values(TAB_TILES).flat());
     expect(TILE_IDS.filter(id => !reachable.has(id))).toEqual([]);
+  });
+  it('shows a tile in the tab the editor assigned it to', () => {
+    const tabs = toggleTabTile(defaultLayout().tabs, 'home', 'webcams');
+    const home = tabTiles(defaultLayout().mobile, 'home', tabs).map(tile => tile.id);
+    expect(home).toContain('webcams');
+    expect(tabTiles(defaultLayout().mobile, 'region', tabs).map(tile => tile.id)).toContain('webcams');
+    const moved = toggleTabTile(tabs, 'region', 'webcams');
+    expect(tabTiles(defaultLayout().mobile, 'region', moved).map(tile => tile.id)).not.toContain('webcams');
+  });
+  it('never removes a tile from its last tab', () => {
+    const tabs = defaultLayout().tabs;
+    expect(toggleTabTile(tabs, 'mehr', 'kontakt')).toBe(tabs);
+  });
+  it('keeps an arrangement published before tabs existed on the standard tabs without partners on Home', () => {
+    const { mobile, desktop } = defaultLayout();
+    const layout = normalizeLayout({ version: 2, mobile, desktop });
+    expect(layout.tabs).toEqual(defaultLayout().tabs);
+    expect(layout.partnersOnHome).toBe(false);
+    expect(layoutSchema.safeParse(layout).success).toBe(true);
+  });
+  it('returns a tile stored without any tab to its standard tab', () => {
+    const tabs = normalizeTabs({ home: ['radar', 'unbekannt'], karten: [], region: [], mehr: [] });
+    expect(tabs.home).toEqual(['radar']);
+    expect(tabs.karten).toContain('wind');
+    expect(tabs.mehr).toContain('kontakt');
+    expect(TILE_IDS.filter(id => !Object.values(tabs).flat().includes(id))).toEqual([]);
   });
 });

@@ -9,7 +9,20 @@ export const FOOTER_TILES: readonly TileId[] = ['webcams', 'galerie', 'news', 'w
 const WIDTHS = ['small', 'half', 'full'] as const;
 export const tileSchema = z.object({ id: z.enum(TILE_IDS), visible: z.boolean(), width: z.enum(WIDTHS) });
 const tilesSchema = z.array(tileSchema).length(TILE_IDS.length).refine(items => new Set(items.map(item => item.id)).size === TILE_IDS.length);
-export const layoutSchema = z.object({ version: z.literal(2), mobile: tilesSchema, desktop: tilesSchema });
+/** Reiter der Handy-Startseite (gläserne Leiste unten). */
+export const HOME_TABS = ['home', 'karten', 'region', 'mehr'] as const;
+export type HomeTab = typeof HOME_TABS[number];
+export type TabTiles = Record<HomeTab, TileId[]>;
+/** Standard-Zuteilung; Wetterbericht und Ticker stehen bewusst auf Home und unter Region. */
+export const TAB_TILES: Record<HomeTab, readonly TileId[]> = {
+  home: ['radar', 'bericht', 'ticker'],
+  karten: ['radar', 'wind', 'warnungen', 'messwerte', 'satellit', 'stationen', 'summen', 'region', 'snowcast'],
+  region: ['webcams', 'galerie', 'ticker', 'bericht', 'news', 'foto'],
+  mehr: ['unterstuetzen', 'wissenswertes', 'gaestebuch', 'kontakt'],
+};
+const tabList = z.array(z.enum(TILE_IDS)).max(TILE_IDS.length);
+const tabsSchema = z.object({ home: tabList, karten: tabList, region: tabList, mehr: tabList });
+export const layoutSchema = z.object({ version: z.literal(2), mobile: tilesSchema, desktop: tilesSchema, tabs: tabsSchema, partnersOnHome: z.boolean() });
 export type Tile = z.infer<typeof tileSchema>;
 export type TileLayout = z.infer<typeof layoutSchema>;
 export type LayoutMode = 'mobile' | 'desktop';
@@ -24,7 +37,39 @@ const DESKTOP: Preset[] = [['messwerte', 'small'], ['wind', 'small'], ['warnunge
 const make = (preset: Preset[]): Tile[] => preset.map(([id, width, visible = true]) => ({ id, width, visible }));
 
 export function defaultLayout(): TileLayout {
-  return { version: 2, mobile: make(MOBILE), desktop: make(DESKTOP) };
+  return { version: 2, mobile: make(MOBILE), desktop: make(DESKTOP), tabs: defaultTabs(), partnersOnHome: false };
+}
+
+export function defaultTabs(): TabTiles {
+  return { home: [...TAB_TILES.home], karten: [...TAB_TILES.karten], region: [...TAB_TILES.region], mehr: [...TAB_TILES.mehr] };
+}
+
+/**
+ * Gespeicherte Reiter-Zuteilung lesen. Eine Kachel ohne Reiter kehrt in ihren Standard-Reiter zurück:
+ * auf dem Handy gibt es keine Fusszeile, also muss jede Rubrik über einen Reiter erreichbar bleiben.
+ */
+export function normalizeTabs(input: unknown): TabTiles {
+  const base = defaultTabs();
+  if (!input || typeof input !== 'object') return base;
+  const stored = input as Partial<Record<HomeTab, unknown>>;
+  const tabs = {} as TabTiles;
+  for (const tab of HOME_TABS) {
+    const list = stored[tab];
+    tabs[tab] = Array.isArray(list) ? TILE_IDS.filter(id => list.includes(id)) : base[tab];
+  }
+  for (const id of TILE_IDS) {
+    if (HOME_TABS.some(tab => tabs[tab].includes(id))) continue;
+    const home = HOME_TABS.find(tab => tab !== 'home' && TAB_TILES[tab].includes(id)) ?? 'mehr';
+    tabs[home].push(id);
+  }
+  return tabs;
+}
+
+/** Kachel einem Reiter zuteilen oder entziehen; der letzte Reiter einer Kachel bleibt bestehen. */
+export function toggleTabTile(tabs: TabTiles, tab: HomeTab, id: TileId): TabTiles {
+  const has = tabs[tab].includes(id);
+  if (has && !HOME_TABS.some(other => other !== tab && tabs[other].includes(id))) return tabs;
+  return { ...tabs, [tab]: has ? tabs[tab].filter(item => item !== id) : [...tabs[tab], id] };
 }
 
 function normalizeTiles(input: unknown, fallback: Tile[]): Tile[] {
@@ -44,9 +89,9 @@ function normalizeTiles(input: unknown, fallback: Tile[]): Tile[] {
 /** Gespeicherte Anordnung lesen; Unbrauchbares fällt auf die Standardanordnung zurück statt die Startseite zu leeren. */
 export function normalizeLayout(input: unknown): TileLayout {
   const base = defaultLayout();
-  const stored = input as { mobile?: unknown; desktop?: unknown } | null;
+  const stored = input as { mobile?: unknown; desktop?: unknown; tabs?: unknown; partnersOnHome?: unknown } | null;
   if (!stored || typeof stored !== 'object') return base;
-  return { version: 2, mobile: normalizeTiles(stored.mobile, base.mobile), desktop: normalizeTiles(stored.desktop, base.desktop) };
+  return { version: 2, mobile: normalizeTiles(stored.mobile, base.mobile), desktop: normalizeTiles(stored.desktop, base.desktop), tabs: normalizeTabs(stored.tabs), partnersOnHome: stored.partnersOnHome === true };
 }
 
 /** Spalten einer Kachel: Handy hat zwei Spalten, Desktop vier. */

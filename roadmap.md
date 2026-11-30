@@ -1,7 +1,7 @@
 # Offene Aufgaben
 
 - [x] Handy-Startseite: gläserne Reiterleiste mit Home, Karten, Region, Mehr; Fusszeile und Stationspartner auf dem Handy unter «Mehr»; X führt in den Ausgangsreiter zurück. 13 Tests, vier Reiter auf Handygrösse, Computer und Einbettungs-Weiterleitung geprüft.
-- [ ] Redaktion «Anordnung»: Kacheln den Reitern zuteilen und Schalter «Stationspartner auf Startseite» (Schritt 3, mit dem Nutzer vereinbart).
+- [x] Redaktion «Anordnung»: Kacheln den Handy-Reitern zuteilen (auch mehrfach), Reiter-Vorschau und Schalter «Stationspartner auch auf Home»; 17 Tests, Maske und Handy-Reiter im Browser geprüft. Veröffentlichen mit Passwort nicht ausgelöst.
 
 - [x] Lokalprognose: freie Höhe zugunsten Tageskacheln/Stundenwerten verteilt, Diagrammanteil auf 12 % reduziert; Heute/Morgen auf drei Handygrössen ohne Seitenscrollen und am Computer geprüft.
 - [x] Geöffnete Wetterseite nach Handy-Sperren/App-Wechsel erhalten; automatischer Startseitenwechsel entfernt. Installierter-App-Radar mit Sichtbarkeitswechsel und X im Browser geprüft, Regressionstest gespeichert; echter Handy-Sperrbildschirm nicht verfügbar. Acht weitere Tests bestanden.
