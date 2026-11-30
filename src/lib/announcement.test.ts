@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { announcementId, announcementLive, announcementSchema, installationAnnouncement, shouldShowAnnouncement, storedAnnouncement, type Announcement } from './announcement';
 
-const base: Announcement = { active: true, title: 'Neue Webseite', body: 'Viel Spass!', from: '2026-12-01T06:00:00.000Z', until: '2026-12-08T06:00:00.000Z', share: true };
+const base: Announcement = { active: true, title: 'Neue Webseite', body: 'Viel Spass!', from: '2026-12-01T06:00:00.000Z', until: '2026-12-08T06:00:00.000Z', share: true, installation: false };
 const at = (iso: string) => Date.parse(iso);
 
 describe('Mitteilung auf der Startseite', () => {
-  it('lädt die Installationsvorlage ohne Einschaltung, Zeitraum oder Teilen zu ändern', () => {
+  it('schaltet die Installationsvorlage hinzu ohne die eigene Mitteilung zu ersetzen', () => {
     const current = { ...base, active: false, share: false };
     const result = installationAnnouncement(current);
+    expect(result.title).toBe('Neue Webseite');
+    expect(result.body).toBe('Viel Spass!');
+    expect(result.installation).toBe(true);
     expect(result.active).toBe(false);
     expect(result.share).toBe(false);
     expect(result.from).toBe('2026-12-01T06:00:00.000Z');
@@ -15,6 +18,28 @@ describe('Mitteilung auf der Startseite', () => {
     expect(announcementLive(result, at('2026-12-02T10:00:00Z'))).toBe(false);
     expect(announcementLive({ ...result, active: true }, at('2026-12-02T10:00:00Z'))).toBe(true);
     expect(announcementLive({ ...result, active: true }, at('2026-12-08T06:00:00Z'))).toBe(false);
+  });
+
+  it('entfernt nur den Zusatz beim Ausschalten', () => {
+    expect(installationAnnouncement(installationAnnouncement(base), false)).toEqual(base);
+  });
+
+  it('übernimmt bestehende Mitteilungen ohne Zusatz unverändert', () => {
+    const { installation, ...legacy } = base;
+    expect(storedAnnouncement(legacy)).toEqual(base);
+    expect(installation).toBe(false);
+  });
+
+  it('kann den Installationshinweis auch ohne eigene Mitteilung anzeigen', () => {
+    const onlyInstallation = { ...base, title: '', body: '', installation: true };
+    expect(announcementSchema.safeParse(onlyInstallation).success).toBe(true);
+    expect(announcementLive(onlyInstallation, at('2026-12-02T10:00:00Z'))).toBe(true);
+  });
+
+  it('zeigt den neu zugeschalteten Inhalt einmal auch nach geschlossener eigener Mitteilung', () => {
+    const withInstallation = installationAnnouncement(base);
+    expect(shouldShowAnnouncement(withInstallation, at('2026-12-02T10:00:00Z'), announcementId(base))).toBe(true);
+    expect(shouldShowAnnouncement(withInstallation, at('2026-12-02T10:00:00Z'), announcementId(withInstallation))).toBe(false);
   });
 
   it('ist nur im gewählten Zeitraum aktiv', () => {

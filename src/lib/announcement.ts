@@ -13,19 +13,19 @@ export const announcementSchema = z.object({
   from: instant,
   until: instant,
   share: z.boolean(),
-}).refine(a => !a.active || a.title !== '' || a.body !== '', 'Titel oder Text fehlt')
+  installation: z.boolean().default(false),
+}).refine(a => !a.active || a.title !== '' || a.body !== '' || a.installation, 'Titel oder Text fehlt')
   .refine(a => !a.from || !a.until || Date.parse(a.until) > Date.parse(a.from), 'Das Ende muss nach dem Beginn liegen');
 export type Announcement = z.infer<typeof announcementSchema>;
 
-export const EMPTY_ANNOUNCEMENT: Announcement = { active: false, title: '', body: '', from: '', until: '', share: true };
+export const EMPTY_ANNOUNCEMENT: Announcement = { active: false, title: '', body: '', from: '', until: '', share: true, installation: false };
 
-/** Vorlage lädt nur den Text; Einschaltung, Zeitraum und Teilen bleiben in der Hand der Redaktion. */
-export function installationAnnouncement(current: Announcement): Announcement {
-  return {
-    ...current,
-    title: 'App auf dem Smartphone installieren',
-    body: 'Oberthurgauer Wetter auf deinen Startbildschirm holen:\n\niPhone (Safari): Auf das Teilen-Symbol (Viereck mit Pfeil) tippen und «Zum Home-Bildschirm» wählen.\n\nAndroid (Chrome): Über die drei Punkte «App installieren» oder «Zum Startbildschirm hinzufügen» wählen.\n\nDanach öffnest du das Wetter direkt über das App-Symbol.',
-  };
+export const INSTALLATION_TITLE = 'App auf dem Smartphone installieren';
+export const INSTALLATION_BODY = 'iPhone (Safari): Auf das Teilen-Symbol (Viereck mit Pfeil) tippen und «Zum Home-Bildschirm» wählen.\n\nAndroid (Chrome): Über die drei Punkte «App installieren» oder «Zum Startbildschirm hinzufügen» wählen.\n\nDanach öffnest du das Wetter direkt über das App-Symbol.';
+
+/** Zusatz schalten, ohne die eigene Mitteilung oder ihre Einstellungen zu verändern. */
+export function installationAnnouncement(current: Announcement, installation = true): Announcement {
+  return { ...current, installation };
 }
 
 /** Fehlender oder ungültiger Inhalt zeigt nie ein Pop-up. */
@@ -36,7 +36,7 @@ export function storedAnnouncement(value: unknown): Announcement {
 
 /** Eingeschaltet, mit Inhalt und innerhalb des Zeitraums (Beginn inklusive, Ende exklusive). */
 export function announcementLive(a: Announcement, now: number): boolean {
-  if (!a.active || (a.title === '' && a.body === '')) return false;
+  if (!a.active || (a.title === '' && a.body === '' && !a.installation)) return false;
   if (a.from && now < Date.parse(a.from)) return false;
   if (a.until && now >= Date.parse(a.until)) return false;
   return true;
@@ -44,7 +44,7 @@ export function announcementLive(a: Announcement, now: number): boolean {
 
 /** Kennung einer Mitteilung: neuer Titel, Text oder Beginn gilt als neue Mitteilung. */
 export function announcementId(a: Announcement): string {
-  const text = `${a.title}\n${a.body}\n${a.from}`;
+  const text = `${a.title}\n${a.body}\n${a.from}${a.installation ? '\ninstallation' : ''}`;
   let hash = 5381;
   for (let i = 0; i < text.length; i++) hash = ((hash * 33) ^ text.charCodeAt(i)) >>> 0;
   return hash.toString(36);
