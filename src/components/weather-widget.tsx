@@ -416,7 +416,8 @@ function WeatherWidgetInner({
         <Header
           locationName={location?.name ?? null}
           locationCoords={location}
-          hideSearch={embedMinimal}
+          hideSearch={embedMinimal || appView}
+          appView={appView}
           onSelectLocation={(loc) => {
             setLocation({
               name: loc.name,
@@ -633,6 +634,7 @@ function Header({
   locationName,
   locationCoords,
   hideSearch,
+  appView,
   onSelectLocation,
   onGeolocate,
   extended,
@@ -646,6 +648,7 @@ function Header({
   locationName: string | null;
   locationCoords: { name: string; latitude: number; longitude: number } | null;
   hideSearch: boolean;
+  appView: boolean;
   onSelectLocation: (loc: GeoLocation) => void;
   onGeolocate: () => void;
   extended: boolean;
@@ -659,7 +662,7 @@ function Header({
   return (
     <header className="flex flex-col @[640px]:flex-row @[640px]:items-end justify-between gap-4 @[640px]:gap-6 pb-4 border-b border-zinc-200">
       <div className="space-y-2 w-full @[640px]:max-w-[56ch]">
-        <div className="flex items-center gap-2">
+        {(!appView || !locationName) && <div className="flex items-center gap-2">
           {!hideSearch && (
             <div className="relative flex-1 max-w-sm">
               <LocationSearch
@@ -680,7 +683,7 @@ function Header({
             </span>
             <span className="hidden sm:inline">Ortung</span>
           </button>
-        </div>
+        </div>}
         {locationName && (
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-accent px-2.5 py-0.5 text-base font-semibold text-accent-foreground shadow-sm">

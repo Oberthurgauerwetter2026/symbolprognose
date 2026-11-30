@@ -1,5 +1,7 @@
 # Offene Aufgaben
 
+- [x] Neun mobile Wetter-Produktseiten: Karten/Grafiken samt Bedienung ohne zusätzliches Herunterscrollen (402×591 und 390×844), Desktop unverändert; Lokalprognose ohne Suchfeld, Tageswahl und Stundenleiste geprüft. Stationssummen inkl. Tabelle passen; Wetterbericht und WordPress-Einbettungen unverändert. 20 Tests bestanden. Warnkarte bleibt für die anschliessende gesonderte Optimierung unverändert.
+
 - [x] Kacheln mit X ohne Schliessanimation oder Zwischenkarte schliessen; Rückkehrposition vor dem ersten Bild stabilisiert. Fünf Rückkehrtests und neun echte Produktwechsel auf Handy/Desktop bestanden, keine Seitenfehler.
 
 - [x] Aktuelles Wettersymbol mit zeitgleichen MeteoSchweiz-Strahlungsmessungen ergänzt (tiefe Sonne: zwei Stationen, unmittelbarer Sonnenaufgang bleibt unsicher); 24 Tests bestanden, echte Messwerte auf dem Handy empfangen. Warnungsredaktion nach echtem Login auf Handy/Computer geprüft: Formular oben, erfasste Warnungen, Gewittererkennung, Kartenvorschau ganz unten; keine Warnungen veröffentlicht.

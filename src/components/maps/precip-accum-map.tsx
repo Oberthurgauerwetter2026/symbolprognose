@@ -233,7 +233,7 @@ function PrecipAccumMapInner({ values, gridLat, gridLon, mode, hours, sourceLabe
 
   return (
     <Card ref={cardRef} className="overflow-hidden border-border shadow-sm bg-card">
-      {!clean && <div className={`flex items-center justify-between gap-3 flex-wrap px-4 py-3 border-b border-border/60 ${forecast ? "sums-model-header" : "bg-card"}`}>
+      {!clean && <div data-sums-summary className={`flex items-center justify-between gap-3 flex-wrap px-4 py-3 border-b border-border/60 ${forecast ? "sums-model-header" : "bg-card"}`}>
         <div className="flex items-center gap-3">
           <span className="inline-flex items-center gap-1.5 rounded-md bg-accent px-2.5 py-1 text-xs font-semibold text-accent-foreground tabular-nums shadow-sm">
             {forecast ? <ChartNoAxesCombined className="size-3.5" /> : <History className="size-3.5" />}
@@ -249,7 +249,7 @@ function PrecipAccumMapInner({ values, gridLat, gridLon, mode, hours, sourceLabe
         </p>
       </div>}
       {!clean && mode === "snow" && (
-        <div className="flex items-center gap-2 px-4 py-2 text-xs text-muted-foreground border-b border-border/60">
+        <div data-sums-note className="flex items-center gap-2 px-4 py-2 text-xs text-muted-foreground border-b border-border/60">
           <Snowflake className="size-3.5 shrink-0 text-accent" />
           {!accum.hasData ? "Neuschneedaten derzeit nicht verfügbar" : accum.incomplete ? "Modellierter Neuschnee · Daten teilweise unvollständig" : accum.maxMm === 0 ? "Kein modellierter Neuschnee im dargestellten Gebiet" : forecast ? "Neuschnee aus Modellberechnung · schneefreie Orte: 0.0 cm" : "Fläche: Modellberechnung ICON-CH1/CH2 · Stationen: gemessene Schneehöhen-Zunahme (MeteoSchweiz)"}
         </div>

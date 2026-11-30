@@ -14,6 +14,7 @@ const searchSchema = z.object({
 });
 
 export const Route = createFileRoute("/karten/lokal")({
+  ssr: false,
   component: KartenLokalPage,
   validateSearch: zodValidator(searchSchema),
   head: () => ({

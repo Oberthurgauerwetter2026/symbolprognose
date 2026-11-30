@@ -92,9 +92,9 @@ export function PastSumsView({ embed = false }: { embed?: boolean }) {
     );
 
   return (
-    <div className="space-y-3">
+    <div data-sums-view className="space-y-3">
       {!clean && <>
-      <div className="space-y-4 pb-1">
+      <div data-sums-controls className="space-y-4 pb-1">
         <div className="grid w-full max-w-sm grid-cols-2 gap-1 rounded-lg bg-card p-1 ring-1 ring-border/50" role="group" aria-label="Zeitrichtung">
           <Button variant="ghost" aria-pressed={period === "past"} className={btn(period === "past")} onClick={() => setPeriod("past")}><History />Gefallen</Button>
           <Button variant="ghost" aria-pressed={period === "future"} className={btn(period === "future")} onClick={() => setPeriod("future")}><ChartNoAxesCombined />Prognose</Button>

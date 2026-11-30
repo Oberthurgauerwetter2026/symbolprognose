@@ -1,4 +1,5 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
+import { useMobileProductFit } from '@/hooks/use-mobile-product-fit';
 import { Link, useRouter } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { PullToRefresh } from '@/components/pull-to-refresh';
@@ -8,7 +9,9 @@ import { X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import logoAsset from '@/assets/wetter-logo-symbol.png.asset.json';
 
-export function PublicWeatherLayout({ title, home = false, wide = false, headerAction, onRefresh, children }: { title?: string; home?: boolean; wide?: boolean; headerAction?: ReactNode; onRefresh?: () => void; children: ReactNode }) {
+export function PublicWeatherLayout({ title, home = false, wide = false, mobileFit = false, headerAction, onRefresh, children }: { title?: string; home?: boolean; wide?: boolean; mobileFit?: boolean; headerAction?: ReactNode; onRefresh?: () => void; children: ReactNode }) {
+  const mainRef = useRef<HTMLElement>(null);
+  useMobileProductFit(mainRef, mobileFit);
   const router = useRouter();
   const queryClient = useQueryClient();
   useEffect(() => {
@@ -42,6 +45,6 @@ export function PublicWeatherLayout({ title, home = false, wide = false, headerA
         {home && headerAction && <div className="ml-auto shrink-0 lg:ml-6">{headerAction}</div>}
       </div>
     </header>
-    <main className={`weather-main min-w-0 overflow-x-clip${home ? '' : ' weather-detail morph-card min-h-[calc(100svh-4rem)]'}${wide ? ' weather-wide' : ''}`}>{children}</main>
+    <main ref={mainRef} className={`weather-main min-w-0 overflow-x-clip${home ? '' : ' weather-detail morph-card min-h-[calc(100svh-4rem)]'}${wide ? ' weather-wide' : ''}${mobileFit ? ' weather-mobile-product' : ''}`}>{children}</main>
   </div>;
 }

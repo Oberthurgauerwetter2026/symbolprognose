@@ -1,4 +1,5 @@
 # Project rules
+- App mobile maps fit measured controls; embeds keep their sizing.
 - Partner footer reads site_content through the shared editorial API so embeds stay unchanged.
 - Home outlook samples radar PNGs with tested 30/60-min coverage or rigid-motion fallback with target phase. Only absent nowcasts permit a native-pixel dry-radius fallback (100 km/h plus frame age, image-bounded); missing/stale images never imply dryness.
 - Home hourly previews share the current symbol's forecast cache and timezone; only future hours within eight hours appear. Main-app launch uses manifest home; standalone resume returns public product views home, leaving embeds/admin and the separate warning app unchanged.

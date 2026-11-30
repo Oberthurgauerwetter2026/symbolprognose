@@ -67,7 +67,7 @@ export function StationSums({ live, state, today, onChange }: { live: StationExt
         <ExtremesMap stations={shown} stat={stat} generousPadding regionStyle rainColorScale={rainSumScale(spanDays(range.from, range.to))} />
       </Suspense>
       {note && <p role="status" className="absolute inset-x-3 top-3 z-[500] rounded-md bg-card/95 p-3 text-center text-sm">{note}</p>}
-    </div> : <div className="overflow-x-auto rounded-md bg-card shadow-md">
+    </div> : <div data-mobile-fit-table className="overflow-auto rounded-md bg-card shadow-md">
       <table className="w-full min-w-[26rem] text-sm tabular-nums">
         <thead><tr className="border-b border-border text-left text-xs text-muted-foreground"><th scope="col" className="px-3 py-2.5 font-medium">Station</th>{columns.map(c => <th key={c.stat} scope="col" className={`px-3 py-2.5 text-right font-medium ${c.stat === stat ? 'text-accent' : ''}`}>{c.label}</th>)}</tr></thead>
         <tbody>{(shown.length ? [...shown, ...rows.filter(r => !shown.includes(r))] : rows).map(r => <tr key={r.id} className="border-b border-border/60 last:border-0">
