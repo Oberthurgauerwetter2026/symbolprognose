@@ -19,6 +19,15 @@ export type Announcement = z.infer<typeof announcementSchema>;
 
 export const EMPTY_ANNOUNCEMENT: Announcement = { active: false, title: '', body: '', from: '', until: '', share: true };
 
+/** Vorlage lädt nur den Text; Einschaltung, Zeitraum und Teilen bleiben in der Hand der Redaktion. */
+export function installationAnnouncement(current: Announcement): Announcement {
+  return {
+    ...current,
+    title: 'App auf dem Smartphone installieren',
+    body: 'Oberthurgauer Wetter auf deinen Startbildschirm holen:\n\niPhone (Safari): Auf das Teilen-Symbol (Viereck mit Pfeil) tippen und «Zum Home-Bildschirm» wählen.\n\nAndroid (Chrome): Über die drei Punkte «App installieren» oder «Zum Startbildschirm hinzufügen» wählen.\n\nDanach öffnest du das Wetter direkt über das App-Symbol.',
+  };
+}
+
 /** Fehlender oder ungültiger Inhalt zeigt nie ein Pop-up. */
 export function storedAnnouncement(value: unknown): Announcement {
   const parsed = announcementSchema.safeParse(value);

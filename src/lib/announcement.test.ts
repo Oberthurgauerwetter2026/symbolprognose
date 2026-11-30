@@ -1,10 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { announcementId, announcementLive, announcementSchema, shouldShowAnnouncement, storedAnnouncement, type Announcement } from './announcement';
+import { announcementId, announcementLive, announcementSchema, installationAnnouncement, shouldShowAnnouncement, storedAnnouncement, type Announcement } from './announcement';
 
 const base: Announcement = { active: true, title: 'Neue Webseite', body: 'Viel Spass!', from: '2026-12-01T06:00:00.000Z', until: '2026-12-08T06:00:00.000Z', share: true };
 const at = (iso: string) => Date.parse(iso);
 
 describe('Mitteilung auf der Startseite', () => {
+  it('lädt die Installationsvorlage ohne Einschaltung, Zeitraum oder Teilen zu ändern', () => {
+    const current = { ...base, active: false, share: false };
+    const result = installationAnnouncement(current);
+    expect(result.active).toBe(false);
+    expect(result.share).toBe(false);
+    expect(result.from).toBe('2026-12-01T06:00:00.000Z');
+    expect(result.until).toBe('2026-12-08T06:00:00.000Z');
+    expect(announcementLive(result, at('2026-12-02T10:00:00Z'))).toBe(false);
+    expect(announcementLive({ ...result, active: true }, at('2026-12-02T10:00:00Z'))).toBe(true);
+    expect(announcementLive({ ...result, active: true }, at('2026-12-08T06:00:00Z'))).toBe(false);
+  });
+
   it('ist nur im gewählten Zeitraum aktiv', () => {
     expect(announcementLive(base, at('2026-12-01T05:59:59Z'))).toBe(false);
     expect(announcementLive(base, at('2026-12-01T06:00:00Z'))).toBe(true);

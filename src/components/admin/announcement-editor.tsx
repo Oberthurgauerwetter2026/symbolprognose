@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { Check, Save } from 'lucide-react';
+import { Check, Save, Smartphone } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { AnnouncementBody } from '@/components/site/announcement-popup';
-import { announcementLive, announcementSchema, type Announcement } from '@/lib/announcement';
+import { announcementLive, announcementSchema, installationAnnouncement, type Announcement } from '@/lib/announcement';
 import { announcementQuery, saveAnnouncement } from '@/lib/site-content.functions';
 
 /** UTC-Zeitpunkt ⇄ Eingabefeld in der Ortszeit des Geräts. */
@@ -46,6 +46,10 @@ export default function AnnouncementEditor({ password }: { password: string }) {
     : 'Titel oder Text fehlt.';
   return <div className="space-y-5">
     <header><h2 className="text-lg font-semibold">Mitteilung (Pop-up)</h2><p className="mt-1 text-sm text-muted-foreground">Erscheint in der Mitte der Startseite, bei jedem Besucher einmal. Wer sie schliesst, sieht sie nicht wieder – erst bei neuem Titel, Text oder Beginn.</p></header>
+    <div className="space-y-2">
+      <Button variant="outline" className="h-auto whitespace-normal text-left" onClick={() => change(installationAnnouncement(content))}><Smartphone className="shrink-0" />Vorlage: App-Installation laden</Button>
+      <p className="text-sm text-muted-foreground">Ersetzt Titel und Text. Einschaltung und Zeitraum bleiben unverändert; veröffentlicht wird erst mit «Speichern».</p>
+    </div>
     <div className="flex items-center gap-3"><Switch id="announcement-active" checked={content.active} onCheckedChange={(active) => change({ active })} /><Label htmlFor="announcement-active">Mitteilung eingeschaltet</Label></div>
     <div className="space-y-1"><Label htmlFor="announcement-title">Titel</Label><Input id="announcement-title" maxLength={120} value={content.title} onChange={(e) => change({ title: e.target.value })} /></div>
     <div className="space-y-1"><Label htmlFor="announcement-body">Text (Leerzeile = neuer Absatz)</Label><Textarea id="announcement-body" rows={7} maxLength={1500} value={content.body} onChange={(e) => change({ body: e.target.value })} /></div>
