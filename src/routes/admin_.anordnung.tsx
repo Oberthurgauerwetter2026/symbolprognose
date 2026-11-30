@@ -4,6 +4,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { ArrowDown, ArrowUp, BookOpen, Camera, ChartLine, Check, Download, Droplets, Eye, EyeOff, GripVertical, Heart, Image as ImageIcon, LayoutGrid, Mail, Menu, Monitor, RotateCcw, Save, Send, Smartphone, Upload, Video, X, Thermometer, Wind, ShieldCheck, Radio, Satellite, Snowflake, MapPin, CloudRain, Play, Pencil, Newspaper, MessageSquareText } from 'lucide-react';
 import { useAdminSession } from '@/components/admin/use-admin-session';
+import { useAdminTheme } from '@/components/admin/use-admin-theme';
+import { AdminThemeToggle } from '@/components/admin/theme-toggle';
 import { homeLayoutQuery, saveHomeLayout } from '@/lib/site-content.functions';
 import { Button } from '@/components/ui/button';
 import { defaultLayout, HOME_TABS, layoutSchema, LAYOUT_STORAGE, moveTile, normalizeLayout, TILE_NAMES, tabWidth, toggleTabTile, type HomeTab, type TabWidth, type LayoutMode, type Tile, type TileId, type TileLayout } from '@/lib/tile-layout';
@@ -50,6 +52,7 @@ function Arrangement() {
   const [dirty, setDirty] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const { password, checking } = useAdminSession();
+  const adminTheme = useAdminTheme();
   const queryClient = useQueryClient();
   const published = useQuery(homeLayoutQuery());
   const [draftLoaded, setDraftLoaded] = useState<boolean | null>(null);
@@ -139,7 +142,7 @@ function Arrangement() {
     <header className="border-b border-border bg-card px-4 py-4 sm:px-8">
       <div className="mx-auto flex max-w-[1500px] flex-wrap items-center justify-between gap-4"><div><p className="text-xs font-semibold text-accent">Oberthurgauer Wetter · Gestaltung</p><h1 className="mt-1 text-2xl font-semibold">Kacheln und Navigation</h1></div><div className="flex items-center gap-2"><Button variant="outline" onClick={save}><Save />Entwurf speichern</Button>{password
         ? <Button className="bg-accent text-accent-foreground" disabled={publish.isPending || visibleCount('mobile') === 0 || visibleCount('desktop') === 0} onClick={() => { if (window.confirm('Diese Anordnung für alle Besucher der Startseite freischalten?')) publish.mutate({ password, layout: cleaned() }); }}><Send />{publish.isPending ? 'Wird veröffentlicht …' : 'Veröffentlichen'}</Button>
-        : !checking && <Button asChild variant="outline"><Link to="/admin" search={{ tab: "werkzeuge" }}>Zum Veröffentlichen anmelden</Link></Button>}<Button asChild variant="ghost" size="icon" title="Zurück zur Redaktion" aria-label="Zurück zur Redaktion"><Link to="/admin" search={{ tab: "werkzeuge" }}><X /></Link></Button></div></div>
+        : !checking && <Button asChild variant="outline"><Link to="/admin" search={{ tab: "werkzeuge" }}>Zum Veröffentlichen anmelden</Link></Button>}<AdminThemeToggle theme={adminTheme.theme} toggle={adminTheme.toggle} /><Button asChild variant="ghost" size="icon" title="Zurück zur Redaktion" aria-label="Zurück zur Redaktion"><Link to="/admin" search={{ tab: "werkzeuge" }}><X /></Link></Button></div></div>
     </header>
     <div className="mx-auto max-w-[1500px] px-4 py-5 sm:px-8">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3"><p className="max-w-3xl text-sm text-muted-foreground">Die Startseite ändert sich erst mit «Veröffentlichen». Auf dem Handy bestimmst du pro Kachel, in welchen Reitern (Home, Karten, Region, Mehr) sie steht; die Breite wählst du je Reiter einzeln, das Auge blendet sie dort nur auf Home aus. Auf dem Desktop sind Kachel (Auge) und Navigation oben getrennt schaltbar: beides aus = die Rubrik ist nirgends sichtbar. Bisherige Iframes bleiben unverändert.</p><span className="text-xs font-medium text-accent">{dirty ? 'Unveröffentlichte Änderungen' : 'Stand wie geladen'}</span></div>

@@ -123,7 +123,7 @@ function RootShell({ children }: { children: React.ReactNode }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const isEmbed = pathname.startsWith("/embed");
   return (
-    <html lang="en" className={isEmbed ? "embed" : undefined}>
+    <html lang="en" className={isEmbed ? "embed" : undefined} suppressHydrationWarning>
 
       <head>
         <HeadContent />
@@ -132,6 +132,8 @@ function RootShell({ children }: { children: React.ReactNode }) {
         <script
           dangerouslySetInnerHTML={{
             __html:
+              // Redaktion vor dem ersten Bild dunkel schalten (Schlüssel wie use-admin-theme.ts), sonst blitzt sie hell auf.
+              "try{if(location.pathname.indexOf('/admin')===0&&localStorage.getItem('owt-admin-theme')!=='light')document.documentElement.classList.add('admin-dark')}catch(e){}" +
               "try{localStorage.removeItem('wx-rq-cache-v1');sessionStorage.removeItem('wx-rq-cache-v1')}catch(e){}" +
               // Nach einem neuen Deploy fehlen alte Datei-Teile (CSS/JS). Statt
               // weisser Seite einmalig neu laden; Sperre verhindert Endlosschleife.

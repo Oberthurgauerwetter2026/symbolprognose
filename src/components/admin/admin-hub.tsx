@@ -9,6 +9,8 @@ import { ADMIN_TABS, type AdminTab } from "@/lib/admin-tabs";
 import { inboxBadges, type AdminInbox } from "@/lib/site-content";
 import { getAdminInbox } from "@/lib/site-content.functions";
 import { useAdminSession } from "./use-admin-session";
+import { useAdminTheme, type AdminTheme } from "./use-admin-theme";
+import { AdminThemeToggle } from "./theme-toggle";
 
 const TickerPanel = lazy(() => import("./ticker-panel").then((m) => ({ default: m.TickerPanel })));
 const ReportPanel = lazy(() => import("./report-panel"));
@@ -27,6 +29,7 @@ const TAB_INFO: Record<AdminTab, { label: string; icon: typeof Radio }> = {
 /** Ein Redaktions-Tool für alle Inhalte: eine Anmeldung, fünf Bereiche. */
 export function AdminHub({ tab, onTab }: { tab: AdminTab; onTab: (tab: AdminTab) => void }) {
   const { password, checking, login, logout } = useAdminSession();
+  const { theme, toggle } = useAdminTheme();
   // Einmal geöffnete Bereiche bleiben geladen, damit angefangene Texte beim Wechseln nicht verloren gehen.
   const [opened, setOpened] = useState<AdminTab[]>([tab]);
   useEffect(() => {
@@ -37,7 +40,7 @@ export function AdminHub({ tab, onTab }: { tab: AdminTab; onTab: (tab: AdminTab)
     return <div className="grid min-h-svh place-items-center bg-muted px-4"><p className="text-sm text-muted-foreground">Anmeldung wird geprüft …</p></div>;
   }
   if (!password) return <LoginForm login={login} />;
-  return <Hub tab={tab} onTab={onTab} password={password} logout={logout} opened={opened} />;
+  return <Hub tab={tab} onTab={onTab} password={password} logout={logout} opened={opened} theme={theme} toggleTheme={toggle} />;
 }
 
 const NO_INBOX: AdminInbox = { photos: 0, contact: 0, guestbook: 0 };
@@ -48,7 +51,7 @@ export function CountBadge({ count, label }: { count: number; label: string }) {
   return <span role="status" aria-label={`${count} ${label}`} className="grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-destructive px-1.5 text-[11px] font-semibold leading-none text-destructive-foreground tabular-nums">{count > 99 ? "99+" : count}</span>;
 }
 
-function Hub({ tab, onTab, password, logout, opened }: { tab: AdminTab; onTab: (tab: AdminTab) => void; password: string; logout: () => void; opened: AdminTab[] }) {
+function Hub({ tab, onTab, password, logout, opened, theme, toggleTheme }: { tab: AdminTab; onTab: (tab: AdminTab) => void; password: string; logout: () => void; opened: AdminTab[]; theme: AdminTheme; toggleTheme: () => void }) {
   const readInbox = useServerFn(getAdminInbox);
   const { data: inbox = NO_INBOX } = useQuery({ queryKey: ["admin", "inbox"], queryFn: () => readInbox({ data: { password } }), refetchInterval: 60_000, refetchOnWindowFocus: true });
   const badges = inboxBadges(inbox);
@@ -68,6 +71,7 @@ function Hub({ tab, onTab, password, logout, opened }: { tab: AdminTab; onTab: (
             <h1 className="truncate text-lg font-semibold">Redaktion</h1>
           </div>
           <div className="flex shrink-0 items-center gap-1">
+            <AdminThemeToggle theme={theme} toggle={toggleTheme} />
             <Button asChild variant="ghost" size="icon" title="Wetterseite ansehen" aria-label="Wetterseite ansehen"><Link to="/"><ExternalLink /></Link></Button>
             <Button variant="ghost" size="icon" title="Abmelden" aria-label="Abmelden" onClick={logout}><LogOut /></Button>
           </div>

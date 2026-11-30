@@ -69,7 +69,7 @@ const MODELS: ModelInfo[] = [
 export function ModelsSection() {
   return (
     <section className="space-y-4">
-      <h2 className="text-sm font-semibold uppercase tracking-wider text-zinc-500">
+      <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
         Datenquellen / Modelle
       </h2>
 
@@ -77,10 +77,10 @@ export function ModelsSection() {
         {MODELS.map((m) => (
           <article
             key={m.name}
-            className="bg-white border border-zinc-200 rounded-md p-5"
+            className="bg-card border border-border rounded-md p-5"
           >
-            <h3 className="text-base font-semibold text-zinc-900">{m.name}</h3>
-            <p className="text-xs text-zinc-500 mt-0.5">{m.provider}</p>
+            <h3 className="text-base font-semibold text-foreground">{m.name}</h3>
+            <p className="text-xs text-muted-foreground mt-0.5">{m.provider}</p>
             <dl className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-sm">
               <Row label="Auflösung" value={m.resolution} />
               <Row label="Members" value={m.members} />
@@ -88,8 +88,8 @@ export function ModelsSection() {
               <Row label="Verwendung" value={m.usage} />
             </dl>
             <div className="mt-3 text-xs">
-              <span className="text-zinc-500">Endpoint: </span>
-              <code className="font-mono break-all text-zinc-700">
+              <span className="text-muted-foreground">Endpoint: </span>
+              <code className="font-mono break-all text-foreground/80">
                 {m.endpoint}
               </code>
             </div>
@@ -97,8 +97,8 @@ export function ModelsSection() {
         ))}
       </div>
 
-      <div className="bg-white border border-zinc-200 rounded-md p-5 text-sm text-zinc-700 leading-relaxed">
-        <h3 className="text-sm font-semibold text-zinc-900 mb-2">
+      <div className="bg-card border border-border rounded-md p-5 text-sm text-foreground/80 leading-relaxed">
+        <h3 className="text-sm font-semibold text-foreground mb-2">
           Merge-Reihenfolge
         </h3>
         <p>
@@ -125,19 +125,19 @@ export function MosmixStationsSection() {
 
   return (
     <section className="space-y-4">
-      <h2 className="text-sm font-semibold uppercase tracking-wider text-zinc-500">
+      <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
         MOSMIX-Stationszuordnung (Kartenpunkte)
       </h2>
 
-      <div className="bg-white border border-zinc-200 rounded-md p-5 space-y-4">
-        <p className="text-sm text-zinc-700 leading-relaxed">
+      <div className="bg-card border border-border rounded-md p-5 space-y-4">
+        <p className="text-sm text-foreground/80 leading-relaxed">
           Ab Tag 6 wird pro Ort die geografisch nächste DWD-MOSMIX-L-Station
           verwendet. Die Auswahl basiert auf Luftlinien-Distanz (Haversine).
         </p>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="text-left text-xs uppercase tracking-wider text-zinc-500 border-b border-zinc-200">
+              <tr className="text-left text-xs uppercase tracking-wider text-muted-foreground border-b border-border">
                 <th className="py-2 pr-4">Ort</th>
                 <th className="py-2 pr-4">MOSMIX-Station</th>
                 <th className="py-2 pr-4">ID</th>
@@ -146,11 +146,11 @@ export function MosmixStationsSection() {
             </thead>
             <tbody>
               {rows.map(({ spot, station, distanceKm }) => (
-                <tr key={spot.id} className="border-b border-zinc-100">
-                  <td className="py-2 pr-4 font-medium text-zinc-900">{spot.name}</td>
-                  <td className="py-2 pr-4 text-zinc-700">{station.name}</td>
-                  <td className="py-2 pr-4 font-mono text-xs text-zinc-500">{station.id}</td>
-                  <td className="py-2 pr-4 text-right text-zinc-700">
+                <tr key={spot.id} className="border-b border-border">
+                  <td className="py-2 pr-4 font-medium text-foreground">{spot.name}</td>
+                  <td className="py-2 pr-4 text-foreground/80">{station.name}</td>
+                  <td className="py-2 pr-4 font-mono text-xs text-muted-foreground">{station.id}</td>
+                  <td className="py-2 pr-4 text-right text-foreground/80">
                     {distanceKm.toFixed(1)} km
                   </td>
                 </tr>
@@ -158,7 +158,7 @@ export function MosmixStationsSection() {
             </tbody>
           </table>
         </div>
-        <p className="text-xs text-zinc-500">
+        <p className="text-xs text-muted-foreground">
           Stationskatalog: 25 CH-Stationen + 5 grenznahe Nachbarstationen
           (Friedrichshafen, Konstanz, Innsbruck, Milano-Malpensa, Lyon-Bron).
         </p>
@@ -170,9 +170,9 @@ export function MosmixStationsSection() {
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex justify-between gap-4 border-b border-zinc-100 pb-1">
-      <dt className="text-zinc-500">{label}</dt>
-      <dd className="text-zinc-900 text-right">{value}</dd>
+    <div className="flex justify-between gap-4 border-b border-border pb-1">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="text-foreground text-right">{value}</dd>
     </div>
   );
 }
@@ -201,12 +201,12 @@ export function EmbedSection() {
 
   return (
     <section className="space-y-4">
-      <h2 className="text-sm font-semibold uppercase tracking-wider text-zinc-500">
+      <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
         Einbinden auf externer Webseite
       </h2>
 
-      <div className="bg-white border border-zinc-200 rounded-md p-5 space-y-4">
-        <p className="text-sm text-zinc-700 leading-relaxed">
+      <div className="bg-card border border-border rounded-md p-5 space-y-4">
+        <p className="text-sm text-foreground/80 leading-relaxed">
           Das Widget kann per <strong>iframe</strong> auf jeder Webseite
           eingebunden werden – WordPress (Custom-HTML-Block), Wix, Squarespace
           oder eine statische HTML-Seite. Das Snippet ist responsiv und passt
@@ -226,7 +226,7 @@ export function EmbedSection() {
           </button>
         </div>
 
-        <ol className="text-sm text-zinc-700 list-decimal list-inside space-y-1">
+        <ol className="text-sm text-foreground/80 list-decimal list-inside space-y-1">
           <li>Code mit Button oben kopieren.</li>
           <li>
             Auf der Zielseite einen <strong>HTML-/Custom-HTML-Block</strong>{" "}
@@ -235,7 +235,7 @@ export function EmbedSection() {
           <li>Speichern bzw. veröffentlichen.</li>
         </ol>
 
-        <p className="text-xs text-zinc-500">
+        <p className="text-xs text-muted-foreground">
           Hinweis: Der Standort wird im Widget selbst gesetzt (Suche oder
           Ortung). Die Einbettung lädt jeweils die aktuell unter{" "}
           <code className="font-mono">{origin}/</code> verfügbare Version.
