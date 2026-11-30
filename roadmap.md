@@ -1,5 +1,7 @@
 # Offene Aufgaben
 
+- [x] Mobile Lokalprognose nutzt ohne Warnungen den gesamten verfügbaren Platz: Höhenmessung überspringt den versteckten Desktop-Titel; echte Prognose auf drei Handygrössen, Entfernen kontrollierter Warnungszeilen und Zuschalten beider Zusatzgrafiken ohne Seitenscrollen geprüft; fünf Höhentests bestanden.
+
 - [x] Desktop-Titel am linken Inhaltsrand ausgerichtet: Wetterbericht, Ticker, schmale Leseseiten und breite Karten; 20 Seiten im Browser ohne Randabweichung oder Seitenfehler geprüft, Handy-Kopfzeile unverändert.
 
 - [x] Desktop-Produktseiten: verlinktes Logo und aktiver Warnbutton im Header, Produkttitel darunter; zehn Produkte, Startseiten-Link, X-Rückkehr und unveränderte Handy-Kopfzeile geprüft; neun Rückkehrtests bestanden.

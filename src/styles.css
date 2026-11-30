@@ -539,7 +539,7 @@ html.home-return::view-transition-new(product-card) { width: 100%; height: auto;
 /* App products only: measured space leaves controls and credits in view.
    Long reports, the warning product (separate redesign) and embeds are excluded. */
 @media (max-width: 639px) {
-  .weather-mobile-product > :first-child { padding-top: 8px; padding-bottom: 8px; }
+  .weather-mobile-product > :not([data-weather-title]) { padding-top: 8px; padding-bottom: 8px; }
   .weather-mobile-product [data-mobile-fit-surface] {
     height: var(--mobile-product-height) !important;
     min-height: 0 !important;
@@ -639,7 +639,7 @@ html.home-return::view-transition-new(product-card) { width: 100%; height: auto;
     .weather-mobile-product .local-forecast [aria-label="Prognosetag"] button > span:nth-child(3) { height: 40px; }
   }
   @media (max-height: 620px) {
-    .weather-mobile-product:has(.local-forecast) > :first-child { padding-bottom: 6px; }
+    .weather-mobile-product:has(.local-forecast) > :not([data-weather-title]) { padding-bottom: 6px; }
     .weather-mobile-product .local-forecast > div > div { gap: 2px; }
     .weather-mobile-product .local-forecast [aria-label="Prognosetag"] button { padding-block: 4px; }
     .weather-mobile-product .local-forecast [data-local-summary] { padding-block: calc(4px + var(--fit) * 0.04); }

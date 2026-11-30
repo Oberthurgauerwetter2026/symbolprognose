@@ -22,7 +22,8 @@ export function useMobileProductFit(ref: RefObject<HTMLElement | null>, enabled:
     const measure = () => {
       frame = 0;
       if (!media.matches) { clear(); clearGrow(); return; }
-      const content = main.firstElementChild;
+      // The desktop-only title precedes the product but has no height on phones.
+      const content = main.querySelector(':scope > :not([data-weather-title])');
       if (!(content instanceof HTMLElement)) return;
       const leaflet = content.querySelector<HTMLElement>('.leaflet-container');
       // Station maps have an h-full inner wrapper: resize the fixed outer frame.
@@ -54,7 +55,8 @@ export function useMobileProductFit(ref: RefObject<HTMLElement | null>, enabled:
     const schedule = () => { if (!frame) frame = requestAnimationFrame(measure); };
     const observer = new ResizeObserver(schedule);
     observer.observe(main);
-    if (main.firstElementChild) observer.observe(main.firstElementChild);
+    const content = main.querySelector(':scope > :not([data-weather-title])');
+    if (content) observer.observe(content);
     const mutations = new MutationObserver(schedule);
     mutations.observe(main, { childList: true, subtree: true });
     window.addEventListener('resize', schedule);

@@ -11,4 +11,12 @@ describe('mobile product space', () => {
   it('preserves a usable map when extra controls exceed the screen', () => {
     expect(mobileProductHeight(400, 64, 700, 300)).toBe(160);
   });
+  it('gives the local forecast all spare height when there are no warnings', () => {
+    expect(mobileProductHeight(844, 64, 550, 0, 0)).toBe(218);
+    expect(mobileProductHeight(844, 64, 768, 218, 0)).toBe(218);
+  });
+  it('returns the space of removed warning rows to the forecast', () => {
+    expect(mobileProductHeight(844, 64, 610, 0, 0)).toBe(158);
+    expect(mobileProductHeight(844, 64, 708, 158, 0)).toBe(218);
+  });
 });

@@ -45,7 +45,7 @@ export function PublicWeatherLayout({ title, home = false, wide = false, mobileF
       </div>
     </header>
     <main ref={mainRef} className={`weather-main min-w-0 overflow-x-clip${home ? '' : ' weather-detail morph-card min-h-[calc(100svh-4rem)]'}${wide ? ' weather-wide' : ''}${mobileFit ? ' weather-mobile-product' : ''}`}>
-      {!home && title && <div className={`mx-auto hidden pt-6 lg:block ${titleContainerClassName ?? (wide ? 'weather-wide-header px-4' : 'max-w-6xl px-8')}`}><h1 className="break-words font-display text-2xl font-semibold leading-tight">{title}</h1></div>}
+      {!home && title && <div data-weather-title className={`mx-auto hidden pt-6 lg:block ${titleContainerClassName ?? (wide ? 'weather-wide-header px-4' : 'max-w-6xl px-8')}`}><h1 className="break-words font-display text-2xl font-semibold leading-tight">{title}</h1></div>}
       {children}
     </main>
   </div>;
