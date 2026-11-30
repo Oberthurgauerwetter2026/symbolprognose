@@ -605,6 +605,79 @@ function WarnMapInner({ bare = false, snapshot = false, tall = false, mobileShee
                 </ul>
   );
 
+  /** Schlanke, flache Fassung fürs Handy-Pop-Fenster: ein Warn-Chip statt Farbblock, keine Kästen im Kasten. */
+  const sheetBody = selectedWarnings.length === 0 ? (
+    <p className="py-1 text-[13px] leading-snug text-muted-foreground">
+      Zurzeit keine Warnungen für diese Gemeinde.
+    </p>
+  ) : (
+    <ul className="divide-y divide-border">
+      {selectedWarnings.map((w) => {
+        const h = getHazard(w.hazard as HazardId);
+        const Icon = h.icon;
+        const def = LEVELS[w.level as 1 | 2 | 3];
+        const impactRaw = w.impact ?? "";
+        const cut = impactRaw.indexOf("Empfohlenes Verhalten:");
+        const impactText = cut >= 0 ? impactRaw.slice(0, cut).trim() : impactRaw.trim();
+        const adviceText = cut >= 0 ? impactRaw.slice(cut + "Empfohlenes Verhalten:".length).trim() : "";
+        const fallback = `${h.label} (Stufe ${w.level})`;
+        const raw = (w.title || fallback).trim();
+        const titleText =
+          (w.advisory ? raw.replace(/^vorinformation\s*[:–-]?\s*/i, "").trim() : raw)
+            .replace(/\s*\(Stufe \d\)\s*$/i, "")
+            .trim() || h.label;
+        const description = w.advisory
+          ? (w.description ?? "").replace(/^Vorinformation\s*[:–-]?\s*/i, "").trim()
+          : w.description;
+        return (
+          <li key={w.id} data-warn-sheet-item className="space-y-1 py-2 first:pt-0 last:pb-0">
+            <div className="flex items-center gap-2">
+              <span
+                className="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold leading-none"
+                style={
+                  w.advisory
+                    ? {
+                        background: `repeating-linear-gradient(45deg, color-mix(in srgb, ${def.color} 55%, transparent) 0 4px, transparent 4px 8px)`,
+                        boxShadow: `inset 0 0 0 1px ${def.color}`,
+                      }
+                    : { background: def.color, color: def.textOnColor }
+                }
+              >
+                <Icon className="h-3.5 w-3.5" />
+                Stufe {w.level}
+              </span>
+              <span className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">{titleText}</span>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {w.advisory ? "Vorinformation · " : ""}
+              {w.test ? "Test · " : ""}
+              {formatRange(w.validFrom, w.validTo)}
+            </p>
+            {description && <p className="text-[13px] leading-snug text-foreground">{description}</p>}
+            {w.peakPhase && (
+              <p className="text-[13px] leading-snug text-foreground">
+                <span className="font-semibold">Stärkste Phase: </span>
+                {w.peakPhase}
+              </p>
+            )}
+            {impactText && (
+              <p className="text-[13px] leading-snug text-foreground">
+                <span className="font-semibold">Auswirkungen: </span>
+                {impactText}
+              </p>
+            )}
+            {adviceText && (
+              <p className="text-[13px] leading-snug text-foreground">
+                <span className="font-semibold">Verhalten: </span>
+                {adviceText}
+              </p>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+
 
 
   return (
@@ -1090,24 +1163,23 @@ function WarnMapInner({ bare = false, snapshot = false, tall = false, mobileShee
           role="dialog"
           aria-label={selected ? `Warnungen ${regionName(selected)}` : "Warnungen abonnieren"}
           data-warn-sheet
-          className="fixed inset-x-0 bottom-0 z-[1200] flex max-h-[58svh] flex-col rounded-t-2xl border-t border-border bg-card pb-[env(safe-area-inset-bottom)] text-card-foreground shadow-[0_-12px_32px_rgba(0,0,0,0.35)] duration-200 animate-in slide-in-from-bottom"
+          className="fixed inset-x-0 bottom-0 z-[1200] flex max-h-[38svh] flex-col rounded-t-xl bg-card pb-[env(safe-area-inset-bottom)] text-card-foreground shadow-[0_-6px_20px_rgba(0,0,0,0.3)] duration-200 animate-in slide-in-from-bottom"
         >
-          <div className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-muted-foreground/40" aria-hidden="true" />
-          <div className="flex shrink-0 items-center justify-between gap-2 px-4 pt-2">
-            <h2 className="min-w-0 truncate text-lg font-semibold text-foreground">
+          <div className="flex shrink-0 items-center justify-between gap-2 py-1 pl-3 pr-1">
+            <h2 className="min-w-0 truncate text-[15px] font-semibold text-foreground">
               {selected ? regionName(selected) : "Warnungen abonnieren"}
             </h2>
             <button
               type="button"
               onClick={closeSheet}
               aria-label="Schliessen"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted text-foreground transition hover:bg-muted/70"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:text-foreground"
             >
-              <X className="h-5 w-5" />
+              <X className="h-4 w-4" />
             </button>
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4">
-            {selected ? selectedBody : <div className="pt-2"><PushOptIn defaultRegionId={null} /></div>}
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-3">
+            {selected ? sheetBody : <PushOptIn defaultRegionId={null} />}
           </div>
         </div>
         </div>,
