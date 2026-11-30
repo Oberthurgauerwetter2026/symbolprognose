@@ -1,5 +1,8 @@
 # Offene Aufgaben
 
+- [x] Lokalprognose: freie Höhe zugunsten Tageskacheln/Stundenwerten verteilt, Diagrammanteil auf 12 % reduziert; Heute/Morgen auf drei Handygrössen ohne Seitenscrollen und am Computer geprüft.
+- [x] Geöffnete Wetterseite nach Handy-Sperren/App-Wechsel erhalten; automatischer Startseitenwechsel entfernt. Installierter-App-Radar mit Sichtbarkeitswechsel und X im Browser geprüft, Regressionstest gespeichert; echter Handy-Sperrbildschirm nicht verfügbar. Acht weitere Tests bestanden.
+
 - [x] Neun mobile Wetter-Produktseiten: Karten/Grafiken samt Bedienung ohne zusätzliches Herunterscrollen (402×591 und 390×844), Desktop unverändert; Lokalprognose ohne Suchfeld, Tageswahl und Stundenleiste geprüft. Stationssummen inkl. Tabelle passen; Wetterbericht und WordPress-Einbettungen unverändert. 20 Tests bestanden. Warnkarte bleibt für die anschliessende gesonderte Optimierung unverändert.
 
 - [x] Kacheln mit X ohne Schliessanimation oder Zwischenkarte schliessen; Rückkehrposition vor dem ersten Bild stabilisiert. Fünf Rückkehrtests und neun echte Produktwechsel auf Handy/Desktop bestanden, keine Seitenfehler.

@@ -1,10 +1,9 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { useMobileProductFit } from '@/hooks/use-mobile-product-fit';
 import { useClearAppBadge } from '@/hooks/use-clear-app-badge';
 import { Link, useRouter } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { PullToRefresh } from '@/components/pull-to-refresh';
-import { shouldResumeOnHome } from '@/lib/app-home';
 import { hasHomeAnchor, markHomeReturn } from '@/lib/home-return';
 import { X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -16,19 +15,6 @@ export function PublicWeatherLayout({ title, home = false, wide = false, mobileF
   useClearAppBadge();
   const router = useRouter();
   const queryClient = useQueryClient();
-  useEffect(() => {
-    let hidden = document.visibilityState === 'hidden';
-    const resume = () => {
-      if (document.visibilityState === 'hidden') { hidden = true; return; }
-      const standalone = window.matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
-      if (hidden && shouldResumeOnHome(standalone, router.state.location.pathname)) {
-        void router.navigate({ to: '/', replace: true });
-      }
-      hidden = false;
-    };
-    document.addEventListener('visibilitychange', resume);
-    return () => document.removeEventListener('visibilitychange', resume);
-  }, [router]);
   return <div className="weather-blue weather-page min-h-svh bg-background">
     {home && <PullToRefresh onRefresh={() => {
       onRefresh?.();
