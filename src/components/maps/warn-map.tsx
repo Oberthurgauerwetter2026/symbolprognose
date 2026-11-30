@@ -6,12 +6,13 @@ import { LAKE_FULL } from "./radar-base-geo";
 import { DockZoomControl } from "./map-dock";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { MapContainer, GeoJSON, TileLayer, Marker, useMap } from "react-leaflet";
+import { MapContainer, GeoJSON, TileLayer, Marker, useMap, useMapEvents } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import type { Feature, FeatureCollection, Polygon } from "geojson";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, BellRing, Loader2, Info, X } from "lucide-react";
+import { AlertTriangle, BellRing, Loader2, Info, Share2, X } from "lucide-react";
+import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import regionData from "@/data/region.json";
 import lakeData from "@/data/lake.json";
@@ -256,6 +257,16 @@ function SheetFocus({ center, sheetRef }: { center: [number, number] | null; she
   return null;
 }
 
+/** Handy-Pop-Fenster: Tippen auf freie Kartenfläche schliesst es (Gemeinden stoppen den Klick selbst). */
+function MapTapClose({ enabled, onClose }: { enabled: boolean; onClose: () => void }) {
+  useMapEvents({
+    click: () => {
+      if (enabled) onClose();
+    },
+  });
+  return null;
+}
+
 export interface WarnMapProps {
   /** Kompakter Modus für Embeds (kein Push-Bereich, schmalere Paddings). */
   bare?: boolean;
@@ -305,6 +316,14 @@ function WarnMapInner({ bare = false, snapshot = false, tall = false, mobileShee
   /** Handy-App: Karte füllt den Bildschirm, Details erscheinen im Pop-Fenster. */
   const sheetMode = mobileSheet && phone && !bare && !snapshot;
   const sheetOpen = sheetMode && (selected !== null || subscribeOpen);
+  /**
+   * Handy-App: die Karte rückt beim Öffnen des Pop-Fensters. Der Standard-Zeichenrand (10 %) liess dabei
+   * am Rand kurz die ungetönte helle Karte aufblitzen – darum ein Zeichenrand von einer ganzen Kartengrösse.
+   */
+  const wideRenderer = useMemo(
+    () => (mobileSheet && !bare && !snapshot && window.matchMedia(PHONE_QUERY).matches ? L.svg({ padding: 1 }) : null),
+    [mobileSheet, bare, snapshot],
+  );
   const closeSheet = () => {
     setSelected(null);
     setSubscribeOpen(false);
@@ -467,6 +486,32 @@ function WarnMapInner({ bare = false, snapshot = false, tall = false, mobileShee
   }
 
 
+
+  /** Gewählte Gemeinde teilen: natives Teilen des Handys, sonst Text und Link in die Zwischenablage. */
+  const shareSelected = async () => {
+    if (!selected) return;
+    const name = regionName(selected);
+    const url = `${window.location.origin}/karten/warnungen`;
+    const lines = selectedWarnings.map((w) => {
+      const h = getHazard(w.hazard as HazardId);
+      return `${h.label}, Stufe ${w.level}${w.advisory ? " (Vorinformation)" : ""}: ${formatRange(w.validFrom, w.validTo)}`;
+    });
+    const text = lines.length
+      ? `Wetterwarnung für ${name}\n${lines.join("\n")}`
+      : `${name}: zurzeit keine Wetterwarnungen.`;
+    try {
+      if (typeof navigator.share === "function") {
+        await navigator.share({ title: `Warnungen ${name} · Oberthurgauer Wetter`, text, url });
+        return;
+      }
+      await navigator.clipboard.writeText(`${text}\n${url}`);
+      toast.success("Link kopiert");
+    } catch (error) {
+      // Abbrechen des Teilen-Dialogs ist kein Fehler.
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      toast.error("Teilen ist auf diesem Gerät nicht möglich.");
+    }
+  };
 
   styleRef.current = styleFor;
   hoverRef.current = hoverStyleFor;
@@ -817,9 +862,11 @@ function WarnMapInner({ bare = false, snapshot = false, tall = false, mobileShee
 
             zoomControl={false}
             attributionControl={false}
+            {...(wideRenderer ? { renderer: wideRenderer } : {})}
             style={{ height: "100%", width: "100%", background: "#ebefeb" }}
           >
             <FitRegion />
+            <MapTapClose enabled={sheetOpen} onClose={closeSheet} />
             <SheetFocus
               center={sheetMode && selected ? (REGION_META.find((r) => r.id === selected)?.center ?? null) : null}
               sheetRef={sheetRef}
@@ -875,7 +922,9 @@ function WarnMapInner({ bare = false, snapshot = false, tall = false, mobileShee
                 const path = layer as L.Path;
                 const enter = () => path.setStyle(hoverRef.current(feature as Feature));
                 const leave = () => path.setStyle(styleRef.current(feature as Feature));
-                layer.on("click", () => {
+                layer.on("click", (e) => {
+                  // Nicht an die Karte weiterreichen: deren Klick schliesst das Handy-Pop-Fenster.
+                  L.DomEvent.stopPropagation(e);
                   setSubscribeOpen(false);
                   setSelected((cur) => (cur === id ? null : id));
                 });
@@ -1163,22 +1212,35 @@ function WarnMapInner({ bare = false, snapshot = false, tall = false, mobileShee
           role="dialog"
           aria-label={selected ? `Warnungen ${regionName(selected)}` : "Warnungen abonnieren"}
           data-warn-sheet
-          className="fixed inset-x-0 bottom-0 z-[1200] flex max-h-[38svh] flex-col rounded-t-xl bg-card pb-[env(safe-area-inset-bottom)] text-card-foreground shadow-[0_-6px_20px_rgba(0,0,0,0.3)] duration-200 animate-in slide-in-from-bottom"
+          className="fixed inset-x-0 bottom-0 z-[1200] flex max-h-[38svh] flex-col rounded-t-xl bg-card pb-[calc(env(safe-area-inset-bottom)_+_0.875rem)] text-card-foreground shadow-[0_-6px_20px_rgba(0,0,0,0.3)] duration-200 animate-in slide-in-from-bottom"
         >
           <div className="flex shrink-0 items-center justify-between gap-2 py-1 pl-3 pr-1">
             <h2 className="min-w-0 truncate text-[15px] font-semibold text-foreground">
               {selected ? regionName(selected) : "Warnungen abonnieren"}
             </h2>
-            <button
-              type="button"
-              onClick={closeSheet}
-              aria-label="Schliessen"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:text-foreground"
-            >
-              <X className="h-4 w-4" />
-            </button>
+            <div className="flex shrink-0 items-center">
+              {selected && (
+                <button
+                  type="button"
+                  onClick={shareSelected}
+                  aria-label="Teilen"
+                  className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition hover:text-foreground"
+                >
+                  <Share2 className="h-4 w-4" />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={closeSheet}
+                aria-label="Schliessen"
+                className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition hover:text-foreground"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-3">
+          {/* Der Text endet über einem festen Streifen, nie direkt am Bildschirmrand. */}
+          <div data-warn-sheet-scroll className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-1">
             {selected ? sheetBody : <PushOptIn defaultRegionId={null} />}
           </div>
         </div>
