@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Area, Bar, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { CloudRain, Droplets, Gauge, MapPin, Thermometer, Wind, type LucideIcon } from 'lucide-react';
+import { CloudRain, Droplets, Gauge, MapPin, Thermometer, type LucideIcon } from 'lucide-react';
+import { WindsockIcon } from '@/components/warnings/hazard-icons';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { SourceFooter } from '@/components/source-footer';
@@ -12,12 +13,12 @@ import { anchorLabel, Choice, DateRange, Stepper } from './controls';
 export interface ChartStation { id: string; name: string; source?: 'own' | 'meteoswiss' | undefined }
 export interface ChartState { stationId: string; metric: SeriesMetric; range: SeriesRange; anchor: string; from: string; to: string }
 
-const METRICS: { id: SeriesMetric; label: string; icon: LucideIcon }[] = [
+const METRICS: { id: SeriesMetric; label: string; icon: LucideIcon | typeof WindsockIcon }[] = [
   { id: 'temperature', label: 'Temperatur', icon: Thermometer },
   { id: 'dew', label: 'Taupunkt & Feuchte', icon: Droplets },
   { id: 'pressure', label: 'Luftdruck', icon: Gauge },
   { id: 'rain', label: 'Niederschlag', icon: CloudRain },
-  { id: 'wind', label: 'Wind', icon: Wind },
+  { id: 'wind', label: 'Wind', icon: WindsockIcon },
 ];
 const RANGES: { id: SeriesRange; label: string }[] = [{ id: 'day', label: 'Tag' }, { id: 'month', label: 'Monat' }, { id: 'year', label: 'Jahr' }, { id: 'custom', label: 'Frei' }];
 // Kurvenfarben für den nachtblauen Grund; Bedeutung wie in den Stationsgrafiken des Weather Hub.
