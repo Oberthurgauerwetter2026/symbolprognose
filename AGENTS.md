@@ -1,7 +1,7 @@
 # Project rules
 - App mobile maps fit measured controls; embeds keep their sizing.
 - Partner footer reads site_content through the shared editorial API so embeds stay unchanged.
-- Home outlook samples radar PNGs with tested 30/60-min coverage or rigid-motion fallback with target phase. Only absent nowcasts permit a native-pixel dry-radius fallback (100 km/h plus frame age, image-bounded); missing/stale images never imply dryness.
+- Home outlook samples radar PNGs with tested 30/60-min coverage or rigid-motion fallback with target phase. Only absent nowcasts permit a native-pixel dry-radius fallback (approach speed from the published steering wind, 100 km/h when unknown, plus frame age, image-bounded); missing/stale images never imply dryness.
 - Home hourly previews share the current symbol's forecast cache and timezone; only future hours within eight hours appear. Manifest launch uses home; visibility changes never navigate, preserving open products on resume.
 - Public home header actions pass from the route through the layout, so location search keeps its state without global events.
 - Home: local forecast hours/timezone/icons, missing unavailable. Before-paint provisional places; WLAN ≤10 min, coords before bounded names. Resume GPS unless manual. Same-place symbols bridge pending checks ≤10 min (no flashes).

@@ -46,6 +46,21 @@ class PublicationTests(unittest.TestCase):
             return np.count_nonzero(np.asarray(Image.open(io.BytesIO(png)))[:, :, 3])
         self.assertGreater(wet_count(frames[0]), wet_count(frames[-1]))
 
+    def test_dry_field_with_steering_motion_still_publishes_full_hour(self):
+        from _steering import steering_motion
+        ts = datetime(2026, 11, 1, 9, 25, tzinfo=timezone.utc)
+        loaded = [(np.zeros((ingest.OUT_H, ingest.OUT_W)), ts - timedelta(minutes=20 - i * 5)) for i in range(5)]
+        s3 = FakeS3()
+        with patch.object(ingest, 'PUBLIC_URL', 'https://weather.test'), \
+             patch.object(ingest, 'phase_fraction_at', return_value=None), \
+             patch.object(ingest, 'freezing_rain_at', return_value=None):
+            frames = ingest.publish_tendency_frames(s3, loaded, steering_motion(250.0, 5.0))
+        self.assertEqual(len(frames), 24)
+        self.assertTrue(all(f['advected'] is True for f in frames))
+        for frame in frames:
+            png = s3.objects[frame['precipUrl'].removeprefix('https://weather.test/')]
+            self.assertEqual(np.count_nonzero(np.asarray(Image.open(io.BytesIO(png)))[:, :, 3]), 0)
+
     def test_failed_upload_does_not_return_partial_frames(self):
         loaded, motion = self.observations()
         s3 = FakeS3()

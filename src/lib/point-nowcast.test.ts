@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pointOutlook, pointOutlookLabel, pointPhase, radarDryRadiusKm, regionalDryOutlook, type PointSample } from './point-nowcast';
+import { pointOutlook, pointOutlookLabel, pointPhase, approachSpeedKmh, radarDryRadiusKm, regionalDryOutlook, type PointSample } from './point-nowcast';
 const now = Date.parse('2026-11-27T22:05:00Z');
 const minute = 60_000;
 const dry = (): PointSample[] => Array.from({ length: 13 }, (_, i) => ({ t: now + i * 5 * minute, phase: 'dry' }));
@@ -87,6 +87,17 @@ describe('measured large-area dry fallback', () => {
     const rgba = image();
     rgba[(40 * width + 61) * 4 + 3] = alpha;
     expect(regionalDryOutlook(radarDryRadiusKm(rgba, width, height, bbox, location), now, now)).toBeNull();
+  });
+  it('needs less dry distance in calm upper winds, never less than 25 km/h', () => {
+    expect(approachSpeedKmh(5)).toBe(25);
+    expect(approachSpeedKmh(30)).toBe(75);
+    expect(approachSpeedKmh(70)).toBe(100);
+    expect(approachSpeedKmh(undefined)).toBe(100);
+    expect(approachSpeedKmh(NaN)).toBe(100);
+    // Schauer 19 km entfernt, Höhenwind 5 km/h, Messung 10 Min. alt: 30 Min. sicher trocken, 60 Min. nicht.
+    expect(regionalDryOutlook(19, now - 10 * minute, now, 5)).toEqual({ phase: 'dry', minutes: 0, horizon: 30 });
+    expect(regionalDryOutlook(19, now - 10 * minute, now)).toBeNull();
+    expect(regionalDryOutlook(19, now - 10 * minute, now, 40)).toBeNull();
   });
   it('limits dry coverage at image edges', () => {
     expect(regionalDryOutlook(radarDryRadiusKm(image(), width, height, bbox, { lat: 46.1, lon: 9 }), now, now)).toBeNull();

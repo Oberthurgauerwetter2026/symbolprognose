@@ -55,7 +55,8 @@ export const getPointRadarFrames = createServerFn({ method: 'GET' }).handler(asy
           frames.push({ t: step.tMs, url: measuredUrl, bbox: step.bbox, shifted: true });
         }
       }
-      return { sourceT, bbox, frames, ...(phaseUrl ? { phaseUrl } : {}), ...(measuredUrl && !hasAdvected && frames.length === 1 ? { measurementUrl: measuredUrl } : {}) };
+      const steeringKmh = matchedRegion?.steering?.kmh;
+      return { sourceT, bbox, frames, ...(phaseUrl ? { phaseUrl } : {}), ...(typeof steeringKmh === 'number' && Number.isFinite(steeringKmh) ? { steeringKmh } : {}), ...(measuredUrl && !hasAdvected && frames.length === 1 ? { measurementUrl: measuredUrl } : {}) };
     } catch { /* Unavailable is never dry. Try the next configured image store. */ }
   }
   return null;

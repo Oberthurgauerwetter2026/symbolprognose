@@ -62,6 +62,22 @@ def blend_steering(model: tuple | None, saentis: tuple | None, saentis_weight: f
     return round((math.degrees(math.atan2(x, y)) + 360.0) % 360.0, 1), round(kmh, 1)
 
 
+def steering_motion(steer_from_deg: float | None, steer_kmh: float | None) -> dict | None:
+    """Ersatzvektor ohne belastbaren Radarabgleich (trockenes oder fast leeres Feld).
+
+    Der Höhenwind trägt dann den Nowcast, damit Bilder und Ausblick nicht
+    ausfallen. `source: "steering"` kennzeichnet ihn: Anflugwarnung, Zugbahn-Satz
+    und Realitätsabgleich dürfen sich nie auf ihn stützen. Ohne Höhenwind None.
+    """
+    if steer_from_deg is None or steer_kmh is None:
+        return None
+    d, k = float(steer_from_deg), float(steer_kmh)
+    if not (math.isfinite(d) and math.isfinite(k)) or k < 0.0:
+        return None
+    return {"dirFromDeg": round(d % 360.0, 1), "kmh": round(min(k, 120.0), 1),
+            "dtMin": 0.0, "quality": 0.0, "source": "steering"}
+
+
 def nudge_motion(motion: dict | None, steer_from_deg: float | None, steer_kmh: float | None) -> dict | None:
     if motion is None or steer_from_deg is None or not steer_kmh or steer_kmh < 5.0:
         return motion

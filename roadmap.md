@@ -33,3 +33,6 @@
 - [x] Messabgleich auf den ganzen Kartenausschnitt ausgeweitet (Schweiz, Süddeutschland, Vorarlberg/Tirol; 236 Stationen aus den amtlichen Verzeichnissen); 126 Tests bestanden, Probeberechnung mit echten Daten: 180 Stationen im Ausschnitt ohne Widerspruch zur Phase.
 
 - [x] Warnkarte auf dem Handy: Karte auf einen Blick, Details und Abo im schliessbaren Pop-Fenster; Computer und Einbettungen unverändert; auf zwei Handygrössen geprüft.
+
+- [x] Radar-Ausblick auch bei trockenem/ruhigem Wetter: Höhenwind trägt die Vorausbilder, wenn kein Zug messbar ist; Trocken-Rückfall rechnet mit dem Höhenwind statt pauschal 100 km/h; 29 App- und 29 Radar-Tests bestanden.
+- [ ] Wirksam erst mit dem nächsten Lauf des externen Radar-Ingests mit dem neuen Code (nicht von hier aus prüfbar).

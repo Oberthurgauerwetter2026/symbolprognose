@@ -54,6 +54,15 @@ class MotionEstimateTests(unittest.TestCase):
         strong = {"dirFromDeg": 270.0, "kmh": 40.0, "quality": 0.9}
         self.assertEqual(nudge_motion(strong, 67.0, 49.0)["dirFromDeg"], 270.0)
 
+    def test_steering_wind_replaces_missing_radar_motion(self):
+        from _steering import steering_motion
+        out = steering_motion(250.0, 18.0)
+        self.assertEqual((out["dirFromDeg"], out["kmh"], out["source"]), (250.0, 18.0, "steering"))
+        self.assertEqual(out["quality"], 0.0)  # nie als Messung gewertet
+        self.assertEqual(steering_motion(90.0, 0.0)["kmh"], 0.0)  # Windstille: Feld bleibt stehen
+        self.assertIsNone(steering_motion(None, None))
+        self.assertIsNone(steering_motion(250.0, float("nan")))
+
     def test_stationary_and_missing_steering_unchanged(self):
         from _steering import nudge_motion
         still = {"dirFromDeg": 0.0, "kmh": 0.0, "quality": 0.9}

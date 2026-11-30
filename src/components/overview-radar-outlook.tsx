@@ -89,7 +89,7 @@ export function usePointRadarOutlook(location: { lat: number; lon: number } | nu
     enabled: location !== null && manifest.data != null,
     staleTime: 60_000,
   });
-  const measured = manifest.data && points.data ? pointOutlook(points.data.samples, manifest.data.sourceT, now) ?? regionalDryOutlook(points.data.dryRadiusKm, manifest.data.sourceT, now) : null;
+  const measured = manifest.data && points.data ? pointOutlook(points.data.samples, manifest.data.sourceT, now) ?? regionalDryOutlook(points.data.dryRadiusKm, manifest.data.sourceT, now, manifest.data.steeringKmh) : null;
   // Nur bei Niederschlag am Ort: Was kommt am Boden an (Temperatursäule, Frost), und erreicht er ihn überhaupt (trockene Luft)?
   const wet = location !== null && measured !== null && measured.phase !== 'dry';
   const { stations, model } = useMeasuredColumn(location, wet);

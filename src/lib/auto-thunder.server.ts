@@ -164,7 +164,8 @@ async function runAutoThunderCore(): Promise<AutoThunderResult> {
   // letzten Radarbilder. Fehlt die Angabe, entfällt der Zugbahn-Satz.
   let motion: AutoThunderResult["motion"];
   const m = regionMax.motion;
-  if (m && typeof m.kmh === "number" && typeof m.dirFromDeg === "number") {
+  // Ein blosser Höhenwind-Ersatz (kein gemessener Zug) ergibt keinen Zugbahn-Satz.
+  if (m && m.source !== "steering" && typeof m.kmh === "number" && typeof m.dirFromDeg === "number") {
     if (m.kmh >= 5 && m.kmh < 120) motion = { from: compass(m.dirFromDeg), kmh: Math.round(m.kmh) };
   }
 

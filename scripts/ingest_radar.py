@@ -1351,6 +1351,7 @@ def write_region_max(s3, since: datetime) -> None:
     # sowohl für den Warntext als auch für das Anflug-Fenster gebraucht und
     # deshalb vor der Gemeindeauswertung bestimmt.
     motion: dict | None = None
+    steering: tuple = (None, None)
     if len(loaded) >= 2:
         # 15-Minuten-Basis: grössere Verschiebung hebt das Signal vom Rauschen ab;
         # Fallback auf das direkte Vorgängerbild.
@@ -1376,6 +1377,7 @@ def write_region_max(s3, since: datetime) -> None:
                 print(f"region-max: Säntis wind failed ({exc!r})", flush=True)
                 saentis = None
             sd, sk = blend_steering(model, saentis)
+            steering = (sd, sk)
             print(f"region-max: steering model={model} saentis={saentis} -> {sd}° {sk} km/h", flush=True)
             motion = nudge_motion(motion, sd, sk)
             from _steering import centroid_track, guard_direction
@@ -1393,13 +1395,22 @@ def write_region_max(s3, since: datetime) -> None:
         else:
             print("region-max: no reliable motion estimate", flush=True)
 
+    # Gemessener Vektor für Anflugwarnung und Realitätsabgleich; für Nowcast-Bilder
+    # und Ausblick springt bei trockenem/fast leerem Feld der Höhenwind ein.
+    radar_motion = motion
+    if motion is None:
+        from _steering import steering_motion
+        motion = steering_motion(*steering)
+        if motion:
+            print(f"region-max: nowcast follows steering wind {motion['kmh']} km/h aus {motion['dirFromDeg']}°", flush=True)
+
     # Anflug-Felder: das Niederschlagsfeld wird um die Strecke verschoben, die
     # die Zelle in `LEAD_MINUTES` zurücklegt. Ein Blick in dieses verschobene
     # Feld über dem Gemeinderaster zeigt, was die Gemeinde in dieser Zeit
     # erreicht — dadurch warnt die Automatik vor Eintreffen der Zelle.
     lead_fields: list[tuple[int, np.ndarray]] = []
-    if motion:
-        lead_fields = _lead_fields(precip, motion)
+    if radar_motion:
+        lead_fields = _lead_fields(precip, radar_motion)
 
     def area_value(field: np.ndarray, mask: np.ndarray) -> float:
         vals = np.sort(field[mask])[::-1]
@@ -1458,6 +1469,8 @@ def write_region_max(s3, since: datetime) -> None:
         "version": RADAR_INGEST_VERSION,
         "regions": regions,
         "motion": motion,
+        "steering": ({"dirFromDeg": steering[0], "kmh": steering[1]}
+                     if steering[0] is not None and steering[1] is not None else None),
         "nowcastFrames": nowcast_frames,
     }
 
@@ -1469,7 +1482,7 @@ def write_region_max(s3, since: datetime) -> None:
             Key="radar/wet-grid.json",
             Body=json.dumps({
                 "t": ts, "bbox": BBOX_WGS, "w": int(g.shape[1]), "h": int(g.shape[0]),
-                "motion": motion, "rows": encode(g),
+                "motion": radar_motion, "rows": encode(g),
             }).encode("utf-8"),
             ContentType="application/json",
             CacheControl="public, max-age=30",

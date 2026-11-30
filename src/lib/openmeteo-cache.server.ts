@@ -208,7 +208,9 @@ export interface RadarRegionMaxPayload {
    * Verlagerung aus dem Musterabgleich der beiden letzten Radarbilder:
    * Herkunftsrichtung in Grad, Geschwindigkeit in km/h.
    */
-  motion?: { dirFromDeg: number; kmh: number; dtMin?: number; quality?: number } | null;
+  motion?: { dirFromDeg: number; kmh: number; dtMin?: number; quality?: number; source?: string } | null;
+  /** Höhenwind (850/700 hPa + Säntis); `motion.source === "steering"` heisst: kein gemessener Zug, nur dieser Wind. */
+  steering?: { dirFromDeg: number; kmh: number } | null;
   /** PNGs with motion-aligned observed intensity tendency; unshifted image coordinates. */
   nowcastFrames?: { t: string; sourceT: string; precipUrl: string; advected?: boolean }[];
   /** Ortsfestes Phasenfeld der Messung (Phase am Zielort, nicht am Ursprung). */

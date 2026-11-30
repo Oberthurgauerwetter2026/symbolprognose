@@ -8,6 +8,8 @@ export type PointRadarData = {
   frames: PointRadarFrame[];
   phaseUrl?: string;
   measurementUrl?: string;
+  /** Höhenwind zur Messung; begrenzt im Trocken-Rückfall die angenommene Anzugsgeschwindigkeit. */
+  steeringKmh?: number;
 };
 const MINUTE = 60_000;
 /** Älter gilt die Messung als veraltet; der Nowcast reicht 120 Min. ab Messung, die Veröffentlichung braucht bis zu 15 Min. */
@@ -102,12 +104,19 @@ export function radarDryRadiusKm(rgba: Uint8ClampedArray, width: number, height:
   return Math.max(0, radius - pixelMargin);
 }
 
-/** Dry fallback only for absent nowcasts; allow 100 km/h approach, including observation age. */
-export function regionalDryOutlook(radiusKm: number | null, sourceT: number, now: number): PointOutlook | null {
+/** Angenommene Anzugsgeschwindigkeit ohne Nowcast: doppelter Höhenwind plus 15 km/h Reserve (25–100 km/h); ohne bekannten Wind 100 km/h. */
+export function approachSpeedKmh(steeringKmh?: number | null): number {
+  if (steeringKmh === undefined || steeringKmh === null || !Number.isFinite(steeringKmh) || steeringKmh < 0) return 100;
+  return Math.min(100, Math.max(25, 2 * steeringKmh + 15));
+}
+
+/** Dry fallback only for absent nowcasts; approach speed from the steering wind (100 km/h when unknown), including observation age. */
+export function regionalDryOutlook(radiusKm: number | null, sourceT: number, now: number, steeringKmh?: number | null): PointOutlook | null {
   if (radiusKm === null || !Number.isFinite(radiusKm) || !Number.isFinite(sourceT) || !Number.isFinite(now) || sourceT > now || now - sourceT > MAX_OBSERVATION_AGE) return null;
   const ageMinutes = (now - sourceT) / MINUTE;
+  const speed = approachSpeedKmh(steeringKmh);
   for (const horizon of [60, 30]) {
-    if (radiusKm >= (horizon + ageMinutes) * 100 / 60) return { phase: 'dry', minutes: 0, horizon };
+    if (radiusKm >= (horizon + ageMinutes) * speed / 60) return { phase: 'dry', minutes: 0, horizon };
   }
   return null;
 }
