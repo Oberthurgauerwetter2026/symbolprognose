@@ -539,7 +539,7 @@ html:has(.weather-page) [data-weather-filmstrip] > div:first-child span:last-chi
   .weather-mobile-product .local-forecast [aria-label="Prognosetag"] button {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    min-height: 84px;
+    min-height: 78px;
     padding: 6px;
     gap: 0;
   }
@@ -560,14 +560,15 @@ html:has(.weather-page) [data-weather-filmstrip] > div:first-child span:last-chi
   .weather-mobile-product .local-forecast [data-local-hours] > div:last-child { padding: 4px 8px; }
   .weather-mobile-product .local-forecast [data-local-hours] > div:last-child { gap: 2px 8px; padding-block: 2px; font-size: 10px; }
   /* Free screen height (--mobile-fit-spare, measured) is shared out in fixed parts that add up to 1,
-     so the forecast fills the screen without scrolling. */
+     so the forecast fills the screen without scrolling. Day tiles stay slim (user choice): the
+     spare height goes to the hourly strip and its chart only. */
   .weather-mobile-product .local-forecast { --fit: var(--mobile-fit-spare, 0px); }
-  .weather-mobile-product .local-forecast [aria-label="Prognosetag"] button { min-height: calc(84px + var(--fit) * 0.12); }
+  .weather-mobile-product .local-forecast [aria-label="Prognosetag"] button { min-height: 78px; align-content: center; }
   .weather-mobile-product .local-forecast [data-local-summary] { padding-block: calc(6px + var(--fit) * 0.02); }
   .weather-mobile-product .local-forecast [data-local-hours] > div:first-child { padding-block: calc(4px + var(--fit) * 0.02); }
   .weather-mobile-product .local-forecast [data-local-hour] { padding-block: calc(4px + var(--fit) * 0.04); }
-  .weather-mobile-product .local-forecast [data-local-hour-icon] { height: calc(32px + var(--fit) * 0.22); }
+  .weather-mobile-product .local-forecast [data-local-hour-icon] { height: calc(32px + var(--fit) * 0.26); }
   .weather-mobile-product .local-forecast [data-local-hour-temp],
   .weather-mobile-product .local-forecast [data-local-hour-wind] { margin-top: calc(2px + var(--fit) * 0.05); }
-  .weather-mobile-product .local-forecast [data-local-hours] [class*="h-[48px]"] { height: calc(40px + var(--fit) * 0.4 / var(--local-chart-rows, 1)); }
+  .weather-mobile-product .local-forecast [data-local-hours] [class*="h-[48px]"] { height: calc(40px + var(--fit) * 0.48 / var(--local-chart-rows, 1)); }
 }
