@@ -138,7 +138,7 @@ export function LocalWarningDialog({
 }) {
   return (
     <Dialog open={open && warnings.length > 0} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[85svh] overflow-y-auto sm:max-w-lg">
+      <DialogContent className="weather-detail max-h-[85svh] overflow-y-auto bg-card text-card-foreground sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{warnings.length === 1 ? "Aktive Warnung" : "Aktive Warnungen"}</DialogTitle>
           <DialogDescription>{placeName ? `Gültig für ${placeName}` : "Gültig für den gewählten Ort"}</DialogDescription>
