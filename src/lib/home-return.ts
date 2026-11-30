@@ -18,34 +18,6 @@ export interface HomeAnchor {
 
 let anchor: HomeAnchor | null = null;
 let closing = false;
-let returnTransition: Promise<void> | null = null;
-let returnReveal: Promise<void> | null = null;
-
-/** Längste Wartezeit, bis die Regionskarte nach dem Schliessen aufgebaut wird. */
-export const HOME_REVEAL_LIMIT_MS = 250;
-
-/** Desktop-Rückweg: keine grosse Kartenaufnahme in eine Miniatur skalieren. */
-export function startDesktopHomeReturn(update: () => Promise<void>): void {
-  markHomeReturn();
-  if (typeof document.startViewTransition !== 'function') { returnTransition = null; returnReveal = null; void update(); return; }
-  document.documentElement.classList.add('desktop-home-return');
-  const transition = document.startViewTransition(update);
-  const settled = transition.finished.catch(() => undefined);
-  returnTransition = settled.finally(() => {
-    document.documentElement.classList.remove('desktop-home-return');
-    returnTransition = null;
-  });
-  // Die Karte wartet nur, bis die Übersicht aufgenommen ist (ready), nicht bis zum Ende des
-  // Überblendens – und nie länger als die Obergrenze, falls der Browser das Signal verschluckt.
-  const captured = Promise.resolve(transition.ready).catch(() => undefined);
-  const limit = new Promise<void>(resolve => { setTimeout(resolve, HOME_REVEAL_LIMIT_MS); });
-  const reveal: Promise<void> = Promise.race([captured, settled, limit]).then(() => { if (returnReveal === reveal) returnReveal = null; });
-  returnReveal = reveal;
-}
-
-export const getHomeReturnTransition = (): Promise<void> | null => returnTransition;
-/** Offen, solange die Regionskarte nach dem Schliessen noch nicht aufgebaut werden soll. */
-export const getHomeReturnReveal = (): Promise<void> | null => returnReveal;
 
 export function rememberHomeAnchor(next: HomeAnchor): void { anchor = next; closing = false; }
 export const hasHomeAnchor = (): boolean => anchor !== null;
@@ -78,28 +50,35 @@ export function describeHomeClick(root: HTMLElement, target: EventTarget | null)
  * wächst; die erste Eingabe des Nutzers beendet das Nachführen sofort.
  */
 export function restoreHomePosition(root: HTMLElement, target: HomeAnchor, done: () => void): () => void {
+  const previousMinHeight = root.style.minHeight;
+  const previousOverflowAnchor = root.style.overflowAnchor;
+  root.style.overflowAnchor = 'none';
   const apply = () => {
     const links = visibleLinks(root, target.path);
     const link = links[target.index] ?? links[0];
-    if (link) window.scrollBy({ top: link.getBoundingClientRect().top - target.top, behavior: 'instant' });
-    else window.scrollTo({ top: target.scrollY, behavior: 'instant' });
+    const scrollY = Math.max(0, link ? window.scrollY + link.getBoundingClientRect().top - target.top : target.scrollY);
+    // Platz vor dem ersten Scrollen reservieren: noch ladende Inhalte dürfen
+    // die Zielposition nicht an einer vorübergehend zu kurzen Seite abschneiden.
+    const rootTop = root.getBoundingClientRect().top + window.scrollY;
+    root.style.minHeight = `${Math.max(root.getBoundingClientRect().height, scrollY + window.innerHeight - rootTop)}px`;
+    window.scrollTo({ top: scrollY, behavior: 'instant' });
   };
   const events = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const;
   const observer = new ResizeObserver(apply);
-  let released = false;
   const release = () => {
-    released = true;
     observer.disconnect();
     window.clearTimeout(timer);
     for (const name of events) window.removeEventListener(name, finish);
+    root.style.minHeight = previousMinHeight;
+    root.style.overflowAnchor = previousOverflowAnchor;
   };
   const finish = () => { release(); done(); };
   const timer = window.setTimeout(finish, 3000);
   for (const name of events) window.addEventListener(name, finish, { passive: true });
   apply();
-  // Zielposition vor der Aufnahme setzen; spätere Layoutkorrekturen erst danach.
-  const observe = () => { if (!released) { apply(); observer.observe(root); } };
-  if (returnTransition) void returnTransition.then(observe);
-  else observer.observe(root);
+  observer.observe(root);
+  // Der reservierte Platz kann Grössenänderungen am Root verdecken.
+  // Deshalb auch die Inhaltsbänder beobachten, insbesondere den Standortblock.
+  for (const child of root.children) observer.observe(child);
   return release;
 }

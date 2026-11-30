@@ -3,7 +3,7 @@ import { Link, useRouter } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { PullToRefresh } from '@/components/pull-to-refresh';
 import { shouldResumeOnHome } from '@/lib/app-home';
-import { hasHomeAnchor, markHomeReturn, startDesktopHomeReturn } from '@/lib/home-return';
+import { hasHomeAnchor, markHomeReturn } from '@/lib/home-return';
 import { X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import logoAsset from '@/assets/wetter-logo-symbol.png.asset.json';
@@ -34,13 +34,9 @@ export function PublicWeatherLayout({ title, home = false, wide = false, headerA
         {home ? <><img src={logoAsset.url} alt="Oberthurgauer Wetter Logo" width={122} height={105} className="h-auto w-12 shrink-0 sm:w-16" /><div className="min-w-0"><p className="break-words font-display text-base font-semibold leading-tight sm:text-xl">Oberthurgauer Wetter</p><p className="mt-1 text-xs font-medium text-brand-gold sm:text-sm">Dein Wetter. Ganz nah.</p></div></> : <>
           <div className="min-w-0 flex-1"><p className="text-[11px] font-medium text-muted-foreground">Oberthurgauer Wetter</p><h1 className="break-words font-display text-base font-semibold leading-tight sm:text-lg">{title}</h1></div>
           {headerAction}
-          <Button asChild variant="ghost" size="icon" className="size-11 shrink-0 rounded-full border border-border text-foreground hover:bg-foreground/15 hover:text-foreground"><Link to="/" viewTransition resetScroll={!hasHomeAnchor()} onClick={event => {
+          <Button asChild variant="ghost" size="icon" className="size-11 shrink-0 rounded-full border border-border text-foreground hover:bg-foreground/15 hover:text-foreground"><Link to="/" viewTransition={false} resetScroll={!hasHomeAnchor()} onClick={event => {
             if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-            if (window.matchMedia('(min-width: 1024px)').matches) {
-              event.preventDefault();
-              const resetScroll = !hasHomeAnchor();
-              startDesktopHomeReturn(() => router.navigate({ to: '/', viewTransition: false, resetScroll }));
-            } else markHomeReturn();
+            markHomeReturn();
           }} aria-label="Schliessen und zur Wetterübersicht" title="Schliessen"><X className="size-6" /></Link></Button>
         </>}
         {home && headerAction && <div className="ml-auto shrink-0 lg:ml-6">{headerAction}</div>}

@@ -1,5 +1,7 @@
 # Offene Aufgaben
 
+- [x] Kacheln mit X ohne Schliessanimation oder Zwischenkarte schliessen; Rückkehrposition vor dem ersten Bild stabilisiert. Fünf Rückkehrtests und neun echte Produktwechsel auf Handy/Desktop bestanden, keine Seitenfehler.
+
 - [x] Aktuelles Wettersymbol mit zeitgleichen MeteoSchweiz-Strahlungsmessungen ergänzt (tiefe Sonne: zwei Stationen, unmittelbarer Sonnenaufgang bleibt unsicher); 24 Tests bestanden, echte Messwerte auf dem Handy empfangen. Warnungsredaktion nach echtem Login auf Handy/Computer geprüft: Formular oben, erfasste Warnungen, Gewittererkennung, Kartenvorschau ganz unten; keine Warnungen veröffentlicht.
 
 - [x] Lokalprognose: Warnkasten durch Warnknopf beim Ort und Warnbänder über den Stunden ersetzt; Windsack bei Live-Messwerten; Auswahlleisten über Wind- und Satellitenkarte; Satellit auf dem Handy entlastet (Absturz auf echtem Gerät nicht nachgestellt). 4 Tests, Handy/Computer geprüft.
