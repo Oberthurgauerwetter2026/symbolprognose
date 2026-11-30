@@ -32,7 +32,7 @@ function KartenWindPage() {
   const def = getMap("wind");
   return (
     <DashboardLayout title={def.label} subtitle={def.description}>
-      <div className="mx-auto w-full max-w-6xl px-4 py-6">
+      <div className="mx-auto w-full max-w-6xl px-4 py-3 sm:py-6">
         <MapTabs active="wind" />
         <Suspense fallback={<MapSkeleton />}>
           <LazyWindMap tabs />
