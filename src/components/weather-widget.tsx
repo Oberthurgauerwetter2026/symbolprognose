@@ -34,6 +34,7 @@ import { WarningBadge } from "@/components/warnings/warning-badge";
 import { formatRange } from "@/lib/warnings-config";
 import type { WarningDTO } from "@/lib/warnings.functions";
 import { LocalWarningButton, LocalWarningDialog, WarningBands } from "@/components/warnings/local-warning-timeline";
+import { hourlyContentLeft, visibleHourlyDay } from "@/lib/hourly-scroll";
 
 
 /* Windsack-Icon – gemeinsam mit der Warnkarte. */
@@ -1194,6 +1195,7 @@ function DetailPanel({
   const scrollerRef = useRef<HTMLDivElement>(null);
   const slotRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const userScrolling = useRef(false);
+  const handledTargetTick = useRef(0);
 
   const selectedDay = days[selectedDayIdx];
 
@@ -1218,18 +1220,22 @@ function DetailPanel({
     const el = slotRefs.current.get(targetIso);
     if (!el) return;
     userScrolling.current = false;
-    scroller.scrollTo({ left: el.offsetLeft - scroller.offsetLeft, behavior: "auto" });
+    const left = appView
+      ? hourlyContentLeft(el.getBoundingClientRect().left, scroller.getBoundingClientRect().left, scroller.scrollLeft)
+      : el.offsetLeft - scroller.offsetLeft;
+    scroller.scrollTo({ left, behavior: "auto" });
     didInitialScroll.current = true;
     const t = window.setTimeout(() => {
       userScrolling.current = true;
     }, 200);
     return () => window.clearTimeout(t);
-  }, [hourlyIndices, h.time, now]);
+  }, [hourlyIndices, h.time, now, appView]);
 
   // Explicit day-tile click → smooth scroll to first slot of target day.
   // Skipped on first render (targetTick === 0) so initial-mount logic owns it.
   useEffect(() => {
     if (!targetTick) return;
+    if (appView && handledTargetTick.current === targetTick) return;
     if (targetDayIdx == null) return;
     const day = days[targetDayIdx];
     if (!day) return;
@@ -1240,25 +1246,45 @@ function DetailPanel({
     const el = slotRefs.current.get(firstIso);
     const scroller = scrollerRef.current;
     if (!el || !scroller) return;
+    handledTargetTick.current = targetTick;
     userScrolling.current = false;
-    scroller.scrollTo({ left: el.offsetLeft - scroller.offsetLeft, behavior: "smooth" });
+    const left = appView
+      ? hourlyContentLeft(el.getBoundingClientRect().left, scroller.getBoundingClientRect().left, scroller.scrollLeft)
+      : el.offsetLeft - scroller.offsetLeft;
+    scroller.scrollTo({ left, behavior: "smooth" });
     const t = window.setTimeout(() => {
       userScrolling.current = true;
     }, 700);
     return () => window.clearTimeout(t);
-  }, [targetTick, targetDayIdx, days, hourlyIndices, h.time]);
+  }, [targetTick, targetDayIdx, days, hourlyIndices, h.time, appView]);
 
   // Track which day is currently visible on scroll and reflect it in the day strip.
   useEffect(() => {
     const scroller = scrollerRef.current;
     if (!scroller) return;
-    let settleTimer = 0;
+    let animationFrame = 0;
+    let currentDayIdx = selectedDayIdx;
     const markUser = () => {
       userScrolling.current = true;
     };
     const syncVisibleDay = () => {
       // Ignore scroll events from programmatic smooth-scrolling (tab click).
       if (!userScrolling.current) return;
+      if (appView) {
+        const viewportLeft = scroller.getBoundingClientRect().left;
+        const slots = hourlyIndices.flatMap((s) => {
+          const iso = h.time[s.idx];
+          if (!iso) return [];
+          const el = slotRefs.current.get(iso);
+          return el ? [{ iso, left: hourlyContentLeft(el.getBoundingClientRect().left, viewportLeft, scroller.scrollLeft) }] : [];
+        });
+        const dayIdx = visibleHourlyDay(slots, days, scroller.scrollLeft);
+        if (dayIdx >= 0 && dayIdx !== currentDayIdx) {
+          currentDayIdx = dayIdx;
+          onVisibleDayChange(dayIdx);
+        }
+        return;
+      }
       const left = scroller.scrollLeft + 16;
       let visibleIso: string | null = null;
       for (const s of hourlyIndices) {
@@ -1278,18 +1304,21 @@ function DetailPanel({
         onVisibleDayChange(dayIdx);
       }
     };
-    // Do not re-render all weather symbols or resize the summary during momentum.
+    // Follow midnight during momentum, but update React only when the date changes.
     const onScroll = () => {
       if (!appView) { syncVisibleDay(); return; }
-      window.clearTimeout(settleTimer);
-      settleTimer = window.setTimeout(syncVisibleDay, 160);
+      if (animationFrame) return;
+      animationFrame = window.requestAnimationFrame(() => {
+        animationFrame = 0;
+        syncVisibleDay();
+      });
     };
     scroller.addEventListener("scroll", onScroll, { passive: true });
     scroller.addEventListener("wheel", markUser, { passive: true });
     scroller.addEventListener("touchstart", markUser, { passive: true });
     scroller.addEventListener("pointerdown", markUser, { passive: true });
     return () => {
-      window.clearTimeout(settleTimer);
+      window.cancelAnimationFrame(animationFrame);
       scroller.removeEventListener("scroll", onScroll);
       scroller.removeEventListener("wheel", markUser);
       scroller.removeEventListener("touchstart", markUser);
