@@ -1212,7 +1212,7 @@ function WarnMapInner({ bare = false, snapshot = false, tall = false, mobileShee
           role="dialog"
           aria-label={selected ? `Warnungen ${regionName(selected)}` : "Warnungen abonnieren"}
           data-warn-sheet
-          className="fixed inset-x-0 bottom-0 z-[1200] flex max-h-[38svh] flex-col rounded-t-xl bg-card pb-[calc(env(safe-area-inset-bottom)_+_0.875rem)] text-card-foreground shadow-[0_-6px_20px_rgba(0,0,0,0.3)] duration-200 animate-in slide-in-from-bottom"
+          className="fixed inset-x-0 bottom-0 z-[1200] flex max-h-[38svh] flex-col rounded-t-xl bg-card pb-[calc(max(env(safe-area-inset-bottom),1.5rem)_+_1rem)] text-card-foreground shadow-[0_-6px_20px_rgba(0,0,0,0.3)] duration-200 animate-in slide-in-from-bottom"
         >
           <div className="flex shrink-0 items-center justify-between gap-2 py-1 pl-3 pr-1">
             <h2 className="min-w-0 truncate text-[15px] font-semibold text-foreground">

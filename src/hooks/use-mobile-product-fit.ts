@@ -9,6 +9,11 @@ export function useMobileProductFit(ref: RefObject<HTMLElement | null>, enabled:
     const media = window.matchMedia('(max-width: 639px)');
     let frame = 0;
     let target: HTMLElement | null = null;
+    let grown: HTMLElement | null = null;
+    const clearGrow = () => {
+      grown?.style.removeProperty('--mobile-fit-spare');
+      grown = null;
+    };
     const clear = () => {
       target?.removeAttribute('data-mobile-fit-surface');
       target?.style.removeProperty('--mobile-product-height');
@@ -16,7 +21,7 @@ export function useMobileProductFit(ref: RefObject<HTMLElement | null>, enabled:
     };
     const measure = () => {
       frame = 0;
-      if (!media.matches) { clear(); return; }
+      if (!media.matches) { clear(); clearGrow(); return; }
       const content = main.firstElementChild;
       if (!(content instanceof HTMLElement)) return;
       const leaflet = content.querySelector<HTMLElement>('.leaflet-container');
@@ -26,7 +31,18 @@ export function useMobileProductFit(ref: RefObject<HTMLElement | null>, enabled:
         : leaflet?.parentElement;
       const next = content.querySelector<HTMLElement>('[data-testid="series-chart"], [data-mobile-fit-table], [data-desktop-map]')
         ?? mapFrame;
-      if (!next) { clear(); return; }
+      if (!next) {
+        clear();
+        // Pages without a map or chart (local forecast): hand the free height to the layout instead.
+        if (!content.querySelector('[data-mobile-fit-grow]')) { clearGrow(); return; }
+        grown = content;
+        const box = content.getBoundingClientRect();
+        const applied = Number.parseFloat(content.style.getPropertyValue('--mobile-fit-spare')) || 0;
+        const spare = `${mobileProductHeight(window.innerHeight, box.top + window.scrollY, box.height, applied, 0)}px`;
+        if (content.style.getPropertyValue('--mobile-fit-spare') !== spare) content.style.setProperty('--mobile-fit-spare', spare);
+        return;
+      }
+      clearGrow();
       if (target !== next) { clear(); target = next; }
       const bounds = content.getBoundingClientRect();
       const minimum = target.matches('[data-testid="series-chart"]') ? 140 : 160;
@@ -51,6 +67,7 @@ export function useMobileProductFit(ref: RefObject<HTMLElement | null>, enabled:
       window.removeEventListener('resize', schedule);
       media.removeEventListener('change', schedule);
       clear();
+      clearGrow();
     };
   }, [ref, enabled]);
 }

@@ -1290,7 +1290,7 @@ function DetailPanel({
       : "w-[108px] @[640px]:w-[124px]";
 
   return (
-    <section data-local-hours className="bg-[var(--accent-soft)] rounded-md border border-accent/20 overflow-hidden">
+    <section data-local-hours data-mobile-fit-grow style={{ "--local-chart-rows": 1 + (extended ? 1 : 0) + (snow ? 1 : 0) } as React.CSSProperties} className="bg-[var(--accent-soft)] rounded-md border border-accent/20 overflow-hidden">
       <div className="px-4 py-3 bg-[color-mix(in_oklab,var(--accent)_18%,white)] border-b border-accent/20 flex items-center justify-between gap-3 flex-wrap">
         <span className="text-base font-bold text-zinc-900 font-[family-name:var(--font-display)]">
           {selectedDayIdx === 0
