@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Suspense as __WarnSuspense } from "react";
 import { LazyWarnMap } from "@/components/maps/lazy-maps";
 import { SITE_URL } from "@/lib/site-url";
+import { useClearAppBadge } from "@/hooks/use-clear-app-badge";
 import { WARN_MANIFEST_LINK, WARN_MANIFEST_HREF } from "@/lib/pwa-links";
 import { setNoStoreHeaders } from "@/lib/no-cache.functions";
 
@@ -44,6 +45,7 @@ export const Route = createFileRoute("/warnkarte")({
 });
 
 function WarnkartePage() {
+  useClearAppBadge();
   useEffect(() => {
     if (typeof window === "undefined") return;
     if (window.location.origin !== SITE_URL) {

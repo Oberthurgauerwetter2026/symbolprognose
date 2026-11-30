@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { useMobileProductFit } from '@/hooks/use-mobile-product-fit';
+import { useClearAppBadge } from '@/hooks/use-clear-app-badge';
 import { Link, useRouter } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { PullToRefresh } from '@/components/pull-to-refresh';
@@ -12,6 +13,7 @@ import logoAsset from '@/assets/wetter-logo-symbol.png.asset.json';
 export function PublicWeatherLayout({ title, home = false, wide = false, mobileFit = false, headerAction, onRefresh, children }: { title?: string; home?: boolean; wide?: boolean; mobileFit?: boolean; headerAction?: ReactNode; onRefresh?: () => void; children: ReactNode }) {
   const mainRef = useRef<HTMLElement>(null);
   useMobileProductFit(mainRef, mobileFit);
+  useClearAppBadge();
   const router = useRouter();
   const queryClient = useQueryClient();
   useEffect(() => {

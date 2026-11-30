@@ -30,7 +30,7 @@ function vapid() {
 
 export async function sendPush(
   sub: SubRow,
-  payload: { title: string; body: string; url: string; tag?: string; icon?: string },
+  payload: { title: string; body: string; url: string; tag?: string; icon?: string; badge?: boolean },
   subscriptionTable: "push_subscriptions" | "admin_photo_push_subscriptions" = "push_subscriptions",
 ): Promise<boolean> {
   const keys = vapid();
@@ -138,7 +138,9 @@ export async function notifyWarning(warningId: string): Promise<number> {
       body,
       url: WP_WARN_URL,
       tag: warning.id,
-      icon,
+      ...(icon ? { icon } : {}),
+      // Zahl am App-Symbol installierter Apps (push-sw.js); nur Warnungen setzen sie.
+      badge: true,
     });
     if (ok) sent++;
   }

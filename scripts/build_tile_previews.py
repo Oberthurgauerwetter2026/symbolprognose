@@ -33,6 +33,8 @@ TOP_CSS = HIDE_ALWAYS + (
 )
 # Kantons- und Landesgrenze bleiben im Grundbild (dort vom See überdeckt): keine Grenzlinie im Wasser. Nicht für die Windkarte (heller See).
 NO_WATER_BORDERS = ".leaflet-overlay-pane path[stroke='#1f4d80'][stroke-opacity='0.45'],.leaflet-overlay-pane path.radar-ch-outline{display:none!important}"
+# Weisse Landesgrenze (folgt dem Ufer und quert den See) nie in Kachelbildern; die getönte Radar-Landesgrenze bleibt im Grundbild. Nicht für die Windkarte.
+NO_WHITE_BORDER = ".leaflet-overlay-pane path[stroke='#ffffff']:not(.radar-ch-outline){display:none!important}"
 MEASURE = """() => {
   const c = document.querySelector('.leaflet-container').getBoundingClientRect();
   const out = [];
@@ -90,10 +92,10 @@ async def main():
                 "x1": bx0 + (m["w"] - t["x"]) * sx, "y1": by0 + (m["h"] - t["y"]) * sy,
             }
             if base:
-                (await shot(page, BASE_CSS, False)).convert("RGB").save(OUT / f"{name}-base.webp", quality=78, method=6)
+                (await shot(page, BASE_CSS + ("" if name == "wind" else NO_WHITE_BORDER), False)).convert("RGB").save(OUT / f"{name}-base.webp", quality=78, method=6)
                 entry["base"] = f"/previews/{name}-base.webp"
             if top:
-                (await shot(page, TOP_CSS + ("" if name == "wind" else NO_WATER_BORDERS), True)).save(OUT / f"{name}-top.webp", quality=80, method=6)
+                (await shot(page, TOP_CSS + ("" if name == "wind" else NO_WATER_BORDERS + NO_WHITE_BORDER), True)).save(OUT / f"{name}-top.webp", quality=80, method=6)
                 entry["top"] = f"/previews/{name}-top.webp"
             if name == "satellite":
                 wms = next(t["src"] for t in m["tiles"] if "bbox=" in t["src"].lower())
