@@ -8,7 +8,7 @@ import { isDayAtIso, weatherLabel } from '@/lib/weather';
 import { IconClear, IconCloudy, IconFog, IconMostlyClear, IconPartlyCloudy, IconRain, IconSleet, IconSnow, IconThunderstorm, WeatherIcon } from '@/components/weather-icons';
 import { OverviewRadarOutlook, usePointRadarOutlook } from '@/components/overview-radar-outlook';
 import { getSunStations } from '@/lib/current-conditions.functions';
-import { NOW_LABELS, mchSymbolLabel, nearestSunStation, observedCondition, radarPhaseNow, sunElevation, type NowKind } from '@/lib/current-conditions';
+import { NOW_LABELS, mchSymbolLabel, nearestSunStation, observedCondition, radarPhaseNow, radiationOvercast, sunElevation, type NowKind } from '@/lib/current-conditions';
 import { readHomeSymbol, saveHomeSymbol, selectHomeSymbol, type HomeSymbol, type SavedHomeSymbol } from '@/lib/home-symbol';
 
 function ObservedIcon({ kind }: { kind: NowKind }) {
@@ -28,7 +28,7 @@ function ObservedIcon({ kind }: { kind: NowKind }) {
 
 const SOURCE_HINT = {
   radar: 'Aktueller Zustand · gemessen vom Niederschlagsradar',
-  station: 'Aktueller Zustand · Radar und Sonnenscheinmessung MeteoSchweiz',
+  station: 'Aktueller Zustand · Radar, Sonnenschein und Globalstrahlung MeteoSchweiz',
   model: 'Aktuelles Wettersymbol · Lokalprognose MeteoSchweiz / DWD',
 };
 
@@ -50,6 +50,7 @@ export function OverviewWeatherSymbol({ location }: { location: { lat: number; l
     aloft,
     sun: sunStations.data ? nearestSunStation(sunStations.data, location.lat, location.lon, now) : null,
     elevation: sunElevation(location.lat, location.lon, now),
+    radiationOvercast: radiationOvercast(sunStations.data ?? [], location.lat, location.lon, now),
   }) : null;
   // Gleicher Messabgleich wie die Stundenvorschau: bei 1–2 °C entscheidet die gemessene Luftsäule über Regen oder Schnee.
   const measuredHour = useMeasuredHourly(data, location, new Date(now));

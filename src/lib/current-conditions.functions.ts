@@ -13,10 +13,10 @@ const read = async (name: string): Promise<unknown> => {
   } catch { return null; }
 };
 
-/** Aktuelle Sonnenscheindauer und Feuchte der MeteoSchweiz-Stationen in der Ostschweiz; ein Ausfall liefert eine leere Liste. */
+/** Sonnenscheindauer, Globalstrahlung und Feuchte; jede Messquelle darf unabhängig ausfallen. */
 export const getSunStations = createServerFn({ method: 'GET' }).handler(async (): Promise<SunStation[]> => {
-  const [sunshine, humidity] = await Promise.all([read('sonnenscheindauer'), read('luftfeuchtigkeit')]);
-  return parseSunStations(sunshine, humidity);
+  const [sunshine, humidity, radiation] = await Promise.all([read('sonnenscheindauer'), read('luftfeuchtigkeit'), read('globalstrahlung')]);
+  return parseSunStations(sunshine, humidity, radiation);
 });
 
 /** Feuchte, Temperatur, Regen und Frost-Vorgeschichte der eigenen und der MeteoSchweiz-Stationen auf allen Höhen; ein Ausfall liefert leere Angaben. */

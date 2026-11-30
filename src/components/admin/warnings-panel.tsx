@@ -360,12 +360,6 @@ export function WarnAdminPanel({ password }: { password: string }) {
       <div className="mx-auto max-w-7xl space-y-8">
 
 
-        <MapPreviewSection refreshKey={previewKey} />
-
-        <AutoThunderSection password={password} />
-
-
-
         {/* Formular */}
         <form onSubmit={submit} className="space-y-6 rounded-lg border border-border bg-card p-6 shadow-sm">
           <h2 className="flex items-center gap-2 text-base font-semibold uppercase tracking-wider text-muted-foreground">
@@ -934,6 +928,8 @@ export function WarnAdminPanel({ password }: { password: string }) {
             </details>
           )}
         </section>
+        <AutoThunderSection password={password} />
+        <MapPreviewSection refreshKey={previewKey} />
       </div>
     </div>
   );

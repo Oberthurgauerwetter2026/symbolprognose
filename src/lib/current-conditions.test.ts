@@ -1,10 +1,49 @@
 import { describe, expect, it } from 'vitest';
-import { lv95ToWgs84, mchSymbolLabel, nearestSunStation, observedCondition, parseSunStations, radarPhaseNow, sunElevation, type SunStation } from './current-conditions';
+import { clearSkyRadiation, lv95ToWgs84, mchSymbolLabel, nearestSunStation, observedCondition, parseSunStations, radarPhaseNow, radiationOvercast, sunElevation, type SunStation } from './current-conditions';
 
 const noon = Date.parse('2026-06-21T11:25:00Z');
 const station = (over: Partial<SunStation> = {}): SunStation => ({ id: 'GUT', name: 'Güttingen', lat: 47.6019, lon: 9.2789, altitude: 440, minutes: 10, humidity: 60, t: noon - 10 * 60_000, ...over });
 
 describe('IST-Zustand am Ort', () => {
+  const morning = Date.parse('2026-11-30T07:30:00Z');
+  const shaded = (over: Partial<SunStation> = {}) => station({ minutes: 0, t: morning, radiation: { watts: 3, t: morning }, ...over });
+  it('erkennt die bedeckte Wintermorgenlage mit zwei übereinstimmenden Strahlungsmessungen', () => {
+    const evidence = radiationOvercast([shaded(), shaded({ id: 'BIZ', lat: 47.51, lon: 9.26 })], 47.55, 9.3, morning);
+    expect(evidence).toBe(true);
+    expect(observedCondition({ modelCode: 2, radarNow: 'dry', sun: { minutes: 0, humidity: 95 }, elevation: 4.8, radiationOvercast: evidence })).toEqual({ kind: 'cloudy', source: 'station' });
+  });
+  it('verlangt bei tiefer Sonne zwei verschiedene nahe Stationen', () => {
+    expect(radiationOvercast([shaded()], 47.55, 9.3, morning)).toBe(false);
+    expect(radiationOvercast([shaded(), shaded()], 47.55, 9.3, morning)).toBe(false);
+    expect(radiationOvercast([shaded(), shaded({ id: 'FAR', lon: 8.54 })], 47.55, 9.3, morning)).toBe(false);
+  });
+  it('wertet direkte Sonne oder widersprechende Strahlung nicht als bedeckt', () => {
+    expect(radiationOvercast([shaded(), shaded({ id: 'BIZ', minutes: 4 })], 47.55, 9.3, morning)).toBe(false);
+    expect(radiationOvercast([shaded(), shaded({ id: 'BIZ', radiation: { watts: 60, t: morning } })], 47.55, 9.3, morning)).toBe(false);
+  });
+  it('nutzt weder alte noch zeitversetzte noch Bergmessungen', () => {
+    for (const over of [{ t: morning - 10 * 60_000 }, { altitude: 2501 }, { radiation: { watts: -1, t: morning } }, { radiation: { watts: 3, t: morning + 60_000 } }]) {
+      expect(radiationOvercast([shaded(), shaded({ id: 'BIZ', ...over })], 47.55, 9.3, morning)).toBe(false);
+    }
+    expect(radiationOvercast([shaded(), shaded({ id: 'BIZ' })], 47.55, 9.3, morning + 21 * 60_000)).toBe(false);
+  });
+  it('berechnet den Strahlungsvergleich zur Messzeit, nicht zur späteren Anzeigezeit', () => {
+    const dawn = Date.parse('2026-11-30T07:00:00Z');
+    expect(radiationOvercast([shaded({ t: dawn, radiation: { watts: 2, t: dawn } }), shaded({ id: 'BIZ', t: dawn, radiation: { watts: 3, t: dawn } })], 47.55, 9.3, dawn + 20 * 60_000)).toBe(false);
+    expect(clearSkyRadiation(1.9)).toBe(0);
+    expect(clearSkyRadiation(-5)).toBe(0);
+    expect(clearSkyRadiation(30)).toBeCloseTo(487.893, 2);
+  });
+  it('verändert durch Strahlung weder Radarregen noch Nacht oder fehlenden Radar bei Modellregen', () => {
+    expect(observedCondition({ modelCode: 0, radarNow: 'rain', sun: null, elevation: 5, radiationOvercast: true })).toEqual({ kind: 'rain', source: 'radar' });
+    expect(observedCondition({ modelCode: 0, radarNow: 'dry', sun: { minutes: 0, humidity: 90 }, elevation: -5, radiationOvercast: true })).toEqual({ kind: 'model', source: 'model' });
+    expect(observedCondition({ modelCode: 61, radarNow: null, sun: { minutes: 0, humidity: 90 }, elevation: 5, radiationOvercast: true })).toEqual({ kind: 'model', source: 'model' });
+  });
+  it('verknüpft Globalstrahlung mit der gleichen Station und fällt bei fehlender Quelle zurück', () => {
+    const f = (value: number) => ({ id: 'GUT', geometry: { coordinates: [2738419.77, 1273959.19] }, properties: { value, reference_ts: '2026-11-30T07:30:00Z', altitude: 440 } });
+    expect(parseSunStations({ features: [f(0)] }, null, { features: [f(3)] })[0]?.radiation).toEqual({ watts: 3, t: morning });
+    expect(parseSunStations({ features: [f(0)] }, null, null)[0]?.radiation).toBeUndefined();
+  });
   it('beschriftet das Prognosesymbol nach demselben Code wie das Bild', () => {
     expect(mchSymbolLabel(115)).toBe('Schnee');
     expect(mchSymbolLabel(15)).toBe('Schnee');
