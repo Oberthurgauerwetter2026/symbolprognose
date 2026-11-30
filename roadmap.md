@@ -1,5 +1,7 @@
 # Offene Aufgaben
 
+- [x] Lokalprognose: Symbole 46 px, Temperaturen 22 px, grössere Tageskachelschrift; native seitliche Wischbewegung ohne vertikales Wippen. Echte Prognosedaten auf drei Handygrössen, alle sieben Tageswechsel, Computer und unveränderte Einbettung geprüft; sieben Regressionstests bestanden. Echtes iPhone nicht verfügbar.
+
 - [x] Handy-Startseite: gläserne Reiterleiste mit Home, Karten, Region, Mehr; Fusszeile und Stationspartner auf dem Handy unter «Mehr»; X führt in den Ausgangsreiter zurück. 13 Tests, vier Reiter auf Handygrösse, Computer und Einbettungs-Weiterleitung geprüft.
 - [x] Redaktion «Anordnung»: Kacheln den Handy-Reitern zuteilen (auch mehrfach), Reiter-Vorschau und Schalter «Stationspartner auch auf Home»; 17 Tests, Maske und Handy-Reiter im Browser geprüft. Veröffentlichen mit Passwort nicht ausgelöst.
 

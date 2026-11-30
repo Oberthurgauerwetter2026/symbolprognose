@@ -525,6 +525,7 @@ function WeatherWidgetInner({
                 />
 
                 <DetailPanel
+                  appView={appView}
                   forecast={forecast.data}
                   measured={measured}
                   hourlyIndices={allHourly}
@@ -885,8 +886,12 @@ function DayStrip({
     const viewLeft = scroller.scrollLeft;
     const viewRight = viewLeft + scroller.clientWidth;
     if (left >= viewLeft && right <= viewRight) return;
-    tile.scrollIntoView({ inline: "nearest", block: "nearest", behavior: "smooth" });
-  }, [selectedIdx]);
+    if (appView) {
+      scroller.scrollTo({ left: left < viewLeft ? left : right - scroller.clientWidth, behavior: "smooth" });
+    } else {
+      tile.scrollIntoView({ inline: "nearest", block: "nearest", behavior: "smooth" });
+    }
+  }, [selectedIdx, appView]);
   return (
     <div className="space-y-2">
       <div className="relative overflow-hidden rounded-md">
@@ -1134,6 +1139,7 @@ function DaySummaryBar({
 /* ---------------- Detail Panel ---------------- */
 
 function DetailPanel({
+  appView = false,
   forecast,
   measured,
   hourlyIndices,
@@ -1148,6 +1154,7 @@ function DetailPanel({
   warnings = NO_WARNINGS,
   onOpenWarnings,
 }: {
+  appView?: boolean;
   warnings?: WarningDTO[];
   onOpenWarnings?: () => void;
   forecast: import("@/lib/weather").ForecastResponse;
@@ -1245,10 +1252,11 @@ function DetailPanel({
   useEffect(() => {
     const scroller = scrollerRef.current;
     if (!scroller) return;
+    let settleTimer = 0;
     const markUser = () => {
       userScrolling.current = true;
     };
-    const onScroll = () => {
+    const syncVisibleDay = () => {
       // Ignore scroll events from programmatic smooth-scrolling (tab click).
       if (!userScrolling.current) return;
       const left = scroller.scrollLeft + 16;
@@ -1270,22 +1278,29 @@ function DetailPanel({
         onVisibleDayChange(dayIdx);
       }
     };
+    // Do not re-render all weather symbols or resize the summary during momentum.
+    const onScroll = () => {
+      if (!appView) { syncVisibleDay(); return; }
+      window.clearTimeout(settleTimer);
+      settleTimer = window.setTimeout(syncVisibleDay, 160);
+    };
     scroller.addEventListener("scroll", onScroll, { passive: true });
     scroller.addEventListener("wheel", markUser, { passive: true });
     scroller.addEventListener("touchstart", markUser, { passive: true });
     scroller.addEventListener("pointerdown", markUser, { passive: true });
     return () => {
+      window.clearTimeout(settleTimer);
       scroller.removeEventListener("scroll", onScroll);
       scroller.removeEventListener("wheel", markUser);
       scroller.removeEventListener("touchstart", markUser);
       scroller.removeEventListener("pointerdown", markUser);
     };
-  }, [hourlyIndices, h.time, days, selectedDayIdx, onVisibleDayChange]);
+  }, [hourlyIndices, h.time, days, selectedDayIdx, onVisibleDayChange, appView]);
 
   if (!selectedDay) return null;
   const nowMs = now.getTime();
   const slotWidthClass = (cadence: "1h" | "3h") =>
-    cadence === "1h"
+    appView ? (cadence === "1h" ? "w-[72px]" : "w-[120px]") : cadence === "1h"
       ? "w-[62px] @[640px]:w-[72px]"
       : "w-[108px] @[640px]:w-[124px]";
 
@@ -1381,6 +1396,7 @@ function DetailPanel({
         <div className="relative min-w-0 flex-1 overflow-hidden">
           <div
             ref={scrollerRef}
+            data-local-scroller={appView ? "" : undefined}
             className="h-full touch-pan-x overflow-x-auto overscroll-x-contain overscroll-y-none no-scrollbar scroll-smooth snap-x"
           >
             <div className="inline-flex min-w-full flex-col">
