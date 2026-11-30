@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { inboxPushPayload, photoPushPayload, validatePhotoPushDevice } from "./photo-push";
+import { inboxPushPayload, likePushPayload, photoPushPayload, validatePhotoPushDevice } from "./photo-push";
 
 const device = {
   endpoint: "https://fcm.googleapis.com/fcm/send/test",
@@ -41,4 +41,17 @@ test("contact and guestbook notifications open the content inbox, stay distinct 
   assert.ok(contact.body.length <= 200);
   assert.match(contact.body, /^Von Anna · Frage/);
   assert.equal(guest.body, "Von Anna · Toll!");
+});
+
+test("likes report the liked entry with its total and replace each other per entry", () => {
+  const ticker = likePushPayload("ticker", { id: "a", text: "Erste  Schauer\nim Westen", count: 1 });
+  const photo = likePushPayload("gallery", { id: "a", text: "", count: 8 });
+  assert.equal(ticker.title, "❤️ Neuer Like im Ticker");
+  assert.equal(ticker.body, "1 Like · Erste Schauer im Westen");
+  assert.equal(ticker.url, "/admin-ticker");
+  assert.equal(photo.body, "8 Likes");
+  assert.equal(photo.url, "/admin?tab=inhalte");
+  assert.notEqual(ticker.tag, photo.tag);
+  assert.equal(likePushPayload("ticker", { id: "a", text: "x", count: 2 }).tag, ticker.tag);
+  assert.ok(likePushPayload("ticker", { id: "a", text: "x".repeat(400), count: 2 }).body.length <= 200);
 });

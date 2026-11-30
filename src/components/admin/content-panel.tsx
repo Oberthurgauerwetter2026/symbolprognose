@@ -1,3 +1,4 @@
+import { AdminLikeCount } from "@/components/admin/like-count";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -195,7 +196,8 @@ function GalleryRow({ item, password, onChanged }: { item: GalleryItem; password
       <div className="flex items-center gap-2">
         <Input aria-label="Jahr" inputMode="numeric" className="w-20 tabular-nums" value={year} onChange={(e) => setYear(e.target.value)} />
         <Button size="sm" disabled={!changed || save.isPending} onClick={() => save.mutate()}><Save />Sichern</Button>
-        <Button size="icon" variant="outline" className="ml-auto text-destructive" aria-label="Eintrag löschen" disabled={drop.isPending} onClick={() => { if (window.confirm("Diesen Eintrag endgültig aus der Galerie löschen?")) drop.mutate(); }}><Trash2 /></Button>
+        <span className="ml-auto"><AdminLikeCount type="gallery" id={item.id} /></span>
+        <Button size="icon" variant="outline" className="text-destructive" aria-label="Eintrag löschen" disabled={drop.isPending} onClick={() => { if (window.confirm("Diesen Eintrag endgültig aus der Galerie löschen?")) drop.mutate(); }}><Trash2 /></Button>
       </div>
       {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
     </div>

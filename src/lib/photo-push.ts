@@ -40,3 +40,15 @@ export function inboxPushPayload(kind: "contact" | "guestbook", entry: { id: str
     tag: `${kind === "contact" ? "anfrage" : "gaestebuch"}-${entry.id}`,
   };
 }
+
+/** One notification per liked entry: a further like on the same entry replaces it instead of piling up. */
+export function likePushPayload(kind: "gallery" | "ticker", entry: { id: string; text: string; count: number }) {
+  const text = entry.text.replace(/\s+/g, " ").trim();
+  const total = `${entry.count} ${entry.count === 1 ? "Like" : "Likes"}`;
+  return {
+    title: kind === "ticker" ? "❤️ Neuer Like im Ticker" : "❤️ Neuer Like für ein Foto",
+    body: (text ? `${total} · ${text}` : total).slice(0, 200),
+    url: kind === "ticker" ? "/admin-ticker" : "/admin?tab=inhalte",
+    tag: `like-${kind}-${entry.id}`,
+  };
+}

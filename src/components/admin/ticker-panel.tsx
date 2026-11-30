@@ -12,6 +12,7 @@ import { ProductPreview, TickerTilePreview } from "@/components/ticker/ticker-vi
 import { tickerQuery } from "@/routes/embed.ticker";
 import { PhotoPushOptIn } from "@/components/ticker/photo-push-opt-in";
 import { Button } from "@/components/ui/button";
+import { AdminLikeCount } from "@/components/admin/like-count";
 import { WP_TICKER_SNIPPETS } from "@/lib/ticker-wp";
 
 const shrink = (f: File) => shrinkImage(f);
@@ -152,6 +153,7 @@ export function TickerPanel({ password, active = true }: { password: string; act
           <li key={x.id} className="flex items-center gap-3 px-4 py-2 text-sm">
             <span className="tabular-nums text-muted-foreground">{new Date(x.created_at).toLocaleString("de-CH", { dateStyle: "short", timeStyle: "short" })}</span>
             <span className="flex-1 truncate">{x.body}</span>
+            <AdminLikeCount type="ticker" id={x.id} />
             <button onClick={() => startEdit(x)} aria-label="Bearbeiten"><Pencil className="h-4 w-4 text-muted-foreground" /></button>
             <button aria-label="Löschen" onClick={async () => { if (confirm("Meldung löschen?")) { await deleteTickerPost({ data: { password, id: x.id } }); qc.invalidateQueries({ queryKey: ["ticker"] }); } }}><Trash2 className="h-4 w-4 text-muted-foreground" /></button>
           </li>

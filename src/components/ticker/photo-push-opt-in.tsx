@@ -78,7 +78,7 @@ export function PhotoPushOptIn({ password }: { password: string }) {
       const key = Uint8Array.from(raw, (char) => char.charCodeAt(0));
       const sub = await registration.pushManager.getSubscription() ?? await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
       await setPhotoPushDevice({ data: { password, device: deviceKeys(sub), enabled: true } });
-      setEnabled(true); setMessage("Neue Fotos, Anfragen und Gästebucheinträge werden auf diesem Gerät gemeldet.");
+      setEnabled(true); setMessage("Neue Fotos, Anfragen, Gästebucheinträge und Likes werden auf diesem Gerät gemeldet.");
     } catch (error) {
       setMessage(error instanceof DOMException
         ? "Der Browser konnte Benachrichtigungen nicht aktivieren. Bitte den veröffentlichten Admin-Ticker öffnen und Benachrichtigungen in den Website-Einstellungen erlauben."
@@ -89,7 +89,7 @@ export function PhotoPushOptIn({ password }: { password: string }) {
   return (
     <section className="space-y-3 border-y border-border py-4" aria-label="Mitteilungen aufs Handy">
       <div className="flex items-center gap-2 font-semibold"><BellRing className="size-4 text-accent" /> Mitteilung aufs Handy</div>
-      <p className="text-sm text-muted-foreground">Bei neuen Leserfotos, Kontaktanfragen und Gästebucheinträgen.</p>
+      <p className="text-sm text-muted-foreground">Bei neuen Leserfotos, Kontaktanfragen, Gästebucheinträgen und Likes.</p>
       {limitation ? <p className="text-sm text-muted-foreground">{limitation}</p> : (
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant={enabled ? "outline" : "default"} disabled={checking || busy} onClick={() => act()}>

@@ -1,7 +1,5 @@
 import { LIKE_BURST, type LikeState, type LikeType } from './likes';
 
-const TABLES = { gallery: 'gallery_items', ticker: 'ticker_posts' } as const;
-
 async function client() {
   const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
   return supabaseAdmin;
@@ -30,11 +28,23 @@ export async function writeLike(type: LikeType, id: string, visitor: string, on:
     return;
   }
   const [target, recent] = await Promise.all([
-    sb.from(TABLES[type]).select('id').eq('id', id).maybeSingle(),
+    type === 'ticker'
+      ? sb.from('ticker_posts').select('id,body').eq('id', id).maybeSingle()
+      : sb.from('gallery_items').select('id,caption').eq('id', id).maybeSingle(),
     sb.from('likes').select('id', { count: 'exact', head: true }).gt('created_at', new Date(Date.now() - 60_000).toISOString()),
   ]);
   if (target.error || !target.data) throw new Error('Eintrag nicht gefunden');
   if ((recent.count ?? 0) >= LIKE_BURST) throw new Error('Momentan zu viele Likes. Bitte später nochmals versuchen.');
-  const { error } = await sb.from('likes').upsert({ target_type: type, target_id: id, visitor_id: visitor }, { onConflict: 'target_type,target_id,visitor_id', ignoreDuplicates: true });
+  const { data: added, error } = await sb.from('likes').upsert({ target_type: type, target_id: id, visitor_id: visitor }, { onConflict: 'target_type,target_id,visitor_id', ignoreDuplicates: true }).select('id');
   if (error) throw new Error('Like konnte nicht gespeichert werden');
+  // Nur ein wirklich neues Like meldet sich in der Redaktion; das Like selbst ist schon gespeichert.
+  if (!added?.length) return;
+  try {
+    const row = target.data as { body?: string; caption?: string };
+    const { count } = await sb.from('likes').select('id', { count: 'exact', head: true }).eq('target_type', type).eq('target_id', id);
+    const { notifyLike } = await import('./push.server');
+    await notifyLike(type, { id, text: row.body ?? row.caption ?? '', count: count ?? 1 });
+  } catch (cause) {
+    console.error('Like-Mitteilung fehlgeschlagen', cause);
+  }
 }
