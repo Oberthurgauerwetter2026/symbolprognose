@@ -4,7 +4,8 @@ import { ForeignReliefLayers } from "./foreign-relief-layers";
 import { RadarPageGradient } from "./radar-page-gradient";
 import { LAKE_FULL } from "./radar-base-geo";
 import { DockZoomControl } from "./map-dock";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import { MapContainer, GeoJSON, TileLayer, Marker, useMap } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
@@ -229,6 +230,32 @@ function labelIcon(name: string, level: number): L.DivIcon {
 }
 
 
+/**
+ * Handy-Pop-Fenster: gewählte Gemeinde in den frei bleibenden Kartenteil schieben
+ * und beim Schliessen den vorherigen Ausschnitt wiederherstellen.
+ */
+function SheetFocus({ center, sheetRef }: { center: [number, number] | null; sheetRef: React.RefObject<HTMLDivElement | null> }) {
+  const map = useMap();
+  const home = useRef<L.LatLng | null>(null);
+  const lat = center?.[0] ?? null;
+  const lng = center?.[1] ?? null;
+  useEffect(() => {
+    if (lat === null || lng === null) {
+      if (home.current) map.panTo(home.current, { animate: true });
+      home.current = null;
+      return;
+    }
+    if (!home.current) home.current = map.getCenter();
+    const rect = map.getContainer().getBoundingClientRect();
+    const sheetTop = sheetRef.current ? window.innerHeight - sheetRef.current.offsetHeight : rect.bottom;
+    const visible = Math.min(rect.bottom, sheetTop) - rect.top;
+    if (visible < 60) return;
+    const pt = map.latLngToContainerPoint([lat, lng]);
+    map.panBy([pt.x - rect.width / 2, pt.y - visible / 2], { animate: true });
+  }, [map, lat, lng, sheetRef]);
+  return null;
+}
+
 export interface WarnMapProps {
   /** Kompakter Modus für Embeds (kein Push-Bereich, schmalere Paddings). */
   bare?: boolean;
@@ -236,13 +263,25 @@ export interface WarnMapProps {
   snapshot?: boolean;
   /** Warnseite der App auf dem Desktop: Karte nutzt die Bildschirmhöhe, der Warntext wächst mit statt innen zu scrollen. */
   tall?: boolean;
+  /** App-Warnseite auf dem Handy: Details als Pop-Fenster über der Karte statt als Liste darunter. */
+  mobileSheet?: boolean;
   className?: string;
+}
+
+const PHONE_QUERY = "(max-width: 639px)";
+function subscribePhone(onChange: () => void) {
+  const media = window.matchMedia(PHONE_QUERY);
+  media.addEventListener("change", onChange);
+  return () => media.removeEventListener("change", onChange);
+}
+function usePhone(): boolean {
+  return useSyncExternalStore(subscribePhone, () => window.matchMedia(PHONE_QUERY).matches, () => false);
 }
 
 const TALL_MAP = "@lg:h-[clamp(600px,calc(100svh_-_250px),880px)]";
 const TALL_PANEL = "@lg:min-h-[clamp(600px,calc(100svh_-_250px),880px)]";
 
-function WarnMapInner({ bare = false, snapshot = false, tall = false, className }: WarnMapProps) {
+function WarnMapInner({ bare = false, snapshot = false, tall = false, mobileSheet = false, className }: WarnMapProps) {
   /** Widget-Modus: nur Karte, jeder Klick führt auf die WP-Warnseite. */
   const widgetMode = snapshot;
   /** Kompaktes Embed-Layout ohne Banner/Push, aber mit Region-Klick und Panel. */
@@ -260,6 +299,24 @@ function WarnMapInner({ bare = false, snapshot = false, tall = false, className 
   const [hazard, setHazard] = useState<HazardId | "alle">("alle");
   const [selected, setSelected] = useState<string | null>(null);
   const [legendOpen, setLegendOpen] = useState(false);
+  const [subscribeOpen, setSubscribeOpen] = useState(false);
+  const sheetRef = useRef<HTMLDivElement | null>(null);
+  const phone = usePhone();
+  /** Handy-App: Karte füllt den Bildschirm, Details erscheinen im Pop-Fenster. */
+  const sheetMode = mobileSheet && phone && !bare && !snapshot;
+  const sheetOpen = sheetMode && (selected !== null || subscribeOpen);
+  const closeSheet = () => {
+    setSelected(null);
+    setSubscribeOpen(false);
+  };
+  useEffect(() => {
+    if (!sheetOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") closeSheet();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [sheetOpen]);
   const geoRef = useRef<L.GeoJSON | null>(null);
   /** Immer aktuelle Stilfunktion für die Leaflet-Handler (sonst veralteter Closure-Stand). */
   const styleRef = useRef<(f: Feature) => L.PathOptions>(() => ({}));
@@ -414,6 +471,141 @@ function WarnMapInner({ bare = false, snapshot = false, tall = false, className 
   styleRef.current = styleFor;
   hoverRef.current = hoverStyleFor;
 
+  /** Warnungen der gewählten Gemeinde – im Seitenpanel und im Handy-Pop-Fenster identisch. */
+  const selectedBody = selectedWarnings.length === 0 ? (
+                <p className="mt-3 text-base leading-relaxed text-foreground">
+                  Zurzeit keine Warnungen für diese Gemeinde. Es besteht keine besondere Gefahr.
+                </p>
+              ) : (
+                <ul className="mt-4 space-y-4">
+                  {selectedWarnings.map((w) => {
+                    const h = getHazard(w.hazard as HazardId);
+                    const Icon = h.icon;
+                    const def = LEVELS[w.level as 1 | 2 | 3];
+                    const impactRaw = w.impact ?? "";
+                    const cut = impactRaw.indexOf("Empfohlenes Verhalten:");
+                    const impactText = cut >= 0 ? impactRaw.slice(0, cut).trim() : impactRaw.trim();
+                    const adviceText =
+                      cut >= 0 ? impactRaw.slice(cut + "Empfohlenes Verhalten:".length).trim() : "";
+                    return (
+                      <li key={w.id} className="overflow-hidden rounded-lg border border-border">
+                        {wpLinkProps ? (
+                          <a
+                            {...wpLinkProps}
+                            className="flex items-start gap-2 px-3 py-2 text-base font-semibold hover:underline"
+                            style={
+                              w.advisory
+                                ? {
+                                    background: `color-mix(in srgb, ${def.color} 22%, transparent)`,
+                                    color: "inherit",
+                                    boxShadow: `inset 4px 0 0 ${def.color}`,
+                                  }
+                                : { background: def.color, color: def.textOnColor }
+                            }
+                          >
+                            <Icon className="h-6 w-6 shrink-0" />
+                            {(() => {
+                              const fallback = `${h.label} (Stufe ${w.level})`;
+                              const raw = (w.title || fallback).trim();
+                              const stripped = w.advisory
+                                ? raw.replace(/^vorinformation\s*[:–-]?\s*/i, "").trim()
+                                : raw;
+                              const titleText = stripped || fallback;
+                              return (
+                                <div className="min-w-0 flex-1">
+                                  {w.advisory && (
+                                    <span className="mb-1 block w-fit rounded border border-current px-1.5 py-0.5 text-[11px] font-semibold">
+                                      Vorinformation
+                                    </span>
+                                  )}
+                                  {w.test && (
+                                    <span className="mb-1 block w-fit rounded border border-current px-1.5 py-0.5 text-[11px] font-semibold">
+                                      Test
+                                    </span>
+                                  )}
+                                  <span className="block truncate">{titleText}</span>
+                                </div>
+                              );
+                            })()}
+                          </a>
+                        ) : (
+                          <div
+                            className="flex items-start gap-2 px-3 py-2 text-base font-semibold"
+                            style={
+                              w.advisory
+                                ? {
+                                    background: `color-mix(in srgb, ${def.color} 22%, transparent)`,
+                                    color: "inherit",
+                                    boxShadow: `inset 4px 0 0 ${def.color}`,
+                                  }
+                                : { background: def.color, color: def.textOnColor }
+                            }
+                          >
+                            <Icon className="h-6 w-6 shrink-0" />
+                            {(() => {
+                              const fallback = `${h.label} (Stufe ${w.level})`;
+                              const raw = (w.title || fallback).trim();
+                              const stripped = w.advisory
+                                ? raw.replace(/^vorinformation\s*[:–-]?\s*/i, "").trim()
+                                : raw;
+                              const titleText = stripped || fallback;
+                              return (
+                                <div className="min-w-0 flex-1">
+                                  {w.advisory && (
+                                    <span className="mb-1 block w-fit rounded border border-current px-1.5 py-0.5 text-[11px] font-semibold">
+                                      Vorinformation
+                                    </span>
+                                  )}
+                                  {w.test && (
+                                    <span className="mb-1 block w-fit rounded border border-current px-1.5 py-0.5 text-[11px] font-semibold">
+                                      Test
+                                    </span>
+                                  )}
+                                  <span className="block truncate">{titleText}</span>
+                                </div>
+                              );
+                            })()}
+                          </div>
+                        )}
+
+                        <div className="space-y-3 p-3">
+                          <p className="text-base font-medium text-muted-foreground">
+                            {formatRange(w.validFrom, w.validTo)}
+                          </p>
+
+                          <p className="text-base leading-relaxed text-foreground">
+                            {w.advisory
+                              ? (w.description ?? "").replace(/^Vorinformation\s*[:–-]?\s*/i, "").trim()
+                              : w.description}
+                          </p>
+
+                          {w.peakPhase && (
+                            <p className="text-base leading-relaxed text-foreground">
+                              <span className="font-semibold">Stärkste Phase: </span>
+                              {w.peakPhase}
+                            </p>
+                          )}
+
+                          {impactText && (
+                            <p className="text-base leading-relaxed text-foreground">
+                              <span className="font-semibold">Mögliche Auswirkungen: </span>
+                              {impactText}
+                            </p>
+                          )}
+                          {adviceText && (
+                            <p className="text-base leading-relaxed text-foreground">
+                              <span className="font-semibold">Empfohlenes Verhalten: </span>
+                              {adviceText}
+                            </p>
+                          )}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+  );
+
+
 
   return (
     <div className={cn("@container space-y-3", className)}>
@@ -555,6 +747,10 @@ function WarnMapInner({ bare = false, snapshot = false, tall = false, className 
             style={{ height: "100%", width: "100%", background: "#ebefeb" }}
           >
             <FitRegion />
+            <SheetFocus
+              center={sheetMode && selected ? (REGION_META.find((r) => r.id === selected)?.center ?? null) : null}
+              sheetRef={sheetRef}
+            />
             <RadarPageGradient />
             <ForeignReliefLayers />
             <TileLayer
@@ -606,7 +802,10 @@ function WarnMapInner({ bare = false, snapshot = false, tall = false, className 
                 const path = layer as L.Path;
                 const enter = () => path.setStyle(hoverRef.current(feature as Feature));
                 const leave = () => path.setStyle(styleRef.current(feature as Feature));
-                layer.on("click", () => setSelected((cur) => (cur === id ? null : id)));
+                layer.on("click", () => {
+                  setSubscribeOpen(false);
+                  setSelected((cur) => (cur === id ? null : id));
+                });
                 layer.on("mouseover", enter);
                 layer.on("mouseout", leave);
                 layer.on("touchstart" as any, enter);
@@ -701,11 +900,30 @@ function WarnMapInner({ bare = false, snapshot = false, tall = false, className 
               <Info className="h-4 w-4" />
             </button>
           )}
+          {sheetMode && !legendOpen && (
+            <button
+              type="button"
+              onClick={() => {
+                setSelected(null);
+                setSubscribeOpen(true);
+              }}
+              aria-label="Warnungen abonnieren"
+              title="Warnungen abonnieren"
+              className="absolute bottom-3 left-13 z-[900] flex h-8 w-8 items-center justify-center rounded-full bg-card/50 text-foreground/70 shadow-md transition hover:bg-card hover:text-foreground"
+            >
+              <BellRing className="h-4 w-4" />
+            </button>
+          )}
+          {sheetMode && !sheetOpen && warnings.length > 0 && (
+            <p className="pointer-events-none absolute left-1/2 top-2 z-[900] -translate-x-1/2 whitespace-nowrap rounded-full bg-card/85 px-3 py-1 text-xs font-medium text-foreground shadow-md">
+              Gemeinde antippen für Details
+            </p>
+          )}
         </div>
 
         {/* Info-Panel – im Widget ausgeblendet */}
 
-        {!widgetMode && (
+        {!widgetMode && !sheetMode && (
         <aside
 
           className={cn(
@@ -831,137 +1049,8 @@ function WarnMapInner({ bare = false, snapshot = false, tall = false, className 
                     ))}
                   </div>
                 </div>
-              ) : selectedWarnings.length === 0 ? (
-                <p className="mt-3 text-base leading-relaxed text-foreground">
-                  Zurzeit keine Warnungen für diese Gemeinde. Es besteht keine besondere Gefahr.
-                </p>
               ) : (
-                <ul className="mt-4 space-y-4">
-                  {selectedWarnings.map((w) => {
-                    const h = getHazard(w.hazard as HazardId);
-                    const Icon = h.icon;
-                    const def = LEVELS[w.level as 1 | 2 | 3];
-                    const impactRaw = w.impact ?? "";
-                    const cut = impactRaw.indexOf("Empfohlenes Verhalten:");
-                    const impactText = cut >= 0 ? impactRaw.slice(0, cut).trim() : impactRaw.trim();
-                    const adviceText =
-                      cut >= 0 ? impactRaw.slice(cut + "Empfohlenes Verhalten:".length).trim() : "";
-                    return (
-                      <li key={w.id} className="overflow-hidden rounded-lg border border-border">
-                        {wpLinkProps ? (
-                          <a
-                            {...wpLinkProps}
-                            className="flex items-start gap-2 px-3 py-2 text-base font-semibold hover:underline"
-                            style={
-                              w.advisory
-                                ? {
-                                    background: `color-mix(in srgb, ${def.color} 22%, transparent)`,
-                                    color: "inherit",
-                                    boxShadow: `inset 4px 0 0 ${def.color}`,
-                                  }
-                                : { background: def.color, color: def.textOnColor }
-                            }
-                          >
-                            <Icon className="h-6 w-6 shrink-0" />
-                            {(() => {
-                              const fallback = `${h.label} (Stufe ${w.level})`;
-                              const raw = (w.title || fallback).trim();
-                              const stripped = w.advisory
-                                ? raw.replace(/^vorinformation\s*[:–-]?\s*/i, "").trim()
-                                : raw;
-                              const titleText = stripped || fallback;
-                              return (
-                                <div className="min-w-0 flex-1">
-                                  {w.advisory && (
-                                    <span className="mb-1 block w-fit rounded border border-current px-1.5 py-0.5 text-[11px] font-semibold">
-                                      Vorinformation
-                                    </span>
-                                  )}
-                                  {w.test && (
-                                    <span className="mb-1 block w-fit rounded border border-current px-1.5 py-0.5 text-[11px] font-semibold">
-                                      Test
-                                    </span>
-                                  )}
-                                  <span className="block truncate">{titleText}</span>
-                                </div>
-                              );
-                            })()}
-                          </a>
-                        ) : (
-                          <div
-                            className="flex items-start gap-2 px-3 py-2 text-base font-semibold"
-                            style={
-                              w.advisory
-                                ? {
-                                    background: `color-mix(in srgb, ${def.color} 22%, transparent)`,
-                                    color: "inherit",
-                                    boxShadow: `inset 4px 0 0 ${def.color}`,
-                                  }
-                                : { background: def.color, color: def.textOnColor }
-                            }
-                          >
-                            <Icon className="h-6 w-6 shrink-0" />
-                            {(() => {
-                              const fallback = `${h.label} (Stufe ${w.level})`;
-                              const raw = (w.title || fallback).trim();
-                              const stripped = w.advisory
-                                ? raw.replace(/^vorinformation\s*[:–-]?\s*/i, "").trim()
-                                : raw;
-                              const titleText = stripped || fallback;
-                              return (
-                                <div className="min-w-0 flex-1">
-                                  {w.advisory && (
-                                    <span className="mb-1 block w-fit rounded border border-current px-1.5 py-0.5 text-[11px] font-semibold">
-                                      Vorinformation
-                                    </span>
-                                  )}
-                                  {w.test && (
-                                    <span className="mb-1 block w-fit rounded border border-current px-1.5 py-0.5 text-[11px] font-semibold">
-                                      Test
-                                    </span>
-                                  )}
-                                  <span className="block truncate">{titleText}</span>
-                                </div>
-                              );
-                            })()}
-                          </div>
-                        )}
-
-                        <div className="space-y-3 p-3">
-                          <p className="text-base font-medium text-muted-foreground">
-                            {formatRange(w.validFrom, w.validTo)}
-                          </p>
-
-                          <p className="text-base leading-relaxed text-foreground">
-                            {w.advisory
-                              ? (w.description ?? "").replace(/^Vorinformation\s*[:–-]?\s*/i, "").trim()
-                              : w.description}
-                          </p>
-
-                          {w.peakPhase && (
-                            <p className="text-base leading-relaxed text-foreground">
-                              <span className="font-semibold">Stärkste Phase: </span>
-                              {w.peakPhase}
-                            </p>
-                          )}
-
-                          {impactText && (
-                            <p className="text-base leading-relaxed text-foreground">
-                              <span className="font-semibold">Mögliche Auswirkungen: </span>
-                              {impactText}
-                            </p>
-                          )}
-                          {adviceText && (
-                            <p className="text-base leading-relaxed text-foreground">
-                              <span className="font-semibold">Empfohlenes Verhalten: </span>
-                              {adviceText}
-                            </p>
-                          )}
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
+                selectedBody
               )}
             </div>
             <div className="mt-4 flex items-center justify-between gap-3 border-t border-border pt-3 text-sm text-muted-foreground">
@@ -992,6 +1081,38 @@ function WarnMapInner({ bare = false, snapshot = false, tall = false, className 
 
 
       </div>
+
+      {/* Am body verankert: der Seitenrahmen (View-Transition-Name) würde das Fenster sonst über dem unteren Rand festhalten. */}
+      {sheetOpen && createPortal(
+        <div className="weather-detail">
+        <div
+          ref={sheetRef}
+          role="dialog"
+          aria-label={selected ? `Warnungen ${regionName(selected)}` : "Warnungen abonnieren"}
+          data-warn-sheet
+          className="fixed inset-x-0 bottom-0 z-[1200] flex max-h-[58svh] flex-col rounded-t-2xl border-t border-border bg-card pb-[env(safe-area-inset-bottom)] text-card-foreground shadow-[0_-12px_32px_rgba(0,0,0,0.35)] duration-200 animate-in slide-in-from-bottom"
+        >
+          <div className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-muted-foreground/40" aria-hidden="true" />
+          <div className="flex shrink-0 items-center justify-between gap-2 px-4 pt-2">
+            <h2 className="min-w-0 truncate text-lg font-semibold text-foreground">
+              {selected ? regionName(selected) : "Warnungen abonnieren"}
+            </h2>
+            <button
+              type="button"
+              onClick={closeSheet}
+              aria-label="Schliessen"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted text-foreground transition hover:bg-muted/70"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4">
+            {selected ? selectedBody : <div className="pt-2"><PushOptIn defaultRegionId={null} /></div>}
+          </div>
+        </div>
+        </div>,
+        document.body,
+      )}
 
       <SourceFooter updated={updatedLabel || undefined} map />
 

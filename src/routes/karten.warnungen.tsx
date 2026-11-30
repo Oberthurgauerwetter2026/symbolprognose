@@ -35,9 +35,9 @@ function KartenWarnungenPage() {
   const def = getMap("warnungen");
   return (
     <DashboardLayout title={def.label}>
-      <div className="mx-auto w-full max-w-6xl px-4 py-6">
+      <div className="mx-auto w-full max-w-6xl px-4 py-3 sm:py-6">
         <MapTabs active="warnungen" />
-        <__WarnSuspense fallback={null}><LazyWarnMap tall /></__WarnSuspense>
+        <__WarnSuspense fallback={null}><LazyWarnMap tall mobileSheet /></__WarnSuspense>
       </div>
     </DashboardLayout>
   );

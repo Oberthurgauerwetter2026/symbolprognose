@@ -28,3 +28,5 @@
 - [x] Seeeinfluss über reale Ufer-Luftmessungen berücksichtigt, ohne pauschale Schnee-Sperre oder unbelegte Wasserwärme; echte Datenberechnung und Darstellung des neu berechneten PNGs auf Handy/Computer geprüft (keine Seitenfehler/Überbreite). Automatische Veröffentlichung der neuen Datengeneration ausserhalb der lokalen Prüfung nicht bestätigt.
 - [ ] Neue Radardaten öffentlich aktivieren: frames.json verwendet noch v31-wetbulb-fzl (Stand 21:52 UTC); benötigt den externen Radar-Ingest mit dem gespeicherten v32-Code.
 - [x] Messabgleich auf den ganzen Kartenausschnitt ausgeweitet (Schweiz, Süddeutschland, Vorarlberg/Tirol; 236 Stationen aus den amtlichen Verzeichnissen); 126 Tests bestanden, Probeberechnung mit echten Daten: 180 Stationen im Ausschnitt ohne Widerspruch zur Phase.
+
+- [x] Warnkarte auf dem Handy: Karte auf einen Blick, Details und Abo im schliessbaren Pop-Fenster; Computer und Einbettungen unverändert; auf zwei Handygrössen geprüft.
