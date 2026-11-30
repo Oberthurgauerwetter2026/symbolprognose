@@ -95,7 +95,7 @@ function GalleryContent({ items }: { items: GalleryItem[] }) {
       <h2 className="text-xl font-semibold">Wetter in Bildern</h2>
       <Button asChild variant="secondary"><Link to="/foto-einsenden"><Camera />Foto / Video einsenden</Link></Button>
     </header>
-    {groups.length > 1 && <nav aria-label="Jahre" className="sticky top-[4.5rem] z-10 mb-6 flex gap-2 overflow-x-auto rounded-md border border-border bg-card/90 p-2 backdrop-blur">
+    {groups.length > 1 && <nav aria-label="Jahre" className="sticky top-2 z-10 mb-6 flex gap-2 overflow-x-auto rounded-md border border-border bg-card/90 p-2 backdrop-blur">
       {groups.map((group) => <a key={group.year} href={`#jahr-${group.year}`} className="shrink-0 rounded-full border border-border px-3.5 py-1.5 text-sm font-medium tabular-nums hover:border-accent">{group.year}</a>)}
     </nav>}
     <LikesError />

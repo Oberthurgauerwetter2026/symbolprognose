@@ -6,7 +6,7 @@
 - Public home header actions pass from the route through the layout, so location search keeps its state without global events.
 - Home: local forecast hours/timezone/icons, missing unavailable. Before-paint provisional places; WLAN ≤10 min, coords before bounded names. Resume GPS unless manual. Same-place symbols bridge pending checks ≤10 min (no flashes).
 - Home tile grids render from the published arrangement (site_content `kacheln`, tile-layout.ts; defaults on failure), changed only by the planning screen's password-checked publish; embeds never read it. Same row: phone `tabs`/`partnersOnHome`; a tile keeps ≥1 tab.
-- Public weather pages share a focused header with a direct home link and no sidebar/product tabs; station selections reuse the existing regional station map and query cache to keep navigation lightweight.
+- Public pages: non-sticky header (user choice); desktop menus (lib/site-nav.ts) replace footer links; station selections reuse the existing regional station map and query cache to keep navigation lightweight.
 - Home tile previews are light stills (tile-previews.tsx; bases: scripts/build_tile_previews.py) in the maps' palettes, no iframe/map per tile: embeds stutter on phones. Phone/desktop (lg) home layouts are separate; region map desktop-only (user choice); ticker tile on both.
 - Weather reports: one published row (public RLS read, admin-password writes); drafts in a separate service-role-only row, never on the public row (row-level policy would expose them); local drafts are text only.
 - Keep thunder on/off in a separate job_runs row; the shared runner checks it so cron cannot overwrite it.

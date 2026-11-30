@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defaultLayout, footerTiles, layoutSchema, moveTile, normalizeLayout, TILE_IDS, tileSpan } from './tile-layout';
+import { defaultLayout, layoutSchema, moveTile, normalizeLayout, TILE_IDS, tileSpan } from './tile-layout';
 
 describe('tile arrangement', () => {
   it('moves the chosen tile to the chosen position without losing tiles', () => {
@@ -36,10 +36,5 @@ describe('tile arrangement', () => {
   it('uses two columns on phones and four on desktop', () => {
     expect([tileSpan('mobile', 'small'), tileSpan('mobile', 'full')]).toEqual([1, 2]);
     expect([tileSpan('desktop', 'small'), tileSpan('desktop', 'half'), tileSpan('desktop', 'full')]).toEqual([1, 2, 4]);
-  });
-  it('keeps a section in the footer only while it is not shown as a tile', () => {
-    const tiles = defaultLayout().mobile;
-    expect(footerTiles(tiles)).toEqual(['news', 'wissenswertes', 'gaestebuch', 'unterstuetzen', 'foto', 'kontakt']);
-    expect(footerTiles(tiles.map(tile => tile.id === 'kontakt' ? { ...tile, visible: true } : tile))).not.toContain('kontakt');
   });
 });

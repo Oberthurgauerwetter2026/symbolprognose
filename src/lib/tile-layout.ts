@@ -4,8 +4,6 @@ import { z } from 'zod';
 export const TILE_IDS = ['radar', 'wind', 'warnungen', 'messwerte', 'stationen', 'satellit', 'summen', 'snowcast', 'region', 'ticker', 'bericht', 'webcams', 'galerie', 'wissenswertes', 'unterstuetzen', 'foto', 'kontakt', 'news', 'gaestebuch'] as const;
 export type TileId = typeof TILE_IDS[number];
 export const TILE_NAMES: Record<TileId, string> = { radar: 'Radar', wind: 'Windanimation', warnungen: 'Warnungen', messwerte: 'Live-Messwerte', stationen: 'Messwerte (Grafiken & Summen)', satellit: 'Satellit', summen: 'Regen & Schnee', snowcast: 'SnowCast', region: 'Regionsprognose', ticker: 'Wetter-Ticker', bericht: 'Wetterbericht', webcams: 'Webcams', galerie: 'Galerie', wissenswertes: 'Wissenswertes', unterstuetzen: 'Unterstützen', foto: 'Foto / Video einsenden', kontakt: 'Kontakt', news: 'News', gaestebuch: 'Gästebuch' };
-/** Rubriken, die als Link in der Fusszeile stehen, solange sie nicht als Kachel sichtbar sind. */
-export const FOOTER_TILES: readonly TileId[] = ['webcams', 'galerie', 'news', 'wissenswertes', 'gaestebuch', 'unterstuetzen', 'foto', 'kontakt'];
 const WIDTHS = ['small', 'half', 'full'] as const;
 export const tileSchema = z.object({ id: z.enum(TILE_IDS), visible: z.boolean(), width: z.enum(WIDTHS) });
 const tilesSchema = z.array(tileSchema).length(TILE_IDS.length).refine(items => new Set(items.map(item => item.id)).size === TILE_IDS.length);
@@ -98,12 +96,6 @@ export function normalizeLayout(input: unknown): TileLayout {
 export function tileSpan(mode: LayoutMode, width: Tile['width']): number {
   if (mode === 'mobile') return width === 'full' ? 2 : 1;
   return width === 'full' ? 4 : width === 'half' ? 2 : 1;
-}
-
-/** Rubriken, die in der Fusszeile bleiben, weil sie nicht als Kachel sichtbar sind. */
-export function footerTiles(tiles: Tile[]): TileId[] {
-  const shown = new Set(tiles.filter(tile => tile.visible).map(tile => tile.id));
-  return FOOTER_TILES.filter(id => !shown.has(id));
 }
 
 export function moveTile(tiles: Tile[], id: TileId, target: TileId): Tile[] {

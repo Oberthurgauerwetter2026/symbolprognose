@@ -45,3 +45,4 @@
 
 - [x] Radar-Ausblick auch bei trockenem/ruhigem Wetter: Höhenwind trägt die Vorausbilder, wenn kein Zug messbar ist; Trocken-Rückfall rechnet mit dem Höhenwind statt pauschal 100 km/h; 29 App- und 29 Radar-Tests bestanden.
 - [ ] Wirksam erst mit dem nächsten Lauf des externen Radar-Ingests mit dem neuen Code (nicht von hier aus prüfbar).
+- [x] Kopfzeile nicht mehr festkleben: sie steht nur am Seitenanfang und läuft beim Scrollen aus dem Bild (Antwort des Nutzers); Navigation Karten/Region/Mehr in der Desktop-Kopfzeile, Rubrik-Links der Fusszeile entfernt.
