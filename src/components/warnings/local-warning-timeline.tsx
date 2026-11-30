@@ -4,6 +4,7 @@
  */
 import { Link } from "@tanstack/react-router";
 import { TriangleAlert } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { formatRange, getHazard, LEVELS, type HazardId, type WarnLevel } from "@/lib/warnings-config";
 import { warningSlotSpan, type BandSlot } from "@/lib/warning-bands";
@@ -36,22 +37,24 @@ function bandSurface(w: WarningDTO): React.CSSProperties {
     : { backgroundColor: solid, color: lvl.textOnColor };
 }
 
-export function LocalWarningButton({ warnings, onOpen }: { warnings: WarningDTO[]; onOpen: () => void }) {
+export function LocalWarningButton({ warnings }: { warnings: WarningDTO[] }) {
   const top = warnings[0];
   if (!top) return null;
   const single = warnings.length === 1;
   return (
-    <button
-      type="button"
-      onClick={onOpen}
-      data-local-warning-button
-      title={single ? titleOf(top) : `${warnings.length} aktive Warnungen`}
-      aria-label={single ? `${titleOf(top)} anzeigen` : `${warnings.length} Warnungen anzeigen`}
-      className="grid size-9 shrink-0 place-items-center rounded-full shadow-md ring-2 ring-white/70"
+    <Button asChild variant="ghost" size="icon"
+      className="size-9 shrink-0 rounded-full p-0 shadow-md ring-2 ring-white/70 [&_svg]:size-5"
       style={{ backgroundColor: LEVELS[3].color, color: LEVELS[3].textOnColor }}
     >
+    <Link
+      to="/karten/warnungen"
+      data-local-warning-button
+      title={`${single ? titleOf(top) : `${warnings.length} aktive Warnungen`} – Warnkarte öffnen`}
+      aria-label="Warnkarte öffnen"
+    >
       <TriangleAlert className="size-5" aria-hidden />
-    </button>
+    </Link>
+    </Button>
   );
 }
 

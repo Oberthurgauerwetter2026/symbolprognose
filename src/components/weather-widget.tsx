@@ -453,7 +453,6 @@ function WeatherWidgetInner({
           onToggleSnow={setSnow}
           showFullForecast={showFullForecast}
           warnings={bandWarnings}
-          onOpenWarnings={openWarnings}
         />
 
         {appView ? (
@@ -642,10 +641,8 @@ function Header({
   onToggleSnow,
   showFullForecast,
   warnings,
-  onOpenWarnings,
 }: {
   warnings: WarningDTO[];
-  onOpenWarnings: () => void;
   locationName: string | null;
   locationCoords: { name: string; latitude: number; longitude: number } | null;
   hideSearch: boolean;
@@ -709,7 +706,7 @@ function Header({
                 />
               </button>
             )}
-            <LocalWarningButton warnings={warnings} onOpen={onOpenWarnings} />
+            <LocalWarningButton warnings={warnings} />
           </div>
         )}
         {locationName && !persistent && (
