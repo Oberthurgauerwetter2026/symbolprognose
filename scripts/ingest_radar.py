@@ -674,9 +674,43 @@ def sums_phase_at(ts: datetime):
     if not m or not (np.abs(m["t"] - ts.timestamp()) <= 30 * 60 + 1).any():
         return None
     f = phase_fraction_at(ts)
+    # Auch trockene und verregnete Stunden brauchen die Temperatur: sie
+    # schmelzen den zuvor gefallenen Schnee in der Summenkarte wieder weg.
+    t_pix = _TPIX.get(ts)
+    if t_pix is None:
+        t_pix = sums_temp_at(ts)
     if f is None:
-        return np.zeros((OUT_H, OUT_W), dtype=np.float32), None
-    return f, _TPIX.get(ts)
+        return np.zeros((OUT_H, OUT_W), dtype=np.float32), t_pix
+    return f, t_pix
+
+
+def sums_temp_at(ts: datetime):
+    """Lufttemperatur je Pixel (OUT_H×OUT_W) für die Schneeschmelze der
+    Summenkarte: Modell + Stationen, aufs echte Gelände umgerechnet. None,
+    wenn Modell oder Gelände fehlen (dann schmilzt nichts)."""
+    from _phase import idw_to_grid, load_dem, terrain_temp
+
+    m = _load_phase_model()
+    if not m:
+        return None
+    sel = np.abs(m["t"] - ts.timestamp()) <= 30 * 60 + 1
+    if not sel.any():
+        return None
+    with np.errstate(all="ignore"):
+        tc = np.nanmean(m["tc"][:, sel], axis=1)
+        td = np.nanmean(m["td"][:, sel], axis=1)
+        fz = np.nanmean(m["fz"][:, sel], axis=1)
+    tc, _td, _fz = _apply_obs(ts, m, tc, td, fz)
+    ok = np.isfinite(m["el"]) & np.isfinite(tc)
+    dem = load_dem((OUT_H, OUT_W))
+    if dem is None or ok.sum() < 10:
+        return None
+    lons = np.linspace(BBOX_WGS["minLon"], BBOX_WGS["maxLon"], OUT_W)
+    lats = np.linspace(BBOX_WGS["maxLat"], BBOX_WGS["minLat"], OUT_H)
+    lon_g, lat_g = np.meshgrid(lons, lats)
+    t_g = idw_to_grid(m["lat"][ok], m["lon"][ok], tc[ok], lat_g, lon_g, k=4)
+    e_g = idw_to_grid(m["lat"][ok], m["lon"][ok], m["el"][ok], lat_g, lon_g, k=4)
+    return terrain_temp(t_g, e_g, dem)
 
 
 _TPIX: dict = {}
@@ -1720,7 +1754,7 @@ def main() -> int:
     # Gemessene Summen (CombiPrecip) für die Summenkarte – weicher Fehler.
     try:
         from ingest_precip_sums import run as run_sums
-        run_sums(s3, BUCKET, phase_at=sums_phase_at, phase_bbox=BBOX_WGS)
+        run_sums(s3, BUCKET, phase_at=sums_phase_at, phase_bbox=BBOX_WGS, temp_at=sums_temp_at)
         status["sums"] = "ok"
     except Exception as exc:
         print(f"sums: failed ({exc!r})", flush=True)

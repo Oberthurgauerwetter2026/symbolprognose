@@ -44,3 +44,26 @@ def test_existing_pack_no_ground_loss():
 def test_no_temperature_keeps_all():
     _, kept = retained_step(np.zeros(1), np.array([1.0]), None)
     assert kept[0] == 1.0
+
+
+def test_mild_hours_after_snowfall_melt_the_fresh_snow_away():
+    from datetime import datetime, timedelta, timezone
+    lats, lons = grid_axes()
+    shape = (len(lats), len(lons))
+    now = datetime(2026, 1, 10, 12, tzinfo=timezone.utc)
+    hourly, phase, temps = {}, {}, {}
+    for k in range(12):
+        ts = now - timedelta(hours=k)
+        snowing = k >= 9  # drei Stunden Schneefall am Anfang, danach trocken
+        hourly[ts] = np.full(shape, 2.0 if snowing else 0.0, dtype=np.float32)
+        phase[ts] = np.full(shape, 1.0 if snowing else 0.0, dtype=np.float32)
+        temps[ts] = np.full(shape, -1.0 if snowing else 8.0, dtype=np.float32)
+    # 3 h × 2 mm × 0.7 = 4.2 cm gefallen; 9 h bei +8 °C schmelzen 7.2 cm → weg.
+    mild, _ = snow_window_sums(hourly, phase, now, temps)
+    assert float(mild[12].max()) == 0.0
+    # Bleibt es kalt, liegt der Schnee noch.
+    cold, _ = snow_window_sums(hourly, phase, now, {t: np.full(shape, -1.0, dtype=np.float32) for t in temps})
+    assert abs(float(cold[12].min()) - 4.2) < 1e-3
+    # Ohne Temperatur wird keine Schmelze erfunden.
+    unknown, _ = snow_window_sums(hourly, phase, now, {})
+    assert abs(float(unknown[12].min()) - 4.2) < 1e-3

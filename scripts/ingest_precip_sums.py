@@ -126,14 +126,16 @@ def retained_step(pack: np.ndarray, new_cm: np.ndarray, temp_c: np.ndarray | Non
 
 
 def snow_window_sums(hourly: dict, phase: dict, now_hour: datetime, temps: dict | None = None) -> tuple[dict[int, np.ndarray], dict[int, int]]:
-    """Liegengebliebener Radar-Neuschnee je Fenster (inkl. Bodenwärme/Schmelze).
-    Stunden ohne Phase oder ohne Messung zählen als fehlend."""
+    """Noch liegender Radar-Neuschnee je Fenster: die Decke, die aus dem Schnee
+    des Fensters am Fensterende übrig ist. Milde Stunden NACH dem Schneefall
+    schmelzen sie wieder weg (auch trockene oder verregnete), sonst zeigte die
+    Karte Schnee, der längst getaut ist. Stunden ohne Phase oder ohne Messung
+    zählen als fehlend; ohne Temperatur schmilzt nichts."""
     temps = temps or {}
     sums: dict[int, np.ndarray] = {}
     missing: dict[int, int] = {}
     shape = (len(grid_axes()[0]), len(grid_axes()[1]))
     for w in WINDOWS:
-        acc = np.zeros(shape, dtype=np.float32)
         pack = np.zeros(shape, dtype=np.float32)
         miss = 0
         for k in range(w - 1, -1, -1):  # chronologisch, damit die Decke wächst
@@ -142,9 +144,8 @@ def snow_window_sums(hourly: dict, phase: dict, now_hour: datetime, temps: dict 
             if g is None or f is None:
                 miss += 1
                 continue
-            pack, kept = retained_step(pack, snow_cm(g, f), temps.get(ts))
-            acc += kept
-        sums[w] = acc
+            pack, _ = retained_step(pack, snow_cm(g, f), temps.get(ts))
+        sums[w] = pack
         missing[w] = miss
     return sums, missing
 
@@ -173,9 +174,16 @@ def _list_cpc_hourly(since: datetime) -> dict[datetime, str]:
     return out
 
 
-def run(s3, bucket: str, phase_at=None, phase_bbox: dict | None = None) -> None:
+# Höchstens so viele alte Stunden pro Lauf mit Temperatur nachfüllen
+# (der 5-Minuten-Ingest darf dadurch nicht spürbar länger werden).
+TEMP_BACKFILL_PER_RUN = 6
+
+
+def run(s3, bucket: str, phase_at=None, phase_bbox: dict | None = None, temp_at=None) -> None:
     """phase_at(ts) → Schneeanteil-Feld (Radarraster), np.zeros bei reinem
-    Regen, None wenn die Atmosphäre für ts unbekannt ist."""
+    Regen, None wenn die Atmosphäre für ts unbekannt ist. temp_at(ts) →
+    Pixeltemperatur (Radarraster) oder None; füllt Stunden nach, deren Phase
+    schon ohne Temperatur gespeichert ist (trockene/verregnete Stunden)."""
     from ingest_radar import http_get, read_h5_grid
 
     now_hour = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
@@ -246,6 +254,15 @@ def run(s3, bucket: str, phase_at=None, phase_bbox: dict | None = None) -> None:
                         temps[ts] = resample_phase(tp, phase_bbox)
             except Exception as exc:  # noqa: BLE001
                 print(f"  sums: phase {ts.isoformat()} failed {exc!r}", flush=True)
+        if temp_at is not None:
+            # Neueste zuerst: die Schmelze nach dem Schneefall zählt am meisten.
+            for ts in sorted((t for t in hourly if t in phase and t not in temps), reverse=True)[:TEMP_BACKFILL_PER_RUN]:
+                try:
+                    tp = temp_at(ts - timedelta(minutes=30))
+                    if tp is not None:
+                        temps[ts] = resample_phase(tp, phase_bbox)
+                except Exception as exc:  # noqa: BLE001
+                    print(f"  sums: temp {ts.isoformat()} failed {exc!r}", flush=True)
         try:
             pio = io.BytesIO()
             np.savez_compressed(pio, **{t.isoformat(): np.round(f * 100).astype(np.uint8) for t, f in phase.items() if t >= keep_since})

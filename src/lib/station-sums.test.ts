@@ -25,6 +25,21 @@ describe("station sums", () => {
     const now = 10 * H;
     const d = [0, 5, 12, 9, 15];
     const s = d.map((v, i) => ({ t: now - (d.length - 1 - i) * 2 * H, precip: 0, snowDepth: v }));
-    expect(stationWindowSum(s, now, 12).snow).toBe(18);
+    // 5 + 7 + 6 = 18 cm gefallen, davon liegen noch 15 cm.
+    expect(stationWindowSum(s, now, 12).snow).toBe(15);
+  });
+
+  it("keeps settling of an old snowpack from reducing the new snow", () => {
+    const now = 10 * H;
+    const d = [100, 104, 102];
+    const s = d.map((v, i) => ({ t: now - (d.length - 1 - i) * 2 * H, precip: 0, snowDepth: v }));
+    expect(stationWindowSum(s, now, 12).snow).toBe(4);
+  });
+
+  it("shows no new snow once it has melted away again", () => {
+    const now = 10 * H;
+    const d = [0, 3, 3, 1, 0];
+    const s = d.map((v, i) => ({ t: now - (d.length - 1 - i) * 2 * H, precip: 0, snowDepth: v }));
+    expect(stationWindowSum(s, now, 12).snow).toBe(0);
   });
 });

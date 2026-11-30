@@ -71,7 +71,9 @@ export type StationSum = {
  * Summe über (now-hours, now]. Fehlt mehr als 10 % der Zeit, gilt die
  * Station als lückenhaft (null) statt eine zu kleine Summe zu zeigen.
  * Neuschnee = Summe positiver Schneehöhen-Zunahmen (stündlich), damit
- * Setzung zwischen Schneefällen den Neuschnee nicht wegrechnet.
+ * Setzung zwischen Schneefällen den Neuschnee nicht wegrechnet – aber
+ * höchstens die jetzt gemessene Schneehöhe: was wieder weggetaut ist,
+ * liegt nicht mehr.
  */
 export function stationWindowSum(samples: Sample[], nowMs: number, hours: number): StationSum {
   const start = nowMs - hours * 3_600_000;
@@ -97,6 +99,8 @@ export function stationWindowSum(samples: Sample[], nowMs: number, hours: number
       if (p.d > last.d) snow += p.d - last.d;
       last = p;
     }
+    const now = depth[depth.length - 1]!.d;
+    snow = Math.min(snow, Math.max(0, now));
   }
   return { rain: rainOk ? Math.round(rain * 10) / 10 : null, snow };
 }
