@@ -17,6 +17,11 @@ export interface HomeAnchor {
 }
 
 let anchor: HomeAnchor | null = null;
+let homeTab: 'karten' | 'region' | 'mehr' | null = null;
+/** Zuletzt gezeigter Reiter der Startseite; nur im Browser setzen (Effekt), nie beim Server-Rendern. */
+export function rememberHomeTab(tab: 'home' | 'karten' | 'region' | 'mehr'): void { homeTab = tab === 'home' ? null : tab; }
+/** Suchparameter für das X: zurück in den Reiter, aus dem die Seite geöffnet wurde. */
+export function homeReturnSearch(): { reiter?: 'karten' | 'region' | 'mehr' } { return homeTab ? { reiter: homeTab } : {}; }
 let closing = false;
 
 export function rememberHomeAnchor(next: HomeAnchor): void { anchor = next; closing = false; }

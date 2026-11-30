@@ -4,7 +4,7 @@ import { useClearAppBadge } from '@/hooks/use-clear-app-badge';
 import { Link, useRouter } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { PullToRefresh } from '@/components/pull-to-refresh';
-import { hasHomeAnchor, markHomeReturn } from '@/lib/home-return';
+import { hasHomeAnchor, homeReturnSearch, markHomeReturn } from '@/lib/home-return';
 import { X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import logoAsset from '@/assets/wetter-logo-symbol.png.asset.json';
@@ -25,7 +25,7 @@ export function PublicWeatherLayout({ title, home = false, wide = false, mobileF
         {home ? <><img src={logoAsset.url} alt="Oberthurgauer Wetter Logo" width={122} height={105} className="h-auto w-12 shrink-0 sm:w-16" /><div className="min-w-0"><p className="break-words font-display text-base font-semibold leading-tight sm:text-xl">Oberthurgauer Wetter</p><p className="mt-1 text-xs font-medium text-brand-gold sm:text-sm">Dein Wetter. Ganz nah.</p></div></> : <>
           <div className="min-w-0 flex-1"><p className="text-[11px] font-medium text-muted-foreground">Oberthurgauer Wetter</p><h1 className="break-words font-display text-base font-semibold leading-tight sm:text-lg">{title}</h1></div>
           {headerAction}
-          <Button asChild variant="ghost" size="icon" className="size-11 shrink-0 rounded-full border border-border text-foreground hover:bg-foreground/15 hover:text-foreground"><Link to="/" viewTransition={false} resetScroll={!hasHomeAnchor()} onClick={event => {
+          <Button asChild variant="ghost" size="icon" className="size-11 shrink-0 rounded-full border border-border text-foreground hover:bg-foreground/15 hover:text-foreground"><Link to="/" search={homeReturnSearch()} viewTransition={false} resetScroll={!hasHomeAnchor()} onClick={event => {
             if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
             markHomeReturn();
           }} aria-label="Schliessen und zur Wetterübersicht" title="Schliessen"><X className="size-6" /></Link></Button>

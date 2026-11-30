@@ -3,14 +3,15 @@ import { queryOptions, useQuery, useQueryClient, useSuspenseQuery } from '@tanst
 import { Fragment, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { getMorphCard, setMorphCard } from '@/lib/card-morph';
-import { describeHomeClick, rememberHomeAnchor, restoreHomePosition, takeHomeReturn, type HomeAnchor } from '@/lib/home-return';
-import { BookOpen, Camera, Heart, Mail, MessageSquareText, Newspaper, MapPin, LocateFixed, Search, Droplets, Snowflake, TriangleAlert } from 'lucide-react';
+import { describeHomeClick, rememberHomeAnchor, rememberHomeTab, restoreHomePosition, takeHomeReturn, type HomeAnchor } from '@/lib/home-return';
+import { BookOpen, Camera, Ellipsis, Heart, House, Images, Map as MapIcon, Mail, MessageSquareText, Newspaper, Scale, MapPin, LocateFixed, Search, Droplets, Snowflake, TriangleAlert } from 'lucide-react';
 import { DashboardLayout } from '@/components/dashboard-layout';
 import { ExtrasFooter } from '@/components/region-extras';
 import { PartnersFooter } from '@/components/site/partners-footer';
 import { WebcamTile } from '@/components/webcam-tile';
 import { homeLayoutQuery, partnersQuery } from '@/lib/site-content.functions';
 import { defaultLayout, footerTiles, tileSpan, type LayoutMode, type Tile, type TileId } from '@/lib/tile-layout';
+import { HOME_TABS, HOME_TAB_NAMES, parseHomeTab, tabTiles, type HomeTab } from '@/lib/home-tabs';
 import galleryPhoto from '@/assets/region-galerie-1.jpg.asset.json';
 import { Button } from '@/components/ui/button';
 import { WeatherReportTile } from '@/components/weather-report-view';
@@ -43,7 +44,14 @@ const warningsQuery = () => queryOptions({ queryKey: ['overview-warnings'], quer
 
 const DESKTOP_QUERY = '(min-width: 1024px)';
 
+const TAB_ICONS: Record<HomeTab, ReactNode> = { home: <House aria-hidden />, karten: <MapIcon aria-hidden />, region: <Images aria-hidden />, mehr: <Ellipsis aria-hidden /> };
+
 export const Route = createFileRoute('/')({
+  // Reiter der Handy-Startseite; Home bleibt ohne Parameter.
+  validateSearch: (search: Record<string, unknown>): { reiter?: Exclude<HomeTab, 'home'> | undefined } => {
+    const tab = parseHomeTab(search['reiter']);
+    return tab === 'home' ? {} : { reiter: tab };
+  },
   loader: async ({ context }) => {
     // Regionskarte gibt es nur auf dem Desktop: Code und Daten dort schon beim Seitenwechsel anstossen, ohne darauf zu warten.
     if (typeof window !== 'undefined' && window.matchMedia(DESKTOP_QUERY).matches) {
@@ -72,7 +80,22 @@ export const Route = createFileRoute('/')({
   component: WeatherOverview,
 });
 
+const MORE_ROWS = [
+  { to: '/unterstuetzen', icon: <Heart aria-hidden />, name: 'Unterstützen', hint: 'TWINT oder Überweisung' },
+  { to: '/wissenswertes', icon: <BookOpen aria-hidden />, name: 'Wissenswertes', hint: 'Wetter einfach erklärt' },
+  { to: '/gaestebuch', icon: <MessageSquareText aria-hidden />, name: 'Gästebuch', hint: 'Grüsse und Rückmeldungen' },
+  { to: '/kontakt', icon: <Mail aria-hidden />, name: 'Kontakt', hint: 'Nachricht an die Wetterredaktion' },
+  { to: '/impressum', icon: <Scale aria-hidden />, name: 'Impressum', hint: 'Angaben zum Angebot' },
+] as const;
+
 function WeatherOverview() {
+  const tab: HomeTab = Route.useSearch().reiter ?? 'home';
+  // Für das X der Detailseiten merken; beim Reiterwechsel oben beginnen (nicht beim ersten Aufbau: dort gilt die Rückkehrstelle).
+  const shownTab = useRef(tab);
+  useLayoutEffect(() => {
+    rememberHomeTab(tab);
+    if (shownTab.current !== tab) { shownTab.current = tab; window.scrollTo({ top: 0, behavior: 'instant' }); }
+  }, [tab]);
   const { data: stations } = useSuspenseQuery(stationsQuery());
   const { data: warnings } = useSuspenseQuery(warningsQuery());
   const { data: report } = useSuspenseQuery(weatherReportQuery());
@@ -235,13 +258,14 @@ function WeatherOverview() {
       case 'kontakt': return <Link to="/kontakt" viewTransition onClick={() => openCard('/kontakt')} className={tile('/kontakt', cols)}>{plain(<Mail />, 'Kontakt', 'Nachricht an die Wetterredaktion')}</Link>;
     }
   }
-  const grid = (mode: LayoutMode) => layout[mode].filter(item => item.visible).map(item => <Fragment key={item.id}>{renderTile(item, mode)}</Fragment>);
+  const grid = (mode: LayoutMode) => (mode === 'mobile' ? tabTiles(layout.mobile, tab) : layout.desktop).filter(item => item.visible).map(item => <Fragment key={item.id}>{renderTile(item, mode)}</Fragment>);
   const footerLinks = (mode: LayoutMode): TileId[] => footerTiles(layout[mode]);
-  return <DashboardLayout title="Oberthurgauer Wetter" subtitle="Dein Wetter. Ganz nah." onRefresh={returnToDeviceLocation} headerAction={<><Button size="icon" variant="ghost" className="size-11 lg:hidden [&_svg]:size-7" title="Weiteren Ort suchen" aria-label="Weiteren Ort suchen" aria-expanded={searchOpen} onClick={() => setSearchOpen(open => !open)}><Search /></Button>{homeWarning && <Link to="/karten/warnungen" viewTransition onClick={() => openCard('/karten/warnungen')} title="Aktive Warnung – Warnkarte öffnen" aria-label={`${homeWarningText} – Warnkarte öffnen`} className="hidden h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold shadow-md ring-2 ring-white/70 lg:inline-flex" style={{ backgroundColor: LEVELS[3].color, color: LEVELS[3].textOnColor }}><TriangleAlert className="size-5 shrink-0" aria-hidden />Aktuelle Warnungen</Link>}</>}>
-    <div ref={rootRef} onClickCapture={event => rememberHomeAnchor(describeHomeClick(event.currentTarget, event.target))} className="mx-auto max-w-6xl px-4 pb-8 pt-5 sm:px-8 sm:pt-8 lg:max-w-7xl">
+  return <DashboardLayout title="Oberthurgauer Wetter" subtitle="Dein Wetter. Ganz nah." onRefresh={returnToDeviceLocation} headerAction={<>{tab === 'home' && <Button size="icon" variant="ghost" className="size-11 lg:hidden [&_svg]:size-7" title="Weiteren Ort suchen" aria-label="Weiteren Ort suchen" aria-expanded={searchOpen} onClick={() => setSearchOpen(open => !open)}><Search /></Button>}{homeWarning && <Link to="/karten/warnungen" viewTransition onClick={() => openCard('/karten/warnungen')} title="Aktive Warnung – Warnkarte öffnen" aria-label={`${homeWarningText} – Warnkarte öffnen`} className="hidden h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold shadow-md ring-2 ring-white/70 lg:inline-flex" style={{ backgroundColor: LEVELS[3].color, color: LEVELS[3].textOnColor }}><TriangleAlert className="size-5 shrink-0" aria-hidden />Aktuelle Warnungen</Link>}</>}>
+    <div ref={rootRef} onClickCapture={event => rememberHomeAnchor(describeHomeClick(event.currentTarget, event.target))} className="mx-auto max-w-6xl px-4 pb-28 pt-5 sm:px-8 sm:pt-8 lg:max-w-7xl lg:pb-8">
      <div className="lg:grid lg:grid-cols-[minmax(0,1.75fr)_minmax(320px,1fr)] lg:items-stretch lg:gap-6">
       <div className="min-w-0 lg:flex lg:flex-col lg:pb-6">
-      <section aria-label="Wetter an deinem Ort" className="pb-6 sm:pb-8 lg:hidden">
+      {tab !== 'home' && <h1 className="pb-4 font-display text-2xl font-semibold lg:hidden">{HOME_TAB_NAMES[tab]}</h1>}
+      <section aria-label="Wetter an deinem Ort" className={`pb-6 sm:pb-8 lg:hidden${tab === 'home' ? '' : ' hidden'}`}>
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
           <div className="min-w-0">
             <div className="flex items-center gap-2"><MapPin className="size-4 shrink-0" /><h1 className="min-w-0 break-words font-display text-2xl font-semibold sm:text-4xl">{location?.name ?? (locating ? 'Standort wird ermittelt …' : 'Ort wählen')}</h1>{homeWarning && <Link to="/karten/warnungen" viewTransition onClick={() => openCard('/karten/warnungen')} title="Aktive Warnung – Warnkarte öffnen" aria-label={`${homeWarningText} – Warnkarte öffnen`} className="ml-1 grid size-9 shrink-0 place-items-center rounded-full shadow-md ring-2 ring-white/70" style={{ backgroundColor: LEVELS[3].color, color: LEVELS[3].textOnColor }}><TriangleAlert className="size-5" aria-hidden /></Link>}</div>
@@ -267,10 +291,21 @@ function WeatherOverview() {
       </aside>
      </div>
 
-      <section aria-label="Wetterprodukte" className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:hidden">{grid('mobile')}</section>
+      {tab === 'mehr'
+        ? <nav aria-label="Mehr" className="weather-dark mb-6 divide-y divide-border overflow-hidden rounded-lg border border-border bg-card lg:hidden">
+          {MORE_ROWS.map(row => <Link key={row.to} to={row.to} viewTransition onClick={() => openCard(row.to)} className="flex min-h-14 items-center gap-3 px-4 py-3 [&>svg]:size-5 [&>svg]:shrink-0 [&>svg]:text-accent">{row.icon}<span className="min-w-0"><span className="block font-semibold">{row.name}</span><span className="block text-xs text-muted-foreground">{row.hint}</span></span></Link>)}
+        </nav>
+        : <section aria-label="Wetterprodukte" className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:hidden">{grid('mobile')}</section>}
       <section aria-label="Weitere Wetterprodukte" className="hidden pb-6 lg:block"><h2 className="mb-4 text-lg font-semibold">Weitere Wetterprodukte</h2><div className="grid grid-cols-4 gap-4">{grid('desktop')}</div></section>
-      <PartnersFooter content={partners.data} />
-      <footer className="border-t border-border pt-5 text-xs text-muted-foreground"><ExtrasFooter links={footerLinks('mobile')} className="flex lg:hidden" /><ExtrasFooter links={footerLinks('desktop')} className="hidden lg:flex" /><span>Oberthurgauer Wetter · Messwerte: eigene Stationen, MeteoSchweiz · Karten: swisstopo</span></footer>
+      {/* Handy: Stationspartner und Fusszeile stehen nur im Reiter «Mehr»; Desktop unverändert. */}
+      <div className={tab === 'mehr' ? '' : 'hidden lg:block'}>
+        <PartnersFooter content={partners.data} />
+        <footer className="border-t border-border pt-5 text-xs text-muted-foreground"><ExtrasFooter links={footerLinks('desktop')} className="hidden lg:flex" /><span>Oberthurgauer Wetter · Messwerte: eigene Stationen, MeteoSchweiz · Karten: swisstopo</span><Link to="/admin" className="mt-3 block underline lg:hidden">Redaktion</Link></footer>
+      </div>
     </div>
+    {/* Der Link selbst hielte Home in jedem Reiter für aktiv (leere Suche passt immer): explicitUndefined schaltet das ab, aria-current kommt vom Reiter. */}
+    <nav aria-label="Hauptbereiche" className="home-tabbar">
+      {HOME_TABS.map(item => <Link key={item} to="/" search={{ reiter: item === 'home' ? undefined : item }} replace activeOptions={{ exact: true, includeSearch: true, explicitUndefined: true }} aria-current={item === tab ? 'page' : undefined}>{TAB_ICONS[item]}<span>{HOME_TAB_NAMES[item]}</span></Link>)}
+    </nav>
   </DashboardLayout>;
 }
