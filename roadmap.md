@@ -6,7 +6,8 @@
 - [ ] Webseite liest Stationswerte aus der eigenen Datenbank statt aus dem Weather Hub (erst nach dem Vergleich).
 - [ ] MeteoSchweiz-Stationen (Güttingen, Sitterdorf) und Stunden-/Tageswerte selbst nachführen, sobald direkt empfangen wird.
 - [ ] Direktempfang mit einer Station testen (wartet auf den Nutzer; ältere Meteobridges erreichen die Adresse evtl. nicht).
-- [ ] Stationsverwaltung und Regenkorrektur in der Redaktion.
+- [x] Ranglisten (Heute/Gestern/Monat) als dritter Reiter unter «Messwerte»; Regenkorrektur in der Redaktion (Werkzeuge), wirkt auf Summen, Ranglisten und Karten; 6 Tests, im Browser auf Computer und Handy geprüft.
+- [ ] Stationsverwaltung (Name, Standort, Sendeschlüssel) in der Redaktion.
 - [ ] Hub-Produkte (Live-Karte, Dashboard, Stationsseiten) im Look der Webseite.
 - [ ] WordPress-Iframes entfernen, ausser `/tagesprognose-post-obt` und `/embed/region`.
 

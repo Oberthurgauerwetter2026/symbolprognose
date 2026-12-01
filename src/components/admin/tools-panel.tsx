@@ -5,6 +5,7 @@ import { WpSnippets } from "./ticker-panel";
 import { ClientErrorsSection, PipelineHealthSection } from "./warnings-panel";
 import { VisitStatsSection } from "./visit-stats";
 import { StationsSection } from "./stations-section";
+import { RainCorrectionSection } from "./rain-correction-section";
 import { EmbedSection, ModelsSection, MosmixStationsSection } from "./tools-sections";
 
 export default function ToolsPanel({ password }: { password: string }) {
@@ -21,6 +22,7 @@ export default function ToolsPanel({ password }: { password: string }) {
       </section>
       <EmbedSection />
       <StationsSection password={password} />
+      <RainCorrectionSection password={password} />
       <VisitStatsSection password={password} />
       <PipelineHealthSection password={password} />
       <ClientErrorsSection password={password} />

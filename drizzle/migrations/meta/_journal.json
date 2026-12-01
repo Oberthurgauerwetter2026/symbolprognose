@@ -127,6 +127,13 @@
       "when": 1796157693012,
       "tag": "0017_stations_and_readings",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796160551781,
+      "tag": "0018_rain_override_origin",
+      "breakpoints": true
     }
   ]
 }

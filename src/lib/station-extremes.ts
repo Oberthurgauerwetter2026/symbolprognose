@@ -60,6 +60,18 @@ export function stationReadings(stations: ExtremeStation[], daily: ExtremeDailyR
   });
 }
 
+/** Manuelle Tagessummen ersetzen den gemessenen Tagesregen; eine Station ohne Tageszeile erhält eine nur mit dem Regenwert. */
+export function withRainOverrides(daily: ExtremeDailyReading[], overrides: { station_id: string; rain_sum: unknown }[]): ExtremeDailyReading[] {
+  const fixed = new Map<string, number>();
+  for (const o of overrides) { const v = typeof o.rain_sum === "string" && o.rain_sum !== "" ? Number(o.rain_sum) : o.rain_sum; if (typeof v === "number" && Number.isFinite(v) && v >= 0) fixed.set(o.station_id, v); }
+  if (!fixed.size) return daily;
+  const seen = new Set(daily.map((row) => row.station_id));
+  return [
+    ...daily.map((row) => fixed.has(row.station_id) ? { ...row, rain_sum: fixed.get(row.station_id) ?? null } : row),
+    ...[...fixed].filter(([id]) => !seen.has(id)).map(([station_id, rain_sum]) => ({ station_id, temp_min: null, temp_max: null, rain_sum })),
+  ];
+}
+
 const COMPASS = ["N", "NNO", "NO", "ONO", "O", "OSO", "SO", "SSO", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"];
 /** Himmelsrichtung, aus der der Wind kommt. */
 export const compass = (deg: number) => COMPASS[Math.round((((deg % 360) + 360) % 360) / 22.5) % 16] ?? "N";

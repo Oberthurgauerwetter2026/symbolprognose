@@ -3,7 +3,7 @@
  * solange die Stationen noch dorthin senden. Jede Runde liest ein begrenztes Stück weiter.
  */
 import { HUB_KEY, HUB_URL } from "./own-stations.server";
-import { MIRROR_PAGE, OVERLAP_MS, WINDOW_MS, mirrorStart, nextStart, staleKeys, windowEnd } from "./station-mirror";
+import { MIRROR_PAGE, OVERLAP_MS, WINDOW_MS, mirrorStart, nextStart, overridePlan, windowEnd } from "./station-mirror";
 
 type Row = Record<string, unknown>;
 const WRITE_CHUNK = 250;
@@ -80,16 +80,17 @@ export async function mirrorStations(backfill?: { from: MirrorFrom; pages: numbe
   if (backfill) return { readings, hourly, daily, overrides: 0, caughtUp, next };
 
   // Manuelle Regen-Tagessummen: kleine Tabelle, jede Runde vollständig abgeglichen.
-  const manual = await hubPage(`rain_daily_overrides?select=station_id,day,rain_sum&${ids}&order=station_id,day`);
-  if (manual.length) {
-    const saved = await sb.from("rain_daily_overrides").upsert(manual as never, { onConflict: "station_id,day" });
+  const manual = await hubPage(`rain_daily_overrides?select=station_id,day,rain_sum&${ids}&order=station_id,day`) as { station_id: string; day: string; rain_sum: number }[];
+  const local = await sb.from("rain_daily_overrides").select("station_id,day,origin").limit(5000);
+  if (local.error) throw new Error(`overrides: ${local.error.message}`);
+  // Korrekturen aus der Redaktion dieser Webseite bleiben stehen: weder überschrieben noch gelöscht.
+  const plan = overridePlan(local.data ?? [], manual, manual.length < MIRROR_PAGE);
+  if (plan.write.length) {
+    const saved = await sb.from("rain_daily_overrides").upsert(plan.write, { onConflict: "station_id,day" });
     if (saved.error) throw new Error(`overrides: ${saved.error.message}`);
   }
-  if (manual.length < MIRROR_PAGE) {
-    const local = await sb.from("rain_daily_overrides").select("station_id,day").limit(5000);
-    for (const gone of staleKeys(local.data ?? [], manual as { station_id: string; day: string }[]).slice(0, 20)) {
-      await sb.from("rain_daily_overrides").delete().eq("station_id", gone.station_id).eq("day", gone.day);
-    }
+  for (const gone of plan.remove.slice(0, 20)) {
+    await sb.from("rain_daily_overrides").delete().eq("station_id", gone.station_id).eq("day", gone.day).eq("origin", "hub");
   }
 
   const current = await sb.rpc("refresh_station_current");

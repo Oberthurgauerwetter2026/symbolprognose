@@ -342,6 +342,7 @@ export type Database = {
       rain_daily_overrides: {
         Row: {
           day: string
+          origin: string
           rain_sum: number
           station_id: string
           updated_at: string
@@ -349,12 +350,14 @@ export type Database = {
         ComputedFields: never
         Insert: {
           day: string
+          origin?: string
           rain_sum: number
           station_id: string
           updated_at?: string
         }
         Update: {
           day?: string
+          origin?: string
           rain_sum?: number
           station_id?: string
           updated_at?: string

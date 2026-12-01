@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
-import { EXTREME_REFERENCE_STATIONS, stationReadings, zurichDay, type ExtremeDailyReading, type StationLiveReading, type StationExtreme } from "./station-extremes";
+import { mergeOverrides, type OverrideRow } from "./rain-overrides";
+import { EXTREME_REFERENCE_STATIONS, stationReadings, withRainOverrides, zurichDay, type ExtremeDailyReading, type StationLiveReading, type StationExtreme } from "./station-extremes";
 
 const HUB_URL = "https://eqnhgnirvpblmmvtdzvo.supabase.co";
 // Öffentlicher Lese-Schlüssel des Weather Hub (wie in own-stations.server.ts).
@@ -30,7 +31,13 @@ export const getStationExtremes = createServerFn({ method: "GET" }).handler(asyn
         read<StationLiveReading>(`readings?select=station_id,measured_at,temperature,wind_speed,wind_gust,wind_dir,rain_rate&station_id=eq.${station.id}&order=measured_at.desc&limit=1`)));
       live.push(...chunk.flat());
     }
-    return stationReadings(stations, rows, live, now);
+    // Manuelle Tagessummen von heute: Weather Hub und Redaktion; die Redaktion geht vor.
+    const { editorOverrides } = await import("./rain-overrides.server");
+    const [hubFixes, ownFixes] = await Promise.all([
+      read<OverrideRow>(`rain_daily_overrides?select=station_id,day,rain_sum&day=eq.${day}&station_id=in.(${ids})`),
+      editorOverrides(stations.map((s) => s.id), day, day),
+    ]);
+    return stationReadings(stations, withRainOverrides(rows, mergeOverrides(hubFixes, ownFixes)), live, now);
   } catch {
     return [];
   }

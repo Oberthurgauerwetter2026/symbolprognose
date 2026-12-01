@@ -36,3 +36,17 @@ export function staleKeys(local: { station_id: string; day: string }[], source: 
   const keep = new Set(source.map((row) => `${row.station_id}|${String(row.day).slice(0, 10)}`));
   return local.filter((row) => !keep.has(`${row.station_id}|${String(row.day).slice(0, 10)}`));
 }
+
+export interface LocalOverrideKey { station_id: string; day: string; origin?: string | null }
+/**
+ * Abgleich der manuellen Regensummen: Korrekturen aus der Redaktion bleiben unangetastet (weder überschrieben
+ * noch gelöscht); aus der Quelle Verschwundenes wird nur entfernt, wenn die Quelle vollständig gelesen wurde.
+ */
+export function overridePlan<T extends { station_id: string; day: string }>(local: LocalOverrideKey[], source: T[], complete: boolean): { write: T[]; remove: { station_id: string; day: string }[] } {
+  const key = (row: { station_id: string; day: string }) => `${row.station_id}|${String(row.day).slice(0, 10)}`;
+  const locked = new Set(local.filter((row) => row.origin === "editor").map(key));
+  return {
+    write: source.filter((row) => !locked.has(key(row))),
+    remove: complete ? staleKeys(local.filter((row) => row.origin !== "editor"), source) : [],
+  };
+}

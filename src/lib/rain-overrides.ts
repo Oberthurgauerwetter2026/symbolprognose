@@ -29,3 +29,24 @@ export function applyDailyOverrides(samples: Sample[], overrides: DailyOverride[
   }
   return out;
 }
+
+export interface OverrideRow { station_id: string; day: string; rain_sum: unknown }
+const overrideKey = (row: OverrideRow) => `${row.station_id}|${String(row.day).slice(0, 10)}`;
+/** Je Station und Tag gilt genau eine Korrektur; eine aus der Redaktion geht der aus dem Weather Hub vor. */
+export function mergeOverrides<T extends OverrideRow>(hub: T[], editor: T[]): T[] {
+  const merged = new Map<string, T>();
+  for (const row of hub) merged.set(overrideKey(row), row);
+  for (const row of editor) merged.set(overrideKey(row), row);
+  return [...merged.values()];
+}
+
+export const FIRST_CORRECTION_DAY = "2013-01-01";
+export const MAX_CORRECTION_MM = 500;
+/** Prüft eine Korrektur aus der Redaktion: Kalendertag bis heute, Tagessumme 0–500 mm, auf Zehntel gerundet. */
+export function checkCorrection(day: string, value: number, today: string): { ok: true; value: number } | { ok: false; error: string } {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !Number.isFinite(Date.parse(`${day}T12:00:00Z`))) return { ok: false, error: "Bitte ein gültiges Datum wählen." };
+  if (day > today) return { ok: false, error: "Der Tag liegt in der Zukunft." };
+  if (day < FIRST_CORRECTION_DAY) return { ok: false, error: "Vor 2013 gibt es keine Messwerte." };
+  if (!Number.isFinite(value) || value < 0 || value > MAX_CORRECTION_MM) return { ok: false, error: `Die Tagessumme muss zwischen 0 und ${MAX_CORRECTION_MM} mm liegen.` };
+  return { ok: true, value: Math.round(value * 10) / 10 };
+}

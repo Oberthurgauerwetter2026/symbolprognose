@@ -5,6 +5,7 @@
  */
 import { PAST_WINDOWS } from "./precip-past";
 import { applyDailyOverrides, zurichDay, type DailyOverride } from "./rain-overrides";
+import { editorOverrides } from "./rain-overrides.server";
 import { stationWindowSum, type Sample, type StationDef } from "./station-sums";
 
 export const HUB_URL = "https://eqnhgnirvpblmmvtdzvo.supabase.co";
@@ -43,7 +44,7 @@ async function loadOverrides(stationId: string, now: number): Promise<DailyOverr
   }
 }
 
-async function loadOne(st: StationDef, now: number): Promise<OwnStationPoint | null> {
+async function loadOne(st: StationDef, now: number, editor: DailyOverride[]): Promise<OwnStationPoint | null> {
   const since = new Date(now - 72 * 3_600_000 - 600_000).toISOString();
   const url =
     `${HUB_URL}/rest/v1/readings?select=measured_at,rain_inc` +
@@ -57,7 +58,9 @@ async function loadOne(st: StationDef, now: number): Promise<OwnStationPoint | n
     snowDepth: null,
     dur: 600_000,
   }));
-  const samples = applyDailyOverrides(raw, await loadOverrides(st.id, now));
+  // Korrekturen aus der Redaktion gehen denen aus dem Weather Hub vor.
+  const hub = await loadOverrides(st.id, now);
+  const samples = applyDailyOverrides(raw, [...hub.filter((h) => !editor.some((e) => e.day === h.day)), ...editor]);
   const rain: Record<string, number | null> = {};
   const snow: Record<string, number | null> = {};
   for (const w of PAST_WINDOWS) {
@@ -68,9 +71,11 @@ async function loadOne(st: StationDef, now: number): Promise<OwnStationPoint | n
 }
 
 export async function loadOwnStations(now: number): Promise<OwnStationPoint[]> {
+  const own = await editorOverrides(OWN_STATIONS.map((st) => st.id), zurichDay(now - 4 * 86_400_000), zurichDay(now));
+  const editorFor = (id: string) => own.flatMap((o) => { const v = Number(o.rain_sum); return o.station_id === id && Number.isFinite(v) ? [{ day: String(o.day).slice(0, 10), rain_sum: v }] : []; });
   const res = await Promise.all(
     OWN_STATIONS.map((st) =>
-      loadOne(st, now).catch((e) => {
+      loadOne(st, now, editorFor(st.id)).catch((e) => {
         console.warn(`[past-sums] own station ${st.name}: ${(e as Error).message}`);
         return null;
       }),
