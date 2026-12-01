@@ -15,6 +15,7 @@ import { homeLayoutQuery, partnersQuery } from '@/lib/site-content.functions';
 import { normalizeLayout, tileSpan, type LayoutMode, type Tile, type TileId } from '@/lib/tile-layout';
 import { HOME_TABS, HOME_TAB_NAMES, parseHomeTab, tabTiles, type HomeTab } from '@/lib/home-tabs';
 import galleryPhoto from '@/assets/region-galerie-1.jpg.asset.json';
+import shareLogo from '@/assets/oberthurgauer-wetter-teilen.png.asset.json';
 import { Button } from '@/components/ui/button';
 import { WeatherReportTile } from '@/components/weather-report-view';
 import { OverviewWeatherSymbol } from '@/components/overview-weather-symbol';
@@ -80,6 +81,12 @@ export const Route = createFileRoute('/')({
     { property: 'og:title', content: 'Oberthurgauer Wetter · Dein Wetter. Ganz nah.' },
     { property: 'og:description', content: 'Dein Wetter. Ganz nah. Lokale Messwerte, Regenradar, Warnungen und Wetterbericht für den Oberthurgau auf einen Blick.' },
     { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary_large_image' },
+    { property: 'og:image', content: `${SITE_URL}${shareLogo.url}` },
+    { property: 'og:image:width', content: '1200' },
+    { property: 'og:image:height', content: '630' },
+    { property: 'og:image:alt', content: 'Oberthurgauer Wetter – Logo mit Sonne, Wolke und Regentropfen' },
+    { name: 'twitter:image', content: `${SITE_URL}${shareLogo.url}` },
+    { name: 'twitter:image:alt', content: 'Oberthurgauer Wetter – Logo mit Sonne, Wolke und Regentropfen' },
   ], links: [canonicalLink('/'), APP_MANIFEST_LINK] }),
   component: WeatherOverview,
 });
