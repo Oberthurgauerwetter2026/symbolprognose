@@ -4,6 +4,7 @@ import { adminHead, validateAdminSearch } from "@/lib/admin-tabs";
 
 // Bisherige Adresse: öffnet dasselbe Redaktions-Tool im passenden Bereich, damit Lesezeichen und installierte Apps weiter funktionieren.
 export const Route = createFileRoute("/admin-ticker")({
+  staticData: { sitemap: false },
   ssr: false,
   validateSearch: validateAdminSearch,
   head: () => adminHead("Ticker erfassen · Oberthurgauer Wetter", "Kurzmeldungen für den Wetter-Ticker erfassen.", "Ticker Admin", "/api/public/admin-ticker-manifest"),

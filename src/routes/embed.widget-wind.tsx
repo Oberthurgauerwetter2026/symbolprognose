@@ -6,6 +6,7 @@ import { LazyWindMap, preloadWindMap } from "@/components/maps/lazy-maps";
 import { windFramesQuery } from "@/lib/map-queries";
 
 export const Route = createFileRoute("/embed/widget-wind")({
+  staticData: { sitemap: false },
   component: EmbedWidgetWind,
   loader: ({ context }) => {
     setEmbedCacheHeaders();

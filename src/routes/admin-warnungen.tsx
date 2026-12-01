@@ -4,6 +4,7 @@ import { adminHead, validateAdminSearch } from "@/lib/admin-tabs";
 
 // Bisherige Adresse: öffnet dasselbe Redaktions-Tool im passenden Bereich, damit Lesezeichen und installierte Apps weiter funktionieren.
 export const Route = createFileRoute("/admin-warnungen")({
+  staticData: { sitemap: false },
   ssr: false,
   validateSearch: validateAdminSearch,
   head: () => adminHead("Warnungen verwalten · Oberthurgauer Wetter", "Redaktionelle Wetterwarnungen von Oberthurgauer Wetter verwalten.", "OWT Redaktion", "/api/public/admin-manifest"),

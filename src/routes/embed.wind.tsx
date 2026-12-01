@@ -7,6 +7,7 @@ import { MapSkeleton } from "@/components/maps/map-skeleton";
 import { windFramesQuery } from "@/lib/map-queries";
 
 export const Route = createFileRoute("/embed/wind")({
+  staticData: { sitemap: false },
   component: EmbedWind,
   loader: ({ context }) => {
     setEmbedCacheHeaders();

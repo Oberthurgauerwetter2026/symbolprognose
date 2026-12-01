@@ -2,16 +2,19 @@ import { createFileRoute, type ErrorComponentProps } from '@tanstack/react-route
 import { useQuery } from '@tanstack/react-query';
 import { GalleryView, SiteMessage } from '@/components/site/site-pages';
 import { galleryQuery } from '@/lib/site-content.functions';
+import { canonicalLink, ogUrl } from '@/lib/seo';
 
 export const Route = createFileRoute('/galerie')({
+  staticData: { sitemap: true },
   loader: ({ context }) => context.queryClient.fetchQuery(galleryQuery()),
   head: () => ({ meta: [
+    ogUrl('/galerie'),
     { title: 'Galerie · Oberthurgauer Wetter' },
     { name: 'description', content: 'Wetterfotos und Videos aus dem Oberthurgau, nach Jahren geordnet.' },
     { property: 'og:title', content: 'Galerie · Oberthurgauer Wetter' },
     { property: 'og:description', content: 'Wetterfotos und Videos aus dem Oberthurgau, nach Jahren geordnet.' },
     { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary' },
-  ] }),
+  ], links: [canonicalLink('/galerie')] }),
   component: Page,
   errorComponent: PageError,
   notFoundComponent: () => <SiteMessage title="Galerie">Diese Seite gibt es nicht.</SiteMessage>,

@@ -6,9 +6,11 @@ import { MAPS } from "@/lib/maps-config";
 const PUBLISHED_ORIGIN = "https://oberthurgauer-wetter.lovable.app";
 
 export const Route = createFileRoute("/embed-info")({
+  staticData: { sitemap: false },
   component: EmbedInfo,
   head: () => ({
     meta: [
+      { name: "robots", content: "noindex" },
       { name: "description", content: "Wetterprodukte von Oberthurgauer Wetter in eine eigene Website einbetten." },
       { property: "og:title", content: "Embed-Snippets · WordPress · Oberthurgauer Wetter" },
       { property: "og:description", content: "Wetterprodukte von Oberthurgauer Wetter in eine eigene Website einbetten." },

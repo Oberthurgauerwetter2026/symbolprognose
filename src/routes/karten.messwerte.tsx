@@ -10,21 +10,24 @@ import { SourceFooter } from '@/components/source-footer';
 import { getStationExtremes } from '@/lib/station-extremes.functions';
 import { formatMeasuredTime, latestMeasuredAt, rankExtremes, STATION_STAT_LABELS, type ExtremeStat } from '@/lib/station-extremes';
 import { APP_MANIFEST_LINK } from '@/lib/pwa-links';
+import { canonicalLink, ogUrl } from '@/lib/seo';
 
 const ExtremesMap = lazy(() => import('@/components/maps/extremes-map').then(m => ({ default: m.ExtremesMap })));
 const readingsQuery = () => queryOptions({ queryKey: ['overview-stations'], queryFn: () => getStationExtremes(), staleTime: 60_000, refetchInterval: 120_000 });
 
 export const Route = createFileRoute('/karten/messwerte')({
+  staticData: { sitemap: true },
   ssr: false,
   // Nicht warten: Kopfzeile und Bedienung stehen sofort, die Messwerte füllen die Karte nach.
   loader: ({ context }) => { void context.queryClient.prefetchQuery(readingsQuery()); },
   head: () => ({ meta: [
+    ogUrl('/karten/messwerte'),
     { title: 'Live-Messwerte: Temperatur, Regen und Wind · Oberthurgauer Wetter' },
     { name: 'description', content: 'Aktuelle Temperaturen, aktueller Niederschlag und Tagessummen sowie Wind mit Richtung und Böenspitzen der Wetterstationen im Oberthurgau.' },
     { property: 'og:title', content: 'Live-Messwerte · Oberthurgauer Wetter' },
     { property: 'og:description', content: 'Temperatur, Niederschlag und Wind der regionalen Wetterstationen auf einer Karte.' },
     { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary_large_image' },
-  ], links: [APP_MANIFEST_LINK] }),
+  ], links: [canonicalLink('/karten/messwerte'), APP_MANIFEST_LINK] }),
   component: StationReadingsPage,
 });
 

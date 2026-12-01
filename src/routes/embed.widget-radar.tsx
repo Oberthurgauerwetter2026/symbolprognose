@@ -6,6 +6,7 @@ import { LazyRadarMap, preloadRadarMap } from "@/components/maps/lazy-maps";
 import { radarFramesQuery } from "@/lib/map-queries";
 
 export const Route = createFileRoute("/embed/widget-radar")({
+  staticData: { sitemap: false },
   component: EmbedWidgetRadar,
   loader: ({ context }) => {
     setEmbedCacheHeaders();

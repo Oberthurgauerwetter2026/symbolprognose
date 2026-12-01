@@ -14,6 +14,7 @@ const searchSchema = z.object({
 });
 
 export const Route = createFileRoute("/embed/lokal")({
+  staticData: { sitemap: false },
   component: EmbedLokal,
   validateSearch: zodValidator(searchSchema),
   loader: async () => {

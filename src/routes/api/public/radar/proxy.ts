@@ -45,6 +45,7 @@ function frameResponse(type: string, body: ArrayBuffer) {
 }
 
 export const Route = createFileRoute("/api/public/radar/proxy")({
+  staticData: { sitemap: false },
   server: {
     handlers: {
       OPTIONS: async () => new Response(null, { status: 204, headers: CORS }),

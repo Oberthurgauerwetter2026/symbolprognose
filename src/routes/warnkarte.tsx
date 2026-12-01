@@ -11,6 +11,7 @@ export const DESC =
   "Aktuelle Wetterwarnungen für alle Gemeinden im Oberthurgau – mit Push-Benachrichtigung für die eigene Region.";
 
 export const Route = createFileRoute("/warnkarte")({
+  staticData: { sitemap: true },
   ssr: false,
   loader: () => {
     if (typeof document === "undefined") {

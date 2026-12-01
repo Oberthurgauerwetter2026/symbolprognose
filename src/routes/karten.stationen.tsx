@@ -10,6 +10,7 @@ import { zurichDay } from '@/lib/station-extremes';
 import { SERIES_METRICS, SERIES_RANGES, SUM_PERIODS, type SeriesMetric, type SeriesRange, type SumPeriod } from '@/lib/station-series';
 import { APP_MANIFEST_LINK } from '@/lib/pwa-links';
 import { initialSumMetric } from '@/lib/station-view';
+import { canonicalLink, ogUrl } from '@/lib/seo';
 
 const stationsQuery = () => queryOptions({ queryKey: ['overview-stations'], queryFn: () => getStationExtremes(), staleTime: 60_000, refetchInterval: 120_000 });
 
@@ -32,17 +33,19 @@ function parseSearch(raw: Record<string, unknown>): Search {
 }
 
 export const Route = createFileRoute('/karten/stationen')({
+  staticData: { sitemap: true },
   ssr: false,
   validateSearch: parseSearch,
   // Nicht warten: Kopfzeile und Bedienung stehen sofort, die Messwerte füllen nach.
   loader: ({ context }) => { void context.queryClient.prefetchQuery(stationsQuery()); },
   head: () => ({ meta: [
+    ogUrl('/karten/stationen'),
     { title: 'Messwerte: Grafiken und Summen der Stationen · Oberthurgauer Wetter' },
     { name: 'description', content: 'Verlauf von Temperatur, Feuchte, Luftdruck, Niederschlag und Wind jeder Wetterstation im Oberthurgau, dazu Summen und Extreme für Tag, Monat und Jahr.' },
     { property: 'og:title', content: 'Messwerte · Oberthurgauer Wetter' },
     { property: 'og:description', content: 'Grafiken jeder Wetterstation und Summen der Region für Tag, Monat und Jahr.' },
     { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary' },
-  ], links: [APP_MANIFEST_LINK] }),
+  ], links: [canonicalLink('/karten/stationen'), APP_MANIFEST_LINK] }),
   component: StationDataPage,
 });
 

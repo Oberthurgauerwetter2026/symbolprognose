@@ -19,6 +19,7 @@ const PUBLISHED = "https://oberthurgauer-wetter.lovable.app";
  * deckt Open-Meteo-Latenzspitzen ab.
  */
 export const Route = createFileRoute("/api/public/snapshot/$map")({
+  staticData: { sitemap: false },
   server: {
     handlers: {
       GET: async ({ params }) => {

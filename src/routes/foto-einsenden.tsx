@@ -5,16 +5,19 @@ import { submitPhoto, submitVideo } from "@/lib/photos.functions";
 import { uploadVideo } from "@/lib/video-upload";
 import { checkVideo } from "@/lib/ticker-media";
 import { shrinkImage } from "@/lib/image-shrink";
+import { canonicalLink, ogUrl } from '@/lib/seo';
 
 const T = "Wetterfoto oder -video einsenden · Oberthurgauer Wetter";
 const D = "Senden Sie Ihr Wetterfoto oder -video aus dem Oberthurgau – ausgewählte Bilder erscheinen im Wetter-Ticker.";
 export const Route = createFileRoute("/foto-einsenden")({
+  staticData: { sitemap: true },
   component: FotoEinsenden,
   head: () => ({ meta: [
+    ogUrl('/foto-einsenden'),
     { title: T }, { name: "description", content: D },
     { property: "og:title", content: T }, { property: "og:description", content: D },
     { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" },
-  ] }),
+  ], links: [canonicalLink('/foto-einsenden')] }),
 });
 
 function FotoEinsenden() {

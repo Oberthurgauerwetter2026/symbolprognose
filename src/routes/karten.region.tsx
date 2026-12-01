@@ -7,8 +7,10 @@ import { LazyRegionMap, preloadRegionMap } from "@/components/maps/lazy-maps";
 import { MapSkeleton } from "@/components/maps/map-skeleton";
 import { regionForecastQuery, warningsQuery } from "@/lib/map-queries";
 import { APP_MANIFEST_LINK } from "@/lib/pwa-links";
+import { canonicalLink, ogUrl } from '@/lib/seo';
 
 export const Route = createFileRoute("/karten/region")({
+  staticData: { sitemap: true },
   ssr: false,
   loader: ({ context }) => {
     // Chunk und Daten gleichzeitig starten (kein Wasserfall).
@@ -19,6 +21,7 @@ export const Route = createFileRoute("/karten/region")({
   component: KartenRegionPage,
   head: () => ({
     meta: [
+    ogUrl('/karten/region'),
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { title: "Wetterkarte Region · Symbolprognose · Oberthurgauer Wetter" },
@@ -34,7 +37,7 @@ export const Route = createFileRoute("/karten/region")({
           "Interaktive Karte mit aktueller Symbolprognose an vier Standorten der Region Oberthurgau.",
       },
     ],
-    links: [APP_MANIFEST_LINK],
+    links: [canonicalLink('/karten/region'), APP_MANIFEST_LINK],
   }),
 });
 

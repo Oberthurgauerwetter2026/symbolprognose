@@ -8,6 +8,7 @@ import { getMap } from "@/lib/maps-config";
 import { APP_MANIFEST_LINK } from "@/lib/pwa-links";
 
 export const Route = createFileRoute("/karten/warnungen")({
+  staticData: { sitemap: true },
   ssr: false,
   loader: ({ context }) => {
     context.queryClient.prefetchQuery(warningsQuery(true));
@@ -20,11 +21,11 @@ export const Route = createFileRoute("/karten/warnungen")({
       { property: "og:title", content: "Wetterwarnungen Oberthurgau · Warnkarte" },
       { property: "og:description", content: getMap("warnungen").description },
       { property: "og:type", content: "website" },
-      { property: "og:url", content: "https://oberthurgauer-wetter.lovable.app/karten/warnungen" },
+      { property: "og:url", content: "https://oberthurgauerwetter.ch/karten/warnungen" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
     links: [
-      { rel: "canonical", href: "https://oberthurgauer-wetter.lovable.app/karten/warnungen" },
+      { rel: "canonical", href: "https://oberthurgauerwetter.ch/karten/warnungen" },
       APP_MANIFEST_LINK,
     ],
   }),

@@ -5,6 +5,7 @@ import { fetchR2, r2ObjectUrlCandidates } from "@/lib/r2-url.server";
 const KEY = "maps/europe-pressure-latest.svg";
 
 export const Route = createFileRoute("/api/public/maps/europe-pressure.svg")({
+  staticData: { sitemap: false },
   server: {
     handlers: {
       GET: async () => {

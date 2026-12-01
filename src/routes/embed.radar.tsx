@@ -10,6 +10,7 @@ import { RadarNoscript, type RadarNoscriptData } from "@/components/embeds/radar
 const EMPTY_NOSCRIPT: RadarNoscriptData = { precipNext: [], precipDaily: [] };
 
 export const Route = createFileRoute("/embed/radar")({
+  staticData: { sitemap: false },
   component: EmbedRadar,
   loader: ({ context }) => {
     setEmbedCacheHeaders();

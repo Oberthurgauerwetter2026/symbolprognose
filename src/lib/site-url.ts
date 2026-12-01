@@ -1,9 +1,9 @@
 /**
- * Zentrale App-URL. Die Warnkarte inkl. Push-Benachrichtigungen läuft unter
- * der eigenen Subdomain, damit Service Worker und Berechtigungen an eine
- * stabile Origin gebunden sind.
+ * Zentrale App-URL: die eigene Hauptdomain. Die Lovable-Adresse leitet
+ * dauerhaft hierher um; Service Worker, Push-Berechtigungen, geteilte Links
+ * und die Angaben für Suchmaschinen hängen an dieser einen Origin.
  */
-export const SITE_URL = "https://oberthurgauer-wetter.lovable.app";
+export const SITE_URL = "https://oberthurgauerwetter.ch";
 
 
 /** Origins, die zum Entwickeln/Testen dienen und nie umgeschrieben werden. */

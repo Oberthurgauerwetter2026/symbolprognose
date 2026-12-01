@@ -14,6 +14,7 @@ import twint from "@/assets/twint.png.asset.json";
 
 // Feste Adresse für die Post CH AG: Pfad nie umbenennen oder weiterleiten.
 export const Route = createFileRoute("/tagesprognose-post-obt")({
+  staticData: { sitemap: false },
   ssr: false,
   loader: ({ context }) => {
     // Karte und Daten gleichzeitig starten; der Hinweistext darf die Karte nie aufhalten.

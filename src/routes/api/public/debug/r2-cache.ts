@@ -14,6 +14,7 @@ function timingSafeEqual(a: string, b: string): boolean {
 }
 
 export const Route = createFileRoute("/api/public/debug/r2-cache")({
+  staticData: { sitemap: false },
   server: {
     handlers: {
       GET: async ({ request }) => {

@@ -6,16 +6,19 @@ import { LikesError, LikesProvider } from '@/components/likes';
 import { visiblePosts } from '@/lib/ticker';
 import { tickerQuery } from '@/lib/ticker-query';
 import { APP_MANIFEST_LINK } from '@/lib/pwa-links';
+import { canonicalLink, ogUrl } from '@/lib/seo';
 
 export const Route = createFileRoute('/ticker')({
+  staticData: { sitemap: true },
   loader: ({ context }) => context.queryClient.fetchQuery(tickerQuery()),
   head: () => ({ meta: [
+    ogUrl('/ticker'),
     { title: 'Wetter-Ticker · Oberthurgauer Wetter' },
     { name: 'description', content: 'Aktuelle Kurzmeldungen, Fotos und Messwerte zum Wetter im Oberthurgau.' },
     { property: 'og:title', content: 'Wetter-Ticker · Oberthurgauer Wetter' },
     { property: 'og:description', content: 'Aktuelle Kurzmeldungen, Fotos und Messwerte zum Wetter im Oberthurgau.' },
     { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary' },
-  ], links: [APP_MANIFEST_LINK] }),
+  ], links: [canonicalLink('/ticker'), APP_MANIFEST_LINK] }),
   component: TickerPage,
   errorComponent: TickerError,
   notFoundComponent: TickerMissing,

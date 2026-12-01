@@ -7,6 +7,7 @@ import { setEmbedCacheHeaders } from "@/lib/embed-cache.functions";
 import { buildLokalNoscriptData } from "@/lib/embed-noscript.server";
 
 export const Route = createFileRoute("/embed/region-lokal")({
+  staticData: { sitemap: false },
   component: EmbedRegionLokal,
   loader: async () => {
     setEmbedCacheHeaders();

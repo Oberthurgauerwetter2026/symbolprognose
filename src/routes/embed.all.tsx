@@ -24,6 +24,7 @@ import { cn } from "@/lib/utils";
 const BRAND = "#2561a1";
 
 export const Route = createFileRoute("/embed/all")({
+  staticData: { sitemap: false },
   ssr: false,
   loader: ({ context }) => {
     preloadRegionMap();

@@ -13,6 +13,7 @@ function timingSafeEqual(a: string, b: string): boolean {
 }
 
 export const Route = createFileRoute("/api/public/warnings/auto-thunder")({
+  staticData: { sitemap: false },
   server: {
     handlers: {
       POST: async ({ request }) => {

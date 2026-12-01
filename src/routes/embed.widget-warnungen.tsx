@@ -7,6 +7,7 @@ import { setEmbedCacheHeaders } from "@/lib/embed-cache.functions";
 import { warningsQuery } from "@/lib/map-queries";
 
 export const Route = createFileRoute("/embed/widget-warnungen")({
+  staticData: { sitemap: false },
   loader: ({ context }) => {
     setEmbedCacheHeaders();
     if (typeof document !== "undefined") {

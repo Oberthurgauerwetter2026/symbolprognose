@@ -16,6 +16,7 @@ const searchSchema = z.object({
 });
 
 export const Route = createFileRoute("/embed/lokalprognose")({
+  staticData: { sitemap: false },
   component: EmbedLokalprognose,
   validateSearch: zodValidator(searchSchema),
   loader: async () => {

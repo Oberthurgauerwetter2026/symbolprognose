@@ -7,8 +7,10 @@ import { MapSkeleton } from "@/components/maps/map-skeleton";
 import { radarFramesQuery } from "@/lib/map-queries";
 import { getMap } from "@/lib/maps-config";
 import { APP_MANIFEST_LINK } from "@/lib/pwa-links";
+import { canonicalLink, ogUrl } from '@/lib/seo';
 
 export const Route = createFileRoute("/karten/radar")({
+  staticData: { sitemap: true },
   ssr: false,
   loader: ({ context }) => {
     // Daten parallel zum Lazy-Chunk laden, ohne die Navigation zu blockieren.
@@ -18,6 +20,7 @@ export const Route = createFileRoute("/karten/radar")({
   component: KartenRadarPage,
   head: () => ({
     meta: [
+    ogUrl('/karten/radar'),
       { title: "Niederschlagsradar Oberthurgau · Niederschlags-Animation" },
       { name: "description", content: getMap("radar").description },
       { property: "og:title", content: "Niederschlagsradar Oberthurgau · Niederschlags-Animation" },
@@ -25,7 +28,7 @@ export const Route = createFileRoute("/karten/radar")({
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
-    links: [APP_MANIFEST_LINK],
+    links: [canonicalLink('/karten/radar'), APP_MANIFEST_LINK],
   }),
 });
 

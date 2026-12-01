@@ -5,6 +5,7 @@ import { preloadPrecipAccumMap } from "@/components/maps/lazy-maps";
 import { pastPrecipQuery } from "@/lib/map-queries";
 
 export const Route = createFileRoute("/embed/niederschlag")({
+  staticData: { sitemap: false },
   ssr: false,
   loader: ({ context }) => {
     preloadPrecipAccumMap();
@@ -17,6 +18,7 @@ export const Route = createFileRoute("/embed/niederschlag")({
   ),
   head: () => ({
     meta: [
+      { name: "robots", content: "noindex" },
       { title: "Oberthurgauer Wetter · Niederschlagssummen-Einbettung" },
       { name: "description", content: "Gefallener Niederschlag und Neuschnee der letzten 12–72 Stunden zum Einbetten." },
       { property: "og:title", content: "Niederschlagssummen Oberthurgau (Einbettung)" },

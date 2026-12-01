@@ -5,6 +5,7 @@ import { DashboardLayout } from "@/components/dashboard-layout";
 import { MapTabs } from "@/components/map-tabs";
 import { WeatherWidget } from "@/components/weather-widget";
 import { APP_MANIFEST_LINK } from "@/lib/pwa-links";
+import { canonicalLink, ogUrl } from '@/lib/seo';
 
 const searchSchema = z.object({
   day: fallback(z.number().int().min(0).max(6).optional(), undefined).optional(),
@@ -14,23 +15,25 @@ const searchSchema = z.object({
 });
 
 export const Route = createFileRoute("/karten/lokal")({
+  staticData: { sitemap: true },
   ssr: false,
   component: KartenLokalPage,
   validateSearch: zodValidator(searchSchema),
   head: () => ({
     meta: [
+    ogUrl('/karten/lokal'),
       { property: "og:title", content: "Lokalprognose · 5-Tage · Oberthurgauer Wetter" },
-      { property: "og:description", content: "Lokalprognose für den Oberthurgau von Oberthurgauer Wetter." },
+      { property: "og:description", content: "Wetter, Temperatur, Niederschlag und Wind Stunde für Stunde für jeden Ort im Oberthurgau." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { title: "Lokalprognose · 5-Tage · Oberthurgauer Wetter" },
       {
         name: "description",
         content:
-          "5-Tage Lokalprognose im 3-Stunden-Takt mit MeteoSchweiz local_forecast (OGD) und DWD-MOSMIX-Erweiterung.",
+          "Lokalprognose für jeden Ort im Oberthurgau: Wetter, Temperatur, Niederschlag und Wind Stunde für Stunde und für die nächsten Tage.",
       },
     ],
-    links: [APP_MANIFEST_LINK],
+    links: [canonicalLink('/karten/lokal'), APP_MANIFEST_LINK],
   }),
 });
 

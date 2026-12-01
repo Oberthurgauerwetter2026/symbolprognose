@@ -6,6 +6,7 @@ import { renderWeatherIconSvg, WX_ICON_CSS_VARS } from "@/lib/weather-icon-svg.s
 const AMRISWIL = { name: "Amriswil", lat: 47.5469, lon: 9.2986 };
 
 export const Route = createFileRoute("/api/public/embed/region-lokal-static")({
+  staticData: { sitemap: false },
   server: {
     handlers: {
       GET: async () => {

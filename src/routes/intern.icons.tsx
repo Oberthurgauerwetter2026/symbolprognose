@@ -21,6 +21,7 @@ import { mchLabel } from "@/components/weather-icons/mch-spec";
 import type { ReactNode } from "react";
 
 export const Route = createFileRoute("/intern/icons")({
+  staticData: { sitemap: false },
   ssr: false,
   component: IconsPage,
   head: () => ({

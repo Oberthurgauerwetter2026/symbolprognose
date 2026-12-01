@@ -8,6 +8,7 @@ import { MapSkeleton } from "@/components/maps/map-skeleton";
 import { regionForecastQuery, warningsQuery } from "@/lib/map-queries";
 
 export const Route = createFileRoute("/embed/region")({
+  staticData: { sitemap: false },
   ssr: false,
   loader: ({ context }) => {
     // Karten-Chunk und Daten gleichzeitig starten, ohne das Rendern zu blockieren.

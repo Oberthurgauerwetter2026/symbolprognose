@@ -27,6 +27,7 @@ const MANIFEST = {
 } as const;
 
 export const Route = createFileRoute("/api/public/admin-ticker-manifest")({
+  staticData: { sitemap: false },
   server: {
     handlers: {
       GET: async () =>

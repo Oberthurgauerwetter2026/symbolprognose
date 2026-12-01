@@ -20,6 +20,7 @@ import { Route as GalerieRouteImport } from './routes/galerie'
 import { Route as ImpressumRouteImport } from './routes/impressum'
 import { Route as KarteRouteImport } from './routes/karte'
 import { Route as KontaktRouteImport } from './routes/kontakt'
+import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TagesprognosePostObtRouteImport } from './routes/tagesprognose-post-obt'
 import { Route as TickerRouteImport } from './routes/ticker'
 import { Route as UnterstuetzenRouteImport } from './routes/unterstuetzen'
@@ -130,6 +131,11 @@ const KarteRoute = KarteRouteImport.update({
 const KontaktRoute = KontaktRouteImport.update({
   id: '/kontakt',
   path: '/kontakt',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
+  id: '/sitemap.xml',
+  path: '/sitemap.xml',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TagesprognosePostObtRoute = TagesprognosePostObtRouteImport.update({
@@ -436,6 +442,7 @@ export interface FileRoutesByFullPath {
   '/impressum': typeof ImpressumRoute
   '/karte': typeof KarteRoute
   '/kontakt': typeof KontaktRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/tagesprognose-post-obt': typeof TagesprognosePostObtRoute
   '/ticker': typeof TickerRoute
   '/unterstuetzen': typeof UnterstuetzenRoute
@@ -505,6 +512,7 @@ export interface FileRoutesByTo {
   '/impressum': typeof ImpressumRoute
   '/karte': typeof KarteRoute
   '/kontakt': typeof KontaktRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/tagesprognose-post-obt': typeof TagesprognosePostObtRoute
   '/ticker': typeof TickerRoute
   '/unterstuetzen': typeof UnterstuetzenRoute
@@ -575,6 +583,7 @@ export interface FileRoutesById {
   '/impressum': typeof ImpressumRoute
   '/karte': typeof KarteRoute
   '/kontakt': typeof KontaktRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/tagesprognose-post-obt': typeof TagesprognosePostObtRoute
   '/ticker': typeof TickerRoute
   '/unterstuetzen': typeof UnterstuetzenRoute
@@ -646,6 +655,7 @@ export interface FileRouteTypes {
     | '/impressum'
     | '/karte'
     | '/kontakt'
+    | '/sitemap.xml'
     | '/tagesprognose-post-obt'
     | '/ticker'
     | '/unterstuetzen'
@@ -715,6 +725,7 @@ export interface FileRouteTypes {
     | '/impressum'
     | '/karte'
     | '/kontakt'
+    | '/sitemap.xml'
     | '/tagesprognose-post-obt'
     | '/ticker'
     | '/unterstuetzen'
@@ -784,6 +795,7 @@ export interface FileRouteTypes {
     | '/impressum'
     | '/karte'
     | '/kontakt'
+    | '/sitemap.xml'
     | '/tagesprognose-post-obt'
     | '/ticker'
     | '/unterstuetzen'
@@ -854,6 +866,7 @@ export interface RootRouteChildren {
   ImpressumRoute: typeof ImpressumRoute
   KarteRoute: typeof KarteRoute
   KontaktRoute: typeof KontaktRoute
+  SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TagesprognosePostObtRoute: typeof TagesprognosePostObtRoute
   TickerRoute: typeof TickerRoute
   UnterstuetzenRoute: typeof UnterstuetzenRoute
@@ -989,6 +1002,13 @@ declare module '@tanstack/react-router' {
       path: '/kontakt'
       fullPath: '/kontakt'
       preLoaderRoute: typeof KontaktRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sitemap.xml': {
+      id: '/sitemap.xml'
+      path: '/sitemap.xml'
+      fullPath: '/sitemap.xml'
+      preLoaderRoute: typeof SitemapDotxmlRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/tagesprognose-post-obt': {
@@ -1398,6 +1418,7 @@ const rootRouteChildren: RootRouteChildren = {
   ImpressumRoute: ImpressumRoute,
   KarteRoute: KarteRoute,
   KontaktRoute: KontaktRoute,
+  SitemapDotxmlRoute: SitemapDotxmlRoute,
   TagesprognosePostObtRoute: TagesprognosePostObtRoute,
   TickerRoute: TickerRoute,
   UnterstuetzenRoute: UnterstuetzenRoute,

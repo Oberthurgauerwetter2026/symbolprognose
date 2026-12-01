@@ -39,6 +39,7 @@ import { SPOTS } from '@/data/spots';
 import { APP_MANIFEST_LINK } from '@/lib/pwa-links';
 import { SeriesPreview } from '@/components/stations/series-preview';
 import { RadarPreview, RegionPreview, SatellitePreview, StationPreview, SumsPreview, WarningPreview, WindPreview } from '@/components/tile-previews';
+import { canonicalLink, ogUrl } from '@/lib/seo';
 
 const stationsQuery = () => queryOptions({ queryKey: ['overview-stations'], queryFn: () => getStationExtremes(), staleTime: 60000, refetchInterval: 120000 });
 const warningsQuery = () => queryOptions({ queryKey: ['overview-warnings'], queryFn: () => listWarnings({ data: { includeTest: true } }), staleTime: 30000, refetchInterval: 60000 });
@@ -48,6 +49,7 @@ const DESKTOP_QUERY = '(min-width: 1024px)';
 const TAB_ICONS: Record<HomeTab, ReactNode> = { home: <House aria-hidden />, karten: <MapIcon aria-hidden />, region: <Images aria-hidden />, mehr: <Ellipsis aria-hidden /> };
 
 export const Route = createFileRoute('/')({
+  staticData: { sitemap: true },
   // Reiter der Handy-Startseite; Home bleibt ohne Parameter.
   validateSearch: (search: Record<string, unknown>): { reiter?: Exclude<HomeTab, 'home'> | undefined } => {
     const tab = parseHomeTab(search['reiter']);
@@ -72,12 +74,13 @@ export const Route = createFileRoute('/')({
     return { ticker, layout, partners };
   },
   head: () => ({ meta: [
-    { title: 'Oberthurgauer Wetter · Dein Wetter. Ganz nah.' },
-    { name: 'description', content: 'Aktuelle Temperaturen in deiner Nähe, Radar, Wind, Warnungen und der aktuelle Wetterbericht für den Oberthurgau.' },
+    ogUrl('/'),
+    { title: 'Oberthurgauer Wetter · Wetter für Oberthurgau und Bodensee' },
+    { name: 'description', content: 'Wetter für Amriswil, Arbon, Romanshorn und den ganzen Oberthurgau: Live-Messwerte, Regenradar, Lokalprognose, Warnungen und Wetterbericht.' },
     { property: 'og:title', content: 'Oberthurgauer Wetter · Dein Wetter. Ganz nah.' },
-    { property: 'og:description', content: 'Lokale Messwerte, Wetterwarnungen, Animationen und Wetterbericht auf einen Blick.' },
+    { property: 'og:description', content: 'Dein Wetter. Ganz nah. Lokale Messwerte, Regenradar, Warnungen und Wetterbericht für den Oberthurgau auf einen Blick.' },
     { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary_large_image' },
-  ], links: [APP_MANIFEST_LINK] }),
+  ], links: [canonicalLink('/'), APP_MANIFEST_LINK] }),
   component: WeatherOverview,
 });
 

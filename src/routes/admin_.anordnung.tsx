@@ -16,6 +16,7 @@ import radarAsset from '@/assets/overview-radar.asset.json';
 import windAsset from '@/assets/overview-wind.asset.json';
 
 export const Route = createFileRoute('/admin_/anordnung')({
+  staticData: { sitemap: false },
   head: () => ({ meta: [
     { title: 'Kacheln anordnen · Oberthurgauer Wetter' },
     { name: 'description', content: 'Anordnung der Kacheln auf der Handy- und Desktop-Startseite festlegen und veröffentlichen.' },

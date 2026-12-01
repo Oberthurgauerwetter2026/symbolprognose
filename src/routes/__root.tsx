@@ -15,6 +15,7 @@ import appCss from "../styles.css?url";
 import { AppErrorBoundary } from "@/components/app-error-boundary";
 import { installClientErrorReporter } from "@/lib/client-error-reporter";
 import { Toaster } from "@/components/ui/sonner";
+import { siteJsonLd } from "@/lib/seo";
 
 
 function NotFoundComponent() {
@@ -22,16 +23,16 @@ function NotFoundComponent() {
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
         <h1 className="text-7xl font-bold text-foreground">404</h1>
-        <h2 className="mt-4 text-xl font-semibold text-foreground">Page not found</h2>
+        <h2 className="mt-4 text-xl font-semibold text-foreground">Seite nicht gefunden</h2>
         <p className="mt-2 text-sm text-muted-foreground">
-          The page you're looking for doesn't exist or has been moved.
+          Diese Seite gibt es nicht oder sie wurde verschoben.
         </p>
         <div className="mt-6">
           <Link
             to="/"
             className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
           >
-            Go home
+            Zur Startseite
           </Link>
         </div>
       </div>
@@ -47,10 +48,10 @@ function ErrorComponent({ error, reset }: import("@tanstack/react-router").Error
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
         <h1 className="text-xl font-semibold tracking-tight text-foreground">
-          This page didn't load
+          Die Seite konnte nicht geladen werden
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Something went wrong on our end. You can try refreshing or head back home.
+          Da ist etwas schiefgelaufen. Versuch es noch einmal oder geh zurück zur Startseite.
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <button
@@ -60,13 +61,13 @@ function ErrorComponent({ error, reset }: import("@tanstack/react-router").Error
             }}
             className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
           >
-            Try again
+            Erneut versuchen
           </button>
           <a
             href="/"
             className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
           >
-            Go home
+            Zur Startseite
           </a>
         </div>
       </div>
@@ -75,18 +76,18 @@ function ErrorComponent({ error, reset }: import("@tanstack/react-router").Error
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
+  staticData: { sitemap: false },
   head: () => ({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "Oberthurgauer Wetter · Warnungen, Prognosen, Radar & Satellit" },
-      { name: "description", content: "Wetterboard für den Oberthurgau: Wetterwarnungen, Regions- und Lokalprognose, Wind, Radar und Satellitenbilder." },
+      { name: "description", content: "Wetter für den Oberthurgau und den Bodensee: Wetterwarnungen, Regions- und Lokalprognose, Wind, Radar und Satellitenbilder." },
       { name: "author", content: "Oberthurgauer Wetter" },
       { name: "theme-color", content: "#2561a1" },
       { property: "og:title", content: "Oberthurgauer Wetter · Warnungen, Prognosen, Radar & Satellit" },
       { property: "og:description", content: "Wetterboard für den Oberthurgau: Warnkarte, Regions- und Lokalprognose, Wind, Radar und Satellit." },
       { property: "og:type", content: "website" },
-      { property: "og:url", content: "https://oberthurgauer-wetter.lovable.app/" },
       { property: "og:site_name", content: "Oberthurgauer Wetter" },
       { name: "twitter:card", content: "summary" },
       { name: "twitter:site", content: "@OberthurgauWetter" },
@@ -111,6 +112,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       // damit /warnkarte ein eigenes Manifest ausliefert.
 
     ],
+    // Website und Herausgeber für Suchmaschinen; Seitenadressen (canonical, og:url) setzt jede Seite selbst.
+    scripts: [{ type: "application/ld+json", children: siteJsonLd() }],
   }),
   shellComponent: RootShell,
   component: RootComponent,
@@ -123,7 +126,7 @@ function RootShell({ children }: { children: React.ReactNode }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const isEmbed = pathname.startsWith("/embed");
   return (
-    <html lang="en" className={isEmbed ? "embed" : undefined} suppressHydrationWarning>
+    <html lang="de-CH" className={isEmbed ? "embed" : undefined} suppressHydrationWarning>
 
       <head>
         <HeadContent />

@@ -24,6 +24,7 @@ function timingSafeEqual(a: string, b: string): boolean {
 }
 
 export const Route = createFileRoute("/api/public/lightning/ingest-trigger")({
+  staticData: { sitemap: false },
   server: {
     handlers: {
       OPTIONS: async () => new Response(null, { status: 204, headers: CORS_HEADERS }),

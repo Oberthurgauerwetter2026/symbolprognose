@@ -9,6 +9,7 @@ export const tickerQuery = () =>
   queryOptions({ queryKey: ["ticker"], queryFn: () => listTickerPosts(), refetchInterval: 60_000, staleTime: 30_000 });
 
 export const Route = createFileRoute("/embed/ticker")({
+  staticData: { sitemap: false },
   validateSearch: (s: Record<string, unknown>) => ({ view: s.view === "banner" ? ("banner" as const) : ("widget" as const) }),
   loader: ({ context }) => context.queryClient.ensureQueryData(tickerQuery()),
   component: EmbedTicker,

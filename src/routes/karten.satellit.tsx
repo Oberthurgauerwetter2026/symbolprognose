@@ -7,8 +7,10 @@ import { MapSkeleton } from "@/components/maps/map-skeleton";
 import { satelliteManifestQuery } from "@/lib/map-queries";
 import { getMap } from "@/lib/maps-config";
 import { APP_MANIFEST_LINK } from "@/lib/pwa-links";
+import { canonicalLink, ogUrl } from '@/lib/seo';
 
 export const Route = createFileRoute("/karten/satellit")({
+  staticData: { sitemap: true },
   ssr: false,
   loader: ({ context }) => {
     preloadSatelliteMap();
@@ -17,6 +19,7 @@ export const Route = createFileRoute("/karten/satellit")({
   component: KartenSatellitPage,
   head: () => ({
     meta: [
+    ogUrl('/karten/satellit'),
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { title: "Satellitenbild Schweiz — Zeitraffer · letzte 5 Stunden · Oberthurgauer Wetter" },
@@ -24,7 +27,7 @@ export const Route = createFileRoute("/karten/satellit")({
       { property: "og:title", content: "Satellitenbild Schweiz — Zeitraffer" },
       { property: "og:description", content: getMap("satellit").description },
     ],
-    links: [APP_MANIFEST_LINK],
+    links: [canonicalLink('/karten/satellit'), APP_MANIFEST_LINK],
   }),
 });
 

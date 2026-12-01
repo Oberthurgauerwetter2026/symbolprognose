@@ -71,6 +71,19 @@ export async function readArticle(slug: string, kind: ArticleKind): Promise<Arti
   if (error) throw new Error('Artikel momentan nicht verfügbar');
   return data ? asArticle(data) : null;
 }
+/** Alle öffentlich lesbaren Artikel einer Rubrik für die Sitemap, seitenweise bis zum Ende; Fehler brechen ab. */
+export async function readArticleSitemapRows(kind: ArticleKind): Promise<{ slug: string; updated_at: string }[]> {
+  const rows: { slug: string; updated_at: string }[] = [];
+  const pageSize = 1000;
+  for (let offset = 0; ; ) {
+    const { data, error } = await publicClient().from('knowledge_articles').select('slug,updated_at').eq('kind', kind).order('id').range(offset, offset + pageSize - 1);
+    if (error) throw new Error('Artikel momentan nicht verfügbar');
+    if (data.length === 0) break;
+    rows.push(...data);
+    offset += data.length;
+  }
+  return rows;
+}
 export const toArticles = <T extends { kind: string }>(rows: T[]) => rows.map(asArticle);
 
 /** Freigegebene Gästebucheinträge, neueste zuerst; die E-Mail-Adresse verlässt den Server nie. */

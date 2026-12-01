@@ -6,6 +6,7 @@ import { LazySatelliteMap, preloadSatelliteMap } from "@/components/maps/lazy-ma
 import { satelliteManifestQuery } from "@/lib/map-queries";
 
 export const Route = createFileRoute("/embed/satellit")({
+  staticData: { sitemap: false },
   component: EmbedSatellit,
   loader: ({ context }) => {
     setEmbedCacheHeaders();

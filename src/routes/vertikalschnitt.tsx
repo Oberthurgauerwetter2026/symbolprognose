@@ -7,21 +7,24 @@ import { useAnalyses, type ChartOpts } from "@/components/snowcast/section-chart
 import { SimpleProfile } from "@/components/snowcast/simple-profile";
 import { PRESET_ROUTES, haversineKm, sampleRoute, type LatLon } from "@/lib/snowcast";
 import { loadSection } from "@/lib/snowcast-data";
+import { canonicalLink, ogUrl } from '@/lib/seo';
 
 const RouteMap = lazy(() => import("@/components/snowcast/route-map"));
 
 export const Route = createFileRoute("/vertikalschnitt")({
+  staticData: { sitemap: true },
   ssr: false,
   component: SnowcastPage,
   head: () => ({
     meta: [
+    ogUrl('/vertikalschnitt'),
       { title: "Bodensee SnowCast · Vertikalschnitt Thurgau · Oberthurgauer Wetter" },
       { name: "description", content: "Meteorologischer Vertikalschnitt durch die Atmosphäre über Thurgau und Bodensee: Temperatur, Feuchte, Wind und geschätzte Schneefallgrenze." },
       { property: "og:title", content: "Bodensee SnowCast · Vertikalschnitt" },
       { property: "og:description", content: "Wie tief sinkt die Schneefallgrenze im Thurgau? Vertikalschnitt mit ICON-Modelldaten." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
-    ],
+    ], links: [canonicalLink('/vertikalschnitt')],
   }),
 });
 

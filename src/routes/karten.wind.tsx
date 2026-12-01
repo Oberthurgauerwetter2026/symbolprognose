@@ -7,8 +7,10 @@ import { MapSkeleton } from "@/components/maps/map-skeleton";
 import { windFramesQuery } from "@/lib/map-queries";
 import { getMap } from "@/lib/maps-config";
 import { APP_MANIFEST_LINK } from "@/lib/pwa-links";
+import { canonicalLink, ogUrl } from '@/lib/seo';
 
 export const Route = createFileRoute("/karten/wind")({
+  staticData: { sitemap: true },
   ssr: false,
   loader: ({ context }) => {
     preloadWindMap();
@@ -17,6 +19,7 @@ export const Route = createFileRoute("/karten/wind")({
   component: KartenWindPage,
   head: () => ({
     meta: [
+    ogUrl('/karten/wind'),
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { title: "Windprognose Oberthurgau · Animation · Oberthurgauer Wetter" },
@@ -24,7 +27,7 @@ export const Route = createFileRoute("/karten/wind")({
       { property: "og:title", content: "Windprognose Oberthurgau · Animation" },
       { property: "og:description", content: getMap("wind").description },
     ],
-    links: [APP_MANIFEST_LINK],
+    links: [canonicalLink('/karten/wind'), APP_MANIFEST_LINK],
   }),
 });
 

@@ -19,6 +19,7 @@ const q = () => queryOptions({
 });
 
 export const Route = createFileRoute("/embed/stationen-extrem")({
+  staticData: { sitemap: false },
   ssr: false,
   // region=1: Kartenbild der App (nur für die Kachel-Standbilder); bestehende Einbettungen ohne den Parameter bleiben unverändert.
   validateSearch: (s: Record<string, unknown>) => ({ stat: parseStat(s.stat), ...(s.region === 1 || s.region === "1" || s.region === true ? { region: true } : {}) }),
