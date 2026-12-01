@@ -21,6 +21,7 @@ export type Database = {
           endpoint: string
           p256dh: string
         }
+        ComputedFields: never
         Insert: {
           auth: string
           created_at?: string
@@ -47,6 +48,7 @@ export type Database = {
           stack: string | null
           user_agent: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           detail?: string | null
@@ -81,6 +83,7 @@ export type Database = {
           name: string
           subject: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email: string
@@ -114,6 +117,7 @@ export type Database = {
           width: number | null
           year: number
         }
+        ComputedFields: never
         Insert: {
           caption?: string
           created_at?: string
@@ -151,6 +155,7 @@ export type Database = {
           place: string
           reply: string
         }
+        ComputedFields: never
         Insert: {
           approved?: boolean
           created_at?: string
@@ -183,6 +188,7 @@ export type Database = {
           notified: number
           ran_at: string
         }
+        ComputedFields: never
         Insert: {
           closed?: number
           created?: number
@@ -217,6 +223,7 @@ export type Database = {
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           body?: string
           cover_url?: string | null
@@ -253,6 +260,7 @@ export type Database = {
           target_type: string
           visitor_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -279,6 +287,7 @@ export type Database = {
           place: string
           seen: boolean
         }
+        ComputedFields: never
         Insert: {
           author?: string
           created_at?: string
@@ -309,6 +318,7 @@ export type Database = {
           region_ids: string[]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           auth: string
           created_at?: string
@@ -331,17 +341,18 @@ export type Database = {
       }
       site_content: {
         Row: {
-          content: Json
+          content: NonNullable<Json>
           key: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
-          content?: Json
+          content?: NonNullable<Json>
           key: string
           updated_at?: string
         }
         Update: {
-          content?: Json
+          content?: NonNullable<Json>
           key?: string
           updated_at?: string
         }
@@ -357,6 +368,7 @@ export type Database = {
           product: string | null
           product_value: string | null
         }
+        ComputedFields: never
         Insert: {
           body: string
           created_at?: string
@@ -377,11 +389,31 @@ export type Database = {
         }
         Relationships: []
       }
+      visit_days: {
+        Row: {
+          day: string
+          views: number
+          visits: number
+        }
+        ComputedFields: never
+        Insert: {
+          day: string
+          views?: number
+          visits?: number
+        }
+        Update: {
+          day?: string
+          views?: number
+          visits?: number
+        }
+        Relationships: []
+      }
       warning_regions: {
         Row: {
           region_id: string
           warning_id: string
         }
+        ComputedFields: never
         Insert: {
           region_id: string
           warning_id: string
@@ -412,7 +444,7 @@ export type Database = {
           impact: string
           level: number
           notified_at: string | null
-          params: Json
+          params: NonNullable<Json>
           peak_phase: string | null
           source: string
           test: boolean
@@ -421,6 +453,7 @@ export type Database = {
           valid_from: string
           valid_to: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           advisory?: boolean
@@ -432,7 +465,7 @@ export type Database = {
           impact?: string
           level: number
           notified_at?: string | null
-          params?: Json
+          params?: NonNullable<Json>
           peak_phase?: string | null
           source?: string
           test?: boolean
@@ -452,7 +485,7 @@ export type Database = {
           impact?: string
           level?: number
           notified_at?: string | null
-          params?: Json
+          params?: NonNullable<Json>
           peak_phase?: string | null
           source?: string
           test?: boolean
@@ -465,17 +498,18 @@ export type Database = {
       }
       weather_report_drafts: {
         Row: {
-          content: Json
+          content: NonNullable<Json>
           id: string
           saved_at: string
         }
+        ComputedFields: never
         Insert: {
-          content?: Json
+          content?: NonNullable<Json>
           id?: string
           saved_at?: string
         }
         Update: {
-          content?: Json
+          content?: NonNullable<Json>
           id?: string
           saved_at?: string
         }
@@ -484,7 +518,7 @@ export type Database = {
       weather_reports: {
         Row: {
           body: string
-          days: Json
+          days: NonNullable<Json>
           forecast: string
           forecast_title: string
           id: string
@@ -496,9 +530,10 @@ export type Database = {
           title: string
           trend: string
         }
+        ComputedFields: never
         Insert: {
           body?: string
-          days?: Json
+          days?: NonNullable<Json>
           forecast?: string
           forecast_title?: string
           id?: string
@@ -512,7 +547,7 @@ export type Database = {
         }
         Update: {
           body?: string
-          days?: Json
+          days?: NonNullable<Json>
           forecast?: string
           forecast_title?: string
           id?: string
@@ -536,10 +571,15 @@ export type Database = {
           start_time: string | null
           status: string | null
         }
+        ComputedFields: never
         Relationships: []
       }
     }
     Functions: {
+      count_visit: {
+        Args: { p_day: string; p_visit: boolean }
+        Returns: undefined
+      }
       like_counts: {
         Args: { p_type: string }
         Returns: {

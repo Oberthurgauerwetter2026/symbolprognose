@@ -3,6 +3,7 @@ import { LayoutGrid } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { WpSnippets } from "./ticker-panel";
 import { ClientErrorsSection, PipelineHealthSection } from "./warnings-panel";
+import { VisitStatsSection } from "./visit-stats";
 import { EmbedSection, ModelsSection, MosmixStationsSection } from "./tools-sections";
 
 export default function ToolsPanel({ password }: { password: string }) {
@@ -18,12 +19,7 @@ export default function ToolsPanel({ password }: { password: string }) {
         <WpSnippets />
       </section>
       <EmbedSection />
-      <section className="space-y-3 border-t border-border pt-6">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Besucherstatistik · intern</h2>
-        <p className="text-3xl font-semibold tabular-nums">578’668</p>
-        <p className="text-sm text-muted-foreground">Besucher gesamt auf WordPress · übernommener Stand vom 29. November 2026.</p>
-        <p className="text-sm text-muted-foreground">Noch keine laufende Zählung auf der neuen Seite verbunden.</p>
-      </section>
+      <VisitStatsSection password={password} />
       <PipelineHealthSection password={password} />
       <ClientErrorsSection password={password} />
       <ModelsSection />

@@ -14,6 +14,7 @@ import {
 import appCss from "../styles.css?url";
 import { AppErrorBoundary } from "@/components/app-error-boundary";
 import { installClientErrorReporter } from "@/lib/client-error-reporter";
+import { countPageView } from "@/lib/visit-counter";
 import { Toaster } from "@/components/ui/sonner";
 import { siteJsonLd } from "@/lib/seo";
 
@@ -167,6 +168,10 @@ function RootComponent() {
 
   // Unbehandelte Fehler protokollieren, damit Abstürze nachvollziehbar sind.
   useEffect(() => installClientErrorReporter(), []);
+
+  // Besuche pro Tag für die Redaktion zählen (ohne Redaktion und Einbettungen).
+  const visitPath = useRouterState({ select: (s) => s.location.pathname });
+  useEffect(() => countPageView(visitPath), [visitPath]);
 
   return (
     <QueryClientProvider client={queryClient}>

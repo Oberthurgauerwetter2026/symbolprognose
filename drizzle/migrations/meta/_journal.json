@@ -113,6 +113,13 @@
       "when": 1796039810869,
       "tag": "0015_mitteilung_public_read",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796152066278,
+      "tag": "0016_visit_days",
+      "breakpoints": true
     }
   ]
 }
