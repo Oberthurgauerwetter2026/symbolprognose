@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { LayoutGrid } from "lucide-react";
+import { LayoutGrid, Trophy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { WpSnippets } from "./ticker-panel";
 import { ClientErrorsSection, PipelineHealthSection } from "./warnings-panel";
@@ -23,6 +23,11 @@ export default function ToolsPanel({ password }: { password: string }) {
       <EmbedSection />
       <StationsSection password={password} />
       <RainCorrectionSection password={password} />
+      <section className="space-y-3 rounded-lg border border-border bg-card p-5">
+        <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Ranglisten</h2>
+        <p className="text-sm text-muted-foreground">Höchst- und Tiefsttemperaturen, stärkste Windböen und Niederschlagssummen aller Stationen für heute, gestern und den Monat. Nur hier in der Redaktion erreichbar, auf der Webseite nicht verlinkt.</p>
+        <Button asChild variant="outline"><Link to="/admin/ranglisten"><Trophy />Ranglisten öffnen</Link></Button>
+      </section>
       <VisitStatsSection password={password} />
       <PipelineHealthSection password={password} />
       <ClientErrorsSection password={password} />
