@@ -1,5 +1,15 @@
 # Offene Aufgaben
 
+## Weather Hub integrieren
+- [x] Schritt 1: Stationstabellen, Empfang `/api/public/meteobridge`, laufende Übernahme aus dem Weather Hub (alle 5 Min., wirkt ab Veröffentlichen), Stationsliste mit Sendeadressen in der Redaktion.
+- [ ] Messgeschichte seit 2013 vollständig übernommen und mit dem Weather Hub verglichen (läuft; Zeilenzahlen je Tabelle prüfen).
+- [ ] Webseite liest Stationswerte aus der eigenen Datenbank statt aus dem Weather Hub (erst nach dem Vergleich).
+- [ ] MeteoSchweiz-Stationen (Güttingen, Sitterdorf) und Stunden-/Tageswerte selbst nachführen, sobald direkt empfangen wird.
+- [ ] Direktempfang mit einer Station testen (wartet auf den Nutzer; ältere Meteobridges erreichen die Adresse evtl. nicht).
+- [ ] Stationsverwaltung und Regenkorrektur in der Redaktion.
+- [ ] Hub-Produkte (Live-Karte, Dashboard, Stationsseiten) im Look der Webseite.
+- [ ] WordPress-Iframes entfernen, ausser `/tagesprognose-post-obt` und `/embed/region`.
+
 - [x] Mobile Lokalprognose nutzt ohne Warnungen den gesamten verfügbaren Platz: Höhenmessung überspringt den versteckten Desktop-Titel; echte Prognose auf drei Handygrössen, Entfernen kontrollierter Warnungszeilen und Zuschalten beider Zusatzgrafiken ohne Seitenscrollen geprüft; fünf Höhentests bestanden.
 
 - [x] Desktop-Titel am linken Inhaltsrand ausgerichtet: Wetterbericht, Ticker, schmale Leseseiten und breite Karten; 20 Seiten im Browser ohne Randabweichung oder Seitenfehler geprüft, Handy-Kopfzeile unverändert.

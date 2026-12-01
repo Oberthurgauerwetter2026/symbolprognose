@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { WpSnippets } from "./ticker-panel";
 import { ClientErrorsSection, PipelineHealthSection } from "./warnings-panel";
 import { VisitStatsSection } from "./visit-stats";
+import { StationsSection } from "./stations-section";
 import { EmbedSection, ModelsSection, MosmixStationsSection } from "./tools-sections";
 
 export default function ToolsPanel({ password }: { password: string }) {
@@ -19,6 +20,7 @@ export default function ToolsPanel({ password }: { password: string }) {
         <WpSnippets />
       </section>
       <EmbedSection />
+      <StationsSection password={password} />
       <VisitStatsSection password={password} />
       <PipelineHealthSection password={password} />
       <ClientErrorsSection password={password} />

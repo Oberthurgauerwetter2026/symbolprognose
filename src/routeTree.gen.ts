@@ -64,6 +64,7 @@ import { Route as WissenswertesIndexRouteImport } from './routes/wissenswertes.i
 import { Route as WissenswertesSlugRouteImport } from './routes/wissenswertes.$slug'
 import { Route as ApiPublicAdminManifestRouteImport } from './routes/api/public/admin-manifest'
 import { Route as ApiPublicAdminTickerManifestRouteImport } from './routes/api/public/admin-ticker-manifest'
+import { Route as ApiPublicMeteobridgeRouteImport } from './routes/api/public/meteobridge'
 import { Route as ApiPublicWarnkarteManifestRouteImport } from './routes/api/public/warnkarte-manifest'
 import { Route as ApiPublicAromeIngestTriggerRouteImport } from './routes/api/public/arome/ingest-trigger'
 import { Route as ApiPublicDebugR2CacheRouteImport } from './routes/api/public/debug/r2-cache'
@@ -75,6 +76,7 @@ import { Route as ApiPublicOpenmeteoIngestTriggerRouteImport } from './routes/ap
 import { Route as ApiPublicRadarIngestTriggerRouteImport } from './routes/api/public/radar/ingest-trigger'
 import { Route as ApiPublicRadarProxyRouteImport } from './routes/api/public/radar/proxy'
 import { Route as ApiPublicSnapshotMapRouteImport } from './routes/api/public/snapshot/$map'
+import { Route as ApiPublicStationsMirrorRouteImport } from './routes/api/public/stations/mirror'
 import { Route as ApiPublicSymbolIngestTriggerRouteImport } from './routes/api/public/symbol/ingest-trigger'
 import { Route as ApiPublicWarningsAutoThunderRouteImport } from './routes/api/public/warnings/auto-thunder'
 
@@ -354,6 +356,11 @@ const ApiPublicAdminTickerManifestRoute =
     path: '/api/public/admin-ticker-manifest',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicMeteobridgeRoute = ApiPublicMeteobridgeRouteImport.update({
+  id: '/api/public/meteobridge',
+  path: '/api/public/meteobridge',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicWarnkarteManifestRoute =
   ApiPublicWarnkarteManifestRouteImport.update({
     id: '/api/public/warnkarte-manifest',
@@ -415,6 +422,11 @@ const ApiPublicRadarProxyRoute = ApiPublicRadarProxyRouteImport.update({
 const ApiPublicSnapshotMapRoute = ApiPublicSnapshotMapRouteImport.update({
   id: '/api/public/snapshot/$map',
   path: '/api/public/snapshot/$map',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicStationsMirrorRoute = ApiPublicStationsMirrorRouteImport.update({
+  id: '/api/public/stations/mirror',
+  path: '/api/public/stations/mirror',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicSymbolIngestTriggerRoute =
@@ -486,6 +498,7 @@ export interface FileRoutesByFullPath {
   '/wissenswertes/': typeof WissenswertesIndexRoute
   '/api/public/admin-manifest': typeof ApiPublicAdminManifestRoute
   '/api/public/admin-ticker-manifest': typeof ApiPublicAdminTickerManifestRoute
+  '/api/public/meteobridge': typeof ApiPublicMeteobridgeRoute
   '/api/public/warnkarte-manifest': typeof ApiPublicWarnkarteManifestRoute
   '/api/public/arome/ingest-trigger': typeof ApiPublicAromeIngestTriggerRoute
   '/api/public/debug/r2-cache': typeof ApiPublicDebugR2CacheRoute
@@ -497,6 +510,7 @@ export interface FileRoutesByFullPath {
   '/api/public/radar/ingest-trigger': typeof ApiPublicRadarIngestTriggerRoute
   '/api/public/radar/proxy': typeof ApiPublicRadarProxyRoute
   '/api/public/snapshot/$map': typeof ApiPublicSnapshotMapRoute
+  '/api/public/stations/mirror': typeof ApiPublicStationsMirrorRoute
   '/api/public/symbol/ingest-trigger': typeof ApiPublicSymbolIngestTriggerRoute
   '/api/public/warnings/auto-thunder': typeof ApiPublicWarningsAutoThunderRoute
 }
@@ -556,6 +570,7 @@ export interface FileRoutesByTo {
   '/wissenswertes': typeof WissenswertesIndexRoute
   '/api/public/admin-manifest': typeof ApiPublicAdminManifestRoute
   '/api/public/admin-ticker-manifest': typeof ApiPublicAdminTickerManifestRoute
+  '/api/public/meteobridge': typeof ApiPublicMeteobridgeRoute
   '/api/public/warnkarte-manifest': typeof ApiPublicWarnkarteManifestRoute
   '/api/public/arome/ingest-trigger': typeof ApiPublicAromeIngestTriggerRoute
   '/api/public/debug/r2-cache': typeof ApiPublicDebugR2CacheRoute
@@ -567,6 +582,7 @@ export interface FileRoutesByTo {
   '/api/public/radar/ingest-trigger': typeof ApiPublicRadarIngestTriggerRoute
   '/api/public/radar/proxy': typeof ApiPublicRadarProxyRoute
   '/api/public/snapshot/$map': typeof ApiPublicSnapshotMapRoute
+  '/api/public/stations/mirror': typeof ApiPublicStationsMirrorRoute
   '/api/public/symbol/ingest-trigger': typeof ApiPublicSymbolIngestTriggerRoute
   '/api/public/warnings/auto-thunder': typeof ApiPublicWarningsAutoThunderRoute
 }
@@ -627,6 +643,7 @@ export interface FileRoutesById {
   '/wissenswertes/': typeof WissenswertesIndexRoute
   '/api/public/admin-manifest': typeof ApiPublicAdminManifestRoute
   '/api/public/admin-ticker-manifest': typeof ApiPublicAdminTickerManifestRoute
+  '/api/public/meteobridge': typeof ApiPublicMeteobridgeRoute
   '/api/public/warnkarte-manifest': typeof ApiPublicWarnkarteManifestRoute
   '/api/public/arome/ingest-trigger': typeof ApiPublicAromeIngestTriggerRoute
   '/api/public/debug/r2-cache': typeof ApiPublicDebugR2CacheRoute
@@ -638,6 +655,7 @@ export interface FileRoutesById {
   '/api/public/radar/ingest-trigger': typeof ApiPublicRadarIngestTriggerRoute
   '/api/public/radar/proxy': typeof ApiPublicRadarProxyRoute
   '/api/public/snapshot/$map': typeof ApiPublicSnapshotMapRoute
+  '/api/public/stations/mirror': typeof ApiPublicStationsMirrorRoute
   '/api/public/symbol/ingest-trigger': typeof ApiPublicSymbolIngestTriggerRoute
   '/api/public/warnings/auto-thunder': typeof ApiPublicWarningsAutoThunderRoute
 }
@@ -699,6 +717,7 @@ export interface FileRouteTypes {
     | '/wissenswertes/'
     | '/api/public/admin-manifest'
     | '/api/public/admin-ticker-manifest'
+    | '/api/public/meteobridge'
     | '/api/public/warnkarte-manifest'
     | '/api/public/arome/ingest-trigger'
     | '/api/public/debug/r2-cache'
@@ -710,6 +729,7 @@ export interface FileRouteTypes {
     | '/api/public/radar/ingest-trigger'
     | '/api/public/radar/proxy'
     | '/api/public/snapshot/$map'
+    | '/api/public/stations/mirror'
     | '/api/public/symbol/ingest-trigger'
     | '/api/public/warnings/auto-thunder'
   fileRoutesByTo: FileRoutesByTo
@@ -769,6 +789,7 @@ export interface FileRouteTypes {
     | '/wissenswertes'
     | '/api/public/admin-manifest'
     | '/api/public/admin-ticker-manifest'
+    | '/api/public/meteobridge'
     | '/api/public/warnkarte-manifest'
     | '/api/public/arome/ingest-trigger'
     | '/api/public/debug/r2-cache'
@@ -780,6 +801,7 @@ export interface FileRouteTypes {
     | '/api/public/radar/ingest-trigger'
     | '/api/public/radar/proxy'
     | '/api/public/snapshot/$map'
+    | '/api/public/stations/mirror'
     | '/api/public/symbol/ingest-trigger'
     | '/api/public/warnings/auto-thunder'
   id:
@@ -839,6 +861,7 @@ export interface FileRouteTypes {
     | '/wissenswertes/'
     | '/api/public/admin-manifest'
     | '/api/public/admin-ticker-manifest'
+    | '/api/public/meteobridge'
     | '/api/public/warnkarte-manifest'
     | '/api/public/arome/ingest-trigger'
     | '/api/public/debug/r2-cache'
@@ -850,6 +873,7 @@ export interface FileRouteTypes {
     | '/api/public/radar/ingest-trigger'
     | '/api/public/radar/proxy'
     | '/api/public/snapshot/$map'
+    | '/api/public/stations/mirror'
     | '/api/public/symbol/ingest-trigger'
     | '/api/public/warnings/auto-thunder'
   fileRoutesById: FileRoutesById
@@ -910,6 +934,7 @@ export interface RootRouteChildren {
   WissenswertesIndexRoute: typeof WissenswertesIndexRoute
   ApiPublicAdminManifestRoute: typeof ApiPublicAdminManifestRoute
   ApiPublicAdminTickerManifestRoute: typeof ApiPublicAdminTickerManifestRoute
+  ApiPublicMeteobridgeRoute: typeof ApiPublicMeteobridgeRoute
   ApiPublicWarnkarteManifestRoute: typeof ApiPublicWarnkarteManifestRoute
   ApiPublicAromeIngestTriggerRoute: typeof ApiPublicAromeIngestTriggerRoute
   ApiPublicDebugR2CacheRoute: typeof ApiPublicDebugR2CacheRoute
@@ -921,6 +946,7 @@ export interface RootRouteChildren {
   ApiPublicRadarIngestTriggerRoute: typeof ApiPublicRadarIngestTriggerRoute
   ApiPublicRadarProxyRoute: typeof ApiPublicRadarProxyRoute
   ApiPublicSnapshotMapRoute: typeof ApiPublicSnapshotMapRoute
+  ApiPublicStationsMirrorRoute: typeof ApiPublicStationsMirrorRoute
   ApiPublicSymbolIngestTriggerRoute: typeof ApiPublicSymbolIngestTriggerRoute
   ApiPublicWarningsAutoThunderRoute: typeof ApiPublicWarningsAutoThunderRoute
 }
@@ -1312,6 +1338,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicAdminTickerManifestRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/meteobridge': {
+      id: '/api/public/meteobridge'
+      path: '/api/public/meteobridge'
+      fullPath: '/api/public/meteobridge'
+      preLoaderRoute: typeof ApiPublicMeteobridgeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/warnkarte-manifest': {
       id: '/api/public/warnkarte-manifest'
       path: '/api/public/warnkarte-manifest'
@@ -1389,6 +1422,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicSnapshotMapRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/stations/mirror': {
+      id: '/api/public/stations/mirror'
+      path: '/api/public/stations/mirror'
+      fullPath: '/api/public/stations/mirror'
+      preLoaderRoute: typeof ApiPublicStationsMirrorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/symbol/ingest-trigger': {
       id: '/api/public/symbol/ingest-trigger'
       path: '/api/public/symbol/ingest-trigger'
@@ -1462,6 +1502,7 @@ const rootRouteChildren: RootRouteChildren = {
   WissenswertesIndexRoute: WissenswertesIndexRoute,
   ApiPublicAdminManifestRoute: ApiPublicAdminManifestRoute,
   ApiPublicAdminTickerManifestRoute: ApiPublicAdminTickerManifestRoute,
+  ApiPublicMeteobridgeRoute: ApiPublicMeteobridgeRoute,
   ApiPublicWarnkarteManifestRoute: ApiPublicWarnkarteManifestRoute,
   ApiPublicAromeIngestTriggerRoute: ApiPublicAromeIngestTriggerRoute,
   ApiPublicDebugR2CacheRoute: ApiPublicDebugR2CacheRoute,
@@ -1474,6 +1515,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicRadarIngestTriggerRoute: ApiPublicRadarIngestTriggerRoute,
   ApiPublicRadarProxyRoute: ApiPublicRadarProxyRoute,
   ApiPublicSnapshotMapRoute: ApiPublicSnapshotMapRoute,
+  ApiPublicStationsMirrorRoute: ApiPublicStationsMirrorRoute,
   ApiPublicSymbolIngestTriggerRoute: ApiPublicSymbolIngestTriggerRoute,
   ApiPublicWarningsAutoThunderRoute: ApiPublicWarningsAutoThunderRoute,
 }

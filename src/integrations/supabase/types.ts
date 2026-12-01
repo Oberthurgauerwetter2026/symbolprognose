@@ -339,6 +339,210 @@ export type Database = {
         }
         Relationships: []
       }
+      rain_daily_overrides: {
+        Row: {
+          day: string
+          rain_sum: number
+          station_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          day: string
+          rain_sum: number
+          station_id: string
+          updated_at?: string
+        }
+        Update: {
+          day?: string
+          rain_sum?: number
+          station_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rain_daily_overrides_station_id_fkey"
+            columns: ["station_id"]
+            isOneToOne: false
+            referencedRelation: "stations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      readings: {
+        Row: {
+          created_at: string
+          dew_point: number | null
+          humidity: number | null
+          id: string
+          measured_at: string
+          pressure: number | null
+          rain_inc: number | null
+          rain_rate: number | null
+          station_id: string
+          temperature: number | null
+          wind_dir: number | null
+          wind_gust: number | null
+          wind_speed: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          dew_point?: number | null
+          humidity?: number | null
+          id?: string
+          measured_at: string
+          pressure?: number | null
+          rain_inc?: number | null
+          rain_rate?: number | null
+          station_id: string
+          temperature?: number | null
+          wind_dir?: number | null
+          wind_gust?: number | null
+          wind_speed?: number | null
+        }
+        Update: {
+          created_at?: string
+          dew_point?: number | null
+          humidity?: number | null
+          id?: string
+          measured_at?: string
+          pressure?: number | null
+          rain_inc?: number | null
+          rain_rate?: number | null
+          station_id?: string
+          temperature?: number | null
+          wind_dir?: number | null
+          wind_gust?: number | null
+          wind_speed?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "readings_station_id_fkey"
+            columns: ["station_id"]
+            isOneToOne: false
+            referencedRelation: "stations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      readings_daily: {
+        Row: {
+          day: string
+          dew_point_avg: number | null
+          humidity_avg: number | null
+          pressure_avg: number | null
+          rain_sum: number | null
+          station_id: string
+          temp_avg: number | null
+          temp_max: number | null
+          temp_max_at: string | null
+          temp_min: number | null
+          temp_min_at: string | null
+          wind_avg: number | null
+          wind_dir_avg: number | null
+          wind_max_gust: number | null
+          wind_max_gust_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          day: string
+          dew_point_avg?: number | null
+          humidity_avg?: number | null
+          pressure_avg?: number | null
+          rain_sum?: number | null
+          station_id: string
+          temp_avg?: number | null
+          temp_max?: number | null
+          temp_max_at?: string | null
+          temp_min?: number | null
+          temp_min_at?: string | null
+          wind_avg?: number | null
+          wind_dir_avg?: number | null
+          wind_max_gust?: number | null
+          wind_max_gust_at?: string | null
+        }
+        Update: {
+          day?: string
+          dew_point_avg?: number | null
+          humidity_avg?: number | null
+          pressure_avg?: number | null
+          rain_sum?: number | null
+          station_id?: string
+          temp_avg?: number | null
+          temp_max?: number | null
+          temp_max_at?: string | null
+          temp_min?: number | null
+          temp_min_at?: string | null
+          wind_avg?: number | null
+          wind_dir_avg?: number | null
+          wind_max_gust?: number | null
+          wind_max_gust_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "readings_daily_station_id_fkey"
+            columns: ["station_id"]
+            isOneToOne: false
+            referencedRelation: "stations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      readings_hourly: {
+        Row: {
+          dew_point_avg: number | null
+          hour_start: string
+          humidity_avg: number | null
+          pressure_avg: number | null
+          rain_sum: number | null
+          station_id: string
+          temp_avg: number | null
+          temp_max: number | null
+          temp_min: number | null
+          wind_avg: number | null
+          wind_dir_avg: number | null
+          wind_max_gust: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          dew_point_avg?: number | null
+          hour_start: string
+          humidity_avg?: number | null
+          pressure_avg?: number | null
+          rain_sum?: number | null
+          station_id: string
+          temp_avg?: number | null
+          temp_max?: number | null
+          temp_min?: number | null
+          wind_avg?: number | null
+          wind_dir_avg?: number | null
+          wind_max_gust?: number | null
+        }
+        Update: {
+          dew_point_avg?: number | null
+          hour_start?: string
+          humidity_avg?: number | null
+          pressure_avg?: number | null
+          rain_sum?: number | null
+          station_id?: string
+          temp_avg?: number | null
+          temp_max?: number | null
+          temp_min?: number | null
+          wind_avg?: number | null
+          wind_dir_avg?: number | null
+          wind_max_gust?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "readings_hourly_station_id_fkey"
+            columns: ["station_id"]
+            isOneToOne: false
+            referencedRelation: "stations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       site_content: {
         Row: {
           content: NonNullable<Json>
@@ -355,6 +559,79 @@ export type Database = {
           content?: NonNullable<Json>
           key?: string
           updated_at?: string
+        }
+        Relationships: []
+      }
+      stations: {
+        Row: {
+          alt: number | null
+          created_at: string
+          dew_point: number | null
+          humidity: number | null
+          id: string
+          kind: string
+          lat: number
+          lon: number
+          measured_at: string | null
+          name: string
+          pressure: number | null
+          push_enabled: boolean
+          push_token: string
+          rain_daily: number | null
+          rain_rate: number | null
+          temperature: number | null
+          updated_at: string
+          wind_dir: number | null
+          wind_gust: number | null
+          wind_gust_daily: number | null
+          wind_speed: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          alt?: number | null
+          created_at?: string
+          dew_point?: number | null
+          humidity?: number | null
+          id?: string
+          kind?: string
+          lat: number
+          lon: number
+          measured_at?: string | null
+          name: string
+          pressure?: number | null
+          push_enabled?: boolean
+          push_token?: string
+          rain_daily?: number | null
+          rain_rate?: number | null
+          temperature?: number | null
+          updated_at?: string
+          wind_dir?: number | null
+          wind_gust?: number | null
+          wind_gust_daily?: number | null
+          wind_speed?: number | null
+        }
+        Update: {
+          alt?: number | null
+          created_at?: string
+          dew_point?: number | null
+          humidity?: number | null
+          id?: string
+          kind?: string
+          lat?: number
+          lon?: number
+          measured_at?: string | null
+          name?: string
+          pressure?: number | null
+          push_enabled?: boolean
+          push_token?: string
+          rain_daily?: number | null
+          rain_rate?: number | null
+          temperature?: number | null
+          updated_at?: string
+          wind_dir?: number | null
+          wind_gust?: number | null
+          wind_gust_daily?: number | null
+          wind_speed?: number | null
         }
         Relationships: []
       }
@@ -576,6 +853,8 @@ export type Database = {
       }
     }
     Functions: {
+      aggregate_daily: { Args: { _since?: string }; Returns: undefined }
+      aggregate_hourly: { Args: { _since?: string }; Returns: undefined }
       count_visit: {
         Args: { p_day: string; p_visit: boolean }
         Returns: undefined
@@ -585,6 +864,18 @@ export type Database = {
         Returns: {
           likes: number
           target_id: string
+        }[]
+      }
+      refresh_station_current: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      station_mirror_cursors: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          daily_day: string
+          hourly_at: string
+          readings_at: string
         }[]
       }
     }

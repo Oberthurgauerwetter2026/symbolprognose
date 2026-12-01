@@ -120,6 +120,13 @@
       "when": 1796152066278,
       "tag": "0016_visit_days",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796157693012,
+      "tag": "0017_stations_and_readings",
+      "breakpoints": true
     }
   ]
 }
