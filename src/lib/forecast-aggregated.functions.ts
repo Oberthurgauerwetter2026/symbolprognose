@@ -600,11 +600,20 @@ function setCdnCacheHeaders() {
 const DIRECT_TTL_MS = 5 * 60 * 1000;
 const directForecastCache = new Map<string, { fc: ForecastResponse; at: number }>();
 /**
- * Laufende Direktabrufe je Koordinate. Mehrere gleichzeitige Besucher am
- * selben Ort lösen so nur EINEN Open-Meteo-Call aus — das war die Ursache
- * für gehäufte 429/„Keine Wettermodelle erreichbar" im selben Minutenfenster.
+ * Direktabruf je Koordinate. Veröffentlicht bleibt jeder Abruf an seine
+ * eigene Anfrage gebunden: ein über Anfragen geteiltes Promise löst sich
+ * nie auf, sobald die auslösende Anfrage endet. Geteilt werden nur fertige
+ * Werte (directForecastCache); in der Entwicklung zusätzlich laufende Abrufe.
  */
 const directInFlight = new Map<string, Promise<ForecastResponse>>();
+function fetchDirectForecast(cacheKey: string, lat: number, lon: number): Promise<ForecastResponse> {
+  if (!import.meta.env.DEV) return fetchForecastWithRetry(lat, lon);
+  const running = directInFlight.get(cacheKey);
+  if (running) return running;
+  const next = fetchForecastWithRetry(lat, lon).finally(() => directInFlight.delete(cacheKey));
+  directInFlight.set(cacheKey, next);
+  return next;
+}
 
 function emptyForecast(lat: number, lon: number): ForecastResponse {
   return sanitizeForecast({
@@ -700,14 +709,7 @@ export const getAggregatedForecast = createServerFn({ method: "POST" })
     const cached = directForecastCache.get(cacheKey);
     if (cached && Date.now() - cached.at < DIRECT_TTL_MS) return cached.fc;
     try {
-      let pending = directInFlight.get(cacheKey);
-      if (!pending) {
-        pending = fetchForecastWithRetry(data.lat, data.lon).finally(() => {
-          directInFlight.delete(cacheKey);
-        });
-        directInFlight.set(cacheKey, pending);
-      }
-      const fc = await pending;
+      const fc = await fetchDirectForecast(cacheKey, data.lat, data.lon);
       directForecastCache.set(cacheKey, { fc, at: Date.now() });
       if (directForecastCache.size > 128) {
         const firstKey = directForecastCache.keys().next().value;
@@ -908,14 +910,7 @@ export const getAggregatedForecastBatch = createServerFn({ method: "POST" })
           return;
         }
         try {
-          let pending = directInFlight.get(cacheKey);
-          if (!pending) {
-            pending = fetchForecastWithRetry(p.lat, p.lon).finally(() => {
-              directInFlight.delete(cacheKey);
-            });
-            directInFlight.set(cacheKey, pending);
-          }
-          const fc = await pending;
+          const fc = await fetchDirectForecast(cacheKey, p.lat, p.lon);
           directForecastCache.set(cacheKey, { fc, at: Date.now() });
           if (directForecastCache.size > 128) {
             const firstKey = directForecastCache.keys().next().value;

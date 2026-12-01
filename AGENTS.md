@@ -10,7 +10,7 @@
 - Home tile previews are light stills (tile-previews.tsx; bases: scripts/build_tile_previews.py) in the maps' palettes, no iframe/map per tile: embeds stutter on phones. Phone/desktop (lg) home layouts are separate; region map desktop-only (user choice); ticker tile on both.
 - Weather reports: one published row (public RLS read, admin-password writes); drafts in a separate service-role-only row, never on the public row (row-level policy would expose them); local drafts are text only.
 - Keep thunder on/off in a separate job_runs row; the shared runner checks it so cron cannot overwrite it.
-- Accumulation maps use explicit per-render phase palettes (no shared mutable palette); recent sums refresh through a deduplicated cache with request-managed background lifetime and a one-hour stale limit, because concurrent embeds must not leak modes or abandon updates.
+- Accumulation maps use explicit per-render phase palettes (no shared mutable palette); recent sums cache only settled values (one-hour stale limit, request-managed refresh), because embeds must not leak modes and promises never settle across requests.
 - MeteoSwiss local-forecast ingestion selects the greatest timestamped STAC asset key with a usable href per parameter, because a daily item contains multiple hourly runs and dictionary order must never pin forecasts to midnight.
 - Live weather products use a shared SourceFooter outside the map instead of Leaflet attribution controls; static/no-JS alternatives match its wording, so publisher, data and active map-layer credits appear once.
 - Forecast PNGs are content-addressed, published before the manifest, and recent generations are retained, so interrupted ingests and open tabs stay safe.

@@ -292,15 +292,20 @@ async function load(): Promise<PastSums> {
   };
 }
 
-export const getPastPrecipSums = createServerFn({ method: "GET" }).handler(async () => {
-  let waitUntil: ((promise: Promise<unknown>) => void) | undefined;
+/** Background lifetime of the current request, when the runtime offers one. */
+async function requestWaitUntil(): Promise<((promise: Promise<unknown>) => void) | undefined> {
   try {
     const { useRequest } = await import("nitro/context");
     const request = useRequest();
-    if (request.waitUntil) waitUntil = request.waitUntil.bind(request);
+    if (request.waitUntil) return request.waitUntil.bind(request);
   } catch {
     // Other runtimes await refresh rather than abandon background work.
   }
+  return undefined;
+}
+
+export const getPastPrecipSums = createServerFn({ method: "GET" }).handler(async () => {
+  const waitUntil = await requestWaitUntil();
   setResponseHeader("Cache-Control", "public, max-age=300, s-maxage=300, stale-while-revalidate=1800");
   // Kompakt übertragen (Base64-Int16), Client entpackt in pastPrecipQuery.
   return { packed: JSON.stringify(packDeep(await cachedSums(load, Date.now(), waitUntil))) };
@@ -312,7 +317,7 @@ export const getSumsPreview = createServerFn({ method: "GET" }).handler(async ()
   const { PREVIEW_VIEWS, mercatorLat, mercatorLon } = await import("./tile-preview");
   const view = PREVIEW_VIEWS.sums;
   setResponseHeader("Cache-Control", "public, max-age=300, s-maxage=300, stale-while-revalidate=1800");
-  const surface = cropGrid(pastRainSurface(await cachedSums(load, Date.now()), SUMS_PREVIEW_HOURS), {
+  const surface = cropGrid(pastRainSurface(await cachedSums(load, Date.now(), await requestWaitUntil()), SUMS_PREVIEW_HOURS), {
     minLat: mercatorLat(view.y1), maxLat: mercatorLat(view.y0), minLon: mercatorLon(view.x0), maxLon: mercatorLon(view.x1),
   });
   return { packed: JSON.stringify(packDeep(surface)) };
