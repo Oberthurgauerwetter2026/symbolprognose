@@ -6,6 +6,7 @@ import { HUB_KEY, HUB_URL } from "./own-stations.server";
 import { MIRROR_PAGE, OVERLAP_MS, WINDOW_MS, mirrorStart, nextStart, staleKeys, windowEnd } from "./station-mirror";
 
 type Row = Record<string, unknown>;
+const WRITE_CHUNK = 250;
 const READINGS = "station_id,measured_at,temperature,dew_point,humidity,pressure,rain_rate,rain_inc,wind_speed,wind_gust,wind_dir";
 const HOURLY = "station_id,hour_start,temp_avg,temp_min,temp_max,dew_point_avg,humidity_avg,pressure_avg,wind_avg,wind_max_gust,wind_dir_avg,rain_sum";
 const DAILY = "station_id,day,temp_avg,temp_min,temp_min_at,temp_max,temp_max_at,dew_point_avg,humidity_avg,pressure_avg,wind_avg,wind_max_gust,wind_max_gust_at,wind_dir_avg,rain_sum";
@@ -39,12 +40,26 @@ export async function mirrorStations(backfill?: { from: MirrorFrom; pages: numbe
     let from: string | null = start ? new Date(start).toISOString() : null, total = 0;
     for (let page = 0; page < maxPages && from; page++) {
       const end = windowEnd(from, WINDOW_MS[key]);
-      const rows: Row[] = await hubPage(`${table}?select=${select}&${ids}&${column}=gte.${stamp(from)}&${column}=lt.${stamp(end)}&order=${column},station_id`);
-      if (rows.length) {
-        const saved = await sb.from(table).upsert(rows as never, { onConflict: conflict });
-        if (saved.error) throw new Error(`${table}: ${saved.error.message}`);
-        total += rows.length;
+      let rows: Row[];
+      try {
+        rows = await hubPage(`${table}?select=${select}&${ids}&${column}=gte.${stamp(from)}&${column}=lt.${stamp(end)}&order=${column},station_id`);
+        // Kleine Portionen mit einem zweiten Versuch: grosse Schreibvorgänge laufen unter Last ins Zeitlimit der Datenbank.
+        for (let at = 0; at < rows.length; at += WRITE_CHUNK) {
+          const part = rows.slice(at, at + WRITE_CHUNK) as never;
+          let saved = await sb.from(table).upsert(part, { onConflict: conflict });
+          if (saved.error) {
+            await new Promise((done) => setTimeout(done, 1500));
+            saved = await sb.from(table).upsert(part, { onConflict: conflict });
+          }
+          if (saved.error) throw new Error(`${table}: ${saved.error.message}`);
+        }
+      } catch (error) {
+        // Beim Nachholen bleibt der Fortschritt erhalten: die nächste Runde setzt genau hier wieder an.
+        if (!backfill) throw error;
+        console.warn("[station-mirror] Nachholen pausiert:", error instanceof Error ? error.message : error);
+        break;
       }
+      total += rows.length;
       const step = nextStart(from, end, rows.map((row) => String(row[column])));
       from = new Date(step).getTime() > now ? null : step;
     }
