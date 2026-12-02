@@ -4,13 +4,15 @@
 // publishes that file to R2 as maps/europe-pressure-latest.svg.
 //
 // Optional env: OUT_FILE, LOVABLE_API_KEY (names of highs/lows; without it
-// the map is rendered without names).
+// the map is rendered without names), GRID_CACHE_FILE (local tuning only:
+// reuse the fetched grids instead of asking Open-Meteo again).
 
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { contours as d3contours } from "d3-contour";
 import { attachFuBerlinNames } from "./fu-berlin-names.mjs";
+import { detectFronts, frontLegendSample, frontsSvg } from "./fronts.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = resolve(__dirname, "data");
@@ -55,6 +57,11 @@ async function fetchGrids(targetUtcIso, model = "icon_seamless") {
   const pressure = new Array(lats.length).fill(NaN);
   const t850 = new Array(lats.length).fill(NaN);
   const precip = new Array(lats.length).fill(NaN);
+  // Für die Frontenanalyse: Feuchte und Wind in 850 hPa, Geländehöhe.
+  const rh850 = new Array(lats.length).fill(NaN);
+  const u850 = new Array(lats.length).fill(NaN);
+  const v850 = new Array(lats.length).fill(NaN);
+  const elevation = new Array(lats.length).fill(NaN);
 
   for (let i = 0; i < lats.length; i += BATCH) {
     if (i > 0) await new Promise((r) => setTimeout(r, THROTTLE_MS));
@@ -63,7 +70,8 @@ async function fetchGrids(targetUtcIso, model = "icon_seamless") {
     const url = new URL("https://api.open-meteo.com/v1/forecast");
     url.searchParams.set("latitude", la);
     url.searchParams.set("longitude", lo);
-    url.searchParams.set("hourly", "pressure_msl,temperature_850hPa,precipitation");
+    url.searchParams.set("hourly", "pressure_msl,temperature_850hPa,precipitation,relative_humidity_850hPa,wind_speed_850hPa,wind_direction_850hPa");
+    url.searchParams.set("wind_speed_unit", "ms");
     url.searchParams.set("models", model);
     url.searchParams.set("forecast_days", "2");
     url.searchParams.set("timezone", "UTC");
@@ -102,7 +110,17 @@ async function fetchGrids(targetUtcIso, model = "icon_seamless") {
       const tArr = loc?.hourly?.temperature_850hPa ?? [];
       const rArr = loc?.hourly?.precipitation ?? [];
       const idx = times.indexOf(targetUtcIso);
+      if (Number.isFinite(loc?.elevation)) elevation[i + k] = loc.elevation;
       if (idx >= 0) {
+        const rh = loc?.hourly?.relative_humidity_850hPa?.[idx];
+        const spd = loc?.hourly?.wind_speed_850hPa?.[idx];
+        const dir = loc?.hourly?.wind_direction_850hPa?.[idx];
+        if (Number.isFinite(rh)) rh850[i + k] = rh;
+        if (Number.isFinite(spd) && Number.isFinite(dir)) {
+          const rad = (dir * Math.PI) / 180;
+          u850[i + k] = -spd * Math.sin(rad);
+          v850[i + k] = -spd * Math.cos(rad);
+        }
         if (Number.isFinite(pArr[idx])) pressure[i + k] = pArr[idx];
         if (Number.isFinite(tArr[idx])) t850[i + k] = tArr[idx];
         let sum = 0, count = 0;
@@ -118,7 +136,36 @@ async function fetchGrids(targetUtcIso, model = "icon_seamless") {
     pressure: { values: pressure, cols: COLS, rows: ROWS },
     t850: { values: t850, cols: COLS, rows: ROWS },
     precip: { values: precip, cols: COLS, rows: ROWS },
+    rh850: { values: rh850, cols: COLS, rows: ROWS },
+    u850: { values: u850, cols: COLS, rows: ROWS },
+    v850: { values: v850, cols: COLS, rows: ROWS },
+    elevation: { values: elevation, cols: COLS, rows: ROWS },
   };
+}
+
+// Fronten sind ein Zusatz: fehlen Feuchte oder Wind, erscheint die Karte ohne sie.
+function analyseFronts(raw, pressure) {
+  try {
+    const enough = (g) => g && g.values.filter((v) => Number.isFinite(v)).length >= 0.9 * COLS * ROWS;
+    if (![raw.t850, raw.rh850, raw.u850, raw.v850].every(enough)) {
+      console.warn("[fronts] zu wenige 850-hPa-Werte, Karte ohne Fronten");
+      return null;
+    }
+    const fronts = detectFronts({
+      t850: fillAndSmooth(raw.t850, 0, 0).values,
+      rh850: fillAndSmooth(raw.rh850, 50, 0).values,
+      u850: fillAndSmooth(raw.u850, 0, 0).values,
+      v850: fillAndSmooth(raw.v850, 0, 0).values,
+      pressure: pressure.values,
+      elevation: enough(raw.elevation) ? fillAndSmooth(raw.elevation, 0, 0).values : undefined,
+      cols: COLS, rows: ROWS, west: W, north: N, step: STEP,
+    });
+    console.log(`[fronts] ${fronts.length}: ${fronts.map((f) => f.type).join(", ")}`);
+    return fronts;
+  } catch (e) {
+    console.warn("[fronts] Analyse fehlgeschlagen, Karte ohne Fronten:", e?.stack ?? e);
+    return null;
+  }
 }
 
 // ── Grid helpers ───────────────────────────────────────────────────────────
@@ -436,7 +483,7 @@ function geoOverlaySvg() {
 
 function pad2(n) { return String(n).padStart(2, "0"); }
 
-function buildSvg(grids, targetUtcIso, extremaOverride) {
+function buildSvg(grids, targetUtcIso, extremaOverride, fronts = null) {
   const { pressure: coarseGrid, t850: coarseT850, precip: coarsePrecip } = grids;
 
   // Datentreue: Druck und Temperatur werden NICHT geglättet. Das Resampling
@@ -464,7 +511,7 @@ function buildSvg(grids, targetUtcIso, extremaOverride) {
   const date = new Date(targetUtcIso);
   const title = "Bodendruckkarte Europa";
   const validText = `Gültig ${WEEKDAYS[date.getUTCDay()]} ${pad2(date.getUTCDate())}.${pad2(date.getUTCMonth() + 1)}.${date.getUTCFullYear()} · ${pad2(date.getUTCHours())}:${pad2(date.getUTCMinutes())} UTC`;
-  const subtitle = "Bodendruck auf Meeresniveau (hPa) · Niederschlag 6 h";
+  const subtitle = fronts ? "Bodendruck auf Meeresniveau (hPa) · Fronten · Niederschlag 6 h" : "Bodendruck auf Meeresniveau (hPa) · Niederschlag 6 h";
   const modelText = "Modell DWD ICON-EU · Isobaren je 5 hPa";
 
   const oceanPath = geojsonToPath(europeOcean);
@@ -586,7 +633,18 @@ function buildSvg(grids, targetUtcIso, extremaOverride) {
     pLabels.push(text(x + pStep / 2, lgY + lgH + 11, pSwatches[i].label, { size: 9, fill: INK_SOFT, anchor: "middle" }));
   }
 
-  const midX = (t850LgX + t850LgW + pLgX) / 2;
+  // Fronten-Block nur, wenn die Analyse gelaufen ist.
+  const frLgX = t850LgX + 196;
+  const frontItem = (type, label, x, y) => frontLegendSample(type, x, y, type === "occluded" ? 64 : 46) +
+    text(x + (type === "occluded" ? 72 : 54), y + 3.5, label, { size: 9.5, fill: INK_SOFT });
+  const frontLegend = fronts ? [
+    text(frLgX, lgY - 6, "Fronten", { size: 10, weight: "600", fill: INK }),
+    frontItem("cold", "Kaltfront", frLgX, lgY + 10),
+    frontItem("warm", "Warmfront", frLgX, lgY + 27),
+    frontItem("occluded", "Okklusion", frLgX + 128, lgY + 10),
+    frontItem("stationary", "Stationär", frLgX + 128, lgY + 27),
+  ].join("") : "";
+  const midX = fronts ? frLgX + 128 + 150 + (pLgX - (frLgX + 128 + 150)) / 2 : (t850LgX + t850LgW + pLgX) / 2;
   const generated = new Date();
   const generatedText = `Erstellt ${pad2(generated.getUTCDate())}.${pad2(generated.getUTCMonth() + 1)}.${generated.getUTCFullYear()} ${pad2(generated.getUTCHours())}:${pad2(generated.getUTCMinutes())} UTC`;
 
@@ -617,6 +675,7 @@ function buildSvg(grids, targetUtcIso, extremaOverride) {
     ${geoOverlaySvg().seas}
     ${gridLines.join("\n    ")}
     ${contourSvg.join("\n    ")}
+    ${fronts ? frontsSvg(fronts, project) : ""}
     ${geoOverlaySvg().cities}
     ${labelSvg.join("\n    ")}
     ${extremaSvg.join("\n    ")}
@@ -628,6 +687,7 @@ function buildSvg(grids, targetUtcIso, extremaOverride) {
   <rect x="${PAD.left}" y="${barY}" width="${IMG_W - PAD.left - PAD.right}" height="${barH}" fill="#0c3b62" stroke="${FRAME}" stroke-opacity="0.3" />
   ${text(t850LgX, lgY - 6, "Bodendruck", { size: 10, weight: "600", fill: INK })}
   ${isoLegend}
+  ${frontLegend}
   ${text(midX, lgY - 6, "Druckzentren", { size: 10, weight: "600", fill: INK, anchor: "middle" })}
   ${text(midX, lgY + 10, "H = Hoch · T = Tief", { size: 9.5, fill: INK_SOFT, anchor: "middle" })}
   ${text(midX, lgY + 23, "Namen: Aktion Wetterpate, FU Berlin", { size: 9, fill: INK_MUTED, anchor: "middle" })}
@@ -682,7 +742,11 @@ async function main() {
   let raw = null, usedLabel = "", usedTarget = targetUtc, lastValid = 0, lastLabel = "";
   for (const a of attempts) {
     try {
-      const candidate = await fetchGrids(a.target, a.model);
+      const cacheFile = process.env.GRID_CACHE_FILE;
+      const candidate = cacheFile && existsSync(cacheFile)
+        ? JSON.parse(readFileSync(cacheFile, "utf8"), (_, v) => (v === null ? NaN : v))
+        : await fetchGrids(a.target, a.model);
+      if (cacheFile && !existsSync(cacheFile)) writeFileSync(cacheFile, JSON.stringify(candidate));
       const valid = candidate.pressure.values.filter((v) => Number.isFinite(v)).length;
       console.log(`[gen] ${a.label} target=${a.target}: ${valid}/${candidate.pressure.values.length} valid`);
       lastValid = valid;
@@ -708,7 +772,7 @@ async function main() {
     };
     const baseExtrema = findExtrema(grids.pressure);
     const namedExtrema = await attachFuBerlinNames(baseExtrema);
-    svg = buildSvg(grids, usedTarget, namedExtrema);
+    svg = buildSvg(grids, usedTarget, namedExtrema, analyseFronts(raw, grids.pressure));
     bytes = new TextEncoder().encode(svg);
   } catch (e) {
     throw new PhaseError("svg-build", 4, e);

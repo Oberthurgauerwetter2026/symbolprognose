@@ -38,6 +38,10 @@ jobs:
           cd pressure-map-generator && npm ci --no-audit --no-fund
           python -m pip install boto3
 
+      - name: Test front analysis
+        working-directory: pressure-map-generator
+        run: npm test
+
       - name: Render map
         working-directory: pressure-map-generator
         env:

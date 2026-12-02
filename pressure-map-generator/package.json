@@ -5,7 +5,8 @@
   "type": "module",
   "description": "Europe surface pressure map for the weather report. Runs in GitHub Actions and is published to R2.",
   "scripts": {
-    "generate": "node generate.mjs"
+    "generate": "node generate.mjs",
+    "test": "node --test"
   },
   "dependencies": {
     "d3-contour": "^4.0.2"
