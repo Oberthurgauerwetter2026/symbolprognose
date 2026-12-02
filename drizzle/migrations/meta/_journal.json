@@ -148,6 +148,13 @@
       "when": 1796225236021,
       "tag": "0020_webcam_fog_public_read_limited",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796225598682,
+      "tag": "0021_drop_duplicate_readings_station_time_index",
+      "breakpoints": true
     }
   ]
 }

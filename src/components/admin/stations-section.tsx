@@ -30,7 +30,7 @@ function StationRow({ station }: { station: AdminStation }) {
           {!own && <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-xs font-normal text-muted-foreground">MeteoSchweiz</span>}
         </p>
         <p className="mt-0.5 text-sm text-muted-foreground">
-          Letzter Wert {state.label}{station.temperature != null ? ` · ${station.temperature.toFixed(1)} °C` : ""} · {station.readings.toLocaleString("de-CH")} Messwerte übernommen
+          Letzter Wert {state.label}{station.temperature != null ? ` · ${station.temperature.toFixed(1)} °C` : ""}
         </p>
       </div>
       {own && <Button variant="outline" size="sm" onClick={copy}><Copy />Sendeadresse kopieren</Button>}
