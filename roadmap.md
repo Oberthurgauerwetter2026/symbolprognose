@@ -3,8 +3,9 @@
 ## Weather Hub integrieren
 - [x] Schritt 1: Stationstabellen, Empfang `/api/public/meteobridge`, laufende Übernahme aus dem Weather Hub (alle 5 Min., wirkt ab Veröffentlichen), Stationsliste mit Sendeadressen in der Redaktion.
 - [x] Messgeschichte seit 2013 vollständig übernommen (2,75 Mio. Messwerte) und alle Stationen auf Fehlwerte geprüft; Sensorfehler in der eigenen Datenbank geleert, Stunden-/Tageswerte der betroffenen Tage neu berechnet.
-- [ ] Plausibilitätsprüfung beim Empfang und bei der laufenden Übernahme, damit neue Sensorfehler gar nicht erst gespeichert werden.
-- [ ] Webseite liest Stationswerte aus der eigenen Datenbank statt aus dem Weather Hub (erst nach dem Vergleich).
+- [x] Plausibilitätsprüfung beim Empfang und bei der laufenden Übernahme: unplausible Einzelwerte werden geleert, bevor sie gespeichert werden.
+- [x] Grafiken und Summen unter «Messwerte» lesen aus der eigenen, bereinigten Datenbank.
+- [ ] Übrige Stationswerte (Live-Messwerte, Kartenbeschriftungen, Startseite, Regensummen-Nacheichung, Post-Einbettung) auf die eigene Datenbank umstellen.
 - [ ] MeteoSchweiz-Stationen (Güttingen, Sitterdorf) und Stunden-/Tageswerte selbst nachführen, sobald direkt empfangen wird.
 - [ ] Direktempfang mit einer Station testen (wartet auf den Nutzer; ältere Meteobridges erreichen die Adresse evtl. nicht).
 - [x] Ranglisten (Heute/Gestern/Monat) nur in der Redaktion (Werkzeuge → Ranglisten öffnen), nicht auf der Webseite; Regenkorrektur in der Redaktion (Werkzeuge), wirkt auf Summen, Ranglisten und Karten.

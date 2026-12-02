@@ -3,6 +3,7 @@
  * solange die Stationen noch dorthin senden. Jede Runde liest ein begrenztes Stück weiter.
  */
 import { HUB_KEY, HUB_URL } from "./own-stations.server";
+import { cleanRow } from "./station-plausibility";
 import { MIRROR_PAGE, OVERLAP_MS, WINDOW_MS, mirrorStart, nextStart, overridePlan, windowEnd } from "./station-mirror";
 
 type Row = Record<string, unknown>;
@@ -43,6 +44,10 @@ export async function mirrorStations(backfill?: { from: MirrorFrom; pages: numbe
       let rows: Row[];
       try {
         rows = await hubPage(`${table}?select=${select}&${ids}&${column}=gte.${stamp(from)}&${column}=lt.${stamp(end)}&order=${column},station_id`);
+        // Sensorfehler der Quelle (z. B. Zählerüberlauf) werden zu «kein Wert», bevor sie gespeichert werden.
+        let rejected = 0;
+        rows = rows.map((row) => { const checked = cleanRow(row, key); rejected += checked.dropped.length; return checked.row; });
+        if (rejected) console.warn(`[station-mirror] ${table}: ${rejected} unplausible Werte verworfen`);
         // Kleine Portionen mit einem zweiten Versuch: grosse Schreibvorgänge laufen unter Last ins Zeitlimit der Datenbank.
         for (let at = 0; at < rows.length; at += WRITE_CHUNK) {
           const part = rows.slice(at, at + WRITE_CHUNK) as never;

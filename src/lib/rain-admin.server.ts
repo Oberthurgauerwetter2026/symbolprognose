@@ -1,5 +1,4 @@
 /** Redaktion: Regen-Tagessummen korrigieren. Schreibt nur Zeilen mit Herkunft «editor»; der laufende Abgleich lässt sie stehen. */
-import { HUB_KEY, HUB_URL } from "./own-stations.server";
 import { checkCorrection } from "./rain-overrides";
 import { zurichDay } from "./station-extremes";
 import { SERIES_STATIONS } from "./station-series.server";
@@ -12,13 +11,12 @@ const origin = (value: string): "hub" | "editor" => (value === "editor" ? "edito
 const known = (stationId: string) => SERIES_STATIONS.some((s) => s.id === stationId);
 const admin = async () => (await import("@/integrations/supabase/client.server")).supabaseAdmin;
 
-/** Gemessene Tagessumme, wie sie die Webseite zeigt (Quelle: Weather Hub); ohne Antwort unbekannt. */
+/** Gemessene Tagessumme, wie sie die Webseite zeigt (eigene Messdatenbank); ohne Antwort unbekannt. */
 async function measuredRain(stationId: string, day: string): Promise<number | null> {
   try {
-    const res = await fetch(`${HUB_URL}/rest/v1/readings_daily?select=rain_sum&station_id=eq.${stationId}&day=eq.${day}&limit=1`, { headers: { apikey: HUB_KEY, accept: "application/json" }, signal: AbortSignal.timeout(10_000) });
-    if (!res.ok) return null;
-    const rows = await res.json() as { rain_sum: number | string | null }[];
-    const value = rows[0]?.rain_sum;
+    const { data, error } = await (await admin()).from("readings_daily").select("rain_sum").eq("station_id", stationId).eq("day", day).maybeSingle();
+    if (error) return null;
+    const value = data?.rain_sum;
     return value === null || value === undefined || !Number.isFinite(Number(value)) ? null : Number(value);
   } catch { return null; }
 }

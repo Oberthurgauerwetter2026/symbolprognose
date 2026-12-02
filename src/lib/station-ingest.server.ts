@@ -1,10 +1,13 @@
 /** Schreibt ein Meteobridge-Messpaket in die Station (aktueller Wert) und in das 10-Minuten-Fenster. */
 import { hasAnyValue, mergeReading, planIngest, type RawValues } from "./station-ingest";
+import { cleanRaw } from "./station-plausibility";
 
 export type IngestResult = { status: 200 | 401 | 403 | 500; text: string };
 const READING_COLUMNS = "temperature,dew_point,humidity,pressure,rain_rate,rain_inc,wind_speed,wind_gust,wind_dir";
 
-export async function ingestByToken(token: string, values: RawValues): Promise<IngestResult> {
+export async function ingestByToken(token: string, sent: RawValues): Promise<IngestResult> {
+  // Sensorfehler (z. B. Zählerüberlauf) gelten als nicht gesendet und überschreiben nichts.
+  const { values, dropped } = cleanRaw(sent);
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data: station, error } = await supabaseAdmin
     .from("stations")
@@ -14,6 +17,7 @@ export async function ingestByToken(token: string, values: RawValues): Promise<I
   if (error) return { status: 500, text: "server error" };
   if (!station) return { status: 401, text: "invalid token" };
   if (!station.push_enabled) return { status: 403, text: "push disabled" };
+  if (dropped.length) console.warn("[meteobridge] unplausible Werte verworfen", station.id, dropped.join(","));
   if (!hasAnyValue(values)) return { status: 200, text: "no weather values" };
 
   const plan = planIngest(station, values, new Date());
