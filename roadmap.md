@@ -1,5 +1,9 @@
 # Offene Aufgaben
 
+## Bodendruckkarte – Fronten
+- [x] Schwächere Fronten und Luftmassengrenzen im Hochdruckgebiet erfassen; Darstellung ohne weissen Rand etwas kräftiger.
+- [x] 12 Tests bestanden; Voransicht für den 3. Dezember 2026, 12 UTC auf Computer und Handy geprüft und bereitgestellt. Automatische Analyse bleibt von MCH verschieden; nicht veröffentlicht.
+
 ## Webcam-Nebelcheck
 - [x] Örtliche Bildauswertung mit frischen, eindeutigen Bildern; neue redaktionelle Webcams automatisch einbeziehen, Radar und bestehende Einbettungen unverändert.
 - [x] Geschützte Zehn-Minuten-Auswertung eingerichtet (wirkt nach Veröffentlichen); 48 Tests bestanden, sechs echte Bilder ausgewertet, Erlen-Sonne in der Handyansicht und gespeicherte Befunde nach Redaktionslogin geprüft.

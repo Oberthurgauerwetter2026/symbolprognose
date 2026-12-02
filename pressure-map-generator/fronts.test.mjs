@@ -58,6 +58,26 @@ test("high terrain alone never starts a front", () => {
   assert.equal(detectFronts(input).length, 0);
 });
 
+test("a resolved stationary thermal boundary survives beneath a 1035 hPa high", () => {
+  const input = field(0);
+  input.pressure = input.t850.map(() => 1035);
+  assert.deepEqual(detectFronts(input).map((f) => f.type), ["stationary"]);
+});
+
+test("uniform air at 1035 hPa does not invent a front", () => {
+  const input = field(0);
+  input.pressure = input.t850.map(() => 1035);
+  input.t850 = input.t850.map(() => 5);
+  assert.equal(detectFronts(input).length, 0);
+});
+
+test("weaker thermal boundaries are retained without dropping the gradient gate", () => {
+  const input = field(12);
+  input.t850 = input.t850.map((t) => 2 + (t - 2) * 0.5);
+  assert.ok(detectFronts(input).length > 0);
+  assert.equal(detectFronts(input, { tfpMin: 0.3, gradMin: 2 }).length, 0);
+});
+
 test("short stretches take the type of the longer neighbour", () => {
   const types = ["cold", "cold", "cold", "warm", "cold", "cold"];
   const cum = [0, 200, 400, 600, 700, 900];

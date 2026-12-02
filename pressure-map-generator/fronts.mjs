@@ -15,10 +15,10 @@ const KM_PER_DEG = 111.195;
 
 export const FRONT_DEFAULTS = {
   smoothPasses: 4,      // binomial passes on θe before differentiating
-  tfpMin: 0.3,          // K / (100 km)², core threshold
-  gradMin: 2.0,         // K / 100 km, core threshold
+  tfpMin: 0.2,          // K / (100 km)²; retain weaker resolved thermal boundaries
+  gradMin: 1.2,         // K / 100 km; pressure alone must not hide a real boundary
   loose: 0.45,          // continuation thresholds = loose × core thresholds
-  minKm: 500,           // shortest front that is drawn
+  minKm: 300,           // shortest front that is drawn
   minPartKm: 350,
   hookKm: 140,          // end pieces that bend away by more than hookDeg are cut
   hookDeg: 55,
@@ -27,7 +27,7 @@ export const FRONT_DEFAULTS = {
   duplicateKm: 260,     // a weaker line this close to a stronger one is dropped       // shortest stretch of one type within a front
   normalWind: 1.5,      // m/s across the front below which it is stationary
   maxElevation: 1100,   // m; 850 hPa is underground above this
-  maxPressure: 1028,    // hPa; moisture boundaries inside a strong high are no fronts
+  maxPressure: 1045,    // hPa; thermal fronts can persist beneath a strong high
   occlusionDrop: 2.5,   // K the warm side must fall off again within 600 km
   occlusionPressure: 1006, // hPa; occlusions only near a low
   upscale: 4,
@@ -335,10 +335,9 @@ export function trimHooks(geo, o = FRONT_DEFAULTS) {
 
 // ── SVG ────────────────────────────────────────────────────────────────────
 export const FRONT_COLORS = { cold: "#0b63ce", warm: "#d41414", occluded: "#9a22ad" };
-const LINE_W = 3;
-const TRI_W = 15, TRI_H = 11, ARC_R = 7;
+const LINE_W = 4;
+const TRI_W = 17, TRI_H = 12.5, ARC_R = 8;
 const SPACING = 46;
-const CASING = "#ffffff";
 
 function chaikinOpen(pts, iterations) {
   let cur = pts;
@@ -370,14 +369,14 @@ function triangle(p, t, nrm, color) {
   const a = [p[0] - (t[0] * TRI_W) / 2, p[1] - (t[1] * TRI_W) / 2];
   const b = [p[0] + (t[0] * TRI_W) / 2, p[1] + (t[1] * TRI_W) / 2];
   const c = [p[0] + nrm[0] * TRI_H, p[1] + nrm[1] * TRI_H];
-  return `<path d="M${f1(a[0])},${f1(a[1])}L${f1(c[0])},${f1(c[1])}L${f1(b[0])},${f1(b[1])}Z" fill="${color}" stroke="${CASING}" stroke-width="0.9" stroke-linejoin="round" />`;
+  return `<path d="M${f1(a[0])},${f1(a[1])}L${f1(c[0])},${f1(c[1])}L${f1(b[0])},${f1(b[1])}Z" fill="${color}" />`;
 }
 function semicircle(p, t, nrm, color) {
   const a = [p[0] - t[0] * ARC_R, p[1] - t[1] * ARC_R];
   const b = [p[0] + t[0] * ARC_R, p[1] + t[1] * ARC_R];
   // Sweep so the bulge faces along nrm.
   const sweep = t[0] * nrm[1] - t[1] * nrm[0] > 0 ? 0 : 1;
-  return `<path d="M${f1(a[0])},${f1(a[1])}A${ARC_R},${ARC_R} 0 0 ${sweep} ${f1(b[0])},${f1(b[1])}Z" fill="${color}" stroke="${CASING}" stroke-width="0.9" stroke-linejoin="round" />`;
+  return `<path d="M${f1(a[0])},${f1(a[1])}A${ARC_R},${ARC_R} 0 0 ${sweep} ${f1(b[0])},${f1(b[1])}Z" fill="${color}" />`;
 }
 
 /** Draws one front along pixel points; `side` as returned by detectFronts. */
@@ -407,8 +406,7 @@ export function frontSvg(type, side, pixelPts) {
     return out;
   };
   const line = (d, color) => `<path d="${d}" fill="none" stroke="${color}" stroke-width="${LINE_W}" stroke-linejoin="round" stroke-linecap="round" />`;
-  const casing = `<path d="${polyPath(pts)}" fill="none" stroke="${CASING}" stroke-opacity="0.9" stroke-width="${LINE_W + 2}" stroke-linejoin="round" stroke-linecap="round" />`;
-  const parts = [casing];
+  const parts = [];
   const symbols = [];
 
   if (type === "stationary") {
@@ -424,7 +422,7 @@ export function frontSvg(type, side, pixelPts) {
     const color = FRONT_COLORS[type];
     parts.push(line(polyPath(pts), color));
     if (type === "occluded") {
-      const GROUP = 64, HALF = 9;
+      const GROUP = 64, HALF = 11;
       const count = Math.max(1, Math.round(total / GROUP));
       for (let k = 0; k < count; k++) {
         const s = ((k + 0.5) * total) / count;
