@@ -4,29 +4,40 @@ import numpy as np
 
 import front_analysis as fa
 
-COLS, ROWS, WEST, NORTH, STEP = 57, 33, -25.0, 70.0, 1.25
+import datetime as dt
+
+import icon_data
+
+LON = np.arange(-30.0, 50.01, 1.0)
+LAT = np.arange(20.0, 80.01, 1.0)
 
 
-def grids(u, amplitude=7.0, elevation=None, earlier=True, shift=0.0):
-    """Warm air east of 10 degrees east, cold air to the west, boundary north-south."""
-    lon = WEST + STEP * np.arange(COLS)
+def level(u=12.0, amplitude=7.0, at=10.0, width=4.0, tongue=None, hole=None):
+    """Warm air east of `at` degrees east, cold air to the west, boundary north-south.
 
-    def fields(offset):
-        t = np.tile(2 + amplitude * np.tanh((lon - 10 - offset) / 4), (ROWS, 1))
-        wrap = lambda a: {"values": a.ravel().tolist(), "cols": COLS, "rows": ROWS}
-        return {"t850": wrap(t), "rh850": wrap(np.full_like(t, 70.0)),
-                "u850": wrap(np.full_like(t, float(u))), "v850": wrap(np.zeros_like(t))}
-
-    g = {**fields(0.0), "west": WEST, "north": NORTH, "step": STEP}
-    if earlier:
-        g["earlier"] = fields(shift)
-    if elevation is not None:
-        g["elevation"] = {"values": [elevation] * (COLS * ROWS), "cols": COLS, "rows": ROWS}
-    return g
+    tongue: the warm air ends that many degrees east of the boundary.
+    """
+    tw = 285.0 + amplitude * np.tanh((LON - at) / width)
+    if tongue is not None:
+        tw = tw - amplitude * (1 + np.tanh((LON - at - tongue) / width))
+    tw = np.tile(tw, (len(LAT), 1))
+    if hole is not None:
+        tw[hole] = np.nan
+    return {"thetaw": tw, "u": np.full(tw.shape, float(u)), "v": np.zeros(tw.shape)}
 
 
-def fronts(g, **options):
-    return fa.analyse(g, options)[0]["features"]
+def stack(now=None, earlier="same", before="same", **kw):
+    now = now or {lev: level(**kw) for lev in (925, 850, 700)}
+    pick = lambda v: now if isinstance(v, str) else v
+    return {"lon": LON, "lat": LAT, "now": now, "earlier": pick(earlier), "before": pick(before)}
+
+
+def fronts(st, **options):
+    return fa.analyse(st, options)[0]["features"]
+
+
+def kinds(st, **options):
+    return [f["properties"]["type"] for f in fronts(st, **options)]
 
 
 def mean_lon(f):
@@ -48,12 +59,13 @@ class ThetaW(unittest.TestCase):
 
     def test_smoothing_scales_with_the_grid(self):
         self.assertEqual(fa.nsmooth_for(0.75), 8)
+        self.assertEqual(fa.nsmooth_for(0.5), 18)
         self.assertEqual(fa.nsmooth_for(1.25), 3)
 
 
 class Detection(unittest.TestCase):
     def test_westerly_wind_gives_one_cold_front_on_the_warm_edge(self):
-        found = fronts(grids(12))
+        found = fronts(stack(u=12))
         self.assertEqual([f["properties"]["type"] for f in found], ["cold"])
         f = found[0]
         self.assertTrue(10 < mean_lon(f) < 18, mean_lon(f))
@@ -62,34 +74,131 @@ class Detection(unittest.TestCase):
         self.assertGreater(f["properties"]["length_km"], 3000)
 
     def test_easterly_wind_gives_a_warm_front_pointing_west(self):
-        found = fronts(grids(-12))
+        found = fronts(stack(u=-12))
         self.assertEqual([f["properties"]["type"] for f in found], ["warm"])
         self.assertEqual(found[0]["properties"]["side"], 1 if goes_north(found[0]) else -1)
 
     def test_no_wind_across_the_boundary_is_stationary(self):
-        self.assertEqual([f["properties"]["type"] for f in fronts(grids(0))], ["stationary"])
+        self.assertEqual(kinds(stack(u=0)), ["stationary"])
 
     def test_uniform_air_has_no_front(self):
-        self.assertEqual(fronts(grids(12, amplitude=0.0)), [])
+        self.assertEqual(fronts(stack(amplitude=0.0)), [])
 
     def test_weak_contrast_below_the_reference_thresholds_is_no_front(self):
-        self.assertEqual(fronts(grids(12, amplitude=1.0)), [])
+        self.assertEqual(fronts(stack(amplitude=1.0)), [])
 
-    def test_front_that_did_not_exist_three_hours_earlier_is_dropped(self):
-        self.assertEqual(len(fronts(grids(12, shift=-3.0))), 1)
-        self.assertEqual(fronts(grids(12, shift=-25.0)), [])
-
-    def test_missing_earlier_fields_keep_the_analysis(self):
-        self.assertEqual(len(fronts(grids(12, earlier=False))), 1)
-
-    def test_front_continues_across_terrain_above_850_hpa(self):
-        g = grids(12)
-        elev = np.zeros((ROWS, COLS))
-        elev[14:18, :] = 2500.0
-        g["elevation"] = {"values": elev.ravel().tolist(), "cols": COLS, "rows": ROWS}
-        found = fronts(g)
+    def test_front_continues_where_850_hpa_is_below_the_ground(self):
+        hole = (slice(28, 33), slice(None))
+        found = fronts(stack(hole=hole))
         self.assertEqual(len(found), 1)
         self.assertGreater(found[0]["properties"]["length_km"], 3000)
+
+    def test_levels_entirely_below_the_ground_do_not_stop_the_analysis(self):
+        now = {850: level(), 925: level(hole=(slice(None), slice(None))), 700: level()}
+        self.assertEqual(kinds(stack(now=now)), ["cold"])
+
+
+class Cores(unittest.TestCase):
+    """A chart front needs a sharp core; the masking thresholds alone are not enough."""
+    broad = dict(amplitude=7.0, width=7.0)
+
+    def test_broad_contrast_passes_the_masking_but_is_not_drawn(self):
+        st = stack(**self.broad)
+        self.assertEqual(len(fa.level_candidates(LON, LAT, st["now"][850], fa.DEFAULTS)["fronts"]), 1)
+        self.assertEqual(fronts(st), [])
+
+    def test_sharp_line_on_925_hpa_keeps_a_shallow_front(self):
+        now = {850: level(**self.broad), 925: level(), 700: level(**self.broad)}
+        self.assertEqual(kinds(stack(now=now)), ["cold"])
+
+    def test_sharp_line_on_925_hpa_far_away_does_not(self):
+        now = {850: level(**self.broad), 925: level(at=-10.0), 700: level(**self.broad)}
+        self.assertEqual(fronts(stack(now=now)), [])
+
+    def test_front_with_a_core_three_hours_ago_may_weaken_a_little(self):
+        st = stack(**self.broad)
+        core = fa.core_strength(fa.level_candidates(LON, LAT, st["now"][850], fa.DEFAULTS)["fronts"][0], 400.0)
+        sharp = {lev: level() for lev in (925, 850, 700)}
+        barely = dict(core_t=-core / 0.8, shallow_share=None)      # now at 80 % of the core threshold
+        self.assertEqual(kinds(stack(earlier=sharp, before=sharp, **self.broad), **barely), ["cold"])
+        self.assertEqual(fronts(st, **barely), [])
+        self.assertEqual(fronts(stack(earlier=sharp, before=sharp, **self.broad), core_t=-core / 0.5, shallow_share=None), [])
+
+
+class Time(unittest.TestCase):
+    def test_front_that_did_not_exist_three_hours_earlier_is_dropped(self):
+        near = {lev: level(at=7.0) for lev in (925, 850, 700)}
+        far = {lev: level(at=-15.0) for lev in (925, 850, 700)}
+        self.assertEqual(len(fronts(stack(earlier=near, before=near))), 1)
+        self.assertEqual(fronts(stack(earlier=far, before=far)), [])
+
+    def test_missing_earlier_fields_keep_the_analysis(self):
+        self.assertEqual(kinds(stack(earlier=None, before=None)), ["cold"])
+
+    def test_displacement_towards_the_warm_air_makes_a_cold_front_without_wind(self):
+        # No wind across the line, but the boundary came 3 degrees from the west in six hours.
+        was = {lev: level(u=0, at=7.0) for lev in (925, 850, 700)}
+        self.assertEqual(kinds(stack(u=0, before=was)), ["cold"])
+
+    def test_displacement_towards_the_cold_air_makes_a_warm_front_without_wind(self):
+        was = {lev: level(u=0, at=13.0) for lev in (925, 850, 700)}
+        self.assertEqual(kinds(stack(u=0, before=was)), ["warm"])
+
+    def test_front_that_did_not_move_tempers_the_wind(self):
+        # Wind alone says cold front (-3 m/s); the line stayed in place: stationary.
+        self.assertEqual(kinds(stack(u=3)), ["stationary"])
+        self.assertEqual(kinds(stack(u=3, earlier=None, before=None)), ["cold"])
+
+
+class Occlusion(unittest.TestCase):
+    def flagged(self, **kw):
+        _, debug = fa.analyse(stack(**kw))
+        return float(np.mean(debug["kept"][0]["occlusion"]))
+
+    def test_warm_tongue_on_both_levels_with_cyclonic_wind_is_a_candidate(self):
+        now = {lev: level(tongue=5.0) for lev in (925, 850, 700)}
+        for lv in now.values():
+            lv["v"] = np.tile((LON - 10.0) * 2.0, (len(LAT), 1))     # cyclonic shear
+        st = stack(now=now)
+        _, debug = fa.analyse(st)
+        east = [f for f in debug["kept"] if np.mean(f["x"]) < 13]
+        self.assertGreater(float(np.mean(east[0]["occlusion"])), 0.8)
+
+    def test_step_like_front_is_no_candidate(self):
+        self.assertEqual(self.flagged(), 0.0)
+
+    def test_candidates_are_never_drawn_as_occlusions(self):
+        now = {lev: level(tongue=5.0) for lev in (925, 850, 700)}
+        self.assertNotIn("occluded", kinds(stack(now=now)))
+
+
+class IconData(unittest.TestCase):
+    grid = {"west": 0.0, "east": 2.0, "south": 40.0, "north": 41.0, "step": 1.0}
+
+    def test_cells_are_averaged_into_their_box_not_interpolated(self):
+        clon = np.array([0.1, -0.2, 0.4, 1.0, 2.6])
+        clat = np.array([40.0, 40.3, 39.8, 41.2, 40.0])
+        index, shape = icon_data.box_index(clon, clat, self.grid)
+        self.assertEqual(index.tolist(), [0, 0, 0, 4, -1])
+        mean = icon_data.box_mean(np.array([1.0, 2.0, 6.0, 5.0, 99.0]), index, shape)
+        self.assertEqual(mean[0, 0], 3.0)
+        self.assertEqual(mean[1, 1], 5.0)
+        self.assertTrue(np.isnan(mean[0, 1]))                      # no cell: stays empty
+
+    def test_box_mostly_below_the_ground_is_empty(self):
+        index = np.zeros(4, int)
+        self.assertTrue(np.isnan(icon_data.box_mean(np.array([1.0, np.nan, np.nan, np.nan]), index, (1, 1))[0, 0]))
+        self.assertEqual(icon_data.box_mean(np.array([1.0, 3.0, np.nan, np.nan]), index, (1, 1))[0, 0], 2.0)
+
+    def test_runs_that_reach_the_valid_time_are_tried_newest_first(self):
+        plan = icon_data.plan_runs(dt.datetime(2026, 12, 3, 12), dt.datetime(2026, 12, 2, 16, 20))
+        self.assertEqual(plan[0], (dt.datetime(2026, 12, 2, 12), 24))
+        self.assertEqual(plan[1], (dt.datetime(2026, 12, 2, 6), 30))
+        self.assertTrue(all(0 <= step <= icon_data.MAX_STEP_H for _, step in plan))
+
+    def test_past_valid_time_uses_the_run_at_or_before_it(self):
+        plan = icon_data.plan_runs(dt.datetime(2026, 12, 2, 9), dt.datetime(2026, 12, 2, 16, 20))
+        self.assertEqual(plan[0], (dt.datetime(2026, 12, 2, 6), 3))
 
 
 class Lines(unittest.TestCase):
@@ -105,7 +214,7 @@ class Lines(unittest.TestCase):
             return out
         const = lambda v: (lambda x, y: np.full(len(x), v))
         return {"tfp": tfp, "maggrad": const(2e-5), "frspeed": const(-5.0),
-                "dtdx": const(1e-5), "dtdy": const(0.0)}
+                "dtdx": const(1e-5), "dtdy": const(0.0), "vort": const(0.0)}
 
     def test_break_within_the_search_radius_is_bridged(self):
         found, _ = fa.extract_fronts([(self.x, self.y)], self.sample(slice(20, 22)), self.opts)

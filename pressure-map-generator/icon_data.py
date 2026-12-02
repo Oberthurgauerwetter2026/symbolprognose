@@ -1,0 +1,177 @@
+"""ICON global fields for the front analysis, straight from DWD Open Data.
+
+The native icosahedral cells (about 13 km) are averaged into boxes of the
+analysis grid; nothing is interpolated. Wet-bulb potential temperature is
+computed on the native cells and then averaged, because it is the conserved
+quantity. Cells whose pressure level lies below the ground (surface pressure
+lower than the level) are left out of the mean.
+
+Only `box_index`, `box_mean` and `plan_runs` are pure; the rest
+talks to opendata.dwd.de.
+"""
+
+from __future__ import annotations
+
+import bz2
+import datetime as dt
+import os
+import time
+import urllib.error
+import urllib.request
+
+import numpy as np
+
+BASE = "https://opendata.dwd.de/weather/nwp/icon/grib"
+LEVELS = (925, 850, 700)
+NATIVE_KM = 13.0
+# Analysis grid: map extent plus a rim for smoothing and derivatives
+# (the reference asks for nsmooth + 2 boxes around the area of interest).
+GRID = {"west": -37.0, "east": 57.0, "south": 20.0, "north": 82.0, "step": 0.5}
+MIN_SHARE = 0.5      # share of a box's cells that must lie above ground
+MAX_STEP_H = 78      # hourly ICON global output ends here
+RUN_HOURS = (0, 6, 12, 18)
+
+
+def grid_axes(grid=GRID):
+    cols = int(round((grid["east"] - grid["west"]) / grid["step"])) + 1
+    rows = int(round((grid["north"] - grid["south"]) / grid["step"])) + 1
+    lon = grid["west"] + grid["step"] * np.arange(cols)
+    lat = grid["south"] + grid["step"] * np.arange(rows)
+    return lon, lat
+
+
+def box_index(clon, clat, grid=GRID):
+    """Box number (row * cols + col, latitude ascending) per cell, -1 outside."""
+    lon, lat = grid_axes(grid)
+    cols, rows = len(lon), len(lat)
+    c = np.floor((np.asarray(clon) - grid["west"]) / grid["step"] + 0.5).astype(int)
+    r = np.floor((np.asarray(clat) - grid["south"]) / grid["step"] + 0.5).astype(int)
+    inside = (c >= 0) & (c < cols) & (r >= 0) & (r < rows)
+    return np.where(inside, r * cols + c, -1), (rows, cols)
+
+
+def box_mean(values, index, shape, min_share=MIN_SHARE):
+    """Mean of the valid cells per box; NaN where too few cells are valid."""
+    n = shape[0] * shape[1]
+    inside = index >= 0
+    idx = index[inside]
+    val = np.asarray(values, dtype=float)[inside]
+    ok = np.isfinite(val)
+    total = np.bincount(idx, minlength=n).astype(float)
+    good = np.bincount(idx[ok], minlength=n).astype(float)
+    summed = np.bincount(idx[ok], weights=val[ok], minlength=n)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        mean = summed / good
+        share = good / total
+    mean[(total == 0) | (share < min_share)] = np.nan
+    return mean.reshape(shape)
+
+
+def plan_runs(valid: dt.datetime, now: dt.datetime, max_step=MAX_STEP_H):
+    """Model runs that can hold `valid`, newest first, as (run time, step h)."""
+    run = now.replace(minute=0, second=0, microsecond=0)
+    run -= dt.timedelta(hours=run.hour % 6)
+    out = []
+    for _ in range(8):
+        step = int(round((valid - run).total_seconds() / 3600))
+        if 0 <= step <= max_step:
+            out.append((run, step))
+        run -= dt.timedelta(hours=6)
+    return out
+
+
+def _url(run: dt.datetime, step: int, var: str, level: int | None):
+    stamp = run.strftime("%Y%m%d%H")
+    kind = "time-invariant" if step is None else "single-level" if level is None else "pressure-level"
+    parts = [f"icon_global_icosahedral_{kind}_{stamp}"]
+    if step is not None:
+        parts.append(f"{step:03d}")
+    if level is not None:
+        parts.append(str(level))
+    parts.append(var.upper())
+    return f"{BASE}/{run:%H}/{var.lower()}/{'_'.join(parts)}.grib2.bz2"
+
+
+def _download(url: str, cache: str | None, tries=3):
+    path = os.path.join(cache, os.path.basename(url)) if cache else None
+    if path and os.path.exists(path):
+        with open(path, "rb") as fh:
+            return fh.read()
+    for attempt in range(tries):
+        try:
+            with urllib.request.urlopen(url, timeout=120) as res:
+                body = res.read()
+            break
+        except urllib.error.HTTPError as err:
+            if err.code == 404 or attempt == tries - 1:
+                raise
+        except OSError:
+            if attempt == tries - 1:
+                raise
+        time.sleep(3 * (attempt + 1))
+    if path:
+        os.makedirs(cache, exist_ok=True)
+        with open(path, "wb") as fh:
+            fh.write(body)
+    return body
+
+
+def _values(url: str, cache: str | None):
+    import eccodes
+    gid = eccodes.codes_new_from_message(bz2.decompress(_download(url, cache)))
+    try:
+        return eccodes.codes_get_values(gid)
+    finally:
+        eccodes.codes_release(gid)
+
+
+def _exists(run, step):
+    # The last file a run publishes for a step: 700 hPa wind.
+    req = urllib.request.Request(_url(run, step, "v", 700), method="HEAD")
+    try:
+        with urllib.request.urlopen(req, timeout=30):
+            return True
+    except OSError:
+        return False
+
+
+class IconSource:
+    """Binned ICON fields per valid time; cell geometry is read once."""
+
+    def __init__(self, now=None, cache=None, grid=GRID):
+        self.now = now or dt.datetime.now(dt.timezone.utc).replace(tzinfo=None)
+        self.cache, self.grid = cache, grid
+        self.index = self.shape = None
+
+    def _geometry(self, run):
+        if self.index is None:
+            clon = _values(_url(run, None, "clon", None), self.cache)
+            clat = _values(_url(run, None, "clat", None), self.cache)
+            self.index, self.shape = box_index(clon, clat, self.grid)
+
+    def fields(self, valid: dt.datetime):
+        """{'run', 'step', 'levels': {hPa: {'thetaw','u','v'}}} or None."""
+        from front_analysis import theta_w
+        for run, step in plan_runs(valid, self.now):
+            if not _exists(run, step):
+                continue
+            try:
+                return self._load(run, step, valid, theta_w)
+            except urllib.error.HTTPError as err:
+                if err.code != 404:     # a run still being published: take the one before
+                    raise
+        return None
+
+    def _load(self, run, step, valid, theta_w):
+        self._geometry(run)
+        ps = _values(_url(run, step, "ps", None), self.cache) / 100.0
+        levels = {}
+        for lev in LEVELS:
+            above = ps >= lev
+            t = _values(_url(run, step, "t", lev), self.cache) - 273.15
+            rh = _values(_url(run, step, "relhum", lev), self.cache)
+            tw = np.where(above, theta_w(t, rh, float(lev)), np.nan)
+            u = np.where(above, _values(_url(run, step, "u", lev), self.cache), np.nan)
+            v = np.where(above, _values(_url(run, step, "v", lev), self.cache), np.nan)
+            levels[lev] = {k: box_mean(a, self.index, self.shape) for k, a in (("thetaw", tw), ("u", u), ("v", v))}
+        return {"run": run, "step": step, "valid": valid, "levels": levels}

@@ -4,7 +4,7 @@ Method: Hewson (1998) as implemented by Sansom & Catto (2024, GMD 17, 6137)
 in https://github.com/phil-sansom/front_id (MIT licence). The steps and their
 order follow that reference code:
 
-  1. wet-bulb potential temperature at 850 hPa (Bolton 1980, Davies-Jones 2008)
+  1. wet-bulb potential temperature (Bolton 1980, Davies-Jones 2008)
   2. n passes of a five-point smoother on theta-w and the wind
   3. gradient |grad theta-w|, thermal front parameter
      TFP = grad(theta-w) . grad|grad theta-w| / |grad theta-w|
@@ -14,10 +14,19 @@ order follow that reference code:
      > K2, short breaks bridged within the search radius, short lines dropped
   6. type from the wind component along grad|grad theta-w| (front speed)
 
-Additions for the chart (not part of the reference): 850 hPa below the terrain
-is masked and filled from its surroundings, very short stretches of one type
-join their longer neighbour, and a front must already exist near the same
-place three hours earlier. Occlusions are not analysed.
+Data: ICON global from DWD Open Data, native cells averaged into 0.5 degree
+boxes with a rim around the map (icon_data.py). 850 hPa carries the analysis;
+925 and 700 hPa describe the vertical structure.
+
+Additions for the chart (not part of the reference, see FRONTS.md):
+  - a pressure level below the ground is masked and filled from around it
+  - a chart front needs a sharp core (double threshold); weaker stretches
+    attached to a core stay
+  - a front must already exist three hours earlier; its type also follows
+    the displacement it actually made in six hours
+  - end hooks are cut, very short stretches of one type join their neighbour,
+    the weaker of two lines running side by side is dropped
+  - occlusions are only flagged as candidates, never drawn
 
 Everything except `main` is pure so it can be tested with synthetic fields.
 """
@@ -31,7 +40,7 @@ import sys
 
 import numpy as np
 
-RADIUS = 6371000.0  # m, as in the reference
+RADIUS = 6378137.0  # m, as in the reference
 
 # Reference calibration (ERA-Interim, 0.75 degree grid).
 REF_STEP_DEG = 0.75
@@ -42,16 +51,26 @@ DEFAULTS = {
     "thresh_g": 7.3e-6,     # K m-1, adjusted gradient (reference default)
     "minlength": 500.0,     # km; the reference uses 250, a chart shows synoptic fronts
     "searchrad": 170.0,     # km (reference default)
-    "speed": 1.5,           # m s-1 front speed that separates stationary fronts
+    "speed": 1.5,           # m s-1 front speed that separates stationary fronts (reference default)
+    "core_t": -1.1e-10,     # K m-2, mean TFP a front must reach over core_km somewhere
+    "core_km": 400.0,
+    "core_keep": 0.75,      # share of core_t that is enough for a front that had a core before
     "min_part_km": 400.0,   # shortest stretch of one type within a front
-    "max_elevation": 1300.0,  # m; 850 hPa lies below ground above this
-    "edge_cells": 2,        # rim of the grid without usable second derivatives
+    "edge_cells": None,     # rim without usable derivatives; None: nsmooth + 2 as in the reference
     "hook_km": 150.0,       # an end piece this long that bends away by more than hook_deg is cut
     "hook_deg": 60.0,
     "duplicate_km": 250.0,  # a weaker line running this close alongside a stronger one is dropped
     "duplicate_share": 0.5,
-    "persist_km": 300.0,    # a front point is persistent this close to an earlier front
+    "persist_km": 300.0,    # a front point is persistent this close to an earlier front (100 km/h)
     "persist_share": 0.5,   # share of persistent points a front needs
+    "persist_hours": 3.0,
+    "move_hours": 6.0,      # span over which the actual displacement is measured
+    "move_weight": 0.5,     # share of the measured displacement in the front speed
+    "move_km": 450.0,       # farthest earlier front that counts as the same front
+    "shallow_share": 0.7,   # a front without core stays where a sharp 925 hPa line runs along it
+    "support_km": {925: 150.0, 700: 300.0},  # a line on that level this close supports the front
+    "tongue_km": 500.0,     # occlusion: the warm air ends within this distance
+    "tongue_k": 1.5,        # K theta-w drop behind the warm tongue, on 850 and 700 hPa
     "nsmooth": None,        # None: scaled from the grid spacing
 }
 
@@ -154,8 +173,9 @@ def thermal_fields(lon, lat, thetaw, u, v, nsmooth: int):
     maggrad = mag + (1.0 / math.sqrt(2.0)) * dx * magmag
     # Positive: the wind blows from the warm edge into the baroclinic zone.
     frspeed = (us * dmdx + vs * dmdy) / magmag_safe
+    vort = _d1(vs, 1, dlon) / dx - _d1(us, 0, dlat) / dy
     return {"thetaw": tw, "dtdx": dtdx, "dtdy": dtdy, "grad": mag, "tfp": tfp,
-            "tfl": tfl, "maggrad": maggrad, "frspeed": frspeed}
+            "tfl": tfl, "maggrad": maggrad, "frspeed": frspeed, "vort": vort}
 
 
 def gcd_km(lon1, lat1, lon2, lat2):
@@ -276,13 +296,87 @@ def merge_short_runs(types, cum_km, min_km):
     return out
 
 
-def classify(front, opts):
-    """Splits a front into cold / warm / stationary parts by its front speed."""
-    x, y, sp = front["x"], front["y"], front["frspeed"]
-    cum = np.concatenate([[0.0], np.cumsum(gcd_km(x[:-1], y[:-1], x[1:], y[1:]))])
+def cum_km(x, y):
+    return np.concatenate([[0.0], np.cumsum(gcd_km(x[:-1], y[:-1], x[1:], y[1:]))])
+
+
+def resample(x, y, km=25.0):
+    """Points every `km` along the line."""
+    d = cum_km(np.asarray(x, float), np.asarray(y, float))
+    if d[-1] < km:
+        return np.asarray(x[:1], float), np.asarray(y[:1], float)
+    s = np.arange(0.0, d[-1], km)
+    return np.interp(s, d, x), np.interp(s, d, y)
+
+
+def cloud(fronts):
+    """All fronts as one set of points every 25 km."""
+    if not fronts:
+        return np.zeros(0), np.zeros(0)
+    pts = [resample(f["x"], f["y"]) for f in fronts]
+    return np.concatenate([p[0] for p in pts]), np.concatenate([p[1] for p in pts])
+
+
+def nearest(x, y, cx, cy):
+    """Distance (km) and index of the nearest cloud point for every point."""
+    if len(cx) == 0:
+        return np.full(len(x), np.inf), np.zeros(len(x), int)
+    d = gcd_km(np.asarray(x)[:, None], np.asarray(y)[:, None], cx[None, :], cy[None, :])
+    return d.min(axis=1), d.argmin(axis=1)
+
+
+def core_strength(front, core_km):
+    """Sharpest mean TFP (positive number) over any stretch of core_km."""
+    cum, tfp = cum_km(front["x"], front["y"]), -np.asarray(front["tfp"], float)
+    if cum[-1] <= core_km:
+        return float(np.nanmean(tfp))
+    best = 0.0
+    for c in cum[cum <= cum[-1] - core_km]:
+        best = max(best, float(np.nanmean(tfp[(cum >= c) & (cum <= c + core_km)])))
+    return best
+
+
+def moved_speed(front, earlier, hours, max_km):
+    """Speed (m/s) each point actually moved towards the cold air; NaN unknown.
+
+    Same sign as the reference's front speed: positive is a warm front.
+    """
+    ex, ey = cloud(earlier)
+    x, y = front["x"], front["y"]
+    dist, j = nearest(x, y, ex, ey)
+    out = np.full(len(x), np.nan)
+    ok = dist <= max_km
+    if not ok.any():
+        return out
+    east = np.radians(x[ok] - ex[j[ok]]) * np.cos(np.radians(y[ok])) * RADIUS
+    north = np.radians(y[ok] - ey[j[ok]]) * RADIUS
+    g = np.hypot(front["dtdx"][ok], front["dtdy"][ok])
+    g = np.where(g == 0, np.nan, g)
+    out[ok] = -(east * front["dtdx"][ok] + north * front["dtdy"][ok]) / g / (hours * 3600.0)
+    return out
+
+
+def running_mean(values, cum, half_km=150.0):
+    out = np.array([np.nanmean(values[np.abs(cum - c) <= half_km]) if np.isfinite(values[np.abs(cum - c) <= half_km]).any() else np.nan
+                    for c in cum])
+    return out
+
+
+def classify(front, opts, moved=None):
+    """Splits a front into cold / warm / stationary parts by its front speed.
+
+    The speed is the reference's wind component across the front; where the
+    displacement over the last hours is known, the mean of both is used.
+    """
+    x, y = front["x"], front["y"]
+    cum = cum_km(x, y)
     # Running mean over about 300 km keeps single points from flipping the type.
-    sm = np.array([np.nanmean(sp[np.abs(cum - c) <= 150.0]) for c in cum])
+    sm = running_mean(np.asarray(front["frspeed"], float), cum)
     sm = np.where(np.isnan(sm), 0.0, sm)
+    if moved is not None:
+        mv = running_mean(np.asarray(moved, float), cum)
+        w = opts["move_weight"]
+        sm = np.where(np.isnan(mv), sm, (1.0 - w) * sm + w * mv)
     types = ["cold" if s < -opts["speed"] else "warm" if s > opts["speed"] else "stationary" for s in sm]
     types = merge_short_runs(types, cum, opts["min_part_km"])
     # Warm air to the left (+1) or right (-1) of the line direction.
@@ -299,13 +393,17 @@ def classify(front, opts):
         # Symbols point the way the front moves: cold fronts into the warm air,
         # warm fronts into the cold air; stationary: triangles on the warm side.
         side = -warm if types[i] == "warm" else warm
-        parts.append({
+        part = {
             "type": types[i], "side": side,
             "points": [[round(float(a), 3), round(float(b), 3)] for a, b in zip(x[i:to + 1], y[i:to + 1])],
             "speed": round(float(np.mean(sm[i:j + 1])), 2),
             "gradient": round(float(np.nanmean(front["maggrad"][i:j + 1]) * 1e5), 2),
             "length_km": round(float(cum[to] - cum[i])),
-        })
+        }
+        for key in ("support925", "support700", "occlusion"):
+            if key in front:
+                part[key] = round(float(np.mean(front[key][i:j + 1])), 2)
+        parts.append(part)
         i = j + 1
     return parts
 
@@ -313,10 +411,8 @@ def classify(front, opts):
 def persistent_share(front, earlier, radius_km):
     if not earlier:
         return 0.0
-    ex = np.concatenate([e["x"] for e in earlier])
-    ey = np.concatenate([e["y"] for e in earlier])
-    near = [np.min(gcd_km(px, py, ex, ey)) <= radius_km for px, py in zip(front["x"], front["y"])]
-    return float(np.mean(near))
+    ex, ey = cloud(earlier)
+    return float(np.mean(nearest(front["x"], front["y"], ex, ey)[0] <= radius_km))
 
 
 def drop_duplicates(fronts, opts):
@@ -332,73 +428,126 @@ def drop_duplicates(fronts, opts):
     return kept, dropped
 
 
-def _grid(g, cols, rows):
-    a = np.array([np.nan if v is None else v for v in g["values"]], dtype=float).reshape(rows, cols)
-    return a[::-1]  # north-first rows -> ascending latitude
+def select_cores(fronts, opts, earlier=None, low=None):
+    """Chart fronts: a sharp core somewhere, nearly one where a core was before,
+    or a sharp core in the 925 hPa line running along it (shallow front)."""
+    need = -opts["core_t"]
+    sharp_low = [f for f in (low or []) if core_strength(f, opts["core_km"]) >= need]
+    had = [e for e in (earlier or []) if core_strength(e, opts["core_km"]) >= need]
+    kept, weak = [], []
+    for f in fronts:
+        core = core_strength(f, opts["core_km"])
+        stays = core >= need * opts["core_keep"] and persistent_share(f, had, opts["persist_km"]) >= opts["persist_share"]
+        shallow = bool(sharp_low) and persistent_share(f, sharp_low, opts["support_km"][925]) >= opts["shallow_share"]
+        (kept if core >= need or stays or shallow else weak).append(f)
+    return kept, weak
 
 
-def _candidates(grids, key, opts):
-    cols, rows = grids["t850"]["cols"], grids["t850"]["rows"]
-    west, north, step = grids["west"], grids["north"], grids["step"]
-    lon = west + step * np.arange(cols)
-    lat = (north - step * np.arange(rows))[::-1]
-    src = grids if key is None else grids[key]
-    t, rh = _grid(src["t850"], cols, rows), _grid(src["rh850"], cols, rows)
-    u, v = _grid(src["u850"], cols, rows), _grid(src["v850"], cols, rows)
-    for a in (t, rh, u, v):
-        if np.isfinite(a).mean() < 0.9:
-            raise ValueError("zu wenige 850-hPa-Werte")
-    below = np.zeros(t.shape, bool)
-    if grids.get("elevation") is not None:
-        elev = _grid(grids["elevation"], cols, rows)
-        if np.isfinite(elev).mean() >= 0.9:
-            below = smooth_2d(fill_missing(elev), 1) > opts["max_elevation"]
-    tw = theta_w(t, rh)
-    tw[below] = np.nan
-    u, v = u.copy(), v.copy()
-    u[below] = np.nan
-    v[below] = np.nan
+def tongue_share(front, tw_fields, opts):
+    """Share of level fields in which the warm air next to each point is only a tongue.
+
+    tw_fields: samplers of smoothed theta-w. Behind a step-like front the warm
+    air goes on; behind an occlusion theta-w drops again within tongue_km.
+    """
+    x, y = front["x"], front["y"]
+    g = np.hypot(front["dtdx"], front["dtdy"])
+    g = np.where(g == 0, np.nan, g)
+    ux, uy = front["dtdx"] / g, front["dtdy"] / g       # towards the warm air
+    flags = []
+    for tw in tw_fields:
+        crest = np.full(len(x), -np.inf)
+        far = None
+        for km in np.arange(0.0, opts["tongue_km"] + 1.0, 100.0):
+            lat = y + np.degrees(km * 1000.0 * uy / RADIUS)
+            lon = x + np.degrees(km * 1000.0 * ux / (RADIUS * np.cos(np.radians(y))))
+            val = tw(lon, lat)
+            if km <= opts["tongue_km"] / 2:
+                crest = np.fmax(crest, val)
+            far = val
+        flags.append(crest - far >= opts["tongue_k"])
+    return np.mean(np.array(flags, float), axis=0)
+
+
+def level_candidates(lon, lat, level, opts, relaxed=False):
+    """Locator lines and masked fronts of one level; level: thetaw, u, v with NaN below ground."""
+    step = float(lon[1] - lon[0])
     n = opts["nsmooth"] or nsmooth_for(step)
-    fields = thermal_fields(lon, lat, fill_missing(tw), fill_missing(u), fill_missing(v), n)
-    e = opts["edge_cells"]
+    tw = np.asarray(level["thetaw"], float)
+    if np.isfinite(tw).mean() < 0.6:
+        raise ValueError("zu wenige Werte auf der Druckfläche")
+    below = np.isnan(tw)
+    fields = thermal_fields(lon, lat, fill_missing(tw), fill_missing(level["u"]), fill_missing(level["v"]), n)
+    e = opts["edge_cells"] if opts["edge_cells"] is not None else n + 2
+    e = min(e, (min(tw.shape) - 3) // 2)
     tfl = fields["tfl"].copy()
     tfl[:e], tfl[-e:], tfl[:, :e], tfl[:, -e:] = np.nan, np.nan, np.nan, np.nan
     contours = zero_contours(lon, lat, tfl)
-    sample = {k: sampler(lon, lat, fields[k]) for k in ("tfp", "maggrad", "frspeed", "dtdx", "dtdy")}
-    fronts, rejected = extract_fronts(contours, sample, opts)
-    return {"lon": lon, "lat": lat, "fields": fields, "tfl": tfl, "contours": contours,
-            "fronts": fronts, "rejected": rejected, "nsmooth": n, "below": below}
+    sample = {k: sampler(lon, lat, fields[k]) for k in ("tfp", "maggrad", "frspeed", "dtdx", "dtdy", "vort")}
+    o = {**opts, "minlength": opts["minlength"] / 2} if relaxed else opts
+    fronts, rejected = extract_fronts(contours, sample, o)
+    return {"fields": fields, "tfl": tfl, "contours": contours, "fronts": fronts, "rejected": rejected,
+            "nsmooth": n, "below": below, "edge": e}
 
 
-def analyse(grids, options=None):
-    """grids: the generator's JSON (north-first rows). Returns (geojson, debug)."""
+def analyse(stack, options=None):
+    """stack: lon, lat (ascending), 'now' {hPa: level}, optional 'earlier' and 'before'
+    (same shape, persist_hours and move_hours older). Returns (geojson, debug)."""
     opts = {**DEFAULTS, **(options or {})}
-    now = _candidates(grids, None, opts)
-    fronts = now["fronts"]
-    if grids.get("earlier"):
+    lon, lat = np.asarray(stack["lon"], float), np.asarray(stack["lat"], float)
+    now = level_candidates(lon, lat, stack["now"][850], opts)
+    rejected = now["rejected"]
+
+    def older(key):
         try:
-            before = _candidates(grids, "earlier", {**opts, "minlength": opts["minlength"] / 2})["fronts"]
-            kept = []
-            for f in fronts:
-                if persistent_share(f, before, opts["persist_km"]) >= opts["persist_share"]:
-                    kept.append(f)
-                else:
-                    now["rejected"].append({"x": f["x"], "y": f["y"], "reason": "nicht beständig"})
-            fronts = kept
-        except ValueError:
-            pass  # no usable earlier fields: keep the analysis of the valid time
+            return level_candidates(lon, lat, stack[key][850], opts, relaxed=True)["fronts"] if stack.get(key) else None
+        except (ValueError, KeyError):
+            return None     # no usable earlier fields: the analysis of the valid time stands
+
+    earlier, before = older("earlier"), older("before")
+    # Vertical structure: lines on 925 and 700 hPa, warm tongue on 850 and 700.
+    others, tongues = {}, [sampler(lon, lat, now["fields"]["thetaw"])]
+    for lev in (925, 700):
+        try:
+            others[lev] = level_candidates(lon, lat, stack["now"][lev], opts, relaxed=True)
+        except (ValueError, KeyError):
+            continue
+    if 700 in others:
+        tongues.append(sampler(lon, lat, others[700]["fields"]["thetaw"]))
+    low = others[925]["fronts"] if 925 in others and opts["shallow_share"] is not None else None
+    fronts, weak = select_cores(now["fronts"], opts, earlier, low)
+    rejected += [{"x": f["x"], "y": f["y"], "reason": "ohne Kern"} for f in weak]
+    if earlier is not None:
+        kept = []
+        for f in fronts:
+            if persistent_share(f, earlier, opts["persist_km"]) >= opts["persist_share"]:
+                kept.append(f)
+            else:
+                rejected.append({"x": f["x"], "y": f["y"], "reason": "nicht beständig"})
+        fronts = kept
     fronts, doubles = drop_duplicates(fronts, opts)
-    now["rejected"] += [{"x": f["x"], "y": f["y"], "reason": "doppelt"} for f in doubles]
+    rejected += [{"x": f["x"], "y": f["y"], "reason": "doppelt"} for f in doubles]
+
+    for f in fronts:
+        for lev, cand in others.items():
+            f[f"support{lev}"] = (nearest(f["x"], f["y"], *cloud(cand["fronts"]))[0] <= opts["support_km"][lev]).astype(float)
+        if len(tongues) == 2:
+            f["occlusion"] = ((tongue_share(f, tongues, opts) == 1.0) & (f["vort"] > 0)).astype(float)
+
+    moving = before if before is not None else earlier
+    hours = opts["move_hours"] if before is not None else opts["persist_hours"]
     features = []
     for f in fronts:
-        for p in classify(f, opts):
+        moved = moved_speed(f, moving, hours, opts["move_km"] * hours / opts["move_hours"]) if moving else None
+        for p in classify(f, opts, moved):
             pts = p.pop("points")
             features.append({"type": "Feature", "properties": p,
                              "geometry": {"type": "LineString", "coordinates": pts}})
     geo = {"type": "FeatureCollection", "features": features,
            "properties": {"method": "Hewson 1998; Sansom & Catto 2024", "nsmooth": now["nsmooth"],
-                          "thresh_t": opts["thresh_t"], "thresh_g": opts["thresh_g"]}}
-    now["final"] = features
+                          "step": float(lon[1] - lon[0]), "thresh_t": opts["thresh_t"], "thresh_g": opts["thresh_g"],
+                          "core_t": opts["core_t"], "levels": [850] + sorted(others),
+                          "temporal": [k for k, v in (("-3h", earlier), ("-6h", before)) if v is not None]}}
+    now.update(final=features, rejected=rejected, lon=lon, lat=lat, others=others, kept=fronts)
     return geo, now
 
 
@@ -410,6 +559,7 @@ def write_debug(debug, out_dir):
     import matplotlib.pyplot as plt
     os.makedirs(out_dir, exist_ok=True)
     lon, lat, f = debug["lon"], debug["lat"], debug["fields"]
+    e = debug["edge"]
     colors = {"cold": "#0b63ce", "warm": "#d41414", "stationary": "#7a3fb0"}
 
     def panel(name, title, field=None, cmap="RdBu_r", sym=False, draw=None):
@@ -422,8 +572,8 @@ def write_debug(debug, out_dir):
         if draw:
             draw(ax)
         ax.set_title(title)
-        ax.set_xlim(lon[0], lon[-1])
-        ax.set_ylim(lat[0], lat[-1])
+        ax.set_xlim(lon[e], lon[-e - 1])
+        ax.set_ylim(lat[e], lat[-e - 1])
         fig.savefig(os.path.join(out_dir, name), dpi=80, bbox_inches="tight")
         plt.close(fig)
 
@@ -439,13 +589,31 @@ def write_debug(debug, out_dir):
             ax.plot(fr["x"], fr["y"], color="black", lw=2)
 
     def rejected(ax):
-        tone = {"schwach": "#bbbbbb", "kurz": "#e69500", "nicht beständig": "#c0007a", "doppelt": "#00a0a0"}
+        tone = {"schwach": ("#bbbbbb", "TFP/Gradient unter Schwelle"), "kurz": ("#e69500", "zu kurz"),
+                "ohne Kern": ("#7a5c00", "kein scharfer Kern"), "nicht beständig": ("#c0007a", "vor 3 h nicht vorhanden"),
+                "doppelt": ("#00a0a0", "läuft neben stärkerer Front")}
         for r in debug["rejected"]:
-            ax.plot(r["x"], r["y"], color=tone[r["reason"]], lw=1.5)
-        ax.plot([], [], color="#bbbbbb", label="TFP/Gradient unter Schwelle")
-        ax.plot([], [], color="#e69500", label="zu kurz")
-        ax.plot([], [], color="#c0007a", label="vor 3 h nicht vorhanden")
-        ax.plot([], [], color="#00a0a0", label="läuft neben stärkerer Front")
+            ax.plot(r["x"], r["y"], color=tone[r["reason"]][0], lw=1.5)
+        for color, label in tone.values():
+            ax.plot([], [], color=color, label=label)
+        ax.legend(loc="lower left")
+
+    def levels(ax):
+        for lev, color in ((925, "#1a8f3c"), (700, "#e67700")):
+            for fr in debug["others"].get(lev, {}).get("fronts", []):
+                ax.plot(fr["x"], fr["y"], color=color, lw=1.5)
+            ax.plot([], [], color=color, label=f"{lev} hPa")
+        for fr in debug["kept"]:
+            ax.plot(fr["x"], fr["y"], color="black", lw=2.5)
+        ax.plot([], [], color="black", label="850 hPa, gezeichnet")
+        ax.legend(loc="lower left")
+
+    def occlusions(ax):
+        finals(ax)
+        for fr in debug["kept"]:
+            m = fr.get("occlusion", np.zeros(len(fr["x"]))) == 1
+            ax.scatter(fr["x"][m], fr["y"][m], s=30, color="#ff40ff", zorder=5)
+        ax.scatter([], [], s=30, color="#ff40ff", label="Okklusionskandidat (nicht gezeichnet)")
         ax.legend(loc="lower left")
 
     panel("1-thetaw.png", "Theta-W 850 hPa (K), geglättet", f["thetaw"], draw=finals)
@@ -455,23 +623,46 @@ def write_debug(debug, out_dir):
     panel("5-kandidaten.png", "Frontenkandidaten (schwarz) auf allen Nulllinien", draw=candidates)
     panel("6-verworfen.png", "Verworfene Kandidaten", draw=rejected)
     panel("7-final.png", "Klassifizierte Fronten", f["thetaw"], draw=finals)
+    panel("8-niveaus.png", "Linien auf 925 und 700 hPa neben den gezeichneten Fronten", draw=levels)
+    panel("9-okklusion.png", "Okklusionskandidaten (warme Zunge auf 850 und 700 hPa, zyklonal)", f["thetaw"], draw=occlusions)
 
 
 def main(argv=None):
+    import datetime as dt
+    import icon_data
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--in", dest="src", required=True, help="grids JSON written by generate.mjs")
+    ap.add_argument("--valid", required=True, help="valid time, UTC, e.g. 2026-12-03T12:00")
     ap.add_argument("--out", required=True, help="GeoJSON with the classified fronts")
     ap.add_argument("--debug", help="folder for the diagnostic PNG layers")
+    ap.add_argument("--cache", help="folder that keeps downloaded GRIB files (local work only)")
     a = ap.parse_args(argv)
-    with open(a.src, encoding="utf8") as fh:
-        grids = json.load(fh)
-    geo, debug = analyse(grids)
+    valid = dt.datetime.fromisoformat(a.valid[:16])
+    src = icon_data.IconSource(cache=a.cache)
+    opts = DEFAULTS
+    got = {"now": src.fields(valid)}
+    if got["now"] is None:
+        print("[fronts] kein ICON-Lauf für", a.valid, file=sys.stderr)
+        return 2
+    for key, hours in (("earlier", opts["persist_hours"]), ("before", opts["move_hours"])):
+        try:
+            got[key] = src.fields(valid - dt.timedelta(hours=hours))
+        except Exception as err:  # noqa: BLE001 - earlier times only refine the analysis
+            print(f"[fronts] {key}: {err}", file=sys.stderr)
+            got[key] = None
+    lon, lat = icon_data.grid_axes()
+    stack = {"lon": lon, "lat": lat, **{k: (v["levels"] if v else None) for k, v in got.items()}}
+    geo, debug = analyse(stack)
+    geo["properties"].update(valid=valid.isoformat(), model="ICON global (DWD Open Data)",
+                             run=got["now"]["run"].isoformat(), step_h=got["now"]["step"],
+                             native_km=icon_data.NATIVE_KM)
     with open(a.out, "w", encoding="utf8") as fh:
         json.dump(geo, fh)
     kinds = [ft["properties"]["type"] for ft in geo["features"]]
-    print(f"[fronts] {len(kinds)}: {', '.join(kinds)} (nsmooth {debug['nsmooth']})")
+    print(f"[fronts] {len(kinds)}: {', '.join(kinds)} | ICON {got['now']['run']:%d.%m. %H} UTC +{got['now']['step']} h, "
+          f"{geo['properties']['step']} Grad, nsmooth {debug['nsmooth']}, Zeitvergleich {geo['properties']['temporal']}")
     if a.debug:
         write_debug(debug, a.debug)
+    return 0
 
 
 if __name__ == "__main__":

@@ -6,7 +6,8 @@
 // Optional env: OUT_FILE, LOVABLE_API_KEY (names of highs/lows; without it
 // the map is rendered without names), GRID_CACHE_FILE (local tuning only:
 // reuse the fetched grids instead of asking Open-Meteo again), FRONT_DEBUG_DIR
-// (diagnostic PNG layers of the front analysis), PYTHON (interpreter).
+// (diagnostic PNG layers of the front analysis), FRONT_CACHE_DIR (local: keeps
+// the DWD files), PYTHON (interpreter).
 
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
@@ -60,21 +61,6 @@ async function fetchGrids(targetUtcIso, model = "icon_seamless") {
   const pressure = new Array(lats.length).fill(NaN);
   const t850 = new Array(lats.length).fill(NaN);
   const precip = new Array(lats.length).fill(NaN);
-  // Für die Frontenanalyse: Feuchte und Wind in 850 hPa, Geländehöhe.
-  const rh850 = new Array(lats.length).fill(NaN);
-  const u850 = new Array(lats.length).fill(NaN);
-  const v850 = new Array(lats.length).fill(NaN);
-  const elevation = new Array(lats.length).fill(NaN);
-  // Dieselben Felder drei Stunden früher: eine Front muss schon bestanden haben.
-  const EARLIER_H = 3;
-  const earlier = { t850: [], rh850: [], u850: [], v850: [] };
-  for (const k of Object.keys(earlier)) earlier[k] = new Array(lats.length).fill(NaN);
-  const windUV = (spd, dir) => {
-    if (!Number.isFinite(spd) || !Number.isFinite(dir)) return [NaN, NaN];
-    const rad = (dir * Math.PI) / 180;
-    return [-spd * Math.sin(rad), -spd * Math.cos(rad)];
-  };
-
   for (let i = 0; i < lats.length; i += BATCH) {
     if (i > 0) await new Promise((r) => setTimeout(r, THROTTLE_MS));
     const la = lats.slice(i, i + BATCH).join(",");
@@ -82,8 +68,7 @@ async function fetchGrids(targetUtcIso, model = "icon_seamless") {
     const url = new URL("https://api.open-meteo.com/v1/forecast");
     url.searchParams.set("latitude", la);
     url.searchParams.set("longitude", lo);
-    url.searchParams.set("hourly", "pressure_msl,temperature_850hPa,precipitation,relative_humidity_850hPa,wind_speed_850hPa,wind_direction_850hPa");
-    url.searchParams.set("wind_speed_unit", "ms");
+    url.searchParams.set("hourly", "pressure_msl,temperature_850hPa,precipitation");
     url.searchParams.set("models", model);
     url.searchParams.set("forecast_days", "2");
     url.searchParams.set("timezone", "UTC");
@@ -122,20 +107,7 @@ async function fetchGrids(targetUtcIso, model = "icon_seamless") {
       const tArr = loc?.hourly?.temperature_850hPa ?? [];
       const rArr = loc?.hourly?.precipitation ?? [];
       const idx = times.indexOf(targetUtcIso);
-      if (Number.isFinite(loc?.elevation)) elevation[i + k] = loc.elevation;
       if (idx >= 0) {
-        const rh = loc?.hourly?.relative_humidity_850hPa?.[idx];
-        const spd = loc?.hourly?.wind_speed_850hPa?.[idx];
-        const dir = loc?.hourly?.wind_direction_850hPa?.[idx];
-        if (Number.isFinite(rh)) rh850[i + k] = rh;
-        [u850[i + k], v850[i + k]] = windUV(spd, dir);
-        const e = idx - EARLIER_H;
-        if (e >= 0) {
-          const num = (v) => (Number.isFinite(v) ? v : NaN);
-          earlier.t850[i + k] = num(tArr[e]);
-          earlier.rh850[i + k] = num(loc?.hourly?.relative_humidity_850hPa?.[e]);
-          [earlier.u850[i + k], earlier.v850[i + k]] = windUV(loc?.hourly?.wind_speed_850hPa?.[e], loc?.hourly?.wind_direction_850hPa?.[e]);
-        }
         if (Number.isFinite(pArr[idx])) pressure[i + k] = pArr[idx];
         if (Number.isFinite(tArr[idx])) t850[i + k] = tArr[idx];
         let sum = 0, count = 0;
@@ -151,29 +123,24 @@ async function fetchGrids(targetUtcIso, model = "icon_seamless") {
     pressure: { values: pressure, cols: COLS, rows: ROWS },
     t850: { values: t850, cols: COLS, rows: ROWS },
     precip: { values: precip, cols: COLS, rows: ROWS },
-    rh850: { values: rh850, cols: COLS, rows: ROWS },
-    u850: { values: u850, cols: COLS, rows: ROWS },
-    v850: { values: v850, cols: COLS, rows: ROWS },
-    elevation: { values: elevation, cols: COLS, rows: ROWS },
-    earlier: Object.fromEntries(Object.entries(earlier).map(([k, values]) => [k, { values, cols: COLS, rows: ROWS }])),
   };
 }
 
-// Fronten sind ein Zusatz: scheitert die Analyse (front_analysis.py), erscheint die Karte ohne sie.
-function analyseFronts(raw) {
+// Fronten sind ein Zusatz: front_analysis.py holt ICON global direkt beim DWD
+// (eigenes, feineres Gitter mit Rand) für denselben Gültigkeitszeitpunkt wie
+// Isobaren und Niederschlag. Scheitert das, erscheint die Karte ohne Fronten.
+function analyseFronts(targetUtcIso) {
   try {
     const dir = mkdtempSync(join(tmpdir(), "fronts-"));
-    const src = join(dir, "grids.json"), out = join(dir, "fronts.geojson");
-    const pick = (g) => ({ t850: g.t850, rh850: g.rh850, u850: g.u850, v850: g.v850 });
-    writeFileSync(src, JSON.stringify({
-      ...pick(raw), elevation: raw.elevation, earlier: raw.earlier ? pick(raw.earlier) : null,
-      west: W, north: N, step: STEP,
-    }));
-    const args = [resolve(__dirname, "front_analysis.py"), "--in", src, "--out", out];
+    const out = join(dir, "fronts.geojson");
+    const args = [resolve(__dirname, "front_analysis.py"), "--valid", targetUtcIso, "--out", out];
     if (process.env.FRONT_DEBUG_DIR) args.push("--debug", resolve(process.env.FRONT_DEBUG_DIR));
-    const log = execFileSync(process.env.PYTHON ?? "python3", args, { encoding: "utf8", timeout: 120_000 });
+    if (process.env.FRONT_CACHE_DIR) args.push("--cache", resolve(process.env.FRONT_CACHE_DIR));
+    const log = execFileSync(process.env.PYTHON ?? "python3", args, { encoding: "utf8", timeout: 420_000 });
     console.log(log.trim());
-    return frontsFromGeoJson(JSON.parse(readFileSync(out, "utf8")));
+    const geo = JSON.parse(readFileSync(out, "utf8"));
+    if (geo?.properties?.valid?.slice(0, 13) !== targetUtcIso.slice(0, 13)) throw new Error("Gültigkeitszeit der Fronten weicht ab");
+    return frontsFromGeoJson(geo);
   } catch (e) {
     console.warn("[fronts] Analyse fehlgeschlagen, Karte ohne Fronten:", e?.stderr || e?.stack || e);
     return null;
@@ -785,7 +752,7 @@ async function main() {
     };
     const baseExtrema = findExtrema(grids.pressure);
     const namedExtrema = await attachFuBerlinNames(baseExtrema);
-    svg = buildSvg(grids, usedTarget, namedExtrema, analyseFronts(raw));
+    svg = buildSvg(grids, usedTarget, namedExtrema, analyseFronts(usedTarget));
     bytes = new TextEncoder().encode(svg);
   } catch (e) {
     throw new PhaseError("svg-build", 4, e);

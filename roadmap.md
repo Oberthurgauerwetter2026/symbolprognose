@@ -3,7 +3,10 @@
 ## Bodendruckkarte – Fronten
 - [x] Frontenanalyse nach Hewson (1998) / Sansom & Catto (2024) neu gebaut: Theta-W 850 hPa, Nulllinien zuerst, danach Maskierung, Lückenüberbrückung, Typ aus der Frontgeschwindigkeit; Darstellung unverändert. 17 Tests, neun Wetterlagen durchgerechnet, Karte für den 3. Dezember 2026 geprüft.
 - [x] Debug-Ebenen (Theta-W, Gradient, TFP, TFL, Kandidaten, verworfen, final) je Kartenlauf als Artefakt.
-- [ ] Okklusionen (zurückgestellt: kein verlässliches objektives Kriterium), ergänzende Niveaus 925/700 hPa, feineres Gitter über DWD Open Data, Vergleich mit Referenzkarten über weitere Wetterlagen.
+- [x] Phase 2: ICON global direkt vom DWD (13 km, je 0,5°-Kästchen gemittelt, mit Rand), 925/850/700 hPa, Kernkriterium, Zeitprüfung über 3 und 6 h, Typ auch aus der Verlagerung; Referenzcode abgeglichen (FRONTS.md); 32 Tests; gegen vier DWD-Analysen und die MeteoSchweiz-Karte vom 3. Dezember geprüft; Abschlussbericht in den Dateien.
+- [ ] Validierung auf mindestens zehn Referenzkarten aus verschiedenen Wetterlagen ausweiten (DWD stellt Analysen und Modellläufe nur für rund zwei Tage bereit; braucht weitere Tage).
+- [ ] Okklusionen zeichnen: Kriterium (warme Zunge 850/700 hPa, zyklonal) besteht den Abgleich mit DWD-Analysen nicht; bleibt Kandidat im Kontrollbild.
+- [ ] Ersten automatischen Kartenlauf mit der neuen Analyse auf der Webseite kontrollieren (läuft erst nach dem Speichern).
 
 ## Webcam-Nebelcheck
 - [x] Örtliche Bildauswertung mit frischen, eindeutigen Bildern; neue redaktionelle Webcams automatisch einbeziehen, Radar und bestehende Einbettungen unverändert.
