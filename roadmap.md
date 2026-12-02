@@ -1,5 +1,9 @@
 # Offene Aufgaben
 
+## Webcam-Nebelcheck
+- [x] Örtliche Bildauswertung mit frischen, eindeutigen Bildern; neue redaktionelle Webcams automatisch einbeziehen, Radar und bestehende Einbettungen unverändert.
+- [x] Geschützte Zehn-Minuten-Auswertung eingerichtet (wirkt nach Veröffentlichen); 48 Tests bestanden, sechs echte Bilder ausgewertet, Erlen-Sonne in der Handyansicht und gespeicherte Befunde nach Redaktionslogin geprüft.
+
 ## Weather Hub integrieren
 - [x] Schritt 1: Stationstabellen, Empfang `/api/public/meteobridge`, laufende Übernahme aus dem Weather Hub (alle 5 Min., wirkt ab Veröffentlichen), Stationsliste mit Sendeadressen in der Redaktion.
 - [x] Messgeschichte seit 2013 vollständig übernommen (2,75 Mio. Messwerte) und alle Stationen auf Fehlwerte geprüft; Sensorfehler in der eigenen Datenbank geleert, Stunden-/Tageswerte der betroffenen Tage neu berechnet.

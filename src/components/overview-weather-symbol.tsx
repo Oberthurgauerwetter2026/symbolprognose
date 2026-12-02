@@ -10,6 +10,8 @@ import { OverviewRadarOutlook, usePointRadarOutlook } from '@/components/overvie
 import { getSunStations } from '@/lib/current-conditions.functions';
 import { NOW_LABELS, mchSymbolLabel, nearestSunStation, observedCondition, radarPhaseNow, radiationOvercast, sunElevation, type NowKind } from '@/lib/current-conditions';
 import { readHomeSymbol, saveHomeSymbol, selectHomeSymbol, type HomeSymbol, type SavedHomeSymbol } from '@/lib/home-symbol';
+import { getWebcamFog } from '@/lib/webcam-fog.functions';
+import { nearestFogObservation } from '@/lib/webcam-fog';
 
 function ObservedIcon({ kind }: { kind: NowKind }) {
   const p = { size: 96 };
@@ -30,6 +32,7 @@ const SOURCE_HINT = {
   radar: 'Aktueller Zustand · gemessen vom Niederschlagsradar',
   station: 'Aktueller Zustand · Radar, Sonnenschein und Globalstrahlung MeteoSchweiz',
   model: 'Aktuelles Wettersymbol · Lokalprognose MeteoSchweiz / DWD',
+  webcam: 'Aktueller Zustand · örtlicher Webcam-Nebelcheck; Niederschlag vom Radar',
 };
 
 /** Grosses Symbol der Startseite: gemessener IST-Zustand (Radar, Sonnenschein), sonst die Lokalprognose der aktuellen Stunde. */
@@ -39,6 +42,10 @@ export function OverviewWeatherSymbol({ location }: { location: { lat: number; l
   const [saved, setSaved] = useState<SavedHomeSymbol | null>(null);
   const loadSun = useServerFn(getSunStations);
   const sunStations = useQuery({ queryKey: ['overview-sun-stations'], queryFn: () => loadSun(), enabled: location !== null, staleTime: 5 * 60_000, refetchInterval: 5 * 60_000 });
+  const loadFog = useServerFn(getWebcamFog);
+  const fog = useQuery({ queryKey: ['overview-webcam-fog'], queryFn: () => loadFog(), enabled: location !== null, staleTime: 60_000, refetchInterval: 60_000 });
+  const sun = location ? nearestSunStation(sunStations.data ?? [], location.lat, location.lon, now) : null;
+  const webcam = location ? nearestFogObservation(fog.data ?? [], location.lat, location.lon, now, sun) : null;
   const data = forecast.data;
   const index = data ? currentWeatherSlot(data.hourly.time, data.timezone, new Date(now)) : null;
   const raw = index !== null ? data?.hourly.weathercode[index] : undefined;
@@ -48,7 +55,8 @@ export function OverviewWeatherSymbol({ location }: { location: { lat: number; l
     // Solange offen ist, ob der Niederschlag den Boden erreicht, entscheidet das Radar noch nicht.
     radarNow: checking ? null : radarPhaseNow(outlook),
     aloft,
-    sun: sunStations.data ? nearestSunStation(sunStations.data, location.lat, location.lon, now) : null,
+    sun,
+    webcam: webcam?.status === 'sunny' || webcam?.status === 'clear' || webcam?.status === 'fog' ? webcam.status : null,
     elevation: sunElevation(location.lat, location.lon, now),
     radiationOvercast: radiationOvercast(sunStations.data ?? [], location.lat, location.lon, now),
   }) : null;
@@ -60,10 +68,10 @@ export function OverviewWeatherSymbol({ location }: { location: { lat: number; l
   const source = condition?.source;
   const current = useMemo<HomeSymbol | null>(() => {
     if (!kind || !source) return null;
-    const nextCondition = kind === 'model' ? { kind, source: 'model' } as const : { kind, source: source === 'station' ? 'station' : 'radar' } as const;
+    const nextCondition = kind === 'model' ? { kind, source: 'model' } as const : { kind, source: source === 'webcam' ? 'webcam' : source === 'station' ? 'station' : 'radar' } as const;
     return { condition: nextCondition, code, mchCode: mchCode ?? null, isDay };
   }, [kind, source, code, mchCode, isDay]);
-  const settling = radarSettling || forecast.isFetching || sunStations.isFetching;
+  const settling = radarSettling || forecast.isFetching || sunStations.isFetching || fog.isPending;
   const lat = location?.lat;
   const lon = location?.lon;
   // Read only after hydration, but before paint: no model flash on a home remount.

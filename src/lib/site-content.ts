@@ -13,6 +13,9 @@ export const webcamSchema = z.object({
   large_url: optionalHttps,
   /** Bildausschnitt bei Rundum-Kameras: 0 = linker Rand, 100 = rechter Rand des Panoramas. */
   focus: z.number().int().min(0).max(100).default(50),
+  fog_enabled: z.boolean().optional(),
+  lat: z.number().min(47.3).max(47.8).nullable().optional(),
+  lon: z.number().min(9).max(9.6).nullable().optional(),
 });
 export type Webcam = z.infer<typeof webcamSchema>;
 export const webcamsSchema = z.array(webcamSchema).max(40);

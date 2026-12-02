@@ -13,6 +13,9 @@ import { articleSchema, galleryMetaSchema, groupByYear, slugify, webcamsSchema, 
 import { CountBadge } from "./admin-hub";
 import PartnersEditor from './partners-editor';
 import AnnouncementEditor from './announcement-editor';
+import { Switch } from '@/components/ui/switch';
+import { webcamPosition } from '@/lib/webcam-fog';
+import { WebcamFogStatus } from './webcam-fog-status';
 import {
   addGalleryPhoto, addGalleryVideo, deleteArticle, deleteContactMessage, deleteGalleryItem, deleteGuestbookEntry, galleryQuery, listArticlesAdmin, listContactMessages, listGuestbookAdmin,
   pageTextQuery, saveArticle, savePageText, saveWebcams, setContactHandled, updateGalleryItem, updateGuestbookEntry, uploadArticleImage, webcamsQuery,
@@ -97,6 +100,10 @@ function WebcamsEditor({ password }: { password: string }) {
       <div className="grid min-w-0 gap-3 sm:grid-cols-2">
         <div className="space-y-1"><Label htmlFor={`cam-name-${index}`}>Ort</Label><Input id={`cam-name-${index}`} value={cam.name} onChange={(e) => change(index, { name: e.target.value })} /></div>
         <div className="space-y-1"><Label htmlFor={`cam-source-${index}`}>Quelle</Label><Input id={`cam-source-${index}`} value={cam.source} onChange={(e) => change(index, { source: e.target.value })} /></div>
+        <div className="flex items-center justify-between gap-3 sm:col-span-2"><Label htmlFor={`cam-fog-${index}`}>Im Nebelcheck berücksichtigen</Label><Switch id={`cam-fog-${index}`} checked={cam.fog_enabled !== false} onCheckedChange={fog_enabled => change(index, { fog_enabled })} /></div>
+        <div className="space-y-1"><Label htmlFor={`cam-lat-${index}`}>Breitengrad (freiwillig)</Label><Input id={`cam-lat-${index}`} type="number" step="0.00001" value={cam.lat ?? ''} onChange={e => change(index, { lat: e.target.value === '' ? null : Number(e.target.value) })} /></div>
+        <div className="space-y-1"><Label htmlFor={`cam-lon-${index}`}>Längengrad (freiwillig)</Label><Input id={`cam-lon-${index}`} type="number" step="0.00001" value={cam.lon ?? ''} onChange={e => change(index, { lon: e.target.value === '' ? null : Number(e.target.value) })} /></div>
+        <p className="text-xs text-muted-foreground sm:col-span-2">{webcamPosition(cam) ? `Standort: ${webcamPosition(cam)?.lat.toFixed(5)}, ${webcamPosition(cam)?.lon.toFixed(5)}` : 'Ort nicht eindeutig zugeordnet – bitte beide Koordinaten angeben.'}</p>
         <div className="space-y-1 sm:col-span-2"><Label htmlFor={`cam-image-${index}`}>Bildadresse (Vorschau)</Label><Input id={`cam-image-${index}`} value={cam.image_url} onChange={(e) => change(index, { image_url: e.target.value.trim() })} placeholder="https://…/bild.jpg" /></div>
         <div className="space-y-1"><Label htmlFor={`cam-large-${index}`}>Grosses Bild (freiwillig)</Label><Input id={`cam-large-${index}`} value={cam.large_url} onChange={(e) => change(index, { large_url: e.target.value.trim() })} placeholder="https://…" /></div>
         <div className="space-y-1"><Label htmlFor={`cam-link-${index}`}>Link zur Quelle (freiwillig)</Label><Input id={`cam-link-${index}`} value={cam.source_url} onChange={(e) => change(index, { source_url: e.target.value.trim() })} placeholder="https://…" /></div>
@@ -113,6 +120,7 @@ function WebcamsEditor({ password }: { password: string }) {
       <Button onClick={submit} disabled={mutation.isPending}><Save />{mutation.isPending ? "Speichert …" : "Webcams speichern"}</Button>
       <Status error={error} saved={mutation.isSuccess} />
     </div>
+    <WebcamFogStatus password={password} />
   </Card>;
 }
 

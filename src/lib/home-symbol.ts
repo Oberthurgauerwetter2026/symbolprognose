@@ -30,7 +30,7 @@ export function readHomeSymbol(storage: Pick<Storage, 'getItem'>): SavedHomeSymb
     if (kind === 'model') {
       if (source !== 'model' || value.code === null) return null;
     } else if (!['clear', 'mostly-clear', 'partly-cloudy', 'cloudy', 'fog', 'rain', 'sleet', 'snow', 'freezing-rain', 'thunder'].includes(kind) ||
-      !['radar', 'station'].includes(source)) return null;
+      !['radar', 'station', 'webcam'].includes(source)) return null;
     return value as SavedHomeSymbol;
   } catch { return null; }
 }

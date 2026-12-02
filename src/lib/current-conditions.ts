@@ -3,7 +3,7 @@ import type { PointOutlook, PrecipPhase } from './point-nowcast';
 import { distanceKm } from './weather-overview';
 
 export type NowKind = 'clear' | 'mostly-clear' | 'partly-cloudy' | 'cloudy' | 'fog' | 'rain' | 'sleet' | 'snow' | 'freezing-rain' | 'thunder';
-export type NowCondition = { kind: NowKind; source: 'radar' | 'station' } | { kind: 'model'; source: 'model' };
+export type NowCondition = { kind: NowKind; source: 'radar' | 'station' | 'webcam' } | { kind: 'model'; source: 'model' };
 export interface SunStation { id: string; name: string; lat: number; lon: number; altitude: number; minutes: number; humidity: number | null; t: number; radiation?: { watts: number; t: number } }
 
 export const NOW_LABELS: Record<NowKind, string> = {
@@ -91,7 +91,7 @@ const isWet = (code: number) => (code >= 51 && code <= 67) || (code >= 71 && cod
  * Messung vor Modell: Niederschlag nur aus dem Radar, Sonne/Wolken aus der 10-Minuten-Sonnenscheindauer.
  * Bei tiefer Sonne beweist fehlender Sonnenschein keine Wolken; nachts bleibt die Bewölkung beim Modell.
  */
-export function observedCondition(input: { modelCode: number | null; radarNow: PrecipPhase | null; sun: Pick<SunStation, 'minutes' | 'humidity'> | null; elevation: number; aloft?: boolean; radiationOvercast?: boolean }): NowCondition | null {
+export function observedCondition(input: { modelCode: number | null; radarNow: PrecipPhase | null; sun: Pick<SunStation, 'minutes' | 'humidity'> | null; elevation: number; aloft?: boolean; radiationOvercast?: boolean; webcam?: 'sunny' | 'clear' | 'fog' | null }): NowCondition | null {
   const { modelCode, radarNow, sun, elevation } = input;
   if (radarNow && radarNow !== 'dry') {
     // Niederschlag nur in der Höhe: darunter ist es bedeckt, am Boden fällt (noch) nichts.
@@ -101,6 +101,9 @@ export function observedCondition(input: { modelCode: number | null; radarNow: P
   const modelWet = modelCode !== null && isWet(modelCode);
   // Ohne Radar lässt sich ein vom Modell gemeldeter Niederschlag nicht widerlegen.
   if (radarNow === null && modelWet) return { kind: 'model', source: 'model' };
+  if (elevation >= 5 && input.webcam) {
+    return { kind: input.webcam === 'fog' ? 'fog' : input.webcam === 'sunny' ? 'clear' : 'mostly-clear', source: 'webcam' };
+  }
   if (sun && elevation > 0) {
     if (sun.minutes >= 8) return { kind: modelCode === 0 ? 'clear' : 'mostly-clear', source: 'station' };
     if (sun.minutes >= 3) return { kind: 'partly-cloudy', source: 'station' };

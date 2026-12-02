@@ -841,6 +841,71 @@ export type Database = {
         }
         Relationships: []
       }
+      webcam_fog_observations: {
+        Row: {
+          camera_key: string
+          checked_at: string
+          confidence: number
+          image_hash: string
+          image_time: string | null
+          lat: number
+          lon: number
+          name: string
+          reason: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          camera_key: string
+          checked_at?: string
+          confidence?: number
+          image_hash: string
+          image_time?: string | null
+          lat: number
+          lon: number
+          name: string
+          reason?: string
+          status?: string
+        }
+        Update: {
+          camera_key?: string
+          checked_at?: string
+          confidence?: number
+          image_hash?: string
+          image_time?: string | null
+          lat?: number
+          lon?: number
+          name?: string
+          reason?: string
+          status?: string
+        }
+        Relationships: []
+      }
+      webcam_fog_runner: {
+        Row: {
+          id: boolean
+          last_error: string | null
+          last_run: string | null
+          lease_until: string
+          paused: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          id?: boolean
+          last_error?: string | null
+          last_run?: string | null
+          lease_until?: string
+          paused?: boolean
+        }
+        Update: {
+          id?: boolean
+          last_error?: string | null
+          last_run?: string | null
+          lease_until?: string
+          paused?: boolean
+        }
+        Relationships: []
+      }
     }
     Views: {
       radar_cron_health: {
@@ -858,6 +923,10 @@ export type Database = {
     Functions: {
       aggregate_daily: { Args: { _since?: string }; Returns: undefined }
       aggregate_hourly: { Args: { _since?: string }; Returns: undefined }
+      claim_webcam_fog_run: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       count_visit: {
         Args: { p_day: string; p_visit: boolean }
         Returns: undefined

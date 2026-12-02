@@ -80,6 +80,7 @@ import { Route as ApiPublicSnapshotMapRouteImport } from './routes/api/public/sn
 import { Route as ApiPublicStationsMirrorRouteImport } from './routes/api/public/stations/mirror'
 import { Route as ApiPublicSymbolIngestTriggerRouteImport } from './routes/api/public/symbol/ingest-trigger'
 import { Route as ApiPublicWarningsAutoThunderRouteImport } from './routes/api/public/warnings/auto-thunder'
+import { Route as ApiPublicWebcamsFogRouteImport } from './routes/api/public/webcams/fog'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -447,6 +448,11 @@ const ApiPublicWarningsAutoThunderRoute =
     path: '/api/public/warnings/auto-thunder',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicWebcamsFogRoute = ApiPublicWebcamsFogRouteImport.update({
+  id: '/api/public/webcams/fog',
+  path: '/api/public/webcams/fog',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -520,6 +526,7 @@ export interface FileRoutesByFullPath {
   '/api/public/stations/mirror': typeof ApiPublicStationsMirrorRoute
   '/api/public/symbol/ingest-trigger': typeof ApiPublicSymbolIngestTriggerRoute
   '/api/public/warnings/auto-thunder': typeof ApiPublicWarningsAutoThunderRoute
+  '/api/public/webcams/fog': typeof ApiPublicWebcamsFogRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -593,6 +600,7 @@ export interface FileRoutesByTo {
   '/api/public/stations/mirror': typeof ApiPublicStationsMirrorRoute
   '/api/public/symbol/ingest-trigger': typeof ApiPublicSymbolIngestTriggerRoute
   '/api/public/warnings/auto-thunder': typeof ApiPublicWarningsAutoThunderRoute
+  '/api/public/webcams/fog': typeof ApiPublicWebcamsFogRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -667,6 +675,7 @@ export interface FileRoutesById {
   '/api/public/stations/mirror': typeof ApiPublicStationsMirrorRoute
   '/api/public/symbol/ingest-trigger': typeof ApiPublicSymbolIngestTriggerRoute
   '/api/public/warnings/auto-thunder': typeof ApiPublicWarningsAutoThunderRoute
+  '/api/public/webcams/fog': typeof ApiPublicWebcamsFogRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -742,6 +751,7 @@ export interface FileRouteTypes {
     | '/api/public/stations/mirror'
     | '/api/public/symbol/ingest-trigger'
     | '/api/public/warnings/auto-thunder'
+    | '/api/public/webcams/fog'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -815,6 +825,7 @@ export interface FileRouteTypes {
     | '/api/public/stations/mirror'
     | '/api/public/symbol/ingest-trigger'
     | '/api/public/warnings/auto-thunder'
+    | '/api/public/webcams/fog'
   id:
     | '__root__'
     | '/'
@@ -888,6 +899,7 @@ export interface FileRouteTypes {
     | '/api/public/stations/mirror'
     | '/api/public/symbol/ingest-trigger'
     | '/api/public/warnings/auto-thunder'
+    | '/api/public/webcams/fog'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -962,6 +974,7 @@ export interface RootRouteChildren {
   ApiPublicStationsMirrorRoute: typeof ApiPublicStationsMirrorRoute
   ApiPublicSymbolIngestTriggerRoute: typeof ApiPublicSymbolIngestTriggerRoute
   ApiPublicWarningsAutoThunderRoute: typeof ApiPublicWarningsAutoThunderRoute
+  ApiPublicWebcamsFogRoute: typeof ApiPublicWebcamsFogRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1463,6 +1476,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicWarningsAutoThunderRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/webcams/fog': {
+      id: '/api/public/webcams/fog'
+      path: '/api/public/webcams/fog'
+      fullPath: '/api/public/webcams/fog'
+      preLoaderRoute: typeof ApiPublicWebcamsFogRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -1539,6 +1559,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicStationsMirrorRoute: ApiPublicStationsMirrorRoute,
   ApiPublicSymbolIngestTriggerRoute: ApiPublicSymbolIngestTriggerRoute,
   ApiPublicWarningsAutoThunderRoute: ApiPublicWarningsAutoThunderRoute,
+  ApiPublicWebcamsFogRoute: ApiPublicWebcamsFogRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
