@@ -36,7 +36,7 @@ jobs:
       - name: Install deps
         run: |
           cd pressure-map-generator && npm ci --no-audit --no-fund
-          python -m pip install boto3
+          python -m pip install boto3 numpy scipy contourpy matplotlib
 
       - name: Test front analysis
         working-directory: pressure-map-generator
@@ -47,7 +47,20 @@ jobs:
         env:
           OUT_FILE: out/europe-pressure-latest.svg
           LOVABLE_API_KEY: ${{ secrets.LOVABLE_API_KEY }}
+          FRONT_DEBUG_DIR: out/front-debug
+          PYTHON: python
         run: node generate.mjs
+
+      # Diagnostic layers of the front analysis (theta-w, gradient, TFP, TFL,
+      # candidates, rejected, final) for checking a map after the fact.
+      - name: Keep front diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: front-debug
+          path: pressure-map-generator/out/front-debug
+          if-no-files-found: ignore
+          retention-days: 14
 
       - name: Publish to R2
         env:
