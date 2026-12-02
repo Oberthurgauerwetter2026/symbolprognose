@@ -160,9 +160,19 @@ Fristen, Gesamtlimit (Vorgabe 3 GB) und der Anteil für geschützte Wetterlagen 
 nichts vom Archiv in der Datenbank. Sind die Einstellungen nicht lesbar, wird nur gemessen und nichts gelöscht.
 Fristen unter 35 Tagen sind nicht einstellbar (laufende 30-Tage-Prüfung).
 
-Limit: Liegt das Archiv über dem Limit, werden die ältesten Bilder, Modellfelder und Referenzkarten vorzeitig gelöscht,
-zuerst ausserhalb der letzten 35 Tage und ungeschützt, danach geschützte, zuletzt die jüngsten; das Dashboard meldet
-einen solchen erzwungenen Eingriff. Warnungen ab 80 und 90 %. Geschützte Wetterlagen behalten ihre schweren Dateien über
+Limit: Unter dem Limit bleibt Platz für einen Archivlauf frei (acht Termine, höchstens 10 % des Limits). Wird diese
+Marke erreicht, werden die ältesten Bilder, Modellfelder und Referenzkarten vorzeitig gelöscht, zuerst ungeschützte,
+danach geschützte (das Dashboard meldet diesen Eingriff). Termine der letzten 35 Tage (laufende Prüfung) werden für das
+Limit nie gelöscht. Reicht das nicht, setzt `storage.json` `archiving.mode` auf `reduced`: `front_archive.py` legt neue
+Termine dann nur noch mit Fronten und Kennzahlen ab (keine DWD-Karte, keine Modellfelder, keine Bilder; die Auswertung
+rechnet aus dem Arbeitsspeicher, die Wetterlage des Vortermins läuft weiter, solche Termine lassen sich später nicht neu
+rechnen). Sobald wieder Platz ist, wird vollständig archiviert. Der Kartenlauf (`pressure-map.yml`) liest und schreibt
+nichts im Archiv und ist davon nicht betroffen. Warnungen ab 80 und 90 %.
+
+Selbsttest: `front_retention.py --selftest` legt Testdateien unter `fronts-archive-selftest/` an, lässt dort dieselbe
+Bereinigung laufen (Fristen, eingestellte Fristen, Verwaiste, Index, unlesbare Einstellungen, Limit, reduzierter Modus),
+entfernt sie wieder und prüft, dass `fronts-archive/` unverändert ist. Läuft im Archivlauf bei jeder Änderung am
+Bereinigungscode und auf Wunsch (`selftest`); das Ergebnis steht in `storage.json` und im Dashboard. Geschützte Wetterlagen behalten ihre schweren Dateien über
 die Frist hinaus, die jüngsten zuerst, bis ihr Anteil am Limit aufgebraucht ist.
 
 Verwaiste Dateien (zu keinem Termin des Index gehörig, älter als 48 h, oder unbekannter Art) werden gelöscht. Der Index

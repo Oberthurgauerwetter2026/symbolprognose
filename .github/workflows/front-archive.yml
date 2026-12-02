@@ -29,6 +29,10 @@ on:
         description: "Run the current algorithm version on every archived term"
         type: boolean
         default: false
+      selftest:
+        description: "Prove the cleanup on test files of their own (the real archive is not touched)"
+        type: boolean
+        default: false
 
 concurrency:
   group: front-archive
@@ -75,3 +79,15 @@ jobs:
           python front_retention.py
           --config-url https://oberthurgauerwetter.ch/api/public/fronts/archive-config
           ${{ (github.event.schedule == '50 3 * * *' || inputs.cleanup) && '--cleanup' || '' }}
+
+      # Whenever the cleanup code changes, and on request: the same list and delete calls on test
+      # files under fronts-archive-selftest/, with a check that the real archive is unchanged.
+      - name: Retention self-test
+        if: github.event_name == 'push' || inputs.selftest
+        working-directory: pressure-map-generator
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        run: python front_retention.py --selftest

@@ -88,13 +88,35 @@ class Retention(unittest.TestCase):
         left = sum(s for k, s in objects if k not in todo["delete"])
         self.assertLessEqual(left, 1.0 * fr.GB)
 
-    def test_budget_is_never_exceeded_even_inside_the_validation_window(self):
-        ages = (1, 2, 3)
+    def test_budget_never_deletes_the_running_validation_and_asks_for_reduced_archiving(self):
+        ages = (1, 2, 3, 34)
         objects = [f for a in ages for f in files(term(a), 600 * MB)]
         todo = fr.plan(objects, {term(a): 1 for a in ages}, cfg(budget_gb=1.0), NOW)
-        self.assertTrue(todo["forced"])
-        self.assertLessEqual(sum(s for k, s in objects if k not in todo["delete"]), 1.0 * fr.GB)
-        self.assertIsNone(deleted(todo, term(1), "fields.npz"))                    # the newest term goes last
+        self.assertEqual(todo["delete"], {})
+        self.assertTrue(todo["full"])
+        self.assertFalse(todo["forced"])
+
+    def test_budget_takes_protected_terms_only_after_everything_else_and_only_outside_the_validation(self):
+        guarded, plain, recent = term(50), term(45), term(5)
+        objects = files(guarded, 100 * MB) + files(plain, 400 * MB) + files(recent, 400 * MB)
+        regimes = {guarded: 7, plain: 1, recent: 7}
+        roomy = fr.plan(objects, regimes, cfg(budget_gb=0.8, protected_regimes=[7]), NOW)
+        self.assertEqual(deleted(roomy, plain, "fields.npz"), "budget")
+        self.assertIsNone(deleted(roomy, guarded, "fields.npz"))
+        self.assertFalse(roomy["forced"])
+        tight = fr.plan(objects, regimes, cfg(budget_gb=0.5, protected_regimes=[7]), NOW)
+        self.assertEqual(deleted(tight, plain, "fields.npz"), "budget")
+        self.assertEqual(deleted(tight, guarded, "fields.npz"), "budget")
+        self.assertIsNone(deleted(tight, recent, "fields.npz"))
+        self.assertTrue(tight["forced"])
+
+    def test_room_for_one_archive_run_is_kept_free_below_the_budget(self):
+        ages = (40, 20, 10)                          # 3 x 400 MB heavy: 1.2 GB against 1.25 GB
+        objects = [f for a in ages for f in files(term(a), 400 * MB)]
+        todo = fr.plan(objects, {term(a): 1 for a in ages}, cfg(budget_gb=1.25), NOW)
+        self.assertEqual(todo["reserve"], round(0.125 * fr.GB))          # eight terms would be more than a tenth of the budget
+        self.assertEqual(deleted(todo, term(40), "fields.npz"), "budget")
+        self.assertFalse(todo["full"])
 
     def test_settings_are_clamped_and_the_validation_window_cannot_be_cut(self):
         c = cfg(days={"model": 5, "debug": 45, "reference": 9999, "geojson": 30}, budget_gb=0.01, protected_gb=9, protected_regimes=[3, "x", 3])
@@ -161,6 +183,40 @@ class Run(unittest.TestCase):
         before = self.keys()
         fr.run(self.store, fr.merge_config(None), cleanup=False, now=NOW, log=lambda *_: None)
         self.assertEqual(self.keys() - {"fronts-archive/storage.json"}, before)
+
+    def test_full_archive_switches_to_reduced_archiving_and_back(self):
+        tight = fr.merge_config(None)
+        tight["budget_gb"] = 300 / fr.GB             # less than the files of the running validation alone
+        report = fr.run(self.store, tight, cleanup=True, now=NOW, log=lambda *_: None)
+        self.assertEqual(report["archiving"]["mode"], "reduced")
+        self.assertEqual(report["level"], "over")
+        self.assertIn(f"fronts-archive/{self.new}/fields.npz", self.keys())          # the validation window is untouched
+        self.assertIn(f"fronts-archive/{self.new}/reference.png", self.keys())
+        since = report["archiving"]["since"]
+        later = fr.run(self.store, tight, cleanup=False, now=NOW + dt.timedelta(hours=6), log=lambda *_: None)
+        self.assertEqual(later["archiving"]["since"], since)
+        # Settings unreadable: the mode stays as it was.
+        self.assertEqual(fr.run(self.store, None, cleanup=False, now=NOW, log=lambda *_: None)["archiving"]["mode"], "reduced")
+        self.assertEqual(fr.run(self.store, fr.merge_config(None), cleanup=False, now=NOW, log=lambda *_: None)["archiving"]["mode"], "full")
+
+    def test_selftest_passes_on_its_own_files_and_leaves_the_archive_alone(self):
+        before = sorted(self.store.list("fronts-archive/"))
+        result = fr.selftest(self.store, log=lambda *_: None)
+        self.assertEqual([c["name"] for c in result["checks"] if not c["ok"]], [])
+        self.assertTrue(result["ok"])
+        self.assertGreaterEqual(len(result["checks"]), 12)
+        self.assertEqual(sorted(self.store.list("fronts-archive/")), before)
+        self.assertEqual(self.store.list(fr.SELFTEST_ROOT), [])
+
+    def test_selftest_notices_a_cleanup_that_deletes_nothing(self):
+        real = self.store.delete
+        self.store.delete = lambda keys: None        # a store that silently refuses to delete
+        try:
+            result = fr.selftest(self.store, log=lambda *_: None)
+        finally:
+            self.store.delete = real
+            real([k for k, _ in self.store.list(fr.SELFTEST_ROOT)])
+        self.assertFalse(result["ok"])
 
     def test_archive_run_skips_terms_whose_model_fields_are_gone(self):
         fr.run(self.store, fr.merge_config(None), cleanup=True, now=NOW, log=lambda *_: None)

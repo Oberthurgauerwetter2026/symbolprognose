@@ -49,6 +49,10 @@ export interface StorageReport {
   growth_bytes_per_month: number | null; cost_usd_per_month: number | null; bucket_bytes?: number;
   tariff: { usd_per_gb_month: number; free_gb: number; source: string };
   config: ArchiveConfig; protected_terms: string[];
+  /** «reduced»: Limit erreicht und nichts Entbehrliches mehr vorhanden; neue Termine nur mit Fronten und Kennzahlen. */
+  archiving?: { mode: 'full' | 'reduced'; since?: string | null };
+  /** Selbsttest der Löschfunktion mit eigenen Testdateien (läuft, wenn sich der Bereinigungscode ändert). */
+  selftest?: { at: string; ok: boolean; checks: { name: string; ok: boolean }[] };
   last_cleanup: { at: string; daily: boolean; settings_read: boolean; forced: boolean; lapsed_protection: string[]; deleted: Record<string, { files: number; bytes: number }> } | null;
 }
 
@@ -56,6 +60,13 @@ export function formatBytes(bytes: number): string {
   if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(2)} GB`;
   if (bytes >= 1024 ** 2) return `${(bytes / 1024 ** 2).toFixed(1)} MB`;
   return `${Math.max(0, Math.round(bytes / 1024))} KB`;
+}
+
+/** Nächste tägliche Bereinigung: 03:50 UTC (Zeitplan in .github/workflows/front-archive.yml). */
+export function nextCleanup(now: Date): Date {
+  const next = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 3, 50));
+  if (next.getTime() <= now.getTime()) next.setUTCDate(next.getUTCDate() + 1);
+  return next;
 }
 
 /** Warnstufe der Auslastung: ab 80 % und ab 90 % des Limits, darüber «überschritten». */

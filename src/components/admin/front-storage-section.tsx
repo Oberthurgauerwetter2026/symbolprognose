@@ -5,7 +5,7 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import {
-  CATEGORY_LABEL, MIN_DAYS, archiveConfigSchema, formatBytes, steadyState, usageLevel,
+  CATEGORY_LABEL, MIN_DAYS, archiveConfigSchema, formatBytes, nextCleanup, steadyState, usageLevel,
   type ArchiveConfig, type StorageCategory, type StorageReport,
 } from "@/lib/front-archive-config";
 
@@ -44,11 +44,12 @@ export function FrontStorageSection({ storage, config, terms, onSave, onCleanup,
 
   return <section className="space-y-3 border-t border-border pt-6" aria-label="Speicher des Archivs">
     <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Speicher des Archivs</h2>
-    <p className="max-w-3xl text-sm text-muted-foreground">Alle Dateien liegen im Objektspeicher, in der Datenbank stehen nur diese Einstellungen. Einmal täglich läuft die Bereinigung: Abgelaufenes wird gelöscht, Dateien ohne zugehörigen Termin ebenfalls. Kennzahlen bleiben dauerhaft erhalten.</p>
+    <p className="max-w-3xl text-sm text-muted-foreground">Alle Dateien liegen im Objektspeicher, in der Datenbank stehen nur diese Einstellungen. Einmal täglich um 03:50 UTC läuft die Bereinigung von selbst, auch wenn weder die Webseite noch dieses Dashboard geöffnet ist: Abgelaufenes wird gelöscht, Dateien ohne zugehörigen Termin ebenfalls. Kennzahlen bleiben dauerhaft erhalten.</p>
     {level !== "ok" ? <p role="alert" className={`max-w-3xl rounded-lg border p-3 text-sm ${level === "warn80" ? "border-amber-500/40 bg-amber-500/10" : "border-destructive/50 bg-destructive/10"}`}>
-      {level === "warn80" ? "Das Archiv belegt über 80 % des Speicherlimits." : level === "warn90" ? "Das Archiv belegt über 90 % des Speicherlimits. Beim Erreichen des Limits werden die ältesten Bilder und Modellfelder vorzeitig gelöscht." : "Das Speicherlimit ist überschritten. Die nächste Bereinigung löscht die ältesten Bilder und Modellfelder, bis das Limit wieder eingehalten ist."}
+      {level === "warn80" ? "Das Archiv belegt über 80 % des Speicherlimits." : level === "warn90" ? "Das Archiv belegt über 90 % des Speicherlimits. Beim Erreichen des Limits werden die ältesten Bilder und Modellfelder ausserhalb der laufenden Prüfung vorzeitig gelöscht." : "Das Speicherlimit ist überschritten. Daten der laufenden 30-Tage-Prüfung werden dafür nicht gelöscht."}
     </p> : null}
-    {storage?.last_cleanup?.forced ? <p role="alert" className="max-w-3xl rounded-lg border border-destructive/50 bg-destructive/10 p-3 text-sm">Um das Limit einzuhalten, musste die letzte Bereinigung auch geschützte Wetterlagen oder Daten der laufenden Prüfung löschen. Das Limit ist für die eingestellten Fristen zu klein.</p> : null}
+    {storage?.archiving?.mode === "reduced" ? <p role="alert" className="max-w-3xl rounded-lg border border-destructive/50 bg-destructive/10 p-3 text-sm">Das Archiv ist voll und enthält nichts Entbehrliches mehr{storage.archiving.since ? ` (seit ${when(storage.archiving.since)})` : ""}. Neue Termine werden deshalb nur noch mit Fronten und Kennzahlen archiviert, ohne Bilder, Referenzkarten und Modellfelder; die Prüfstatistik läuft weiter, die Wetterkarte ist nicht betroffen. Sobald Fristen ablaufen oder das Limit erhöht wird, wird wieder vollständig archiviert.</p> : null}
+    {storage?.last_cleanup?.forced ? <p role="alert" className="max-w-3xl rounded-lg border border-destructive/50 bg-destructive/10 p-3 text-sm">Um das Limit einzuhalten, musste die letzte Bereinigung auch Dateien geschützter Wetterlagen löschen. Daten der laufenden Prüfung blieben erhalten. Das Limit ist für die eingestellten Fristen zu klein.</p> : null}
     {storage?.last_cleanup?.lapsed_protection.length ? <p role="status" className="max-w-3xl rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">Das Limit für geschützte Wetterlagen reicht nicht für alle: {storage.last_cleanup.lapsed_protection.length} ältere Termine sind nicht mehr geschützt.</p> : null}
     <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       <Card label="Gesamter Speicherverbrauch" value={storage ? formatBytes(total) : "–"} tone={!storage ? undefined : level === "ok" ? "ok" : level === "warn80" ? "warn" : "bad"}
@@ -58,7 +59,7 @@ export function FrontStorageSection({ storage, config, terms, onSave, onCleanup,
       <Card label="Laufende Speicherkosten" value={storage?.cost_usd_per_month != null ? `${storage.cost_usd_per_month.toFixed(2)} USD / Monat` : "–"}
         sub={`${tariff.source}: ${tariff.usd_per_gb_month} USD je GB und Monat, die ersten ${tariff.free_gb} GB des ganzen Speichers frei${storage?.bucket_bytes != null ? ` · ganzer Speicher ${formatBytes(storage.bucket_bytes)}` : ""} · höchstens ${ceiling} USD beim vollen Limit`} />
       <Card label="Letzte Bereinigung" value={when(storage?.last_cleanup?.at)}
-        sub={storage?.last_cleanup ? `${deleted?.files ?? 0} Dateien, ${formatBytes(deleted?.bytes ?? 0)} gelöscht${storage.last_cleanup.settings_read ? "" : " · Einstellungen nicht lesbar, nichts gelöscht"}` : "noch keine Bereinigung gelaufen"} />
+        sub={storage?.last_cleanup ? `${deleted?.files ?? 0} Dateien, ${formatBytes(deleted?.bytes ?? 0)} gelöscht${storage.last_cleanup.settings_read ? "" : " · Einstellungen nicht lesbar, nichts gelöscht"} · nächste ${when(nextCleanup(new Date()).toISOString())}` : `noch keine Bereinigung gelaufen · nächste ${when(nextCleanup(new Date()).toISOString())}`} />
     </dl>
 
     <form className="space-y-3 rounded-lg border border-border bg-card p-4" onSubmit={(e) => { e.preventDefault(); if (valid.success && onSave) onSave(valid.data); }}>
@@ -86,7 +87,7 @@ export function FrontStorageSection({ storage, config, terms, onSave, onCleanup,
           <AlertDialogContent>
             <AlertDialogHeader>
               <AlertDialogTitle>Archiv jetzt bereinigen?</AlertDialogTitle>
-              <AlertDialogDescription>Alle Dateien, deren Aufbewahrungsfrist abgelaufen ist, werden endgültig gelöscht; ebenso Dateien ohne zugehörigen Termin. Geschützte Wetterlagen und die Kennzahlen bleiben erhalten. Das lässt sich nicht rückgängig machen.</AlertDialogDescription>
+              <AlertDialogDescription>Alle Dateien, deren Aufbewahrungsfrist abgelaufen ist, werden endgültig gelöscht; ebenso Dateien ohne zugehörigen Termin. Geschützte Wetterlagen, die Daten der laufenden Prüfung und die Kennzahlen bleiben erhalten. Das lässt sich nicht rückgängig machen.</AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter><AlertDialogCancel>Abbrechen</AlertDialogCancel><AlertDialogAction onClick={() => onCleanup?.()}>Endgültig bereinigen</AlertDialogAction></AlertDialogFooter>
           </AlertDialogContent>
@@ -94,6 +95,7 @@ export function FrontStorageSection({ storage, config, terms, onSave, onCleanup,
       </div>
       {!valid.success ? <p role="alert" className="text-sm text-destructive">Fristen für Modellfelder, Bilder und Referenzkarten müssen mindestens {MIN_DAYS} Tage betragen (laufende 30-Tage-Prüfung), für Fronten mindestens 90 Tage; das Limit liegt zwischen 0,5 und 50 GB, der Schutzanteil darf es nicht übersteigen.</p> : null}
       {message ? <p role="status" className="text-sm text-muted-foreground">{message}</p> : null}
+      {storage?.selftest ? <p className={`text-xs ${storage.selftest.ok ? "text-muted-foreground" : "text-destructive"}`}>Selbsttest der Löschfunktion mit eigenen Testdateien am {when(storage.selftest.at)}: {storage.selftest.ok ? `bestanden (${storage.selftest.checks.length} Prüfungen), das echte Archiv blieb unverändert` : `nicht bestanden – ${storage.selftest.checks.filter((c) => !c.ok).map((c) => c.name).join("; ")}`}.</p> : null}
       <p className="text-xs text-muted-foreground">Geschützte Wetterlagen: {config.protected_regimes.length ? config.protected_regimes.map((r) => `Nr. ${r}`).join(", ") : "keine"}. Schutz wird in der Terminliste unten gesetzt; geschützte Termine behalten Modellfelder, Bilder und Referenzkarte über die Frist hinaus, solange ihr Anteil am Limit reicht.</p>
     </form>
   </section>;

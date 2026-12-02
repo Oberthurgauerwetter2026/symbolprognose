@@ -202,13 +202,17 @@ def term_time(term):
     return dt.datetime.strptime(term, "%Y%m%d%H")
 
 
-def acquire(term, chart, store, src, log=print):
-    """Chart, reference fronts and model fields of a term into the archive. Returns the index row."""
+def acquire(term, chart, store, src, log=print, light=False):
+    """Chart, reference fronts and model fields of a term into the archive. Returns the index row and the packed fields.
+
+    light (archive at its storage limit): the chart image and the model fields are used but not kept.
+    """
     base = f"{PREFIX}/{term}"
     issued, url = chart
     with urllib.request.urlopen(url, timeout=120) as res:
         png = res.read()
-    store.put(f"{base}/reference.png", png, "image/png")
+    if not light:
+        store.put(f"{base}/reference.png", png, "image/png")
     rgb = ref_mod.read_png(png)
     georef = ref_mod.check_georeference(rgb)
     points = ref_mod.extract(rgb) if georef["usable"] else ref_mod.extract(np.zeros((4, 4, 3), np.uint8))
@@ -219,7 +223,7 @@ def acquire(term, chart, store, src, log=print):
 
     valid = term_time(term)
     lon, lat = src_axes()
-    got, model = {"now": None, "earlier": None, "before": None}, None
+    got, model, packed = {"now": None, "earlier": None, "before": None}, None, None
     try:
         got["now"] = src.fields(valid, surface=("pmsl",))
     except Exception as err:  # noqa: BLE001 - a term without model fields is still archived
@@ -230,11 +234,16 @@ def acquire(term, chart, store, src, log=print):
                 got[key] = src.fields(valid - dt.timedelta(hours=hours))
             except Exception as err:  # noqa: BLE001
                 log(f"[archive] {term}: {key} {err}")
-        store.put(f"{base}/fields.npz", pack_fields(got, lon, lat))
+        packed = pack_fields(got, lon, lat)
+        if not light:
+            store.put(f"{base}/fields.npz", packed)
         model = {"name": "ICON global (DWD Open Data)",
                  **{key: ({"run": f["run"].strftime("%Y%m%d%H"), "step": int(f["step"])} if f else None)
                     for key, f in got.items()}}
-    return {"term": term, "valid": valid.isoformat() + "Z", "chart": chart_meta, "model": model, "results": {}}
+    row = {"term": term, "valid": valid.isoformat() + "Z", "chart": chart_meta, "model": model, "results": {}}
+    if light:
+        row["reduced"] = True
+    return row, packed
 
 
 def src_axes():
@@ -242,10 +251,13 @@ def src_axes():
     return icon_data.grid_axes()
 
 
-def evaluate(row, store, prev_row=None, debug=True):
-    """Runs the current algorithm version on the archived fields and verifies it."""
+def evaluate(row, store, prev_row=None, debug=True, fields=None, light=False):
+    """Runs the current algorithm version on the archived fields and verifies it.
+
+    light: fronts and statistics only, no pictures; `fields` then carries the model fields that were not kept.
+    """
     term, base = row["term"], f"{PREFIX}/{row['term']}"
-    stack, pmsl = unpack_fields(store.get(f"{base}/fields.npz"))
+    stack, pmsl = unpack_fields(fields or store.get(f"{base}/fields.npz"))
     geo, dbg = fa.analyse(stack)
     version = geo["properties"]["version"]
     geo["properties"].update(valid=row["valid"], model=row["model"])
@@ -261,8 +273,9 @@ def evaluate(row, store, prev_row=None, debug=True):
         result = fv.validate(geo["features"], reference, ref_mod.from_geojson(prev) if prev and prev["features"] else None,
                              ref_mod.inside_chart, row["chart"]["uncertainty_km"])
         put_json(store, f"{out}/validation.json", {"term": term, "version": version, "parameters": fa.DEFAULTS, **result})
-        store.put(f"{out}/compare.png", compare_png(geo["features"], reference, stack, dbg, term), "image/png")
-    if debug:
+        if not light:
+            store.put(f"{out}/compare.png", compare_png(geo["features"], reference, stack, dbg, term), "image/png")
+    if debug and not light:
         with tempfile.TemporaryDirectory() as tmp:
             fa.write_debug(dbg, tmp)
             for name in sorted(os.listdir(tmp)):
@@ -276,7 +289,11 @@ def evaluate(row, store, prev_row=None, debug=True):
             anchor = store.get(f"{PREFIX}/{prev_row['regime']['anchor']}/fields.npz")
             if anchor and gap <= REGIME_GAP_H:
                 corr = pattern_correlation(pmsl, unpack_fields(anchor)[1], stack["lon"], stack["lat"])
-        row["regime"] = {**next_regime(prev_row.get("regime") if prev_row else None, term, corr, gap),
+        regime = next_regime(prev_row.get("regime") if prev_row else None, term, corr, gap)
+        if light and corr is None and gap <= REGIME_GAP_H:
+            # Reduced archiving keeps no fields to compare with: the regime of the term before carries on.
+            regime = {key: prev_row["regime"][key] for key in ("id", "role", "anchor")}
+        row["regime"] = {**regime,
                          "type": regime_type(pmsl, stack["lon"], stack["lat"]),
                          "corr": None if corr is None else round(corr, 3)}
     kinds = {}
@@ -337,7 +354,12 @@ def run(store, cache=None, max_terms=8, revalidate=False, only=None, log=print):
     version = fa.version_id()
     index = get_json(store, f"{PREFIX}/index.json") or {"schema": 1, "source": ref_mod.SOURCE, "versions": {}, "terms": []}
     rows = {r["term"]: r for r in index["terms"]}
-    status = {"generated_at": now.isoformat(timespec="seconds"), "version": version, "processed": [], "errors": [],
+    # Set by front_retention.py when the archive is at its limit and nothing dispensable is left.
+    light = ((get_json(store, f"{PREFIX}/storage.json") or {}).get("archiving") or {}).get("mode") == "reduced"
+    if light:
+        log("[archive] Speicherlimit erreicht: neue Termine nur mit Fronten und Kennzahlen, ohne Bilder und Modellfelder")
+    fields = {}
+    status = {"generated_at": now.isoformat(timespec="seconds"), "version": version, "processed": [], "errors": [], "reduced": light,
               "charts": {"ok": False, "listed": 0, "newest": None}, "icon": {"ok": None, "detail": None}}
     charts = {}
     try:
@@ -357,7 +379,7 @@ def run(store, cache=None, max_terms=8, revalidate=False, only=None, log=print):
     src = icon_data.IconSource(cache=cache)
     for term in list(todo):
         try:
-            rows[term] = acquire(term, charts[term], store, src, log)
+            rows[term], fields[term] = acquire(term, charts[term], store, src, log, light)
             status["icon"] = {"ok": rows[term]["model"] is not None,
                               "detail": rows[term]["model"]["now"] if rows[term]["model"] else "kein ICON-Lauf verfügbar"}
             if rows[term]["model"] is None and (now.replace(tzinfo=None) - term_time(term)).total_seconds() < RETRY_H * 3600:
@@ -379,7 +401,7 @@ def run(store, cache=None, max_terms=8, revalidate=False, only=None, log=print):
             continue        # the model fields of this term have been cleaned up: its results stand as they are
         try:
             before = [rows[t] for t in ordered[:i] if rows[t].get("regime")]
-            evaluate(row, store, before[-1] if before else None)
+            evaluate(row, store, before[-1] if before else None, fields=fields.get(term), light=light and fresh)
             status["processed"].append(term)
             save()
             val = row["results"][version]["validation"]

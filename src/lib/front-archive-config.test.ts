@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_ARCHIVE_CONFIG, archiveConfigSchema, formatBytes, steadyState, storedArchiveConfig, toggleProtected, usageLevel, type StorageReport } from './front-archive-config';
+import { DEFAULT_ARCHIVE_CONFIG, archiveConfigSchema, formatBytes, nextCleanup, steadyState, storedArchiveConfig, toggleProtected, usageLevel, type StorageReport } from './front-archive-config';
 
 describe('Aufbewahrung des Frontenarchivs', () => {
   it('gibt die verlangten Fristen und das Budget von 3 GB vor', () => {
@@ -28,6 +28,13 @@ describe('Aufbewahrung des Frontenarchivs', () => {
     expect(on.protected_regimes).toEqual([3, 7]);
     expect(toggleProtected(on, 7).protected_regimes).toEqual([3]);
     expect(DEFAULT_ARCHIVE_CONFIG.protected_regimes).toEqual([]);
+  });
+
+  it('nennt die nächste tägliche Bereinigung um 03:50 UTC', () => {
+    expect(nextCleanup(new Date('2026-12-02T21:45:00Z')).toISOString()).toBe('2026-12-03T03:50:00.000Z');
+    expect(nextCleanup(new Date('2026-12-03T03:49:59Z')).toISOString()).toBe('2026-12-03T03:50:00.000Z');
+    expect(nextCleanup(new Date('2026-12-03T03:50:00Z')).toISOString()).toBe('2026-12-04T03:50:00.000Z');
+    expect(nextCleanup(new Date('2026-12-31T12:00:00Z')).toISOString()).toBe('2027-01-01T03:50:00.000Z');
   });
 
   it('schätzt den Dauerzustand aus der gemessenen Grösse je Termin', () => {
