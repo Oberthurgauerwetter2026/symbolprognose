@@ -648,3 +648,10 @@ html.home-return::view-transition-new(product-card) { width: 100%; height: auto;
     .weather-mobile-product .local-forecast [data-local-hours] [class*="h-[48px]"] { height: calc(28px + var(--fit) * 0.12 / var(--local-chart-rows, 1)); }
   }
 }
+
+@keyframes mascot-float {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-3px) rotate(2deg); }
+}
+.mascot-float { animation: mascot-float 4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .mascot-float { animation: none; } }

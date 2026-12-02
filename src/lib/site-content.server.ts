@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import type { Database } from '@/integrations/supabase/types';
 import { storedPartners } from './partners';
+import { storedLogoSettings } from './brand-logo';
 import { ANNOUNCEMENT_KEY, storedAnnouncement } from './announcement';
 import { CONTENT_BUCKET, contentPath, storedWebcams, type Article, type ArticleCard, type ArticleKind, type GuestbookEntry, type GalleryItem, type PageKey, type Webcam } from './site-content';
 
@@ -37,6 +38,10 @@ export async function readWebcams(): Promise<Webcam[]> {
 
 export async function readPartners() {
   return storedPartners(await readContent('partner'));
+}
+
+export async function readBrandLogo() {
+  return storedLogoSettings(await readContent('logo'));
 }
 
 export async function readAnnouncement() {

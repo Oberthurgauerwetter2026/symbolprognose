@@ -6,6 +6,7 @@ import { ClientErrorsSection, PipelineHealthSection } from "./warnings-panel";
 import { VisitStatsSection } from "./visit-stats";
 import { StationsSection } from "./stations-section";
 import { RainCorrectionSection } from "./rain-correction-section";
+import { MascotSection } from "./mascot-section";
 import { EmbedSection, ModelsSection, MosmixStationsSection } from "./tools-sections";
 
 export default function ToolsPanel({ password }: { password: string }) {
@@ -16,6 +17,7 @@ export default function ToolsPanel({ password }: { password: string }) {
         <p className="text-sm text-muted-foreground">Anordnung der Kacheln auf Handy und Desktop sowie die Navigation der Kopfzeile festlegen. Die Webseite ändert sich erst mit «Veröffentlichen».</p>
         <Button asChild variant="outline"><Link to="/admin/anordnung"><LayoutGrid />Kacheln und Navigation</Link></Button>
       </section>
+      <MascotSection password={password} />
       <section className="space-y-3">
         <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Einbettung</h2>
         <WpSnippets />

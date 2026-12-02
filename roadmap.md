@@ -70,3 +70,8 @@
 - [x] Redaktion «Anordnung»: Desktop-Navigation je Rubrik getrennt von der Kachel schaltbar; Handy-Kachelbreite je Reiter (Home, Karten, Region, Mehr) einzeln wählbar.
 
 - [x] Postseite: Navigation ausschalten, Prognosedaten bei Ladefehlern erneut laden und in geöffneten Anzeigen periodisch aktualisieren; feste Adresse und übrige Einbettungen unverändert.
+
+## Maskottchen und Logo
+- [x] Original und Standard-Maskottchen sowie sechs saisonale transparente Standbilder bereitgestellt.
+- [x] Galerie unter Werkzeuge mit PNG-Download, geschützter Logoauswahl und optionaler sanfter Bewegung; Original bleibt aktiv, Einbettungen und Teilen unverändert.
+- [x] Alle acht Bilder geprüft; nach Redaktionslogin Winter gespeichert und öffentlich gelesen, Original wiederhergestellt, PNG-Download und Handy ohne Überbreite geprüft; keine Seitenfehler, 16 Tests bestanden.
