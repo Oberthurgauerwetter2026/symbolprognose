@@ -11,7 +11,7 @@ import { HeaderWarningButton } from '@/components/warnings/header-warning-button
 import { HeaderNav } from '@/components/site/header-nav';
 import logoAsset from '@/assets/wetter-logo-symbol.png.asset.json';
 
-export function PublicWeatherLayout({ title, home = false, wide = false, mobileFit = false, titleContainerClassName, headerAction, onRefresh, children }: { title?: string; home?: boolean; wide?: boolean; mobileFit?: boolean; titleContainerClassName?: string; headerAction?: ReactNode; onRefresh?: () => void; children: ReactNode }) {
+export function PublicWeatherLayout({ title, home = false, showNavigation = true, wide = false, mobileFit = false, titleContainerClassName, headerAction, onRefresh, children }: { title?: string; home?: boolean; showNavigation?: boolean; wide?: boolean; mobileFit?: boolean; titleContainerClassName?: string; headerAction?: ReactNode; onRefresh?: () => void; children: ReactNode }) {
   const mainRef = useRef<HTMLElement>(null);
   useMobileProductFit(mainRef, mobileFit);
   useClearAppBadge();
@@ -24,13 +24,13 @@ export function PublicWeatherLayout({ title, home = false, wide = false, mobileF
     }} />}
     <header className="morph-header weather-header relative z-[600]">
       <div className={`mx-auto flex min-h-16 max-w-6xl items-center gap-3 px-4 py-2 sm:px-8${home ? ' lg:max-w-7xl' : wide ? ' weather-wide-header' : ''}`}>
-        {home ? <><img src={logoAsset.url} alt="Oberthurgauer Wetter Logo" width={122} height={105} className="h-auto w-12 shrink-0 sm:w-16" /><div className="min-w-0"><p className="break-words font-display text-base font-semibold leading-tight sm:text-xl">Oberthurgauer Wetter</p><p className="mt-1 text-xs font-medium text-brand-gold sm:text-sm">Dein Wetter. Ganz nah.</p></div><div className="hidden lg:ml-6 lg:block"><HeaderNav /></div></> : <>
+        {home ? <><img src={logoAsset.url} alt="Oberthurgauer Wetter Logo" width={122} height={105} className="h-auto w-12 shrink-0 sm:w-16" /><div className="min-w-0"><p className="break-words font-display text-base font-semibold leading-tight sm:text-xl">Oberthurgauer Wetter</p><p className="mt-1 text-xs font-medium text-brand-gold sm:text-sm">Dein Wetter. Ganz nah.</p></div>{showNavigation && <div className="hidden lg:ml-6 lg:block"><HeaderNav /></div>}</> : <>
           <div className="min-w-0 flex-1 lg:hidden"><p className="text-[11px] font-medium text-muted-foreground">Oberthurgauer Wetter</p><h1 className="break-words font-display text-base font-semibold leading-tight sm:text-lg">{title}</h1></div>
           <Button asChild variant="ghost" className="hidden h-auto min-w-0 justify-start gap-3 rounded-none p-0 text-foreground hover:bg-transparent hover:text-foreground lg:flex" ><Link to="/" search={homeReturnSearch()} viewTransition={false} resetScroll={!hasHomeAnchor()} aria-label="Oberthurgauer Wetter – zur Startseite">
             <img src={logoAsset.url} alt="" width={122} height={105} className="h-auto w-16 shrink-0" />
             <span className="min-w-0 text-left"><span className="block font-display text-xl font-semibold leading-tight">Oberthurgauer Wetter</span><span className="mt-1 block text-sm font-medium text-brand-gold">Dein Wetter. Ganz nah.</span></span>
           </Link></Button>
-          <div className="hidden lg:ml-6 lg:block"><HeaderNav /></div>
+          {showNavigation && <div className="hidden lg:ml-6 lg:block"><HeaderNav /></div>}
           <div className="ml-auto hidden shrink-0 lg:flex"><ClientOnly fallback={null}><HeaderWarningButton /></ClientOnly></div>
           {headerAction && <div className="shrink-0 lg:hidden">{headerAction}</div>}
           <Button asChild variant="ghost" size="icon" className="size-11 shrink-0 rounded-full border border-border text-foreground hover:bg-foreground/15 hover:text-foreground"><Link to="/" search={homeReturnSearch()} viewTransition={false} resetScroll={!hasHomeAnchor()} onClick={event => {

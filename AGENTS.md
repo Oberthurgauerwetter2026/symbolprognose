@@ -40,3 +40,4 @@
 - Sum-map model series come prefetched from R2 (ingest_model_series.py); live Open-Meteo only if missing/stale (worker IPs get throttled).
 - Tiles open via View Transitions (`product-card` on tapped tile/detail); X shrinks back via home-return's own transition (src/lib/AGENTS.md). Layouts derive variants from their own route match, never `location`, because target location precedes old-page capture.
 - Only /karten/messwerte passes `regionStyle` to ExtremesMap; the WordPress embed stays unchanged.
+

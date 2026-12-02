@@ -64,3 +64,5 @@
 - [ ] Wirksam erst mit dem nächsten Lauf des externen Radar-Ingests mit dem neuen Code (nicht von hier aus prüfbar).
 - [x] Kopfzeile nicht mehr festkleben: sie steht nur am Seitenanfang und läuft beim Scrollen aus dem Bild (Antwort des Nutzers); Navigation Karten/Region/Mehr in der Desktop-Kopfzeile, Rubrik-Links der Fusszeile entfernt.
 - [x] Redaktion «Anordnung»: Desktop-Navigation je Rubrik getrennt von der Kachel schaltbar; Handy-Kachelbreite je Reiter (Home, Karten, Region, Mehr) einzeln wählbar.
+
+- [x] Postseite: Navigation ausschalten, Prognosedaten bei Ladefehlern erneut laden und in geöffneten Anzeigen periodisch aktualisieren; feste Adresse und übrige Einbettungen unverändert.
