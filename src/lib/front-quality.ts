@@ -32,6 +32,9 @@ export interface TermRow {
   model: { now: { run: string; step: number } | null; earlier: { run: string; step: number } | null; before: { run: string; step: number } | null } | null;
   regime?: { id: number; role: Role; type: string; anchor: string; corr: number | null };
   results: Record<string, TermResult>;
+  /** Was die Speicherbereinigung von diesem Termin noch aufbewahrt (fehlt vor der ersten Bereinigung). */
+  kept?: { model: boolean; debug: boolean; reference: boolean; geojson: boolean };
+  protected?: boolean;
 }
 
 /** Zählt nur, wenn Referenz brauchbar ist und die Analyse wie im Betrieb lief (Modellanalyse, beide Vorzeiten). */

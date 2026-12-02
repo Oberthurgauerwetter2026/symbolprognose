@@ -15,6 +15,7 @@ from __future__ import annotations
 import bz2
 import datetime as dt
 import os
+import sys
 import time
 import urllib.error
 import urllib.request
@@ -27,6 +28,9 @@ NATIVE_KM = 13.0
 # Analysis grid: map extent plus a rim for smoothing and derivatives
 # (the reference asks for nsmooth + 2 boxes around the area of interest).
 GRID = {"west": -37.0, "east": 57.0, "south": 20.0, "north": 82.0, "step": 0.5}
+# Grid of the published map: isobars, 850 hPa temperature and precipitation.
+MAP_GRID = {"west": -25.0, "east": 45.0, "south": 30.0, "north": 70.0, "step": 1.25}
+PRECIP_HALF_H = 3    # precipitation of the map: from this many hours before to after the valid time
 MIN_SHARE = 0.5      # share of a box's cells that must lie above ground
 MAX_STEP_H = 78      # hourly ICON global output ends here
 RUN_HOURS = (0, 6, 12, 18)
@@ -152,19 +156,24 @@ class IconSource:
         self.now = now or dt.datetime.now(dt.timezone.utc).replace(tzinfo=None)
         self.cache, self.grid = cache, grid
         self.index = self.shape = None
+        self.map_index = self.map_shape = None
 
     def _geometry(self, run):
         if self.index is None:
             clon = _values(_url(run, None, "clon", None), self.cache)
             clat = _values(_url(run, None, "clat", None), self.cache)
             self.index, self.shape = box_index(clon, clat, self.grid)
+            self.map_index, self.map_shape = box_index(clon, clat, MAP_GRID)
 
-    def fields(self, valid: dt.datetime, surface=()):
+    def fields(self, valid: dt.datetime, surface=(), run=None):
         """{'run', 'step', 'levels': {hPa: {'thetaw','u','v'}}} or None.
 
         surface: extra single-level fields (e.g. 'pmsl') under 'surface'."""
         from front_analysis import theta_w
-        for run, step in plan_runs(valid, self.now):
+        plan = plan_runs(valid, self.now)
+        if run is not None:      # same run as another field of the map, or nothing
+            plan = [(r, st) for r, st in plan if r == run]
+        for run, step in plan:
             if not _exists(run, step):
                 continue
             try:
@@ -180,7 +189,9 @@ class IconSource:
     def _load(self, run, step, valid, theta_w):
         self._geometry(run)
         urls = [_url(run, step, "ps", None)] + [_url(run, step, var, lev) for lev in LEVELS for var in ("t", "relhum", "u", "v")]
+        started = time.time()
         got = _prefetch(urls, self.cache)
+        loaded = time.time()
 
         def read(var, lev=None):
             url = _url(run, step, var, lev)
@@ -196,4 +207,33 @@ class IconSource:
             u = np.where(above, read("u", lev), np.nan)
             v = np.where(above, read("v", lev), np.nan)
             levels[lev] = {k: box_mean(a, self.index, self.shape) for k, a in (("thetaw", tw), ("u", u), ("v", v))}
+        # Where the time goes decides whether the step fits its limit on the build runner.
+        print(f"[icon] {run:%d.%m. %H} UTC +{step} h: Laden {loaded - started:.0f} s, Rechnen {time.time() - loaded:.0f} s", file=sys.stderr)
         return {"run": run, "step": step, "valid": valid, "levels": levels}
+
+    def map_grids(self, run: dt.datetime, step: int):
+        """Sea-level pressure (hPa), 850 hPa temperature (deg C) and the precipitation sum
+        (mm) from PRECIP_HALF_H hours before to after the valid time, all from one run,
+        as box means on the map grid, rows from north to south. None if the run cannot
+        give the full precipitation window."""
+        lo, hi = step - PRECIP_HALF_H, step + PRECIP_HALF_H
+        if lo < 0 or hi > MAX_STEP_H:
+            return None
+        self._geometry(run)
+        urls = {"pmsl": _url(run, step, "pmsl", None), "t": _url(run, step, "t", 850),
+                "lo": _url(run, lo, "tot_prec", None), "hi": _url(run, hi, "tot_prec", None)}
+        got = _prefetch(list(urls.values()), self.cache)
+        raw = {k: _values(u, self.cache, got[u]) for k, u in urls.items()}
+
+        def grid(values):
+            mean = box_mean(values, self.map_index, self.map_shape, 0.0)[::-1]
+            return {"values": [None if not np.isfinite(v) else round(float(v), 2) for v in mean.ravel()],
+                    "cols": int(self.map_shape[1]), "rows": int(self.map_shape[0])}
+
+        valid = run + dt.timedelta(hours=step)
+        return {"model": "ICON global (DWD Open Data)", "run": run.isoformat(), "step_h": step, "valid": valid.isoformat(),
+                "precip_from": (valid - dt.timedelta(hours=PRECIP_HALF_H)).isoformat(),
+                "precip_to": (valid + dt.timedelta(hours=PRECIP_HALF_H)).isoformat(),
+                "pressure": grid(raw["pmsl"] / 100.0), "t850": grid(raw["t"] - 273.15),
+                # tot_prec is accumulated since the start of the run: the difference is the window's sum.
+                "precip": grid(np.maximum(raw["hi"] - raw["lo"], 0.0))}

@@ -43,7 +43,13 @@ function runTone(run: FrontQualityData["runs"]["map"]): { text: string; tone: "o
 }
 
 /** Internes Qualitätsdashboard der Frontenanalyse; `onImage` lädt ein Vergleichsbild nach. */
-export function FrontQualityView({ data, onImage }: { data: FrontQualityData; onImage?: (term: string, version: string) => void }) {
+export function FrontQualityView({ data, onImage, onToggleProtect, storageSlot }: {
+  data: FrontQualityData; onImage?: (term: string, version: string) => void;
+  /** Wetterlage vor der automatischen Löschung schützen bzw. den Schutz aufheben. */
+  onToggleProtect?: (regime: number) => void;
+  /** Speicherabschnitt (Verbrauch, Fristen, Bereinigung). */
+  storageSlot?: ReactNode;
+}) {
   const rows = useMemo(() => data.index?.terms ?? [], [data.index]);
   const versions = useMemo(() => versionList(data.index?.versions ?? {}), [data.index]);
   const [version, setVersion] = useState<string | null>(null);
@@ -76,15 +82,17 @@ export function FrontQualityView({ data, onImage }: { data: FrontQualityData; on
 
     <Section title="Betrieb">
       <dl className="grid grid-cols-1 gap-3 lg:grid-cols-3">
-        <Card label="Automatischer Kartenlauf" value={data.map && !data.map.fronts.ok ? "ohne Fronten" : mapRun.text} tone={data.map && !data.map.fronts.ok ? "bad" : mapRun.tone}
+        <Card label="Automatischer Kartenlauf" value={data.map && !data.map.fronts.ok ? "ohne Fronten" : data.map?.consistent === false ? "Ersatzdaten" : mapRun.text} tone={data.map && !data.map.fronts.ok ? "bad" : data.map?.consistent === false ? "warn" : mapRun.tone}
           sub={<>{data.runs.map ? <>letzter Lauf {when(data.runs.map.createdAt)} · </> : null}
-            {data.map ? <>Karte gültig {when(data.map.valid)}, {data.map.fronts.ok ? `${data.map.fronts.count ?? 0} Frontabschnitte, Version ${data.map.fronts.version ?? "?"}` : `ohne Fronten (${data.map.fronts.error ?? "Analyse fehlgeschlagen"})`}{mapAge !== null && mapAge > 30 ? " · älter als 30 h" : ""}</> : "Statusdatei des Kartenlaufs liegt noch nicht vor"}</>} />
+            {data.map ? <>{data.map.consistent === true ? `alle Ebenen aus ICON global, Lauf ${when(data.map.run)} · ` : data.map.consistent === false ? "Isobaren und Niederschlag ersatzweise von Open-Meteo · " : ""}Karte gültig {when(data.map.valid)}, {data.map.fronts.ok ? `${data.map.fronts.count ?? 0} Frontabschnitte, Version ${data.map.fronts.version ?? "?"}` : `ohne Fronten (${data.map.fronts.error ?? "Analyse fehlgeschlagen"})`}{mapAge !== null && mapAge > 30 ? " · älter als 30 h" : ""}</> : "Statusdatei des Kartenlaufs liegt noch nicht vor"}</>} />
         <Card label="Archivlauf" value={archiveRun.text} tone={data.archive?.errors.length ? "bad" : archiveRun.tone}
           sub={data.archive ? <>zuletzt {when(data.archive.generated_at)}{archiveAge !== null && archiveAge > 9 ? " · überfällig" : ""} · neu: {data.archive.processed.length ? data.archive.processed.map(termLabel).join(", ") : "keine"}{data.archive.errors.length ? ` · Fehler: ${data.archive.errors.join("; ")}` : ""}</> : "noch kein Archivlauf abgeschlossen"} />
         <Card label="DWD-Datenversorgung" value={!data.archive ? "unbekannt" : data.archive.charts.ok && data.archive.icon.ok !== false ? "in Ordnung" : "gestört"} tone={!data.archive ? "warn" : data.archive.charts.ok && data.archive.icon.ok !== false ? "ok" : "bad"}
           sub={data.archive ? <>Bodenanalysen: {data.archive.charts.listed} verfügbar, neueste {data.archive.charts.newest ? termLabel(data.archive.charts.newest) : "–"} · ICON global: {data.archive.icon.ok === null ? "nicht abgefragt" : data.archive.icon.ok ? "verfügbar" : "nicht verfügbar"}{data.archive.pending?.length ? ` · wartend: ${data.archive.pending.map(termLabel).join(", ")}` : ""}</> : "wird mit dem ersten Archivlauf geprüft"} />
       </dl>
     </Section>
+
+    {storageSlot}
 
     {!data.index || !active ? <p className="text-sm text-muted-foreground">Das Archiv enthält noch keine Termine. Der Archivlauf startet viermal täglich; die ersten Kennzahlen erscheinen nach seinem ersten Durchgang.</p> : <>
       <Section title="Kennzahlen" note={<>Vergleich der eigenen Fronten mit der DWD-Bodenanalyse desselben Termins innerhalb des Kartenausschnitts. Die Referenzfronten werden automatisch aus der Karte gelesen; ihre Lage ist auf etwa {uncertainty.length ? Math.round(Math.max(...uncertainty)) : "–"} km genau.{p.resolved ? "" : " Die gewählte Toleranz liegt unter dem Doppelten dieser Unsicherheit und ist nicht sicher auflösbar."}</>}>
@@ -166,21 +174,22 @@ export function FrontQualityView({ data, onImage }: { data: FrontQualityData; on
 
       <Section title="Termine" note="Gezählt werden nur Termine mit brauchbarer Georeferenz, Modellanalyse (Vorhersagestunde 0) und beiden Vorzeiten (3 h und 6 h davor), so wie die Karte im Betrieb gerechnet wird.">
         <div className="overflow-x-auto"><table className="w-full min-w-[52rem] text-sm">
-          <thead><tr><th className={th}>Termin</th><th className={th}>Wetterlage</th><th className={th}>Datensatz</th><th className={th}>Modell</th><th className={th}>Fronten</th><th className={th}>Trefferquote</th><th className={th}>Präzision</th><th className={th}>gezählt</th><th className={th}></th></tr></thead>
+          <thead><tr><th className={th}>Termin</th><th className={th}>Wetterlage</th><th className={th}>Datensatz</th><th className={th}>Modell</th><th className={th}>Fronten</th><th className={th}>Trefferquote</th><th className={th}>Präzision</th><th className={th}>gezählt</th><th className={th}>Dateien</th><th className={th}></th></tr></thead>
           <tbody>{[...rows].reverse().map((r) => {
             const result = r.results[active], v = result?.validation, t = v?.tol[String(tol)];
             const counted = countable(r, active) !== null;
             const reason = !r.chart.georef.usable ? "Georeferenz unbrauchbar" : !r.model?.now ? "keine Modellfelder mehr" : r.model.now.step !== 0 ? "nur Vorhersage" : (result?.temporal_inputs.length ?? 0) < 2 ? "Vorzeiten fehlen" : !result ? "Version nicht gerechnet" : "";
             return <tr key={r.term}>
               <td className={td}>{termLabel(r.term)}</td>
-              <td className={td}>{r.regime ? `Nr. ${r.regime.id} · ${r.regime.type}` : "–"}</td>
+              <td className={td}>{r.regime ? <>{`Nr. ${r.regime.id} · ${r.regime.type}`}{onToggleProtect ? <button type="button" aria-pressed={data.config.protected_regimes.includes(r.regime.id)} className="ml-2 underline underline-offset-2" onClick={() => onToggleProtect(r.regime!.id)}>{data.config.protected_regimes.includes(r.regime.id) ? "Schutz aufheben" : "schützen"}</button> : data.config.protected_regimes.includes(r.regime.id) ? " · geschützt" : ""}</> : "–"}</td>
               <td className={td}>{r.regime ? (r.regime.role === "calibration" ? "Kalibrierung" : "Prüfung") : "–"}</td>
               <td className={td}>{r.model?.now ? `${r.model.now.run.slice(6, 8)}. ${r.model.now.run.slice(8)} UTC +${r.model.now.step} h` : "–"}</td>
               <td className={td}>{result ? Object.values(result.fronts).reduce((a, b) => a + b, 0) : "–"}</td>
               <td className={td}>{v && t ? pct(ratio(t.ref_hit, v.n_ref)) : "–"}</td>
               <td className={td}>{v && t ? pct(ratio(t.own_hit, v.n_own)) : "–"}</td>
               <td className={td}>{counted ? "ja" : <span className="text-muted-foreground">nein{reason ? ` · ${reason}` : ""}</span>}</td>
-              <td className={td}>{v && onImage ? <button type="button" className="underline underline-offset-2" onClick={() => onImage(r.term, active)}>Vergleichsbild</button> : null}</td>
+              <td className={td}>{!r.kept ? "alle" : [r.kept.model ? "Felder" : "", r.kept.debug ? "Bilder" : "", r.kept.reference ? "DWD-Karte" : "", r.kept.geojson ? "Fronten" : ""].filter(Boolean).join(", ") || "nur Kennzahlen"}</td>
+              <td className={td}>{v && onImage && r.kept?.debug !== false ? <button type="button" className="underline underline-offset-2" onClick={() => onImage(r.term, active)}>Vergleichsbild</button> : null}</td>
             </tr>;
           })}</tbody>
         </table></div>

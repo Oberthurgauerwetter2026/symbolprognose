@@ -117,7 +117,7 @@ describe('Qualitätsdashboard mit echtem Archivstand', () => {
     expect(all.terms).toBe(2);
     expect(longTermReady(fixture.terms, version)).toBe(false);
     const html = renderToStaticMarkup(createElement(FrontQualityView, {
-      data: { index: { ...fixture, total: fixture.terms.length }, archive: null, map: null, runs: { map: null, archive: null } },
+      data: { index: { ...fixture, total: fixture.terms.length }, archive: null, map: null, runs: { map: null, archive: null }, storage: null, config: { days: { model: 60, debug: 60, reference: 90, geojson: 365 }, budget_gb: 3, protected_gb: 0.5, protected_regimes: [1] } },
     }));
     expect(html).toContain('im Aufbau');
     expect(html).toContain('keine Langzeitprüfung');
@@ -125,5 +125,6 @@ describe('Qualitätsdashboard mit echtem Archivstand', () => {
     expect(html).toContain('Verwechslungsmatrix');
     expect(html).toContain('keine Modellfelder mehr');
     expect(html).toContain('Vorzeiten fehlen');
+    expect(html).toContain('geschützt');
   });
 });

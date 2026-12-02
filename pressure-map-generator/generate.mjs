@@ -131,20 +131,25 @@ async function fetchGrids(targetUtcIso, model = "icon_seamless") {
 // Isobaren und Niederschlag. Scheitert das, erscheint die Karte ohne Fronten.
 // What the front analysis of this run did; published next to the map for the quality dashboard.
 let frontRun = { ok: false, error: "nicht gelaufen" };
+// Map fields of the same DWD ICON run as the fronts (null: fall back to Open-Meteo).
+let iconGrids = null;
 function analyseFronts(targetUtcIso) {
   try {
     const dir = mkdtempSync(join(tmpdir(), "fronts-"));
     const out = join(dir, "fronts.geojson");
-    const args = [resolve(__dirname, "front_analysis.py"), "--valid", targetUtcIso, "--out", out];
+    const gridFile = join(dir, "grids.json");
+    const args = [resolve(__dirname, "front_analysis.py"), "--valid", targetUtcIso, "--out", out, "--grids", gridFile];
     if (process.env.FRONT_DEBUG_DIR) args.push("--debug", resolve(process.env.FRONT_DEBUG_DIR));
     if (process.env.FRONT_CACHE_DIR) args.push("--cache", resolve(process.env.FRONT_CACHE_DIR));
-    const log = execFileSync(process.env.PYTHON ?? "python3", args, { encoding: "utf8", timeout: 900_000 });
+    const log = execFileSync(process.env.PYTHON ?? "python3", args, { encoding: "utf8", timeout: 1_200_000 });
     console.log(log.trim());
     const geo = JSON.parse(readFileSync(out, "utf8"));
     if (geo?.properties?.valid?.slice(0, 13) !== targetUtcIso.slice(0, 13)) throw new Error("Gültigkeitszeit der Fronten weicht ab");
     frontRun = { ok: true, version: geo.properties.version ?? null, run: geo.properties.run ?? null, stepH: geo.properties.step_h ?? null,
       temporal: geo.properties.temporal ?? [], count: geo.features.length,
       types: geo.features.reduce((acc, f) => ({ ...acc, [f.properties.type]: (acc[f.properties.type] ?? 0) + 1 }), {}) };
+    // Isobars, 850 hPa temperature and precipitation of the same ICON run as the fronts.
+    if (existsSync(gridFile)) iconGrids = JSON.parse(readFileSync(gridFile, "utf8"), (_, v) => (v === null ? NaN : v));
     return frontsFromGeoJson(geo);
   } catch (e) {
     console.warn("[fronts] Analyse fehlgeschlagen, Karte ohne Fronten:", e?.stderr || e?.stack || e);
@@ -468,7 +473,7 @@ function geoOverlaySvg() {
 
 function pad2(n) { return String(n).padStart(2, "0"); }
 
-function buildSvg(grids, targetUtcIso, extremaOverride, fronts = null) {
+function buildSvg(grids, targetUtcIso, extremaOverride, fronts = null, iconRun = null) {
   const { pressure: coarseGrid, t850: coarseT850, precip: coarsePrecip } = grids;
 
   // Datentreue: Druck und Temperatur werden NICHT geglättet. Das Resampling
@@ -497,7 +502,12 @@ function buildSvg(grids, targetUtcIso, extremaOverride, fronts = null) {
   const title = "Bodendruckkarte Europa";
   const validText = `Gültig ${WEEKDAYS[date.getUTCDay()]} ${pad2(date.getUTCDate())}.${pad2(date.getUTCMonth() + 1)}.${date.getUTCFullYear()} · ${pad2(date.getUTCHours())}:${pad2(date.getUTCMinutes())} UTC`;
   const subtitle = fronts ? "Bodendruck auf Meeresniveau (hPa) · Fronten · Niederschlag 6 h" : "Bodendruck auf Meeresniveau (hPa) · Niederschlag 6 h";
-  const modelText = "Modell DWD ICON-EU · Isobaren je 5 hPa";
+  // iconRun: every layer comes from this one DWD ICON global run.
+  const run = iconRun ? new Date(`${iconRun}Z`) : null;
+  const modelText = run
+    ? `Modell DWD ICON global · Lauf ${pad2(run.getUTCDate())}.${pad2(run.getUTCMonth() + 1)}. ${pad2(run.getUTCHours())} UTC · Isobaren je 5 hPa`
+    : "Modell DWD ICON-EU · Isobaren je 5 hPa";
+  const sourceText = run ? "Quelle: DWD ICON global (Open Data)" : "Quelle: DWD ICON-EU via Open-Meteo";
 
   const oceanPath = geojsonToPath(europeOcean);
   const landPath = geojsonToPath(europeCountries);
@@ -677,12 +687,13 @@ function buildSvg(grids, targetUtcIso, extremaOverride, fronts = null) {
   ${text(midX, lgY - 6, "Druckzentren", { size: 10, weight: "600", fill: INK, anchor: "middle" })}
   ${text(midX, lgY + 10, "H = Hoch · T = Tief", { size: 9.5, fill: INK_SOFT, anchor: "middle" })}
   ${text(midX, lgY + 23, "Namen: Aktion Wetterpate, FU Berlin", { size: 9, fill: INK_MUTED, anchor: "middle" })}
-  ${text(pLgX, lgY - 6, "Niederschlag 6 h (mm)", { size: 10, weight: "600", fill: INK })}
+  ${text(pLgX, lgY - 6, "Niederschlag 6 h", { size: 10, weight: "600", fill: INK })}
+  ${text(pLgX + 90, lgY - 6, "(±3 h zum Kartentermin) · mm", { size: 10, fill: INK_SOFT })}
   ${pItems.join("\n  ")}
   ${pLabels.join("\n  ")}
 
   <!-- Fuss -->
-  ${text(PAD.left, IMG_H - 10, "Quelle: DWD ICON-EU via Open-Meteo · Namen: Aktion Wetterpate, FU Berlin · oberthurgauerwetter.ch", { size: 9.5, fill: INK_MUTED })}
+  ${text(PAD.left, IMG_H - 10, `${sourceText} · Namen: Aktion Wetterpate, FU Berlin · oberthurgauerwetter.ch`, { size: 9.5, fill: INK_MUTED })}
   ${text(IMG_W - PAD.right, IMG_H - 10, generatedText, { size: 9.5, fill: INK_MUTED, anchor: "end" })}
 </svg>`;
 }
@@ -726,7 +737,13 @@ async function main() {
   ];
 
   let raw = null, usedLabel = "", usedTarget = targetUtc, lastValid = 0, lastLabel = "";
-  for (const a of attempts) {
+  // First choice: fronts, isobars and precipitation from one DWD ICON global run.
+  const iconFronts = analyseFronts(targetUtc);
+  if (iconGrids && iconGrids.pressure.values.filter((v) => Number.isFinite(v)).length >= 100) {
+    raw = iconGrids; usedLabel = "DWD ICON global";
+    console.log(`[gen] ICON global Lauf ${iconGrids.run} +${iconGrids.step_h} h: Druck, Temperatur, Niederschlag ${iconGrids.precip_from} bis ${iconGrids.precip_to}`);
+  }
+  for (const a of raw ? [] : attempts) {
     try {
       const cacheFile = process.env.GRID_CACHE_FILE;
       const candidate = cacheFile && existsSync(cacheFile)
@@ -758,7 +775,8 @@ async function main() {
     };
     const baseExtrema = findExtrema(grids.pressure);
     const namedExtrema = await attachFuBerlinNames(baseExtrema);
-    svg = buildSvg(grids, usedTarget, namedExtrema, analyseFronts(usedTarget));
+    // Fronts are only drawn for the valid time they were analysed for.
+    svg = buildSvg(grids, usedTarget, namedExtrema, usedTarget === targetUtc ? iconFronts : null, raw === iconGrids ? iconGrids.run : null);
     bytes = new TextEncoder().encode(svg);
   } catch (e) {
     throw new PhaseError("svg-build", 4, e);
@@ -775,8 +793,12 @@ async function main() {
   // Status of this run for the internal quality dashboard (never read by the public page).
   try {
     writeFileSync(resolve(dirname(outFile), "europe-pressure-status.json"), JSON.stringify({
-      generatedAt: new Date().toISOString(), valid: `${usedTarget}:00Z`, pressureSource: `Open-Meteo ${usedLabel}`,
-      precipWindow: "Summe der sechs Stundenwerte von 3 h vor bis 3 h nach dem Termin", bytes: bytes.length, fronts: frontRun,
+      generatedAt: new Date().toISOString(), valid: `${usedTarget}:00Z`,
+      pressureSource: raw === iconGrids ? "DWD ICON global (Open Data)" : `Open-Meteo ${usedLabel}`,
+      // One run for every layer? Otherwise the map fell back to Open-Meteo for isobars and precipitation.
+      consistent: raw === iconGrids, run: raw === iconGrids ? `${iconGrids.run}Z` : null, stepH: raw === iconGrids ? iconGrids.step_h : null,
+      precipWindow: raw === iconGrids ? { from: `${iconGrids.precip_from}Z`, to: `${iconGrids.precip_to}Z`, hours: 6 } : { from: null, to: null, hours: 6 },
+      bytes: bytes.length, fronts: frontRun,
     }));
   } catch (e) {
     console.warn("[gen] Statusdatei nicht geschrieben:", e?.message ?? e);

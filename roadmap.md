@@ -7,8 +7,9 @@
 - [x] Phase 3: Archiv der DWD-Bodenanalysen mit Modellfeldern, eigenen Fronten, Kontrollbildern und Kennzahlen (viermal täglich, wirkt ab dem nächsten Speichern); Prüfstatistik für 50/100/150/200 km mit Präzision, Recall, F1, Perzentilen, Verwechslungsmatrix, Systemen; Wetterlagen getrennt nach Kalibrierung und Prüfung; Qualitätsdashboard in der Redaktion (Werkzeuge → Frontenanalyse); Quellenhinweis unter der Karte. 52 Python- und 9 Dashboard-Tests; Probelauf mit sieben DWD-Karten.
 - [ ] Ersten Archivlauf und die Statusdatei des Kartenlaufs auf der Webseite kontrollieren (laufen erst nach dem Speichern).
 - [ ] 30 Tage Archiv abwarten (120 Termine, mindestens acht Wetterlagen); erst dann Fehlfronten, Verwechslung stationär/kalt, Zeitprüfung, Glättung und Lückenüberbrückung auswerten und Schwellen allenfalls ändern.
-- [ ] Okklusionen: Verfahren aus der Literatur auswerten und an den archivierten Tiefdrucklagen getrennt entwickeln; bleiben bis zum Nachweis ungezeichnet.
-- [ ] Isobaren und Niederschlag aus demselben ICON-global-Lauf wie die Fronten beziehen (DWD stellt beides bereit; noch Open-Meteo). Beschriftung «Niederschlag 6 h» meint 3 h vor bis 3 h nach dem Termin – klären, ob das so bleiben soll.
+- [x] Phase 4: rollierendes Archiv (60/60/90/365 Tage, Kennzahlen dauerhaft, Limit 3 GB mit Warnung ab 80/90 %, geschützte Wetterlagen, verwaiste Dateien, tägliche und manuelle Bereinigung), Speicherabschnitt im Dashboard; Isobaren, Temperatur, Niederschlag und Fronten aus demselben ICON-global-Lauf; Legende «Niederschlag 6 h (±3 h zum Kartentermin)»; Literatur zu Okklusionen ausgewertet (FRONTS.md). 65 Python-Tests, 15 Dashboard-Tests, Probekarte gerechnet.
+- [ ] Im Betrieb kontrollieren, sobald die Läufe nach dem Speichern durch sind: Karte mit Fronten und einheitlichem Lauf, Statusdatei, erster Speicherbericht, erste tägliche Bereinigung (03:50 UTC). Die Einstellungen erreicht die Bereinigung erst nach dem Veröffentlichen; bis dahin gelten die Vorgaben.
+- [ ] Okklusionen: Erkennung über Zyklonenzentrum und Schichtdicken-/Theta-W-Rücken an archivierten Tiefdrucklagen entwickeln; bleiben bis zum Nachweis ungezeichnet.
 
 ## Webcam-Nebelcheck
 - [x] Örtliche Bildauswertung mit frischen, eindeutigen Bildern; neue redaktionelle Webcams automatisch einbeziehen, Radar und bestehende Einbettungen unverändert.

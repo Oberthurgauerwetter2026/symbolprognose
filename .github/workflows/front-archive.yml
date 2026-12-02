@@ -16,10 +16,15 @@ on:
     paths:
       - "pressure-map-generator/front_archive.py"
       - "pressure-map-generator/front_validation.py"
+      - "pressure-map-generator/front_retention.py"
       - "pressure-map-generator/dwd_reference.py"
       - ".github/workflows/front-archive.yml"
   workflow_dispatch:
     inputs:
+      cleanup:
+        description: "Run the storage cleanup now (expire by age, remove orphans)"
+        type: boolean
+        default: false
       revalidate:
         description: "Run the current algorithm version on every archived term"
         type: boolean
@@ -45,7 +50,7 @@ jobs:
 
       - name: Test
         working-directory: pressure-map-generator
-        run: python -m unittest -v test_front_analysis test_front_validation
+        run: python -m unittest -v test_front_analysis test_front_validation test_front_retention
 
       - name: Archive and verify
         working-directory: pressure-map-generator
@@ -55,3 +60,18 @@ jobs:
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           R2_BUCKET: ${{ secrets.R2_BUCKET }}
         run: python front_archive.py ${{ inputs.revalidate && '--revalidate' || '' }}
+
+      # Usage is measured and the budget enforced after every run; files expire by
+      # age once a day (the 03:50 run) or on request from the editor's dashboard.
+      - name: Storage retention
+        if: always()
+        working-directory: pressure-map-generator
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        run: >
+          python front_retention.py
+          --config-url https://oberthurgauerwetter.ch/api/public/fronts/archive-config
+          ${{ (github.event.schedule == '50 3 * * *' || inputs.cleanup) && '--cleanup' || '' }}

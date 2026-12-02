@@ -57,6 +57,21 @@ class LocalStore:
         except FileNotFoundError:
             return None
 
+    def list(self, prefix):
+        out = []
+        for folder, _, names in os.walk(os.path.join(self.root, prefix)):
+            for name in names:
+                path = os.path.join(folder, name)
+                out.append((os.path.relpath(path, self.root).replace(os.sep, "/"), os.path.getsize(path)))
+        return out
+
+    def delete(self, keys):
+        for key in keys:
+            try:
+                os.remove(os.path.join(self.root, key))
+            except FileNotFoundError:
+                pass
+
     def put(self, key, body, content_type="application/octet-stream"):
         path = os.path.join(self.root, key)
         os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -78,8 +93,19 @@ class R2Store:
         except self.s3.exceptions.NoSuchKey:
             return None
 
+    def list(self, prefix):
+        out = []
+        for page in self.s3.get_paginator("list_objects_v2").paginate(Bucket=self.bucket, Prefix=prefix):
+            out += [(o["Key"], o["Size"]) for o in page.get("Contents", [])]
+        return out
+
+    def delete(self, keys):
+        keys = list(keys)
+        for i in range(0, len(keys), 500):
+            self.s3.delete_objects(Bucket=self.bucket, Delete={"Objects": [{"Key": k} for k in keys[i:i + 500]], "Quiet": True})
+
     def put(self, key, body, content_type="application/octet-stream"):
-        cache = "no-cache" if key.endswith(("index.json", "status.json")) else "public, max-age=31536000"
+        cache = "no-cache" if key.endswith(("index.json", "status.json", "storage.json")) else "public, max-age=31536000"
         self.s3.put_object(Bucket=self.bucket, Key=key, Body=body, ContentType=content_type, CacheControl=cache)
 
 
@@ -320,6 +346,13 @@ def run(store, cache=None, max_terms=8, revalidate=False, only=None, log=print):
     except Exception as err:  # noqa: BLE001
         status["errors"].append(f"DWD-Kartenliste: {err}")
 
+    def save():
+        # After every term: a run that is cut off keeps what it has finished.
+        index["versions"].setdefault(version, {"first_seen": now.isoformat(timespec="seconds"), "parameters": fa.DEFAULTS})
+        index["terms"] = [rows[t] for t in sorted(rows) if rows[t]["model"] is None or rows[t]["results"]]
+        index["updated"] = now.isoformat(timespec="seconds")
+        put_json(store, f"{PREFIX}/index.json", index)
+
     todo = sorted(t for t in charts if t not in rows and (not only or t in only))[:max_terms]
     src = icon_data.IconSource(cache=cache)
     for term in list(todo):
@@ -342,10 +375,13 @@ def run(store, cache=None, max_terms=8, revalidate=False, only=None, log=print):
         fresh = term in todo and term in rows
         if row["model"] is None or (version in row["results"] and not fresh) or (not fresh and not revalidate):
             continue
+        if not row.get("kept", {}).get("model", True):
+            continue        # the model fields of this term have been cleaned up: its results stand as they are
         try:
             before = [rows[t] for t in ordered[:i] if rows[t].get("regime")]
             evaluate(row, store, before[-1] if before else None)
             status["processed"].append(term)
+            save()
             val = row["results"][version]["validation"]
             log(f"[archive] {term}: {row['results'][version]['fronts']} | "
                 + (f"200 km: Recall {val['tol']['200']['recall']}, Präzision {val['tol']['200']['precision']}" if val else "ohne Referenz"))
@@ -353,10 +389,7 @@ def run(store, cache=None, max_terms=8, revalidate=False, only=None, log=print):
             status["errors"].append(f"{term}: {err}")
             traceback.print_exc()
 
-    index["versions"].setdefault(version, {"first_seen": now.isoformat(timespec="seconds"), "parameters": fa.DEFAULTS})
-    index["terms"] = [rows[t] for t in sorted(rows)]
-    index["updated"] = now.isoformat(timespec="seconds")
-    put_json(store, f"{PREFIX}/index.json", index)
+    save()
     status["archived"] = len(rows)
     status["pending"] = sorted(t for t in charts if t not in rows)
     put_json(store, f"{PREFIX}/status.json", status)

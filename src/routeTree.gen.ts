@@ -71,6 +71,7 @@ import { Route as ApiPublicWarnkarteManifestRouteImport } from './routes/api/pub
 import { Route as ApiPublicAromeIngestTriggerRouteImport } from './routes/api/public/arome/ingest-trigger'
 import { Route as ApiPublicDebugR2CacheRouteImport } from './routes/api/public/debug/r2-cache'
 import { Route as ApiPublicEmbedRegionLokalStaticRouteImport } from './routes/api/public/embed/region-lokal-static'
+import { Route as ApiPublicFrontsArchiveConfigRouteImport } from './routes/api/public/fronts/archive-config'
 import { Route as ApiPublicLightningIngestTriggerRouteImport } from './routes/api/public/lightning/ingest-trigger'
 import { Route as ApiPublicMapsEuropePressureDotsvgRouteImport } from './routes/api/public/maps/europe-pressure[.]svg'
 import { Route as ApiPublicMchIngestTriggerRouteImport } from './routes/api/public/mch/ingest-trigger'
@@ -397,6 +398,12 @@ const ApiPublicEmbedRegionLokalStaticRoute =
     path: '/api/public/embed/region-lokal-static',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicFrontsArchiveConfigRoute =
+  ApiPublicFrontsArchiveConfigRouteImport.update({
+    id: '/api/public/fronts/archive-config',
+    path: '/api/public/fronts/archive-config',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicLightningIngestTriggerRoute =
   ApiPublicLightningIngestTriggerRouteImport.update({
     id: '/api/public/lightning/ingest-trigger',
@@ -523,6 +530,7 @@ export interface FileRoutesByFullPath {
   '/api/public/arome/ingest-trigger': typeof ApiPublicAromeIngestTriggerRoute
   '/api/public/debug/r2-cache': typeof ApiPublicDebugR2CacheRoute
   '/api/public/embed/region-lokal-static': typeof ApiPublicEmbedRegionLokalStaticRoute
+  '/api/public/fronts/archive-config': typeof ApiPublicFrontsArchiveConfigRoute
   '/api/public/lightning/ingest-trigger': typeof ApiPublicLightningIngestTriggerRoute
   '/api/public/maps/europe-pressure.svg': typeof ApiPublicMapsEuropePressureDotsvgRoute
   '/api/public/mch/ingest-trigger': typeof ApiPublicMchIngestTriggerRoute
@@ -598,6 +606,7 @@ export interface FileRoutesByTo {
   '/api/public/arome/ingest-trigger': typeof ApiPublicAromeIngestTriggerRoute
   '/api/public/debug/r2-cache': typeof ApiPublicDebugR2CacheRoute
   '/api/public/embed/region-lokal-static': typeof ApiPublicEmbedRegionLokalStaticRoute
+  '/api/public/fronts/archive-config': typeof ApiPublicFrontsArchiveConfigRoute
   '/api/public/lightning/ingest-trigger': typeof ApiPublicLightningIngestTriggerRoute
   '/api/public/maps/europe-pressure.svg': typeof ApiPublicMapsEuropePressureDotsvgRoute
   '/api/public/mch/ingest-trigger': typeof ApiPublicMchIngestTriggerRoute
@@ -674,6 +683,7 @@ export interface FileRoutesById {
   '/api/public/arome/ingest-trigger': typeof ApiPublicAromeIngestTriggerRoute
   '/api/public/debug/r2-cache': typeof ApiPublicDebugR2CacheRoute
   '/api/public/embed/region-lokal-static': typeof ApiPublicEmbedRegionLokalStaticRoute
+  '/api/public/fronts/archive-config': typeof ApiPublicFrontsArchiveConfigRoute
   '/api/public/lightning/ingest-trigger': typeof ApiPublicLightningIngestTriggerRoute
   '/api/public/maps/europe-pressure.svg': typeof ApiPublicMapsEuropePressureDotsvgRoute
   '/api/public/mch/ingest-trigger': typeof ApiPublicMchIngestTriggerRoute
@@ -751,6 +761,7 @@ export interface FileRouteTypes {
     | '/api/public/arome/ingest-trigger'
     | '/api/public/debug/r2-cache'
     | '/api/public/embed/region-lokal-static'
+    | '/api/public/fronts/archive-config'
     | '/api/public/lightning/ingest-trigger'
     | '/api/public/maps/europe-pressure.svg'
     | '/api/public/mch/ingest-trigger'
@@ -826,6 +837,7 @@ export interface FileRouteTypes {
     | '/api/public/arome/ingest-trigger'
     | '/api/public/debug/r2-cache'
     | '/api/public/embed/region-lokal-static'
+    | '/api/public/fronts/archive-config'
     | '/api/public/lightning/ingest-trigger'
     | '/api/public/maps/europe-pressure.svg'
     | '/api/public/mch/ingest-trigger'
@@ -901,6 +913,7 @@ export interface FileRouteTypes {
     | '/api/public/arome/ingest-trigger'
     | '/api/public/debug/r2-cache'
     | '/api/public/embed/region-lokal-static'
+    | '/api/public/fronts/archive-config'
     | '/api/public/lightning/ingest-trigger'
     | '/api/public/maps/europe-pressure.svg'
     | '/api/public/mch/ingest-trigger'
@@ -977,6 +990,7 @@ export interface RootRouteChildren {
   ApiPublicAromeIngestTriggerRoute: typeof ApiPublicAromeIngestTriggerRoute
   ApiPublicDebugR2CacheRoute: typeof ApiPublicDebugR2CacheRoute
   ApiPublicEmbedRegionLokalStaticRoute: typeof ApiPublicEmbedRegionLokalStaticRoute
+  ApiPublicFrontsArchiveConfigRoute: typeof ApiPublicFrontsArchiveConfigRoute
   ApiPublicLightningIngestTriggerRoute: typeof ApiPublicLightningIngestTriggerRoute
   ApiPublicMapsEuropePressureDotsvgRoute: typeof ApiPublicMapsEuropePressureDotsvgRoute
   ApiPublicMchIngestTriggerRoute: typeof ApiPublicMchIngestTriggerRoute
@@ -1426,6 +1440,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicEmbedRegionLokalStaticRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/fronts/archive-config': {
+      id: '/api/public/fronts/archive-config'
+      path: '/api/public/fronts/archive-config'
+      fullPath: '/api/public/fronts/archive-config'
+      preLoaderRoute: typeof ApiPublicFrontsArchiveConfigRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/lightning/ingest-trigger': {
       id: '/api/public/lightning/ingest-trigger'
       path: '/api/public/lightning/ingest-trigger'
@@ -1569,6 +1590,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicAromeIngestTriggerRoute: ApiPublicAromeIngestTriggerRoute,
   ApiPublicDebugR2CacheRoute: ApiPublicDebugR2CacheRoute,
   ApiPublicEmbedRegionLokalStaticRoute: ApiPublicEmbedRegionLokalStaticRoute,
+  ApiPublicFrontsArchiveConfigRoute: ApiPublicFrontsArchiveConfigRoute,
   ApiPublicLightningIngestTriggerRoute: ApiPublicLightningIngestTriggerRoute,
   ApiPublicMapsEuropePressureDotsvgRoute:
     ApiPublicMapsEuropePressureDotsvgRoute,

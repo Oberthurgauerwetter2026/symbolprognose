@@ -645,6 +645,7 @@ def main(argv=None):
     ap.add_argument("--valid", required=True, help="valid time, UTC, e.g. 2026-12-03T12:00")
     ap.add_argument("--out", required=True, help="GeoJSON with the classified fronts")
     ap.add_argument("--debug", help="folder for the diagnostic PNG layers")
+    ap.add_argument("--grids", help="JSON with pressure, 850 hPa temperature and precipitation of the same model run")
     ap.add_argument("--cache", help="folder that keeps downloaded GRIB files (local work only)")
     a = ap.parse_args(argv)
     valid = dt.datetime.fromisoformat(a.valid[:16])
@@ -656,7 +657,9 @@ def main(argv=None):
         return 2
     for key, hours in (("earlier", opts["persist_hours"]), ("before", opts["move_hours"])):
         try:
-            got[key] = src.fields(valid - dt.timedelta(hours=hours))
+            # Same run as the valid time where it reaches back far enough, so every layer of the map agrees.
+            got[key] = (src.fields(valid - dt.timedelta(hours=hours), run=got["now"]["run"])
+                        or src.fields(valid - dt.timedelta(hours=hours)))
         except Exception as err:  # noqa: BLE001 - earlier times only refine the analysis
             print(f"[fronts] {key}: {err}", file=sys.stderr)
             got[key] = None
@@ -665,7 +668,17 @@ def main(argv=None):
     geo, debug = analyse(stack)
     geo["properties"].update(valid=valid.isoformat(), model="ICON global (DWD Open Data)",
                              run=got["now"]["run"].isoformat(), step_h=got["now"]["step"],
-                             native_km=icon_data.NATIVE_KM)
+                             native_km=icon_data.NATIVE_KM,
+                             runs={k: (v["run"].isoformat() if v else None) for k, v in got.items()})
+    if a.grids:
+        try:
+            grids = src.map_grids(got["now"]["run"], got["now"]["step"])
+        except Exception as err:  # noqa: BLE001 - the map then falls back to its other source
+            print(f"[fronts] Kartenfelder: {err}", file=sys.stderr)
+            grids = None
+        if grids:
+            with open(a.grids, "w", encoding="utf8") as fh:
+                json.dump(grids, fh)
     with open(a.out, "w", encoding="utf8") as fh:
         json.dump(geo, fh)
     kinds = [ft["properties"]["type"] for ft in geo["features"]]

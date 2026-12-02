@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { X } from 'lucide-react';
@@ -7,8 +7,10 @@ import { useAdminSession } from '@/components/admin/use-admin-session';
 import { useAdminTheme } from '@/components/admin/use-admin-theme';
 import { AdminThemeToggle } from '@/components/admin/theme-toggle';
 import { FrontQualityView } from '@/components/admin/front-quality-view';
+import { FrontStorageSection } from '@/components/admin/front-storage-section';
+import { toggleProtected, type ArchiveConfig } from '@/lib/front-archive-config';
 import { Button } from '@/components/ui/button';
-import { getFrontCompareImage, getFrontQuality } from '@/lib/front-quality.functions';
+import { getFrontCompareImage, getFrontQuality, runFrontArchiveCleanup, saveFrontArchiveConfig, type FrontQualityData } from '@/lib/front-quality.functions';
 import { termLabel } from '@/lib/front-quality';
 
 /** Qualitätskontrolle der Frontenanalyse: nur für die Redaktion, auf der Webseite nirgends verlinkt. */
@@ -31,6 +33,23 @@ function Dashboard({ password }: { password: string }) {
   const loadImage = useServerFn(getFrontCompareImage);
   const { data, isError, isPending } = useQuery({ queryKey: ['admin', 'front-quality'], queryFn: () => load({ data: { password } }), refetchInterval: 10 * 60_000 });
   const [picked, setPicked] = useState<{ term: string; version: string } | null>(null);
+  const queryClient = useQueryClient();
+  const saveConfig = useServerFn(saveFrontArchiveConfig);
+  const startCleanup = useServerFn(runFrontArchiveCleanup);
+  const [message, setMessage] = useState<string | null>(null);
+  const save = useMutation({
+    mutationFn: (config: ArchiveConfig) => saveConfig({ data: { password, config } }),
+    onSuccess: ({ config }) => {
+      queryClient.setQueryData<FrontQualityData>(['admin', 'front-quality'], (old) => (old ? { ...old, config } : old));
+      setMessage('Gespeichert. Die Einstellungen gelten ab der nächsten Bereinigung.');
+    },
+    onError: () => setMessage('Die Einstellungen konnten nicht gespeichert werden.'),
+  });
+  const cleanup = useMutation({
+    mutationFn: () => startCleanup({ data: { password } }),
+    onSuccess: (result) => setMessage(result.ok ? 'Bereinigung gestartet. Das Ergebnis erscheint hier in einigen Minuten.' : (result.error ?? 'Die Bereinigung konnte nicht gestartet werden.')),
+    onError: () => setMessage('Die Bereinigung konnte nicht gestartet werden.'),
+  });
   const image = useQuery({
     queryKey: ['admin', 'front-compare', picked?.term, picked?.version], enabled: picked !== null, staleTime: Infinity,
     queryFn: () => loadImage({ data: { password, term: picked!.term, version: picked!.version, layer: 'compare' } }),
@@ -47,7 +66,11 @@ function Dashboard({ password }: { password: string }) {
         : image.data?.dataUrl ? <img src={image.data.dataUrl} alt={`Eigene Fronten und DWD-Bodenanalyse vom ${termLabel(picked.term)}`} className="block h-auto w-full rounded" />
         : <p className="text-sm text-muted-foreground">Für diesen Termin liegt kein Vergleichsbild vor.</p>}
     </figure> : null}
-    <FrontQualityView data={data} onImage={(term, version) => { setPicked({ term, version }); window.scrollTo({ top: 0, behavior: 'smooth' }); }} />
+    <FrontQualityView data={data}
+      onToggleProtect={(regime) => save.mutate(toggleProtected(data.config, regime))}
+      storageSlot={<FrontStorageSection storage={data.storage} config={data.config} terms={data.index?.terms.filter((t) => t.kept?.reference !== false).length ?? 0}
+        onSave={(config) => save.mutate(config)} onCleanup={() => cleanup.mutate()} saving={save.isPending} cleaning={cleanup.isPending} message={message} />}
+      onImage={(term, version) => { setPicked({ term, version }); window.scrollTo({ top: 0, behavior: 'smooth' }); }} />
   </>;
 }
 

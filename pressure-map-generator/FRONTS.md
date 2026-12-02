@@ -129,13 +129,66 @@ der Prüfung). Gezählt wird ein Termin nur mit brauchbarer Georeferenz, Modella
 neue Kennung. `front_archive.py --revalidate` rechnet die aktuelle Version auf allen archivierten Feldern nach, damit
 Versionen auf denselben Daten verglichen werden.
 
-### Geprüft, nicht geändert
+### Einheitliche Modelldaten (Phase 4)
 
-- Niederschlag der Karte: Summe der sechs Open-Meteo-Stundenwerte von 3 h vor bis 3 h nach dem Termin (zentriertes
-  Fenster). Die Beschriftung «Niederschlag 6 h» nennt die Lage des Fensters nicht.
-- Isobaren und Niederschlag stammen von Open-Meteo (`icon_seamless`, Mischung aus ICON global, EU und D2, neuester Lauf),
-  die Fronten aus ICON global direkt vom DWD. `pmsl` und `tot_prec` liegen bei DWD Open Data im selben Lauf vor;
-  die Umstellung ist möglich, aber nicht umgesetzt.
+Isobaren, 850-hPa-Temperatur, Niederschlag und Fronten der Karte stammen aus demselben Lauf von ICON global
+(DWD Open Data): `front_analysis.py --grids` schreibt Bodendruck (`pmsl`), Temperatur (`t` 850 hPa) und Niederschlag
+als Kästchenmittel der nativen Zellen auf das 1,25°-Gitter der Karte; die Vorzeiten der Frontenanalyse (3 h, 6 h)
+kommen aus demselben Lauf, solange er so weit zurückreicht. Kopfzeile und Quellenzeile der Karte nennen Modell und Lauf.
+Scheitert der DWD-Abruf, fällt die Karte auf Open-Meteo zurück (dann ohne Fronten); `europe-pressure-status.json`
+führt `consistent`, Lauf, Vorhersagestunde und das Niederschlagsfenster.
+
+Niederschlag: `tot_prec` ist seit Laufbeginn aufsummiert; gezeichnet wird `tot_prec(T+3 h) − tot_prec(T−3 h)`, also
+genau die sechs Stunden von 3 h vor bis 3 h nach dem Kartentermin. Die frühere Open-Meteo-Summe (sechs Stundenwerte,
+jeder über die vorangehende Stunde) deckte dasselbe Intervall ab. Legende: «Niederschlag 6 h (±3 h zum Kartentermin) · mm».
+
+### Aufbewahrung und Speicherlimit (Phase 4)
+
+Code: `front_retention.py`, Tests: `test_front_retention.py`. Läuft nach jedem Archivlauf; Löschen nach Alter einmal
+täglich (Lauf 03:50 UTC) oder auf Knopfdruck aus dem Dashboard.
+
+| Kategorie | Dateien | Frist |
+|---|---|---|
+| Modellfelder | `fields.npz` | 60 Tage |
+| Kontroll- und Vergleichsbilder | `v/<Version>/debug/*.png`, `compare.png` | 60 Tage |
+| DWD-Referenzkarten | `reference.png` | 90 Tage |
+| Fronten | `fronts.geojson`, `reference.geojson` | 365 Tage |
+| Kennzahlen | `index.json`, `meta.json`, `validation.json`, `status.json`, `storage.json` | dauerhaft |
+
+Fristen, Gesamtlimit (Vorgabe 3 GB) und der Anteil für geschützte Wetterlagen (0,5 GB) stehen in der Datenbank
+(`site_content`, Schlüssel `fronten_archiv`) und werden über `/api/public/fronts/archive-config` gelesen; sonst liegt
+nichts vom Archiv in der Datenbank. Sind die Einstellungen nicht lesbar, wird nur gemessen und nichts gelöscht.
+Fristen unter 35 Tagen sind nicht einstellbar (laufende 30-Tage-Prüfung).
+
+Limit: Liegt das Archiv über dem Limit, werden die ältesten Bilder, Modellfelder und Referenzkarten vorzeitig gelöscht,
+zuerst ausserhalb der letzten 35 Tage und ungeschützt, danach geschützte, zuletzt die jüngsten; das Dashboard meldet
+einen solchen erzwungenen Eingriff. Warnungen ab 80 und 90 %. Geschützte Wetterlagen behalten ihre schweren Dateien über
+die Frist hinaus, die jüngsten zuerst, bis ihr Anteil am Limit aufgebraucht ist.
+
+Verwaiste Dateien (zu keinem Termin des Index gehörig, älter als 48 h, oder unbekannter Art) werden gelöscht. Der Index
+führt je Termin unter `kept`, welche Kategorien noch vorhanden sind; ein Termin ohne Modellfelder wird nicht neu gerechnet.
+
+Kosten: Cloudflare R2 Standard, 0,015 USD je GB und Monat, die ersten 10 GB des ganzen Speichers frei (Stand 2. Dez. 2026).
+`storage.json` führt Verbrauch je Kategorie, Tagesverlauf, Wachstum und die dem Archiv zurechenbaren Kosten; die Grösse des
+ganzen Speichers wird einmal täglich gemessen. Erwarteter Dauerzustand mit den Vorgabefristen aus dem Probelauf
+(1,6 MB Felder, 1,0 MB Bilder, 4,8 MB DWD-Karte je Termin): rund 2,4 GB, also knapp unter der 80-%-Warnung.
+
+### Okklusionen: Stand der Literatur
+
+Okklusionen werden weiterhin nicht gezeichnet. Ausgewertet (Zusammenfassungen und frei zugängliche Teile):
+
+| Arbeit | Ansatz | Umsetzbarkeit hier |
+|---|---|---|
+| Schultz & Vaughan (2011), BAMS 92 | Konzept: Okklusion als Einrollen der Warmluftzunge um das Tief, nicht als «Einholen» der Warmfront | Begründet, warum ein Kriterium an der Warmluftzunge und am Tief ansetzen muss; kein Algorithmus |
+| ZAMG, Manual of Synoptic Satellite Meteorology (Okklusion) | Schlüsselgrössen: Rücken der äquivalenten Schichtdicke, TFP an der Rückseite, Warmluftadvektion mit Maximum am Okklusionspunkt | Mit den vorhandenen Feldern rechenbar (Schichtdicke bräuchte zusätzlich Geopotential 500/1000 hPa von DWD Open Data) |
+| Naud et al. (2023), QJRMS, doi:10.1002/qj.4491 | Automatische Erkennung okkludierter Sektoren von Tiefs über den Schichtdickenrücken und Theta-E auf 700 hPa (MERRA-2) | Am nächsten an einem regelbasierten Verfahren; braucht eine Zyklonenerkennung und liefert Sektoren, keine Linien. Geeignetster Kandidat: Sektor bestimmen, darin liegende Frontabschnitte als Okklusion führen |
+| Niebler et al. (2022), WCD 3, 113–137 | Neuronales Netz auf mehreren ERA5-Niveaus, trainiert an DWD- und NWS-Karten, klassifiziert auch Okklusionen (im Anhang für DWD: Trefferquote rund 68 %, CSI rund 51 %) | Beste belegte Güte, aber Training, Modellgewichte und Rechenzeit; mit dem Archiv entstünde ein eigener Trainingsdatensatz erst nach vielen Monaten |
+| Justin et al. (2023), AIES 2(3); FrontFinder AI (Justin, McGovern & Allen) | UNet 3+ für Kalt-, Warm-, stationäre und okkludierte Fronten über Nordamerika, rund drei Viertel der Analystenfronten | Wie oben; auf Nordamerika trainiert, nicht ohne Weiteres übertragbar |
+
+Folgerung: Das bisherige Kriterium (warme Zunge auf 850 und 700 hPa, zyklonale Vorticity) lässt das Tief selbst ausser
+Acht. Nächster Schritt, sobald das Archiv genügend Tiefdrucklagen mit DWD-Okklusionen enthält: Zyklonenzentren aus dem
+archivierten Bodendruck, Schichtdicken- bzw. Theta-W-Rücken zum Zentrum hin, Bewertung gegen die mitgeschriebenen
+DWD-Okklusionspunkte. Bis zum Nachweis bleibt die Darstellung aus.
 
 ### Stand der Prüfung
 
