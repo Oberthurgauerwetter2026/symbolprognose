@@ -64,3 +64,89 @@ nicht beständig, doppelt), finale Fronten, Linien der Niveaus 925/700, Okklusio
 ## Lokal rechnen
 
     python3 front_analysis.py --valid 2026-12-03T12:00 --out fronts.geojson --debug dbg --cache /tmp/icon
+
+## Phase 3: Archiv und Prüfung
+
+Code: `dwd_reference.py` (DWD-Karten lesen), `front_validation.py` (Kennzahlen), `front_archive.py` (Archivlauf),
+Tests: `test_front_validation.py`. Lauf: `.github/workflows/front-archive.yml`, viermal täglich.
+An den Schwellen der Analyse wurde in Phase 3 nichts verändert.
+
+### Archiv (R2, `fronts-archive/`)
+
+Je DWD-Bodenanalyse (00, 06, 12, 18 UTC): die Karte wie veröffentlicht, ihre georeferenzierten Fronten (GeoJSON),
+die ICON-Felder der Analyse (drei Niveaus, drei Zeitpunkte, Bodendruck auf Meereshöhe), Modelllauf und Vorhersagestunde,
+je Algorithmusversion die eigenen Fronten (GeoJSON), alle neun Kontrollbilder, ein Vergleichsbild und die Kennzahlen
+mit den verwendeten Parametern. `index.json` führt alle Termine, `status.json` den letzten Lauf und die DWD-Versorgung.
+Gelöscht wird nichts; pro Termin fallen rund 8 MB an (rund 1 GB pro Monat).
+
+Nutzung: DWD Open Data steht unter der GeoNutzV / CC BY 4.0, Speichern und Auswerten ist mit Quellenangabe
+(«Deutscher Wetterdienst») erlaubt; die Karten werden nicht öffentlich gezeigt.
+
+Der DWD hält die Karten rund zwei Tage, die Modellläufe rund einen Tag vor. Ein Termin ohne Modellfelder wird bis
+20 h nach dem Termin erneut versucht und danach nur mit der Referenz archiviert.
+
+### Referenzfronten
+
+Die Karten tragen keine Koordinaten. Die Projektion (polarstereografisch, Mittelmeridian 10° E) ist einmal an den
+Küstenlinien angepasst; jede Karte wird daran geprüft (Land/See an Testpunkten, Mindestübereinstimmung 93 %). Passt sie
+nicht, zählt der Termin nicht. Fronten werden nach Farbe gelesen (rot, blau, violett; abwechselnd rot und blau gilt als
+stationär). Unsicherheit eines Referenzpunkts: rund 21 km (Rasterzelle, seitlich sitzende Symbole) plus die gemessene
+Blattverschiebung. Farbige Beschriftungen können vereinzelt als Frontpunkte gelesen werden; Gruppen unter acht Zellen
+entfallen. Eine Toleranz unter dem Doppelten der Unsicherheit wird als nicht auflösbar markiert.
+
+### Kennzahlen
+
+Für 50, 100, 150 und 200 km: Recall (Anteil der Referenzpunkte mit eigener Front), Präzision (Anteil der eigenen
+Frontlänge mit Referenzfront), F1; dazu Median, 90. und 95. Perzentil der Lageabweichung der gefundenen Referenzpunkte.
+Getrennt nach Kalt-, Warm-, stationären Fronten und Okklusionen, als Verwechslungsmatrix, und auf drei Ebenen:
+Frontpunkte (Referenz, Zellen von rund 24 km), Frontlänge (eigene Fronten, ein Punkt je 25 km) und ganze Systeme
+(gefunden, wenn mindestens die Hälfte der Punkte passt). Eigene Punkte ausserhalb des DWD-Kartenblatts oder des
+Kartenrands zählen nicht. Termine werden über Zählwerte zusammengefasst, nicht über gemittelte Prozentwerte.
+
+Eigene Systeme ohne Gegenstück werden beschrieben, nicht gefiltert: «versetzt» (DWD-Front 200–400 km daneben),
+«schwach» (mittlerer Gradient unter 1,46 K/100 km, dem Doppelten der Maskierungsschwelle), sonst «ohne Erklärung».
+Ob Letzteres eine Fehlfront oder eine bewusste Auslassung des Analytikers ist, lässt sich automatisch nicht trennen.
+
+Zeitprüfung: Recall getrennt für Referenzfronten, die 6 h zuvor im Umkreis von 300 km noch nicht analysiert waren,
+und für bestehende; Anteil der eigenen Fehlfrontpunkte, an denen die DWD-Front 6 h zuvor noch lag.
+
+Okklusionskandidaten bleiben ungezeichnet; ihr Abgleich mit den DWD-Okklusionen (Treffer und Präzision bei 200 km)
+wird je Termin mitgeschrieben und ist die Grundlage für eine spätere, getrennte Entwicklung.
+
+### Wetterlagen, Kalibrierung und Prüfung
+
+Eine Wetterlage ist eine Folge von Terminen, deren Bodendruckmuster im Kartenausschnitt mit dem ersten Termin der Folge
+noch zu mindestens 0,6 korreliert; eine Lücke über 12 h beginnt eine neue. Die Wetterlagen wechseln sich als Ganzes
+zwischen Kalibrierung und unabhängiger Prüfung ab, eine Lage dient also nie beidem. Dazu ein Etikett aus der
+Strömung über Mitteleuropa (Richtung, zyklonal/antizyklonal). Die Grenze 0,6 ist eine Festlegung, keine geeichte Grösse.
+
+Als belastbar gilt die Prüfung erst ab 30 Tagen, 120 gezählten Terminen und acht Wetterlagen (davon mindestens drei in
+der Prüfung). Gezählt wird ein Termin nur mit brauchbarer Georeferenz, Modellanalyse (Vorhersagestunde 0) und beiden Vorzeiten.
+
+### Algorithmusversion
+
+`VERSION` in `front_analysis.py` plus Kürzel der Parameter (z. B. `2.0+21cfbae0`). Jede Parameteränderung ergibt eine
+neue Kennung. `front_archive.py --revalidate` rechnet die aktuelle Version auf allen archivierten Feldern nach, damit
+Versionen auf denselben Daten verglichen werden.
+
+### Geprüft, nicht geändert
+
+- Niederschlag der Karte: Summe der sechs Open-Meteo-Stundenwerte von 3 h vor bis 3 h nach dem Termin (zentriertes
+  Fenster). Die Beschriftung «Niederschlag 6 h» nennt die Lage des Fensters nicht.
+- Isobaren und Niederschlag stammen von Open-Meteo (`icon_seamless`, Mischung aus ICON global, EU und D2, neuester Lauf),
+  die Fronten aus ICON global direkt vom DWD. `pmsl` und `tot_prec` liegen bei DWD Open Data im selben Lauf vor;
+  die Umstellung ist möglich, aber nicht umgesetzt.
+
+### Stand der Prüfung
+
+Lokaler Probelauf vom 2. Dezember 2026: sieben DWD-Karten archiviert, davon drei mit Modellfeldern und zwei zählbar
+(2. Dez. 06 und 12 UTC, eine Wetterlage). Das ist keine Validierung. Offen bis genügend Daten vorliegen:
+Einordnung der Fehlfronten, Verwechslung stationär/kalt, Wirkung von Glättung und Lückenüberbrückung auf die Lage,
+Okklusionserkennung (Literatur noch nicht ausgewertet).
+
+### Kartenlauf im Betrieb
+
+Der erste automatische Lauf der Phase-2-Fassung (2. Dez. 2026, 20:40 UTC) veröffentlichte die Karte ohne Fronten:
+der Abruf der ICON-Dateien nacheinander überschritt auf dem Build-Rechner das Zeitlimit von sieben Minuten. Die Dateien
+eines Zeitpunkts werden seither gleichzeitig geladen (lokal 63 statt 114 s) und das Limit beträgt 15 Minuten. Der Lauf
+schreibt `maps/europe-pressure-status.json` (Fronten gelaufen oder nicht, Version, Modelllauf), die das Dashboard zeigt.

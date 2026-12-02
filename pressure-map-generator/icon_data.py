@@ -116,9 +116,19 @@ def _download(url: str, cache: str | None, tries=3):
     return body
 
 
-def _values(url: str, cache: str | None):
+PARALLEL = 8          # simultaneous downloads; one after the other took over seven minutes on the build runner
+
+
+def _prefetch(urls, cache):
+    """Downloads several files at once; returns {url: bytes}. The first error is raised."""
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=PARALLEL) as pool:
+        return dict(zip(urls, pool.map(lambda u: _download(u, cache), urls)))
+
+
+def _values(url: str, cache: str | None, body: bytes | None = None):
     import eccodes
-    gid = eccodes.codes_new_from_message(bz2.decompress(_download(url, cache)))
+    gid = eccodes.codes_new_from_message(bz2.decompress(body if body is not None else _download(url, cache)))
     try:
         return eccodes.codes_get_values(gid)
     finally:
@@ -149,14 +159,19 @@ class IconSource:
             clat = _values(_url(run, None, "clat", None), self.cache)
             self.index, self.shape = box_index(clon, clat, self.grid)
 
-    def fields(self, valid: dt.datetime):
-        """{'run', 'step', 'levels': {hPa: {'thetaw','u','v'}}} or None."""
+    def fields(self, valid: dt.datetime, surface=()):
+        """{'run', 'step', 'levels': {hPa: {'thetaw','u','v'}}} or None.
+
+        surface: extra single-level fields (e.g. 'pmsl') under 'surface'."""
         from front_analysis import theta_w
         for run, step in plan_runs(valid, self.now):
             if not _exists(run, step):
                 continue
             try:
-                return self._load(run, step, valid, theta_w)
+                got = self._load(run, step, valid, theta_w)
+                got["surface"] = {var: box_mean(_values(_url(run, step, var, None), self.cache), self.index, self.shape, 0.0)
+                                  for var in surface}
+                return got
             except urllib.error.HTTPError as err:
                 if err.code != 404:     # a run still being published: take the one before
                     raise
@@ -164,14 +179,21 @@ class IconSource:
 
     def _load(self, run, step, valid, theta_w):
         self._geometry(run)
-        ps = _values(_url(run, step, "ps", None), self.cache) / 100.0
+        urls = [_url(run, step, "ps", None)] + [_url(run, step, var, lev) for lev in LEVELS for var in ("t", "relhum", "u", "v")]
+        got = _prefetch(urls, self.cache)
+
+        def read(var, lev=None):
+            url = _url(run, step, var, lev)
+            return _values(url, self.cache, got.pop(url))
+
+        ps = read("ps") / 100.0
         levels = {}
         for lev in LEVELS:
             above = ps >= lev
-            t = _values(_url(run, step, "t", lev), self.cache) - 273.15
-            rh = _values(_url(run, step, "relhum", lev), self.cache)
+            t = read("t", lev) - 273.15
+            rh = read("relhum", lev)
             tw = np.where(above, theta_w(t, rh, float(lev)), np.nan)
-            u = np.where(above, _values(_url(run, step, "u", lev), self.cache), np.nan)
-            v = np.where(above, _values(_url(run, step, "v", lev), self.cache), np.nan)
+            u = np.where(above, read("u", lev), np.nan)
+            v = np.where(above, read("v", lev), np.nan)
             levels[lev] = {k: box_mean(a, self.index, self.shape) for k, a in (("thetaw", tw), ("u", u), ("v", v))}
         return {"run": run, "step": step, "valid": valid, "levels": levels}

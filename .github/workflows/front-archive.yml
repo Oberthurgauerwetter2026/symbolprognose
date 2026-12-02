@@ -1,0 +1,57 @@
+name: Front archive (verification)
+
+# Archives every DWD surface analysis (00, 06, 12, 18 UTC) with the ICON fields
+# and the own front analysis of the same time, and verifies one against the
+# other. DWD Open Data keeps charts for about two days and model runs for about
+# one day, so every run takes all terms that are not archived yet.
+
+on:
+  schedule:
+    - cron: "50 3 * * *"
+    - cron: "50 10 * * *"
+    - cron: "50 16 * * *"
+    - cron: "50 21 * * *"
+  push:
+    branches: [main]
+    paths:
+      - "pressure-map-generator/front_archive.py"
+      - "pressure-map-generator/front_validation.py"
+      - "pressure-map-generator/dwd_reference.py"
+      - ".github/workflows/front-archive.yml"
+  workflow_dispatch:
+    inputs:
+      revalidate:
+        description: "Run the current algorithm version on every archived term"
+        type: boolean
+        default: false
+
+concurrency:
+  group: front-archive
+  cancel-in-progress: false
+
+jobs:
+  archive:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install deps
+        run: python -m pip install boto3 numpy scipy contourpy matplotlib eccodes pillow
+
+      - name: Test
+        working-directory: pressure-map-generator
+        run: python -m unittest -v test_front_analysis test_front_validation
+
+      - name: Archive and verify
+        working-directory: pressure-map-generator
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        run: python front_archive.py ${{ inputs.revalidate && '--revalidate' || '' }}

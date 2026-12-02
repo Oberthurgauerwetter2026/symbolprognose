@@ -21,7 +21,7 @@ concurrency:
 jobs:
   generate:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
 
@@ -36,7 +36,7 @@ jobs:
       - name: Install deps
         run: |
           cd pressure-map-generator && npm ci --no-audit --no-fund
-          python -m pip install boto3 numpy scipy contourpy matplotlib eccodes
+          python -m pip install boto3 numpy scipy contourpy matplotlib eccodes pillow
 
       - name: Test front analysis
         working-directory: pressure-map-generator
@@ -91,4 +91,10 @@ jobs:
               CacheControl="public, max-age=900",
           )
           print(f"published maps/europe-pressure-latest.svg ({len(body)} bytes)")
+          status = "pressure-map-generator/out/europe-pressure-status.json"
+          if os.path.exists(status):
+              with open(status, "rb") as f:
+                  s3.put_object(Bucket=os.environ["R2_BUCKET"], Key="maps/europe-pressure-status.json", Body=f.read(),
+                                ContentType="application/json", CacheControl="no-cache")
+              print("published maps/europe-pressure-status.json")
           PY

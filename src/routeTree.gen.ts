@@ -30,6 +30,7 @@ import { Route as WebcamsRouteImport } from './routes/webcams'
 import { Route as WetterberichtRouteImport } from './routes/wetterbericht'
 import { Route as AdminAnordnungRouteImport } from './routes/admin_.anordnung'
 import { Route as AdminBerichtRouteImport } from './routes/admin_.bericht'
+import { Route as AdminFrontenRouteImport } from './routes/admin_.fronten'
 import { Route as AdminRanglistenRouteImport } from './routes/admin_.ranglisten'
 import { Route as EmbedAllRouteImport } from './routes/embed.all'
 import { Route as EmbedLokalRouteImport } from './routes/embed.lokal'
@@ -185,6 +186,11 @@ const AdminAnordnungRoute = AdminAnordnungRouteImport.update({
 const AdminBerichtRoute = AdminBerichtRouteImport.update({
   id: '/admin_/bericht',
   path: '/admin/bericht',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminFrontenRoute = AdminFrontenRouteImport.update({
+  id: '/admin_/fronten',
+  path: '/admin/fronten',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminRanglistenRoute = AdminRanglistenRouteImport.update({
@@ -476,6 +482,7 @@ export interface FileRoutesByFullPath {
   '/wetterbericht': typeof WetterberichtRoute
   '/admin/anordnung': typeof AdminAnordnungRoute
   '/admin/bericht': typeof AdminBerichtRoute
+  '/admin/fronten': typeof AdminFrontenRoute
   '/admin/ranglisten': typeof AdminRanglistenRoute
   '/embed/all': typeof EmbedAllRoute
   '/embed/lokal': typeof EmbedLokalRoute
@@ -550,6 +557,7 @@ export interface FileRoutesByTo {
   '/wetterbericht': typeof WetterberichtRoute
   '/admin/anordnung': typeof AdminAnordnungRoute
   '/admin/bericht': typeof AdminBerichtRoute
+  '/admin/fronten': typeof AdminFrontenRoute
   '/admin/ranglisten': typeof AdminRanglistenRoute
   '/embed/all': typeof EmbedAllRoute
   '/embed/lokal': typeof EmbedLokalRoute
@@ -625,6 +633,7 @@ export interface FileRoutesById {
   '/wetterbericht': typeof WetterberichtRoute
   '/admin_/anordnung': typeof AdminAnordnungRoute
   '/admin_/bericht': typeof AdminBerichtRoute
+  '/admin_/fronten': typeof AdminFrontenRoute
   '/admin_/ranglisten': typeof AdminRanglistenRoute
   '/embed/all': typeof EmbedAllRoute
   '/embed/lokal': typeof EmbedLokalRoute
@@ -701,6 +710,7 @@ export interface FileRouteTypes {
     | '/wetterbericht'
     | '/admin/anordnung'
     | '/admin/bericht'
+    | '/admin/fronten'
     | '/admin/ranglisten'
     | '/embed/all'
     | '/embed/lokal'
@@ -775,6 +785,7 @@ export interface FileRouteTypes {
     | '/wetterbericht'
     | '/admin/anordnung'
     | '/admin/bericht'
+    | '/admin/fronten'
     | '/admin/ranglisten'
     | '/embed/all'
     | '/embed/lokal'
@@ -849,6 +860,7 @@ export interface FileRouteTypes {
     | '/wetterbericht'
     | '/admin_/anordnung'
     | '/admin_/bericht'
+    | '/admin_/fronten'
     | '/admin_/ranglisten'
     | '/embed/all'
     | '/embed/lokal'
@@ -924,6 +936,7 @@ export interface RootRouteChildren {
   WetterberichtRoute: typeof WetterberichtRoute
   AdminAnordnungRoute: typeof AdminAnordnungRoute
   AdminBerichtRoute: typeof AdminBerichtRoute
+  AdminFrontenRoute: typeof AdminFrontenRoute
   AdminRanglistenRoute: typeof AdminRanglistenRoute
   EmbedAllRoute: typeof EmbedAllRoute
   EmbedLokalRoute: typeof EmbedLokalRoute
@@ -1124,6 +1137,13 @@ declare module '@tanstack/react-router' {
       path: '/admin/bericht'
       fullPath: '/admin/bericht'
       preLoaderRoute: typeof AdminBerichtRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin_/fronten': {
+      id: '/admin_/fronten'
+      path: '/admin/fronten'
+      fullPath: '/admin/fronten'
+      preLoaderRoute: typeof AdminFrontenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin_/ranglisten': {
@@ -1508,6 +1528,7 @@ const rootRouteChildren: RootRouteChildren = {
   WetterberichtRoute: WetterberichtRoute,
   AdminAnordnungRoute: AdminAnordnungRoute,
   AdminBerichtRoute: AdminBerichtRoute,
+  AdminFrontenRoute: AdminFrontenRoute,
   AdminRanglistenRoute: AdminRanglistenRoute,
   EmbedAllRoute: EmbedAllRoute,
   EmbedLokalRoute: EmbedLokalRoute,

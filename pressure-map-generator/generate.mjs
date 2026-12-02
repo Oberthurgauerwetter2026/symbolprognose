@@ -129,6 +129,8 @@ async function fetchGrids(targetUtcIso, model = "icon_seamless") {
 // Fronten sind ein Zusatz: front_analysis.py holt ICON global direkt beim DWD
 // (eigenes, feineres Gitter mit Rand) für denselben Gültigkeitszeitpunkt wie
 // Isobaren und Niederschlag. Scheitert das, erscheint die Karte ohne Fronten.
+// What the front analysis of this run did; published next to the map for the quality dashboard.
+let frontRun = { ok: false, error: "nicht gelaufen" };
 function analyseFronts(targetUtcIso) {
   try {
     const dir = mkdtempSync(join(tmpdir(), "fronts-"));
@@ -136,13 +138,17 @@ function analyseFronts(targetUtcIso) {
     const args = [resolve(__dirname, "front_analysis.py"), "--valid", targetUtcIso, "--out", out];
     if (process.env.FRONT_DEBUG_DIR) args.push("--debug", resolve(process.env.FRONT_DEBUG_DIR));
     if (process.env.FRONT_CACHE_DIR) args.push("--cache", resolve(process.env.FRONT_CACHE_DIR));
-    const log = execFileSync(process.env.PYTHON ?? "python3", args, { encoding: "utf8", timeout: 420_000 });
+    const log = execFileSync(process.env.PYTHON ?? "python3", args, { encoding: "utf8", timeout: 900_000 });
     console.log(log.trim());
     const geo = JSON.parse(readFileSync(out, "utf8"));
     if (geo?.properties?.valid?.slice(0, 13) !== targetUtcIso.slice(0, 13)) throw new Error("Gültigkeitszeit der Fronten weicht ab");
+    frontRun = { ok: true, version: geo.properties.version ?? null, run: geo.properties.run ?? null, stepH: geo.properties.step_h ?? null,
+      temporal: geo.properties.temporal ?? [], count: geo.features.length,
+      types: geo.features.reduce((acc, f) => ({ ...acc, [f.properties.type]: (acc[f.properties.type] ?? 0) + 1 }), {}) };
     return frontsFromGeoJson(geo);
   } catch (e) {
     console.warn("[fronts] Analyse fehlgeschlagen, Karte ohne Fronten:", e?.stderr || e?.stack || e);
+    frontRun = { ok: false, error: String(e?.stderr || e?.message || e).slice(-400) };
     return null;
   }
 }
@@ -764,6 +770,16 @@ async function main() {
     writeFileSync(outFile, bytes);
   } catch (e) {
     throw new PhaseError("write", 3, e);
+  }
+
+  // Status of this run for the internal quality dashboard (never read by the public page).
+  try {
+    writeFileSync(resolve(dirname(outFile), "europe-pressure-status.json"), JSON.stringify({
+      generatedAt: new Date().toISOString(), valid: `${usedTarget}:00Z`, pressureSource: `Open-Meteo ${usedLabel}`,
+      precipWindow: "Summe der sechs Stundenwerte von 3 h vor bis 3 h nach dem Termin", bytes: bytes.length, fronts: frontRun,
+    }));
+  } catch (e) {
+    console.warn("[gen] Statusdatei nicht geschrieben:", e?.message ?? e);
   }
 
   console.log(`[gen] done: ${usedLabel}, target ${usedTarget}, ${bytes.length} bytes`);

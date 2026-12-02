@@ -75,6 +75,17 @@ DEFAULTS = {
 }
 
 
+# Raised with every change of the method; the hash covers the parameters, so a
+# changed threshold is a new version in the archive even when this is forgotten.
+VERSION = "2.0"
+
+
+def version_id(opts=None) -> str:
+    import hashlib
+    blob = json.dumps({**DEFAULTS, **(opts or {})}, sort_keys=True, default=str)
+    return f"{VERSION}+{hashlib.sha1(blob.encode()).hexdigest()[:8]}"
+
+
 def nsmooth_for(step_deg: float) -> int:
     """Passes that give the same physical smoothing length as the reference."""
     return max(1, round(REF_NSMOOTH * (REF_STEP_DEG / step_deg) ** 2))
@@ -543,7 +554,7 @@ def analyse(stack, options=None):
             features.append({"type": "Feature", "properties": p,
                              "geometry": {"type": "LineString", "coordinates": pts}})
     geo = {"type": "FeatureCollection", "features": features,
-           "properties": {"method": "Hewson 1998; Sansom & Catto 2024", "nsmooth": now["nsmooth"],
+           "properties": {"method": "Hewson 1998; Sansom & Catto 2024", "version": version_id(options), "nsmooth": now["nsmooth"],
                           "step": float(lon[1] - lon[0]), "thresh_t": opts["thresh_t"], "thresh_g": opts["thresh_g"],
                           "core_t": opts["core_t"], "levels": [850] + sorted(others),
                           "temporal": [k for k, v in (("-3h", earlier), ("-6h", before)) if v is not None]}}

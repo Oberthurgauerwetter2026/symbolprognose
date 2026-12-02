@@ -4,9 +4,11 @@
 - [x] Frontenanalyse nach Hewson (1998) / Sansom & Catto (2024) neu gebaut: Theta-W 850 hPa, Nulllinien zuerst, danach Maskierung, Lückenüberbrückung, Typ aus der Frontgeschwindigkeit; Darstellung unverändert. 17 Tests, neun Wetterlagen durchgerechnet, Karte für den 3. Dezember 2026 geprüft.
 - [x] Debug-Ebenen (Theta-W, Gradient, TFP, TFL, Kandidaten, verworfen, final) je Kartenlauf als Artefakt.
 - [x] Phase 2: ICON global direkt vom DWD (13 km, je 0,5°-Kästchen gemittelt, mit Rand), 925/850/700 hPa, Kernkriterium, Zeitprüfung über 3 und 6 h, Typ auch aus der Verlagerung; Referenzcode abgeglichen (FRONTS.md); 32 Tests; gegen vier DWD-Analysen und die MeteoSchweiz-Karte vom 3. Dezember geprüft; Abschlussbericht in den Dateien.
-- [ ] Validierung auf mindestens zehn Referenzkarten aus verschiedenen Wetterlagen ausweiten (DWD stellt Analysen und Modellläufe nur für rund zwei Tage bereit; braucht weitere Tage).
-- [ ] Okklusionen zeichnen: Kriterium (warme Zunge 850/700 hPa, zyklonal) besteht den Abgleich mit DWD-Analysen nicht; bleibt Kandidat im Kontrollbild.
-- [ ] Ersten automatischen Kartenlauf mit der neuen Analyse auf der Webseite kontrollieren (läuft erst nach dem Speichern).
+- [x] Phase 3: Archiv der DWD-Bodenanalysen mit Modellfeldern, eigenen Fronten, Kontrollbildern und Kennzahlen (viermal täglich, wirkt ab dem nächsten Speichern); Prüfstatistik für 50/100/150/200 km mit Präzision, Recall, F1, Perzentilen, Verwechslungsmatrix, Systemen; Wetterlagen getrennt nach Kalibrierung und Prüfung; Qualitätsdashboard in der Redaktion (Werkzeuge → Frontenanalyse); Quellenhinweis unter der Karte. 52 Python- und 9 Dashboard-Tests; Probelauf mit sieben DWD-Karten.
+- [ ] Ersten Archivlauf und die Statusdatei des Kartenlaufs auf der Webseite kontrollieren (laufen erst nach dem Speichern).
+- [ ] 30 Tage Archiv abwarten (120 Termine, mindestens acht Wetterlagen); erst dann Fehlfronten, Verwechslung stationär/kalt, Zeitprüfung, Glättung und Lückenüberbrückung auswerten und Schwellen allenfalls ändern.
+- [ ] Okklusionen: Verfahren aus der Literatur auswerten und an den archivierten Tiefdrucklagen getrennt entwickeln; bleiben bis zum Nachweis ungezeichnet.
+- [ ] Isobaren und Niederschlag aus demselben ICON-global-Lauf wie die Fronten beziehen (DWD stellt beides bereit; noch Open-Meteo). Beschriftung «Niederschlag 6 h» meint 3 h vor bis 3 h nach dem Termin – klären, ob das so bleiben soll.
 
 ## Webcam-Nebelcheck
 - [x] Örtliche Bildauswertung mit frischen, eindeutigen Bildern; neue redaktionelle Webcams automatisch einbeziehen, Radar und bestehende Einbettungen unverändert.
