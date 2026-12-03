@@ -1,13 +1,15 @@
 /** IST-Zustand am Ort: Radar entscheidet über Niederschlag, die Sonnenscheinmessung über die Bewölkung, das Modell füllt nur Lücken. */
 import type { PointOutlook, PrecipPhase } from './point-nowcast';
 import { distanceKm } from './weather-overview';
+import { FOG_ENGINE_ENABLED, FOG_LABELS, fogKindOfWmo, mchFogKind, type FogKind } from './fog-engine';
 
-export type NowKind = 'clear' | 'mostly-clear' | 'partly-cloudy' | 'cloudy' | 'fog' | 'rain' | 'sleet' | 'snow' | 'freezing-rain' | 'thunder';
-export type NowCondition = { kind: NowKind; source: 'radar' | 'station' | 'webcam' } | { kind: 'model'; source: 'model' };
+export type NowKind = 'clear' | 'mostly-clear' | 'partly-cloudy' | 'cloudy' | FogKind | 'rain' | 'sleet' | 'snow' | 'freezing-rain' | 'thunder';
+/** `derived`: aus Stationsmessungen abgeleitet (Nebel/Hochnebel), keine direkte Beobachtung. */
+export type NowCondition = { kind: NowKind; source: 'radar' | 'station' | 'webcam' | 'derived' } | { kind: 'model'; source: 'model' };
 export interface SunStation { id: string; name: string; lat: number; lon: number; altitude: number; minutes: number; humidity: number | null; t: number; radiation?: { watts: number; t: number } }
 
 export const NOW_LABELS: Record<NowKind, string> = {
-  clear: 'Klar', 'mostly-clear': 'Heiter', 'partly-cloudy': 'Wechselnd bewölkt', cloudy: 'Bewölkt', fog: 'Nebel',
+  clear: 'Klar', 'mostly-clear': 'Heiter', 'partly-cloudy': 'Wechselnd bewölkt', cloudy: 'Bewölkt', ...FOG_LABELS,
   rain: 'Regen', sleet: 'Schneeregen', snow: 'Schnee', 'freezing-rain': 'Gefrierender Regen', thunder: 'Gewitter',
 };
 
@@ -19,13 +21,17 @@ export function mchSymbolLabel(mchCode: number | null | undefined): string | nul
   const code = mchCode >= 100 ? mchCode - 100 : mchCode;
   if (code === 1) return 'Klar';
   if (code === 2 || code === 26) return 'Heiter';
-  if (code === 3 || code === 4 || code === 27) return 'Wechselnd bewölkt';
+  const fog = mchFogKind(code);
+  if (fog) return FOG_ENGINE_ENABLED ? FOG_LABELS[fog] : fog === 'stratus' ? 'Wechselnd bewölkt' : 'Bewölkt';
+  if (code === 3 || code === 4) return 'Wechselnd bewölkt';
   if (code === 6 || code === 29) return 'Nieselregen';
   if (code >= 7 && code <= 9) return 'Regen';
-  if ([10, 11, 14, 15, 16, 35].includes(code)) return 'Schnee';
+  if ([10, 11, 14, 15, 16].includes(code)) return 'Schnee';
   if (code >= 17 && code <= 23) return 'Schneeregen';
   if ([12, 13, 24, 25].includes(code)) return 'Gewitter';
-  if ([30, 33, 34].includes(code)) return 'Nebel';
+  if ([29, 32, 33].includes(code)) return 'Regen';
+  if (code === 30 || code === 34) return 'Schnee';
+  if (code === 31) return 'Schneeregen';
   return 'Bewölkt';
 }
 
@@ -91,7 +97,7 @@ const isWet = (code: number) => (code >= 51 && code <= 67) || (code >= 71 && cod
  * Messung vor Modell: Niederschlag nur aus dem Radar, Sonne/Wolken aus der 10-Minuten-Sonnenscheindauer.
  * Bei tiefer Sonne beweist fehlender Sonnenschein keine Wolken; nachts bleibt die Bewölkung beim Modell.
  */
-export function observedCondition(input: { modelCode: number | null; radarNow: PrecipPhase | null; sun: Pick<SunStation, 'minutes' | 'humidity'> | null; elevation: number; aloft?: boolean; radiationOvercast?: boolean; webcam?: 'sunny' | 'clear' | 'fog' | null }): NowCondition | null {
+export function observedCondition(input: { modelCode: number | null; radarNow: PrecipPhase | null; sun: Pick<SunStation, 'minutes' | 'humidity'> | null; elevation: number; aloft?: boolean; radiationOvercast?: boolean; webcam?: 'sunny' | 'clear' | 'fog' | null; fog?: FogKind | null }): NowCondition | null {
   const { modelCode, radarNow, sun, elevation } = input;
   if (radarNow && radarNow !== 'dry') {
     // Niederschlag nur in der Höhe: darunter ist es bedeckt, am Boden fällt (noch) nichts.
@@ -104,15 +110,20 @@ export function observedCondition(input: { modelCode: number | null; radarNow: P
   if (elevation >= 5 && input.webcam) {
     return { kind: input.webcam === 'fog' ? 'fog' : input.webcam === 'sunny' ? 'clear' : 'mostly-clear', source: 'webcam' };
   }
+  // Aus Stationen abgeleiteter Nebel/Hochnebel: nie gegen gemessenen Sonnenschein, nachts die einzige Messaussage.
+  const fog = input.fog ?? null;
   if (sun && elevation > 0) {
     if (sun.minutes >= 8) return { kind: modelCode === 0 ? 'clear' : 'mostly-clear', source: 'station' };
+    if (fog === 'fog-sun') return { kind: fog, source: 'derived' };
     if (sun.minutes >= 3) return { kind: 'partly-cloudy', source: 'station' };
+    if (fog) return { kind: fog, source: 'derived' };
     if (input.radiationOvercast) return { kind: 'cloudy', source: 'station' };
     if (elevation >= 10) {
-      const foggy = (sun.humidity !== null && sun.humidity >= 97) || modelCode === 45 || modelCode === 48;
-      return { kind: foggy ? 'fog' : 'cloudy', source: 'station' };
+      const model = fogKindOfWmo(modelCode);
+      const foggy = (sun.humidity !== null && sun.humidity >= 97) || model === 'fog' || model === 'freezing-fog';
+      return { kind: foggy ? 'fog' : model === 'stratus' ? 'stratus' : 'cloudy', source: 'station' };
     }
-  }
+  } else if (fog && fog !== 'fog-sun') return { kind: fog, source: 'derived' };
   if (radarNow === 'dry' && modelWet) return { kind: 'cloudy', source: 'radar' };
   return modelCode === null ? null : { kind: 'model', source: 'model' };
 }

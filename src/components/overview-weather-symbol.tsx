@@ -5,22 +5,23 @@ import { useOverviewForecast } from '@/components/use-overview-forecast';
 import { useMeasuredHourly } from '@/components/use-measured-hourly';
 import { currentWeatherSlot } from '@/lib/current-weather-slot';
 import { isDayAtIso, weatherLabel } from '@/lib/weather';
-import { IconClear, IconCloudy, IconFog, IconMostlyClear, IconPartlyCloudy, IconRain, IconSleet, IconSnow, IconThunderstorm, WeatherIcon } from '@/components/weather-icons';
+import { IconClear, IconCloudy, IconFogKind, IconMostlyClear, IconPartlyCloudy, IconRain, IconSleet, IconSnow, IconThunderstorm, WeatherIcon } from '@/components/weather-icons';
 import { OverviewRadarOutlook, usePointRadarOutlook } from '@/components/overview-radar-outlook';
-import { getSunStations } from '@/lib/current-conditions.functions';
+import { getLayerStations, getSunStations } from '@/lib/current-conditions.functions';
+import { FOG_ENGINE_ENABLED, diagnoseFog } from '@/lib/fog-engine';
 import { NOW_LABELS, mchSymbolLabel, nearestSunStation, observedCondition, radarPhaseNow, radiationOvercast, sunElevation, type NowKind } from '@/lib/current-conditions';
 import { readHomeSymbol, saveHomeSymbol, selectHomeSymbol, type HomeSymbol, type SavedHomeSymbol } from '@/lib/home-symbol';
 import { getWebcamFog } from '@/lib/webcam-fog.functions';
 import { nearestFogObservation } from '@/lib/webcam-fog';
 
-function ObservedIcon({ kind }: { kind: NowKind }) {
+function ObservedIcon({ kind, isDay }: { kind: NowKind; isDay: boolean }) {
   const p = { size: 96 };
   switch (kind) {
     case 'clear': return <IconClear {...p} />;
     case 'mostly-clear': return <IconMostlyClear isDay {...p} />;
     case 'partly-cloudy': return <IconPartlyCloudy isDay {...p} />;
     case 'cloudy': return <IconCloudy {...p} />;
-    case 'fog': return <IconFog {...p} />;
+    case 'fog': case 'freezing-fog': case 'stratus': case 'fog-sun': case 'fog-patches': return <IconFogKind kind={kind} isDay={isDay} {...p} />;
     case 'sleet': return <IconSleet {...p} />;
     case 'snow': return <IconSnow {...p} />;
     case 'thunder': return <IconThunderstorm {...p} />;
@@ -33,6 +34,7 @@ const SOURCE_HINT = {
   station: 'Aktueller Zustand · Radar, Sonnenschein und Globalstrahlung MeteoSchweiz',
   model: 'Aktuelles Wettersymbol · Lokalprognose MeteoSchweiz / DWD',
   webcam: 'Aktueller Zustand · örtlicher Webcam-Nebelcheck; Niederschlag vom Radar',
+  derived: 'Aktueller Zustand · Nebel aus Stationsmessungen abgeleitet (Feuchte, Temperatur, Inversion); Niederschlag vom Radar',
 };
 
 /** Grosses Symbol der Startseite: gemessener IST-Zustand (Radar, Sonnenschein), sonst die Lokalprognose der aktuellen Stunde. */
@@ -50,14 +52,26 @@ export function OverviewWeatherSymbol({ location }: { location: { lat: number; l
   const index = data ? currentWeatherSlot(data.hourly.time, data.timezone, new Date(now)) : null;
   const raw = index !== null ? data?.hourly.weathercode[index] : undefined;
   const code = typeof raw === 'number' && Number.isFinite(raw) ? raw : null;
+  const elevation = location ? sunElevation(location.lat, location.lon, now) : 0;
+  const radarNow = checking ? null : radarPhaseNow(outlook);
+  // Stationssäule für die Nebelerkennung: nur bei trockenem Radar und ohne gemessenen Sonnenschein nötig.
+  const fogCandidate = FOG_ENGINE_ENABLED && location !== null && (radarNow === null || radarNow === 'dry') && !(elevation > 0 && (sun === null || sun.minutes >= 8));
+  const loadLayers = useServerFn(getLayerStations);
+  const layers = useQuery({ queryKey: ['overview-layer-stations'], queryFn: () => loadLayers(), enabled: fogCandidate, staleTime: 5 * 60_000, refetchInterval: 5 * 60_000 });
+  const pick = (values: number[] | undefined) => { const v = index !== null ? values?.[index] : undefined; return typeof v === 'number' && Number.isFinite(v) ? v : null; };
+  const fogNow = fogCandidate && location && layers.data ? diagnoseFog({
+    ...location, now, stations: layers.data.stations, daylight: elevation > 0, sunMinutes: sun?.minutes ?? null,
+    model: data ? { low: pick(data.hourly.cloud_cover_low), mid: pick(data.hourly.cloud_cover_mid), wind: pick(data.hourly.windspeed_10m), code, mchCode: pick(data.hourly.weathercode_mch) } : null,
+  }) : null;
   const condition = location ? observedCondition({
     modelCode: code,
     // Solange offen ist, ob der Niederschlag den Boden erreicht, entscheidet das Radar noch nicht.
-    radarNow: checking ? null : radarPhaseNow(outlook),
+    radarNow,
+    fog: fogNow,
     aloft,
     sun,
     webcam: webcam?.status === 'sunny' || webcam?.status === 'clear' || webcam?.status === 'fog' ? webcam.status : null,
-    elevation: sunElevation(location.lat, location.lon, now),
+    elevation,
     radiationOvercast: radiationOvercast(sunStations.data ?? [], location.lat, location.lon, now),
   }) : null;
   // Gleicher Messabgleich wie die Stundenvorschau: bei 1–2 °C entscheidet die gemessene Luftsäule über Regen oder Schnee.
@@ -68,10 +82,10 @@ export function OverviewWeatherSymbol({ location }: { location: { lat: number; l
   const source = condition?.source;
   const current = useMemo<HomeSymbol | null>(() => {
     if (!kind || !source) return null;
-    const nextCondition = kind === 'model' ? { kind, source: 'model' } as const : { kind, source: source === 'webcam' ? 'webcam' : source === 'station' ? 'station' : 'radar' } as const;
+    const nextCondition = kind === 'model' ? { kind, source: 'model' } as const : { kind, source: source === 'webcam' || source === 'station' || source === 'derived' ? source : 'radar' } as const;
     return { condition: nextCondition, code, mchCode: mchCode ?? null, isDay };
   }, [kind, source, code, mchCode, isDay]);
-  const settling = radarSettling || forecast.isFetching || sunStations.isFetching || fog.isPending;
+  const settling = radarSettling || forecast.isFetching || sunStations.isFetching || fog.isPending || (fogCandidate && layers.isPending);
   const lat = location?.lat;
   const lon = location?.lon;
   // Read only after hydration, but before paint: no model flash on a home remount.
@@ -91,7 +105,7 @@ export function OverviewWeatherSymbol({ location }: { location: { lat: number; l
   const label = !display ? null : display.condition.kind === 'model' ? mchSymbolLabel(display.mchCode) ?? (display.code !== null ? weatherLabel(display.code) : null) : NOW_LABELS[display.condition.kind];
   return <div className="flex w-28 shrink-0 flex-col items-center gap-1 text-foreground sm:w-40 [&_svg]:size-24 sm:[&_svg]:size-32" title={shown ? SOURCE_HINT[shown.source] : 'Aktuelles Wettersymbol'}>
     <div role="img" aria-label={label ? `Wetter aktuell: ${label}` : 'Wettersymbol nicht verfügbar'}>
-    {shown && shown.kind !== 'model' ? <ObservedIcon kind={shown.kind} />
+    {shown && shown.kind !== 'model' ? <ObservedIcon kind={shown.kind} isDay={display?.isDay ?? true} />
       : display && display.code !== null ? <WeatherIcon code={display.code} {...(display.mchCode !== null ? { mchCode: display.mchCode } : {})} isDay={display.isDay} size={96} />
       : <span className="flex h-24 items-center text-2xl text-muted-foreground sm:h-32">—</span>}
     </div>

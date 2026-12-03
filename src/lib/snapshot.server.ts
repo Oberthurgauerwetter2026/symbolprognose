@@ -76,7 +76,7 @@ function weatherGlyph(code: number, isDay: boolean): string {
   if (code === 0) return isDay ? "☀" : "☾";
   if (code === 1 || code === 2) return isDay ? "⛅" : "☁";
   if (code === 3) return "☁";
-  if (code === 45 || code === 48) return "≋";
+  if (code >= 40 && code <= 49) return "≋";
   if (code >= 51 && code <= 67) return "☂";
   if (code >= 71 && code <= 77) return "❄";
   if (code >= 80 && code <= 82) return "☂";

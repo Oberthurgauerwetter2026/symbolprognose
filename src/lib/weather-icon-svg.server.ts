@@ -10,6 +10,8 @@
  */
 
 import { DROP_ANIM_CSS, dropDelay, flakeDelay } from "@/components/weather-icons";
+import { fogArt } from "@/components/weather-icons/fog-art";
+import { FOG_ENGINE_ENABLED, fogKindOfWmo, mchFogKind } from "./fog-engine";
 
 const C = {
   sun: "var(--wx-sun)",
@@ -131,15 +133,6 @@ function IPartlyCloudy(size: number, isDay: boolean) {
   return svg(size, (isDay ? sun({ cx: 20, cy: 20, r: 9 }) : moon({ cx: 20, cy: 20, r: 10 })) + cloud({ x: 36, y: 40, scale: 1 }));
 }
 function ICloudy(size: number) { return svg(size, cloud({ x: 32, y: 34, scale: 1.15 })); }
-function IFog(size: number) {
-  return svg(
-    size,
-    cloud({ x: 32, y: 28, scale: 1 }) +
-      `<line x1="10" y1="46" x2="54" y2="46" stroke="${C.fog}" stroke-width="2.5" stroke-linecap="round"/>` +
-      `<line x1="14" y1="52" x2="50" y2="52" stroke="${C.fog}" stroke-width="2.5" stroke-linecap="round"/>` +
-      `<line x1="20" y1="58" x2="44" y2="58" stroke="${C.fog}" stroke-width="2.5" stroke-linecap="round"/>`,
-  );
-}
 function IDrizzle(size: number) {
   return svg(
     size,
@@ -266,11 +259,10 @@ function renderMchIconSvg(mchCode: number, size: number, isDayOverride?: boolean
   const isNight = typeof isDayOverride === "boolean" ? !isDayOverride : mchCode >= 100;
   const isDay = !isNight;
   const t = typeof temp === "number" && Number.isFinite(temp) ? temp : null;
-  const mixCodes = new Set([11, 17, 18, 19, 20, 21, 22, 23]);
+  const mixCodes = new Set([11, 17, 18, 19, 20, 21, 22, 23, 30, 31, 34]);
   const pureSnow = new Set([10, 14, 15, 16]);
-  const showerSnow = new Set([11, 19, 20, 22, 23]);
+  const showerSnow = new Set([11, 19, 20, 22, 23, 30, 31, 34]);
   if (t !== null) {
-    if (code === 35 && t > 2) return IRain(size); // 35 = Schneesturm, kein Gewitter
     if (mixCodes.has(code) && t > 2) return showerSnow.has(code) && isDay ? ISunShower(size) : IRain(size);
     if (pureSnow.has(code) && t > 3) return IRain(size);
   }
@@ -291,15 +283,16 @@ function renderMchIconSvg(mchCode: number, size: number, isDayOverride?: boolean
     case 21: case 22: case 23: return ISnow(size);
     case 12: case 13: case 24: case 25: return IThunderstorm(size);
     case 26: return IMostlyClear(size, isDay);
-    case 27: return IPartlyCloudy(size, isDay);
-    case 28: return ICloudy(size);
-    case 29: return IDrizzle(size);
-    case 30: return IFog(size);
-    case 31: return ICloudy(size); // Sturm (Wind), kein Gewitter
-    case 32: return ICloudy(size);
-    case 33:
-    case 34: return IFog(size);
-    case 35: return ISnow(size); // Schneesturm, kein Gewitter
+    case 27:
+    case 28: {
+      const kind = mchFogKind(code);
+      if (!FOG_ENGINE_ENABLED || !kind) return code === 27 ? IPartlyCloudy(size, isDay) : ICloudy(size);
+      return svg(size, fogArt(kind === "fog" && t !== null && t <= 0 ? "freezing-fog" : kind, isDay));
+    }
+    case 29: case 32: case 33: return isDay ? ISunShower(size) : IRain(size);
+    case 30: case 34: return ISnow(size);
+    case 31: return ISnow(size);
+    case 35: return ICloudy(size); // bedeckt
     default: return ICloudy(size);
   }
 }
@@ -453,7 +446,8 @@ export function renderWeatherIconSvg(o: RenderIconOpts): string {
   if (code === 1) return IMostlyClear(size, isDay);
   if (code === 2) return IPartlyCloudy(size, isDay);
   if (code === 3) return ICloudy(size);
-  if (code === 45 || code === 48) return IFog(size);
+  const fogKind = fogKindOfWmo(code);
+  if (fogKind) return svg(size, fogArt(fogKind, isDay));
   if (code >= 51 && code <= 57) return scope === "daily" ? pickWetDaily({ size, sunshineRatio, precipHours, precip, isSnow }) : IDrizzle(size);
   if (code >= 61 && code <= 67) return scope === "daily" ? pickWetDaily({ size, sunshineRatio, precipHours, precip, isSnow }) : IRain(size);
   if (code >= 71 && code <= 77) return (tNum !== null && tNum > snowTempMax) ? IRain(size) : ISnow(size);

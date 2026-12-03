@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { applyFogForecast, correctOfficialMchCodes } from "./fog-engine";
 import { setResponseHeaders } from "@tanstack/react-start/server";
 import {
   fetchForecast,
@@ -436,6 +437,15 @@ function overlayHourlyFromOpenMeteo(fc: ForecastResponse, omLoc: Loc | null): vo
  * Läuft nach dem Open-Meteo-Overlay, damit die Niederschlagswerte gefüllt sind.
  */
 function dropImplausibleWetCodes(fc: ForecastResponse): void {
+  const h = fc.hourly;
+  // Offizielle Bedeutung der Piktogramme 29–35, bevor die Gates ein Niederschlagssignal verlangen.
+  correctOfficialMchCodes(h);
+  applyWetCodeGates(fc);
+  // Nebel/Hochnebel zuletzt: nur trockene Stunden, Niederschlag und Gewitter behalten Vorrang.
+  applyFogForecast(h);
+}
+
+function applyWetCodeGates(fc: ForecastResponse): void {
   const h = fc.hourly;
   const fin = (v: number | undefined): number | null =>
     typeof v === "number" && Number.isFinite(v) ? v : null;

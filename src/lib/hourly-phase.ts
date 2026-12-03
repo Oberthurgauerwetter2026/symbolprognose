@@ -38,9 +38,9 @@ export function wetBulb(temperature: number, humidity: number): number {
 export function forecastPhase(code: number | undefined, mchCode: number | undefined): HourPhase | null {
   if (typeof mchCode === 'number' && Number.isFinite(mchCode) && mchCode >= 1) {
     const base = mchCode >= 100 ? mchCode - 100 : mchCode;
-    if ([10, 11, 14, 15, 16].includes(base)) return 'snow';
-    if (base >= 17 && base <= 23) return 'sleet';
-    return base >= 6 && base <= 9 ? 'rain' : null;
+    if ([10, 11, 14, 15, 16, 30, 34].includes(base)) return 'snow';
+    if ((base >= 17 && base <= 23) || base === 31) return 'sleet';
+    return (base >= 6 && base <= 9) || [29, 32, 33].includes(base) ? 'rain' : null;
   }
   if (typeof code !== 'number' || !Number.isFinite(code)) return null;
   if ((code >= 71 && code <= 77) || code === 85 || code === 86) return 'snow';

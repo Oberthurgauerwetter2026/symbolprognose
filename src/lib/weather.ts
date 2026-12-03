@@ -1,6 +1,7 @@
 // Open-Meteo client-side fetchers (ICON-seamless / MeteoSchweiz model).
 // CORS-enabled, no API key required. DWD-MOSMIX wird via Server Function dazugemerged.
 import { fetchMosmix, type MosmixHourly } from "./mosmix.functions";
+import { FOG_LABELS, dailyFogCode, fogKindOfWmo } from "./fog-engine";
 
 export interface GeoLocation {
   id: number;
@@ -353,7 +354,7 @@ function wmoCategory(code: number): number {
   if ((code >= 61 && code <= 67) || code === 82) return 7;
   if (code === 80 || code === 81) return 6;
   if (code >= 51 && code <= 57) return 5;
-  if (code === 45 || code === 48) return 4;
+  if (code >= 40 && code <= 49) return 4;
   if (code === 3) return 3;
   if (code === 2) return 2;
   if (code === 1) return 1;
@@ -573,6 +574,8 @@ export function aggregateDailyFromHourly(h: HourlyData, dayIso: string) {
     weathercode = adjustForClouds(
       representativeWeathercode(dryCodes) ?? representativeWeathercode(allDryCodes) ?? 3,
     );
+    // Nebel/Hochnebel mit sonnigen Stunden: «Sonne und Nebel» statt reinem Nebel- oder Sonnentag.
+    weathercode = dailyFogCode(weathercode, dryCodes.filter((c) => fogKindOfWmo(c) !== null).length, sunshineRatio);
   } else if (isShowerDay) {
     // Gewitter als Tagessymbol erst ab zwei plausiblen Gewitterstunden.
     if (thunderHours >= 2) {
@@ -864,7 +867,7 @@ export function weatherSymbol(code: number, isDay = true): string {
   if (code === 1) return isDay ? "🌤️" : "🌙";
   if (code === 2) return "⛅";
   if (code === 3) return "☁️";
-  if (code === 45 || code === 48) return "🌫️";
+  if (code >= 40 && code <= 49) return "🌫️";
   if (code >= 51 && code <= 57) return "🌦️";
   if (code >= 61 && code <= 67) return "🌧️";
   if (code >= 71 && code <= 77) return "🌨️";
@@ -879,7 +882,8 @@ export function weatherLabel(code: number): string {
   if (code === 0) return "Klar";
   if (code <= 2) return "Heiter";
   if (code === 3) return "Bewölkt";
-  if (code === 45 || code === 48) return "Nebel";
+  const fog = fogKindOfWmo(code);
+  if (fog) return FOG_LABELS[fog];
   if (code <= 57) return "Nieselregen";
   if (code <= 67) return "Regen";
   if (code <= 77) return "Schnee";

@@ -2,6 +2,8 @@
 // All icons share viewBox 0 0 64 64 and use currentColor for the stroke.
 
 import type { ReactNode, SVGProps } from "react";
+import { FOG_ENGINE_ENABLED, fogKindOfWmo, mchFogKind, type FogKind } from "@/lib/fog-engine";
+import { fogArt } from "./fog-art";
 
 type IconProps = SVGProps<SVGSVGElement> & { size?: number };
 
@@ -320,6 +322,15 @@ export function IconFog({ size, ...rest }: IconProps) {
   );
 }
 
+/** Nebel, Hochnebel, gefrierender Nebel, Nebelfelder sowie Sonne und Nebel; nachts mit Mondsichel. */
+export function IconFogKind({ kind, isDay = true, size, ...rest }: IconProps & { kind: FogKind; isDay?: boolean }) {
+  return (
+    <Svg size={size} {...rest}>
+      <g dangerouslySetInnerHTML={{ __html: fogArt(kind, isDay) }} />
+    </Svg>
+  );
+}
+
 export function IconDrizzle({ size, ...rest }: IconProps) {
   return (
     <Svg size={size} {...rest}>
@@ -512,14 +523,11 @@ function mchToIcon(
   // bei Plusgraden, wenn der Niederschlag in der Höhe als Schnee anfällt.
   // Am Boden ist es dann längst Regen → entsprechendes Regen-Icon erzwingen.
   const t = typeof temp === "number" && Number.isFinite(temp) ? temp : null;
-  const mixCodes = new Set([11, 17, 18, 19, 20, 21, 22, 23]);
+  // 30/34 = Schneeschauer, 31 = Schneeregenschauer (offizielle Piktogramme mit sonnigen Abschnitten).
+  const mixCodes = new Set([11, 17, 18, 19, 20, 21, 22, 23, 30, 31, 34]);
   const pureSnow = new Set([10, 14, 15, 16]);
-  const showerSnow = new Set([11, 19, 20, 22, 23]);
+  const showerSnow = new Set([11, 19, 20, 22, 23, 30, 31, 34]);
   if (t !== null) {
-    // 35 = Schneesturm (kein Gewitter): bei Plusgraden Regen, sonst Schnee.
-    if (code === 35 && t > 2) {
-      return <IconRain {...p} />;
-    }
     if (mixCodes.has(code) && t > 2) {
       return showerSnow.has(code) && isDay ? <IconSunShower {...p} /> : <IconRain {...p} />;
     }
@@ -568,24 +576,25 @@ function mchToIcon(
     case 26:
       return <IconMostlyClear isDay={isDay} {...p} />;
     case 27:
-      return <IconPartlyCloudy isDay={isDay} {...p} />;
-    case 28:
-      return <IconCloudy {...p} />;
+    case 28: {
+      // Offiziell: 27 Hochnebel, 28 Nebel (bei Frost gefrierend). Ohne Nebelerkennung wie bisher bewölkt.
+      const kind = mchFogKind(code);
+      if (!FOG_ENGINE_ENABLED || !kind) return code === 27 ? <IconPartlyCloudy isDay={isDay} {...p} /> : <IconCloudy {...p} />;
+      return <IconFogKind kind={kind === 'fog' && t !== null && t <= 0 ? 'freezing-fog' : kind} isDay={isDay} {...p} />;
+    }
     case 29:
-      return <IconDrizzle {...p} />;
-    case 30:
-      return <IconFog {...p} />;
-    case 31:
-      // 31 = Sturm (Wind), kein Gewitter.
-      return <IconCloudy {...p} />;
     case 32:
-      return <IconCloudy {...p} />;
     case 33:
+      // Sonnige Abschnitte mit Regenschauern.
+      return isDay ? <IconSunShower {...p} /> : <IconRain {...p} />;
+    case 30:
     case 34:
-      return <IconFog {...p} />;
-    case 35:
-      // 35 = Schneesturm, kein Gewitter.
       return <IconSnow {...p} />;
+    case 31:
+      return <IconSleet {...p} />;
+    case 35:
+      // 35 = bedeckt (helle Wolkendecke), weder Sturm noch Schnee.
+      return <IconCloudy {...p} />;
     default:
       return <IconCloudy {...p} />;
   }
@@ -801,7 +810,8 @@ export function WeatherIcon({
   if (code === 1) return <IconMostlyClear isDay={isDay} {...props} />;
   if (code === 2) return <IconPartlyCloudy isDay={isDay} {...props} />;
   if (code === 3) return <IconCloudy {...props} />;
-  if (code === 45 || code === 48) return <IconFog {...props} />;
+  const fogKind = fogKindOfWmo(code);
+  if (fogKind) return <IconFogKind kind={fogKind} isDay={isDay} {...props} />;
 
   if (code >= 51 && code <= 57) {
     if (scope === "daily") {

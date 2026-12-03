@@ -7,6 +7,7 @@ import {
   IconPartlyCloudy,
   IconCloudy,
   IconFog,
+  IconFogKind,
   IconDrizzle,
   IconRain,
   IconSnow,
@@ -18,6 +19,7 @@ import {
   IconSnowThunder,
 } from "@/components/weather-icons";
 import { mchLabel } from "@/components/weather-icons/mch-spec";
+import { FOG_LABELS } from "@/lib/fog-engine";
 import type { ReactNode } from "react";
 
 export const Route = createFileRoute("/intern/icons")({
@@ -109,9 +111,14 @@ function IconsPage() {
         <Tile label="IconCloudy" hint="WMO 3">
           <IconCloudy size={SIZE} />
         </Tile>
-        <Tile label="IconFog" hint="WMO 45, 48">
+        <Tile label="IconFog" hint="bisheriges Nebelsymbol">
           <IconFog size={SIZE} />
         </Tile>
+        {(["fog", "stratus", "freezing-fog", "fog-patches", "fog-sun"] as const).flatMap((kind) => [true, false].map((day) => (
+          <Tile key={`${kind}-${day}`} label={`IconFogKind ${kind}`} hint={`${FOG_LABELS[kind]} · ${day ? "Tag" : "Nacht"}`}>
+            <IconFogKind kind={kind} isDay={day} size={SIZE} />
+          </Tile>
+        )))}
       </Section>
 
       <Section title="Niederschlag">

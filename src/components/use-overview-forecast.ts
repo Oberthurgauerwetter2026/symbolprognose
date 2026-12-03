@@ -5,10 +5,10 @@ import { getAggregatedForecast } from '@/lib/forecast-aggregated.functions';
 export function useOverviewForecast(location: { lat: number; lon: number } | null) {
   const getForecast = useServerFn(getAggregatedForecast);
   return useQuery({
-    queryKey: ['forecast', 'v13', location?.lat ?? 0, location?.lon ?? 0],
+    queryKey: ['forecast', 'v14', location?.lat ?? 0, location?.lon ?? 0],
     queryFn: () => {
       if (!location) throw new Error('Kein Standort');
-      return getForecast({ data: { lat: location.lat, lon: location.lon, v: 'v13' } });
+      return getForecast({ data: { lat: location.lat, lon: location.lon, v: 'v14' } });
     },
     enabled: location !== null,
     staleTime: 5 * 60 * 1000,

@@ -64,7 +64,7 @@ function weatherLabel(code: number): string {
   if (code === 0) return "Klar";
   if (code <= 2) return "Heiter";
   if (code === 3) return "Bewölkt";
-  if (code === 45 || code === 48) return "Nebel";
+  if (code >= 40 && code <= 49) return code === 40 ? "Hochnebel" : code === 42 ? "Sonne und Nebel" : "Nebel";
   if (code <= 57) return "Nieselregen";
   if (code <= 67) return "Regen";
   if (code <= 77) return "Schnee";

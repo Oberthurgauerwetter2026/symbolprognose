@@ -31,7 +31,7 @@ export const PERSISTED_QUERY_PREFIXES = [
   "past-precip-sums",
 ] as const;
 
-const FORECAST_BATCH_VERSION = "v9";
+const FORECAST_BATCH_VERSION = "v10";
 
 const FORECAST_POINTS = SPOTS.map((s) => ({ id: s.id, lat: s.lat, lon: s.lon }));
 
