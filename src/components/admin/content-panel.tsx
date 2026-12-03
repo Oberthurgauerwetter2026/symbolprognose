@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ContentBody } from "@/components/site/content-body";
 import { shrinkImageSized } from "@/lib/image-shrink";
-import { articleSchema, galleryMetaSchema, groupByYear, slugify, webcamsSchema, type AdminInbox, type Article, type ArticleKind, type GalleryItem, type GuestbookAdminEntry, type PageKey, type Webcam } from "@/lib/site-content";
+import { articleSchema, galleryMetaSchema, groupByYear, slugify, twintLinkSchema, webcamsSchema, type AdminInbox, type Article, type ArticleKind, type GalleryItem, type GuestbookAdminEntry, type PageKey, type Webcam } from "@/lib/site-content";
 import { CountBadge } from "./admin-hub";
 import PartnersEditor from './partners-editor';
 import AnnouncementEditor from './announcement-editor';
@@ -18,10 +18,10 @@ import { webcamPosition } from '@/lib/webcam-fog';
 import { WebcamFogStatus } from './webcam-fog-status';
 import {
   addGalleryPhoto, addGalleryVideo, deleteArticle, deleteContactMessage, deleteGalleryItem, deleteGuestbookEntry, galleryQuery, listArticlesAdmin, listContactMessages, listGuestbookAdmin,
-  pageTextQuery, saveArticle, savePageText, saveWebcams, setContactHandled, updateGalleryItem, updateGuestbookEntry, uploadArticleImage, webcamsQuery,
+  pageTextQuery, saveArticle, savePageText, saveTwintLink, saveWebcams, twintLinkQuery, setContactHandled, updateGalleryItem, updateGuestbookEntry, uploadArticleImage, webcamsQuery,
 } from "@/lib/site-content.functions";
 
-const SECTIONS = [["news", "News"], ["webcams", "Webcams"], ["galerie", "Galerie"], ["wissen", "Wissenswertes"], ["gaestebuch", "Gästebuch"], ["partner", "Stationspartner"], ["mitteilung", "Mitteilung"], ["kontakt", "Kontakt"], ["impressum", "Impressum"], ["post", "Post-Seite"]] as const;
+const SECTIONS = [["news", "News"], ["webcams", "Webcams"], ["galerie", "Galerie"], ["wissen", "Wissenswertes"], ["gaestebuch", "Gästebuch"], ["partner", "Stationspartner"], ["mitteilung", "Mitteilung"], ["kontakt", "Kontakt"], ["impressum", "Impressum"], ["unterstuetzen", "Unterstützen"], ["post", "Post-Seite"]] as const;
 type Section = (typeof SECTIONS)[number][0];
 
 const message = (error: unknown, fallback: string) => (error instanceof Error && error.message && !error.message.startsWith("[") ? error.message : fallback);
@@ -55,6 +55,7 @@ export default function ContentPanel({ password, inbox }: { password: string; in
     {section === "gaestebuch" && <GuestbookEditor password={password} />}
     {section === "kontakt" && <ContactEditor password={password} />}
     {section === "impressum" && <PageTextEditor password={password} pageKey="impressum" title="Impressum" hint="Leerzeile = neuer Absatz · «## Titel» = Zwischentitel · **fett**" rows={22} preview />}
+    {section === "unterstuetzen" && <TwintLinkEditor password={password} />}
     {section === "post" && <>
       <Card title="Tagesprognose Post" hint="Eigene Seite für die Post CH AG mit Regionskarte und Spendenhinweis, aufgebaut wie die bisherige Post-Seite, im neuen Erscheinungsbild. Sie ist auf der Wetterseite nirgends verlinkt. Die Adresse bleibt fest und darf nicht geändert werden.">
         <p className="break-all rounded-md border border-border bg-muted px-3 py-2 font-mono text-sm">/tagesprognose-post-obt</p>
@@ -326,6 +327,30 @@ function PageTextEditor({ password, pageKey, title, hint, rows, preview = false 
       <Textarea aria-label={title} value={text} rows={rows} className="text-sm leading-relaxed" onChange={(e) => { mutation.reset(); setText(e.target.value); }} />
       <div className="flex flex-wrap items-center gap-3"><Button disabled={mutation.isPending} onClick={() => mutation.mutate(text)}><Save />{mutation.isPending ? "Speichert …" : "Speichern"}</Button><Status error={error} saved={mutation.isSuccess} /></div>
       {preview && <details className="rounded-md border border-border p-4"><summary className="cursor-pointer text-sm font-medium">Vorschau</summary><div className="pt-4"><ContentBody body={text} /></div></details>}
+    </>}
+  </Card>;
+}
+
+/** TWINT-Zahlungslink der Seite «Unterstützen»: macht den Spendencode antippbar. */
+function TwintLinkEditor({ password }: { password: string }) {
+  const queryClient = useQueryClient();
+  const { data, isPending, isError } = useQuery(twintLinkQuery());
+  const [link, setLink] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => { if (data && link === null) setLink(data.link ?? ""); }, [data, link]);
+  const save = useServerFn(saveTwintLink);
+  const mutation = useMutation({ mutationFn: (value: string) => save({ data: { password, link: value } }), onSuccess: () => { setError(null); void queryClient.invalidateQueries({ queryKey: ["site", "twint"] }); }, onError: (e) => setError(message(e, "Der Link konnte nicht gespeichert werden.")) });
+  const submit = () => {
+    const parsed = twintLinkSchema.safeParse(link ?? "");
+    if (!parsed.success) { setError(parsed.error.issues[0]?.message ?? "Der Link ist ungültig."); return; }
+    setLink(parsed.data);
+    mutation.mutate(parsed.data);
+  };
+  return <Card title="TWINT-Zahlungslink" hint="Mit diesem Link wird der TWINT-Code auf der Seite «Unterstützen» antippbar: Auf dem Handy öffnet sich die TWINT-App, den Betrag wählt die Person dort. Den Link bekommst du im TWINT Business Portal unter «Zahlungslink»; er beginnt mit https://go.twint.ch/. Leer lassen, dann bleibt der Code ein Bild zum Scannen.">
+    {isError && <p className="text-sm text-destructive">Der Link konnte nicht geladen werden.</p>}
+    {(isPending || link === null) && !isError ? <p className="text-sm text-muted-foreground">Wird geladen …</p> : link !== null && <>
+      <div className="space-y-2"><Label htmlFor="twint-link">Zahlungslink</Label><Input id="twint-link" type="url" inputMode="url" autoComplete="off" placeholder="https://go.twint.ch/…" value={link} onChange={(e) => { mutation.reset(); setError(null); setLink(e.target.value); }} /></div>
+      <div className="flex flex-wrap items-center gap-3"><Button disabled={mutation.isPending} onClick={submit}><Save />{mutation.isPending ? "Speichert …" : "Speichern"}</Button><Button asChild variant="outline"><a href="/unterstuetzen" target="_blank" rel="noopener noreferrer"><ExternalLink />Seite ansehen</a></Button><Status error={error} saved={mutation.isSuccess} /></div>
     </>}
   </Card>;
 }

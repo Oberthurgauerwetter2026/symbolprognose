@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { articleSchema, guestbookSchema, inboxBadges, contactSchema, contentPath, groupByYear, parseBody, parseInline, slugify, storedWebcams, videoSource, webcamSchema } from './site-content';
+import { articleSchema, guestbookSchema, inboxBadges, contactSchema, contentPath, groupByYear, parseBody, parseInline, slugify, storedWebcams, twintLink, twintLinkSchema, videoSource, webcamSchema } from './site-content';
 
 describe('webcams', () => {
   const cam = { name: 'Arbon', source: 'wetter-arbon.ch', source_url: 'https://www.wetter-arbon.ch', image_url: 'https://webcam.example/bild.jpg', large_url: '' };
@@ -88,5 +88,23 @@ describe('guestbook and inbox', () => {
     expect(inboxBadges({ photos: 1, contact: 0, guestbook: 0 })).toEqual({ ticker: 1, inhalte: 0, total: 1 });
     expect(inboxBadges({ photos: 0, contact: 2, guestbook: 1 })).toEqual({ ticker: 0, inhalte: 3, total: 3 });
     expect(inboxBadges({ photos: 0, contact: 0, guestbook: 0 }).total).toBe(0);
+  });
+});
+
+describe('TWINT payment link', () => {
+  it('accepts only the official https://go.twint.ch/ payment link', () => {
+    expect(twintLink(' https://go.twint.ch/1/e/tw?tw=acq.abc ')).toBe('https://go.twint.ch/1/e/tw?tw=acq.abc');
+    expect(twintLink('http://go.twint.ch/1/e/tw?tw=acq.abc')).toBeNull();
+    expect(twintLink('https://go.twint.ch.example.com/1/e')).toBeNull();
+    expect(twintLink('https://twint.ch-verifia.com/pay')).toBeNull();
+    expect(twintLink('https://user@go.twint.ch/1/e')).toBeNull();
+    expect(twintLink('javascript:alert(1)')).toBeNull();
+    expect(twintLink('https://go.twint.ch/')).toBeNull();
+    expect(twintLink(undefined)).toBeNull();
+  });
+  it('lets the editor clear the link but not store a foreign address', () => {
+    expect(twintLinkSchema.safeParse('').success).toBe(true);
+    expect(twintLinkSchema.safeParse('https://go.twint.ch/1/e/tw?tw=acq.abc').success).toBe(true);
+    expect(twintLinkSchema.safeParse('https://example.com/spende').success).toBe(false);
   });
 });

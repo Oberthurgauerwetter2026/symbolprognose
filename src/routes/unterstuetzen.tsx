@@ -1,9 +1,12 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { SupportPage } from '@/components/region-extras';
 import { canonicalLink, ogUrl } from '@/lib/seo';
+import { twintLinkQuery } from '@/lib/site-content.functions';
 
 export const Route = createFileRoute('/unterstuetzen')({
   staticData: { sitemap: true },
+  // Ohne zu warten: der Link darf die Seite nie aufhalten.
+  loader: ({ context }) => { void context.queryClient.prefetchQuery(twintLinkQuery()); },
   head: () => ({ meta: [
     ogUrl('/unterstuetzen'),
     { title: 'Unterstützen · Oberthurgauer Wetter' },

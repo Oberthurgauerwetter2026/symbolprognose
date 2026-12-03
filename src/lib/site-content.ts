@@ -120,6 +120,24 @@ export const pageTextSchema = z.string().max(20000);
 export const PAGE_KEYS = ['impressum', 'kontakt', 'post'] as const;
 export type PageKey = (typeof PAGE_KEYS)[number];
 
+/** Speicherort des TWINT-Zahlungslinks der Seite «Unterstützen». */
+export const TWINT_KEY = 'twint';
+/**
+ * Gültiger TWINT-Zahlungslink oder null. Nur die offizielle Adresse https://go.twint.ch/… gilt,
+ * damit ein Tipp auf den Spendencode nie auf eine fremde Seite führt.
+ */
+export function twintLink(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const value = raw.trim();
+  if (!value || value.length > 600 || /\s/.test(value)) return null;
+  let url: URL;
+  try { url = new URL(value); } catch { return null; }
+  if (url.protocol !== 'https:' || url.hostname !== 'go.twint.ch' || url.port || url.username || url.password) return null;
+  return url.pathname.length > 1 ? url.toString() : null;
+}
+/** Eingabe der Redaktion: leer (kein Link) oder ein gültiger TWINT-Zahlungslink. */
+export const twintLinkSchema = z.string().trim().max(600).refine((v) => v === '' || twintLink(v) !== null, 'Der Link muss mit https://go.twint.ch/ beginnen.');
+
 /* ---------- Textformat der Artikel ---------- */
 
 export type Inline = { text: string; bold?: true; href?: string };

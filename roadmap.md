@@ -94,3 +94,7 @@
 - [x] Galerie unter Werkzeuge mit PNG-Download, geschützter Logoauswahl und optionaler sanfter Bewegung; Original bleibt aktiv, Einbettungen und Teilen unverändert.
 - [x] Alle acht Bilder geprüft; nach Redaktionslogin Winter gespeichert und öffentlich gelesen, Original wiederhergestellt, PNG-Download und Handy ohne Überbreite geprüft; keine Seitenfehler, 16 Tests bestanden.
 - [x] Startseite schneller ausliefern: Stationswerte in einer gebündelten, gleichzeitigen Abfrage statt vier Umläufen nacheinander (lokal 0,35–0,7 s → 0,1–0,2 s bis zur ersten Antwort); Wirkung bei echten Besuchern nach Veröffentlichung an den Ladezeiten prüfen.
+
+## TWINT antippbar
+- [x] TWINT-Code auf «Unterstützen» mit dem TWINT-Zahlungslink verknüpfen; Link in der Redaktion (Inhalte → Unterstützen) eintragbar, nur https://go.twint.ch/; Postseite unverändert; 15 Tests bestanden, Speichern/Antippen/Leeren in der Vorschau geprüft.
+- [ ] Wartet auf den Zahlungslink aus dem TWINT Business Portal (vom Nutzer einzutragen).

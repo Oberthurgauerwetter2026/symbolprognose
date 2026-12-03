@@ -3,7 +3,7 @@ import type { Database } from '@/integrations/supabase/types';
 import { storedPartners } from './partners';
 import { storedLogoSettings } from './brand-logo';
 import { ANNOUNCEMENT_KEY, storedAnnouncement } from './announcement';
-import { CONTENT_BUCKET, contentPath, storedWebcams, type Article, type ArticleCard, type ArticleKind, type GuestbookEntry, type GalleryItem, type PageKey, type Webcam } from './site-content';
+import { CONTENT_BUCKET, contentPath, storedWebcams, TWINT_KEY, twintLink, type Article, type ArticleCard, type ArticleKind, type GuestbookEntry, type GalleryItem, type PageKey, type Webcam } from './site-content';
 
 /** Öffentlicher Lesezugriff auf die Rubriken; nur was die Zugriffsregeln freigeben. */
 function publicClient() {
@@ -52,6 +52,12 @@ export async function readPageText(key: PageKey): Promise<string> {
   const content = (await readContent(key)) as { body?: unknown; intro?: unknown } | null;
   const text = key === 'impressum' ? content?.body : content?.intro;
   return typeof text === 'string' ? text : '';
+}
+
+/** Veröffentlichter TWINT-Zahlungslink; ungültig Gespeichertes gilt als kein Link. */
+export async function readTwintLink(): Promise<string | null> {
+  const content = (await readContent(TWINT_KEY)) as { link?: unknown } | null;
+  return twintLink(content?.link);
 }
 
 const GALLERY_COLUMNS = 'id,year,caption,image_url,thumb_url,width,height,video_url,sort_order';

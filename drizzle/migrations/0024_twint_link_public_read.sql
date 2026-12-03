@@ -1,0 +1,1 @@
+CREATE POLICY "TWINT payment link is publicly readable" ON public.site_content FOR SELECT TO anon, authenticated USING (key = 'twint');

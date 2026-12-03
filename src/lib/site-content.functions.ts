@@ -5,7 +5,7 @@ import { partnersSchema } from './partners';
 import { logoSettingsSchema } from './brand-logo';
 import { ANNOUNCEMENT_KEY, announcementSchema } from './announcement';
 import { LAYOUT_KEY, layoutSchema, normalizeLayout } from './tile-layout';
-import { ARTICLE_KINDS, articleSchema, CONTACT_BURST, CONTENT_BUCKET, contactSchema, galleryMetaSchema, GUESTBOOK_BURST, guestbookSchema, PAGE_KEYS, pageTextSchema, videoSource, webcamsSchema, type AdminInbox, type Article, type ContactMessage, type GalleryItem, type GuestbookAdminEntry, type PageKey } from './site-content';
+import { ARTICLE_KINDS, articleSchema, CONTACT_BURST, CONTENT_BUCKET, contactSchema, galleryMetaSchema, GUESTBOOK_BURST, guestbookSchema, PAGE_KEYS, pageTextSchema, TWINT_KEY, twintLinkSchema, videoSource, webcamsSchema, type AdminInbox, type Article, type ContactMessage, type GalleryItem, type GuestbookAdminEntry, type PageKey } from './site-content';
 
 /* ---------- Öffentlich lesen ---------- */
 
@@ -73,6 +73,12 @@ export const getPageText = createServerFn({ method: 'GET' })
     return { text: await readPageText(data.key) };
   });
 
+export const getTwintLink = createServerFn({ method: 'GET' }).handler(async () => {
+  const { readTwintLink } = await import('./site-content.server');
+  // Ein Lesefehler darf die Spendenseite nie leeren: dann bleibt der Code ein Bild.
+  try { return { link: await readTwintLink() }; } catch { return { link: null }; }
+});
+
 export const getHomeLayout = createServerFn({ method: 'GET' }).handler(async () => {
   const { readHomeLayout } = await import('./site-content.server');
   return normalizeLayout(await readHomeLayout());
@@ -86,6 +92,7 @@ export const articleQuery = (slug: string) => queryOptions({ queryKey: ['site', 
 export const newsCardsQuery = () => queryOptions({ queryKey: ['site', 'news'], queryFn: () => getNewsCards(), staleTime: 60_000 });
 export const newsPostQuery = (slug: string) => queryOptions({ queryKey: ['site', 'news', slug], queryFn: () => getNewsPost({ data: { slug } }), staleTime: 60_000 });
 export const guestbookQuery = () => queryOptions({ queryKey: ['site', 'guestbook'], queryFn: () => getGuestbook(), staleTime: 60_000 });
+export const twintLinkQuery = () => queryOptions({ queryKey: ['site', 'twint'], queryFn: () => getTwintLink(), staleTime: 60_000 });
 export const pageTextQuery = (key: PageKey) => queryOptions({ queryKey: ['site', 'page', key], queryFn: () => getPageText({ data: { key } }), staleTime: 60_000 });
 
 /* ---------- Öffentlich schreiben: Kontakt ---------- */
@@ -215,6 +222,15 @@ export const savePageText = createServerFn({ method: 'POST' })
     const content = data.key === 'impressum' ? { body: data.text } : { intro: data.text };
     const { error } = await sb.from('site_content').upsert({ key: data.key, content, updated_at: new Date().toISOString() });
     if (error) throw new Error('Der Text konnte nicht gespeichert werden.');
+    return { ok: true };
+  });
+
+export const saveTwintLink = createServerFn({ method: 'POST' })
+  .inputValidator((input: unknown) => adminOnly.extend({ link: twintLinkSchema }).parse(input))
+  .handler(async ({ data }) => {
+    const sb = await admin(data.password);
+    const { error } = await sb.from('site_content').upsert({ key: TWINT_KEY, content: { link: data.link }, updated_at: new Date().toISOString() });
+    if (error) throw new Error('Der Link konnte nicht gespeichert werden.');
     return { ok: true };
   });
 
