@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { SPOTS } from "@/data/spots";
 import { nearestMosmixStation } from "@/data/mosmix-stations";
 
@@ -174,73 +173,5 @@ function Row({ label, value }: { label: string; value: string }) {
       <dt className="text-muted-foreground">{label}</dt>
       <dd className="text-foreground text-right">{value}</dd>
     </div>
-  );
-}
-
-export function EmbedSection() {
-  const [copied, setCopied] = useState(false);
-  const origin =
-    typeof window !== "undefined" ? window.location.origin : "https://…";
-
-  const snippet = `<iframe
-  src="${origin}/"
-  style="width:100%;min-height:680px;border:0;display:block"
-  loading="lazy"
-  title="5-Tage Wetterprognose"
-></iframe>`;
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(snippet);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-    } catch {
-      // ignore
-    }
-  };
-
-  return (
-    <section className="space-y-4">
-      <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-        Einbinden auf externer Webseite
-      </h2>
-
-      <div className="bg-card border border-border rounded-md p-5 space-y-4">
-        <p className="text-sm text-foreground/80 leading-relaxed">
-          Das Widget kann per <strong>iframe</strong> auf jeder Webseite
-          eingebunden werden – WordPress (Custom-HTML-Block), Wix, Squarespace
-          oder eine statische HTML-Seite. Das Snippet ist responsiv und passt
-          sich der Container-Breite an.
-        </p>
-
-        <div className="relative">
-          <pre className="bg-zinc-900 text-zinc-100 text-xs p-4 rounded-sm overflow-x-auto font-mono leading-relaxed">
-            {snippet}
-          </pre>
-          <button
-            type="button"
-            onClick={copy}
-            className="absolute top-2 right-2 text-xs bg-white/10 hover:bg-white/20 text-white px-2 py-1 rounded-sm"
-          >
-            {copied ? "Kopiert ✓" : "Kopieren"}
-          </button>
-        </div>
-
-        <ol className="text-sm text-foreground/80 list-decimal list-inside space-y-1">
-          <li>Code mit Button oben kopieren.</li>
-          <li>
-            Auf der Zielseite einen <strong>HTML-/Custom-HTML-Block</strong>{" "}
-            einfügen und Code einsetzen.
-          </li>
-          <li>Speichern bzw. veröffentlichen.</li>
-        </ol>
-
-        <p className="text-xs text-muted-foreground">
-          Hinweis: Der Standort wird im Widget selbst gesetzt (Suche oder
-          Ortung). Die Einbettung lädt jeweils die aktuell unter{" "}
-          <code className="font-mono">{origin}/</code> verfügbare Version.
-        </p>
-      </div>
-    </section>
   );
 }

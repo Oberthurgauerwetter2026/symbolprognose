@@ -27,7 +27,7 @@ import { useMeasuredHourly } from "@/components/use-measured-hourly";
 import type { MeasuredHours } from "@/lib/measured-hourly";
 import { useLiveHours } from "@/components/use-live-hours";
 import { freezingMarginAt, type LiveHours } from "@/lib/live-hours";
-import { fogKindOfWmo, fogSourceNote, FOG_SOURCE_TEXT, type FogSource } from "@/lib/fog-engine";
+import { fogKindOfWmo, FOG_SOURCE_TEXT, type FogSource } from "@/lib/fog-engine";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { ScrollEdgeShadows } from "@/components/ui/scroll-edge-shadows";
@@ -1333,15 +1333,6 @@ function DetailPanel({
 
   if (!selectedDay) return null;
   const nowMs = now.getTime();
-  // Prognosedetails: woher die Nebel- und Hochnebelstunden der gezeigten Stunden stammen.
-  const fogNote = appView ? fogSourceNote(hourlyIndices.flatMap(({ idx, cadence }) => {
-    const iso = h.time[idx] ?? "";
-    if (iso.slice(0, 10) !== selectedDay.iso) return [];
-    const liveHour = cadence === "1h" ? live.get(idx) : undefined;
-    const source: FogSource | null = liveHour?.source === "live" ? "live" : !liveHour && fogKindOfWmo(h.weathercode?.[idx]) ? h.fog_origin?.[idx] ?? null : null;
-    const hour = Number(iso.slice(11, 13));
-    return source && Number.isFinite(hour) ? [{ hour, span: cadence === "1h" ? 1 : 3, source }] : [];
-  })) : null;
   const slotWidthClass = (cadence: "1h" | "3h") =>
     appView ? (cadence === "1h" ? "w-[72px]" : "w-[120px]") : cadence === "1h"
       ? "w-[62px] @[640px]:w-[72px]"
@@ -1836,11 +1827,6 @@ function DetailPanel({
           <span className="inline-flex items-center gap-1.5"><span className="inline-block w-2 h-2 rounded-sm bg-[var(--wx-snow-bar)] border border-sky-300 align-middle" /><Snowflake className="w-3.5 h-3.5" aria-label="Neuschnee" /> cm</span>
         )}
       </div>
-      {appView && fogNote && (
-        <p data-fog-note className="border-t border-zinc-200 px-4 py-2 text-xs leading-snug text-zinc-700">
-          {fogNote}
-        </p>
-      )}
     </section>
   );
 }

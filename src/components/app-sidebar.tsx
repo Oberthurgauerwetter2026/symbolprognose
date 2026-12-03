@@ -1,5 +1,5 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { LayoutDashboard, Code2, Snowflake, Newspaper } from "lucide-react";
+import { LayoutDashboard, Snowflake, Newspaper } from "lucide-react";
 
 import {
   Sidebar,
@@ -96,14 +96,6 @@ export function AppSidebar() {
                   <Link to="/vertikalschnitt" className="flex items-center gap-2">
                     <Snowflake className="h-4 w-4" />
                     <span>SnowCast Vertikalschnitt</span>
-                  </Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-              <SidebarMenuItem>
-                <SidebarMenuButton asChild isActive={isActive("/embed-info")} tooltip="Embed-Snippets">
-                  <Link to="/embed-info" className="flex items-center gap-2">
-                    <Code2 className="h-4 w-4" />
-                    <span>Embed-Snippets</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>

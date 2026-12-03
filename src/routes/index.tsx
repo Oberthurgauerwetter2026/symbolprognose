@@ -193,8 +193,6 @@ function WeatherOverview() {
   }
   // Preserve the SSR snapshot, then restore the last place before the first client paint.
   useLayoutEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    if (params.has('embed')) { window.location.replace(`/embed/lokal${window.location.search}`); return; }
     // Desktop zeigt keinen Standortblock mehr – dort keine Standortabfrage auslösen.
     if (!window.matchMedia('(min-width: 1024px)').matches) {
       try {

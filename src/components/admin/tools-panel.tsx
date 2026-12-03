@@ -1,13 +1,12 @@
 import { Link } from "@tanstack/react-router";
 import { Activity, LayoutGrid, Trophy } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { WpSnippets } from "./ticker-panel";
 import { ClientErrorsSection, PipelineHealthSection } from "./warnings-panel";
 import { VisitStatsSection } from "./visit-stats";
 import { StationsSection } from "./stations-section";
 import { RainCorrectionSection } from "./rain-correction-section";
 import { MascotSection } from "./mascot-section";
-import { EmbedSection, ModelsSection, MosmixStationsSection } from "./tools-sections";
+import { ModelsSection, MosmixStationsSection } from "./tools-sections";
 
 export default function ToolsPanel({ password }: { password: string }) {
   return (
@@ -18,11 +17,6 @@ export default function ToolsPanel({ password }: { password: string }) {
         <Button asChild variant="outline"><Link to="/admin/anordnung"><LayoutGrid />Kacheln und Navigation</Link></Button>
       </section>
       <MascotSection password={password} />
-      <section className="space-y-3">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Einbettung</h2>
-        <WpSnippets />
-      </section>
-      <EmbedSection />
       <StationsSection password={password} />
       <RainCorrectionSection password={password} />
       <section className="space-y-3 rounded-lg border border-border bg-card p-5">

@@ -13,7 +13,6 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AdminTickerRouteImport } from './routes/admin-ticker'
 import { Route as AdminWarnungenRouteImport } from './routes/admin-warnungen'
-import { Route as EmbedInfoRouteImport } from './routes/embed-info'
 import { Route as FotoEinsendenRouteImport } from './routes/foto-einsenden'
 import { Route as GaestebuchRouteImport } from './routes/gaestebuch'
 import { Route as GalerieRouteImport } from './routes/galerie'
@@ -32,22 +31,14 @@ import { Route as AdminAnordnungRouteImport } from './routes/admin_.anordnung'
 import { Route as AdminBerichtRouteImport } from './routes/admin_.bericht'
 import { Route as AdminFrontenRouteImport } from './routes/admin_.fronten'
 import { Route as AdminRanglistenRouteImport } from './routes/admin_.ranglisten'
-import { Route as EmbedAllRouteImport } from './routes/embed.all'
-import { Route as EmbedLokalRouteImport } from './routes/embed.lokal'
-import { Route as EmbedLokalSucheRouteImport } from './routes/embed.lokal-suche'
+import { Route as EmbedSplatRouteImport } from './routes/embed.$'
 import { Route as EmbedLokalprognoseRouteImport } from './routes/embed.lokalprognose'
 import { Route as EmbedNiederschlagRouteImport } from './routes/embed.niederschlag'
 import { Route as EmbedRadarRouteImport } from './routes/embed.radar'
 import { Route as EmbedRegionRouteImport } from './routes/embed.region'
-import { Route as EmbedRegionLokalRouteImport } from './routes/embed.region-lokal'
-import { Route as EmbedSatellitRouteImport } from './routes/embed.satellit'
 import { Route as EmbedSatellitLoopRouteImport } from './routes/embed.satellit-loop'
 import { Route as EmbedStationenExtremRouteImport } from './routes/embed.stationen-extrem'
-import { Route as EmbedTickerRouteImport } from './routes/embed.ticker'
 import { Route as EmbedWarnungenRouteImport } from './routes/embed.warnungen'
-import { Route as EmbedWidgetRadarRouteImport } from './routes/embed.widget-radar'
-import { Route as EmbedWidgetWarnungenRouteImport } from './routes/embed.widget-warnungen'
-import { Route as EmbedWidgetWindRouteImport } from './routes/embed.widget-wind'
 import { Route as EmbedWindRouteImport } from './routes/embed.wind'
 import { Route as InternIconsRouteImport } from './routes/intern.icons'
 import { Route as KartenBodendruckRouteImport } from './routes/karten.bodendruck'
@@ -70,7 +61,6 @@ import { Route as ApiPublicMeteobridgeRouteImport } from './routes/api/public/me
 import { Route as ApiPublicWarnkarteManifestRouteImport } from './routes/api/public/warnkarte-manifest'
 import { Route as ApiPublicAromeIngestTriggerRouteImport } from './routes/api/public/arome/ingest-trigger'
 import { Route as ApiPublicDebugR2CacheRouteImport } from './routes/api/public/debug/r2-cache'
-import { Route as ApiPublicEmbedRegionLokalStaticRouteImport } from './routes/api/public/embed/region-lokal-static'
 import { Route as ApiPublicFrontsArchiveConfigRouteImport } from './routes/api/public/fronts/archive-config'
 import { Route as ApiPublicLightningIngestTriggerRouteImport } from './routes/api/public/lightning/ingest-trigger'
 import { Route as ApiPublicMapsEuropePressureDotsvgRouteImport } from './routes/api/public/maps/europe-pressure[.]svg'
@@ -104,11 +94,6 @@ const AdminTickerRoute = AdminTickerRouteImport.update({
 const AdminWarnungenRoute = AdminWarnungenRouteImport.update({
   id: '/admin-warnungen',
   path: '/admin-warnungen',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const EmbedInfoRoute = EmbedInfoRouteImport.update({
-  id: '/embed-info',
-  path: '/embed-info',
   getParentRoute: () => rootRouteImport,
 } as any)
 const FotoEinsendenRoute = FotoEinsendenRouteImport.update({
@@ -201,19 +186,9 @@ const AdminRanglistenRoute = AdminRanglistenRouteImport.update({
   path: '/admin/ranglisten',
   getParentRoute: () => rootRouteImport,
 } as any)
-const EmbedAllRoute = EmbedAllRouteImport.update({
-  id: '/embed/all',
-  path: '/embed/all',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const EmbedLokalRoute = EmbedLokalRouteImport.update({
-  id: '/embed/lokal',
-  path: '/embed/lokal',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const EmbedLokalSucheRoute = EmbedLokalSucheRouteImport.update({
-  id: '/embed/lokal-suche',
-  path: '/embed/lokal-suche',
+const EmbedSplatRoute = EmbedSplatRouteImport.update({
+  id: '/embed/$',
+  path: '/embed/$',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EmbedLokalprognoseRoute = EmbedLokalprognoseRouteImport.update({
@@ -236,16 +211,6 @@ const EmbedRegionRoute = EmbedRegionRouteImport.update({
   path: '/embed/region',
   getParentRoute: () => rootRouteImport,
 } as any)
-const EmbedRegionLokalRoute = EmbedRegionLokalRouteImport.update({
-  id: '/embed/region-lokal',
-  path: '/embed/region-lokal',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const EmbedSatellitRoute = EmbedSatellitRouteImport.update({
-  id: '/embed/satellit',
-  path: '/embed/satellit',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const EmbedSatellitLoopRoute = EmbedSatellitLoopRouteImport.update({
   id: '/embed/satellit-loop',
   path: '/embed/satellit-loop',
@@ -256,29 +221,9 @@ const EmbedStationenExtremRoute = EmbedStationenExtremRouteImport.update({
   path: '/embed/stationen-extrem',
   getParentRoute: () => rootRouteImport,
 } as any)
-const EmbedTickerRoute = EmbedTickerRouteImport.update({
-  id: '/embed/ticker',
-  path: '/embed/ticker',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const EmbedWarnungenRoute = EmbedWarnungenRouteImport.update({
   id: '/embed/warnungen',
   path: '/embed/warnungen',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const EmbedWidgetRadarRoute = EmbedWidgetRadarRouteImport.update({
-  id: '/embed/widget-radar',
-  path: '/embed/widget-radar',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const EmbedWidgetWarnungenRoute = EmbedWidgetWarnungenRouteImport.update({
-  id: '/embed/widget-warnungen',
-  path: '/embed/widget-warnungen',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const EmbedWidgetWindRoute = EmbedWidgetWindRouteImport.update({
-  id: '/embed/widget-wind',
-  path: '/embed/widget-wind',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EmbedWindRoute = EmbedWindRouteImport.update({
@@ -394,12 +339,6 @@ const ApiPublicDebugR2CacheRoute = ApiPublicDebugR2CacheRouteImport.update({
   path: '/api/public/debug/r2-cache',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiPublicEmbedRegionLokalStaticRoute =
-  ApiPublicEmbedRegionLokalStaticRouteImport.update({
-    id: '/api/public/embed/region-lokal-static',
-    path: '/api/public/embed/region-lokal-static',
-    getParentRoute: () => rootRouteImport,
-  } as any)
 const ApiPublicFrontsArchiveConfigRoute =
   ApiPublicFrontsArchiveConfigRouteImport.update({
     id: '/api/public/fronts/archive-config',
@@ -485,7 +424,6 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminRoute
   '/admin-ticker': typeof AdminTickerRoute
   '/admin-warnungen': typeof AdminWarnungenRoute
-  '/embed-info': typeof EmbedInfoRoute
   '/foto-einsenden': typeof FotoEinsendenRoute
   '/gaestebuch': typeof GaestebuchRoute
   '/galerie': typeof GalerieRoute
@@ -504,22 +442,14 @@ export interface FileRoutesByFullPath {
   '/admin/bericht': typeof AdminBerichtRoute
   '/admin/fronten': typeof AdminFrontenRoute
   '/admin/ranglisten': typeof AdminRanglistenRoute
-  '/embed/all': typeof EmbedAllRoute
-  '/embed/lokal': typeof EmbedLokalRoute
-  '/embed/lokal-suche': typeof EmbedLokalSucheRoute
+  '/embed/$': typeof EmbedSplatRoute
   '/embed/lokalprognose': typeof EmbedLokalprognoseRoute
   '/embed/niederschlag': typeof EmbedNiederschlagRoute
   '/embed/radar': typeof EmbedRadarRoute
   '/embed/region': typeof EmbedRegionRoute
-  '/embed/region-lokal': typeof EmbedRegionLokalRoute
-  '/embed/satellit': typeof EmbedSatellitRoute
   '/embed/satellit-loop': typeof EmbedSatellitLoopRoute
   '/embed/stationen-extrem': typeof EmbedStationenExtremRoute
-  '/embed/ticker': typeof EmbedTickerRoute
   '/embed/warnungen': typeof EmbedWarnungenRoute
-  '/embed/widget-radar': typeof EmbedWidgetRadarRoute
-  '/embed/widget-warnungen': typeof EmbedWidgetWarnungenRoute
-  '/embed/widget-wind': typeof EmbedWidgetWindRoute
   '/embed/wind': typeof EmbedWindRoute
   '/intern/icons': typeof InternIconsRoute
   '/karten/bodendruck': typeof KartenBodendruckRoute
@@ -542,7 +472,6 @@ export interface FileRoutesByFullPath {
   '/api/public/warnkarte-manifest': typeof ApiPublicWarnkarteManifestRoute
   '/api/public/arome/ingest-trigger': typeof ApiPublicAromeIngestTriggerRoute
   '/api/public/debug/r2-cache': typeof ApiPublicDebugR2CacheRoute
-  '/api/public/embed/region-lokal-static': typeof ApiPublicEmbedRegionLokalStaticRoute
   '/api/public/fronts/archive-config': typeof ApiPublicFrontsArchiveConfigRoute
   '/api/public/lightning/ingest-trigger': typeof ApiPublicLightningIngestTriggerRoute
   '/api/public/maps/europe-pressure.svg': typeof ApiPublicMapsEuropePressureDotsvgRoute
@@ -563,7 +492,6 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminRoute
   '/admin-ticker': typeof AdminTickerRoute
   '/admin-warnungen': typeof AdminWarnungenRoute
-  '/embed-info': typeof EmbedInfoRoute
   '/foto-einsenden': typeof FotoEinsendenRoute
   '/gaestebuch': typeof GaestebuchRoute
   '/galerie': typeof GalerieRoute
@@ -582,22 +510,14 @@ export interface FileRoutesByTo {
   '/admin/bericht': typeof AdminBerichtRoute
   '/admin/fronten': typeof AdminFrontenRoute
   '/admin/ranglisten': typeof AdminRanglistenRoute
-  '/embed/all': typeof EmbedAllRoute
-  '/embed/lokal': typeof EmbedLokalRoute
-  '/embed/lokal-suche': typeof EmbedLokalSucheRoute
+  '/embed/$': typeof EmbedSplatRoute
   '/embed/lokalprognose': typeof EmbedLokalprognoseRoute
   '/embed/niederschlag': typeof EmbedNiederschlagRoute
   '/embed/radar': typeof EmbedRadarRoute
   '/embed/region': typeof EmbedRegionRoute
-  '/embed/region-lokal': typeof EmbedRegionLokalRoute
-  '/embed/satellit': typeof EmbedSatellitRoute
   '/embed/satellit-loop': typeof EmbedSatellitLoopRoute
   '/embed/stationen-extrem': typeof EmbedStationenExtremRoute
-  '/embed/ticker': typeof EmbedTickerRoute
   '/embed/warnungen': typeof EmbedWarnungenRoute
-  '/embed/widget-radar': typeof EmbedWidgetRadarRoute
-  '/embed/widget-warnungen': typeof EmbedWidgetWarnungenRoute
-  '/embed/widget-wind': typeof EmbedWidgetWindRoute
   '/embed/wind': typeof EmbedWindRoute
   '/intern/icons': typeof InternIconsRoute
   '/karten/bodendruck': typeof KartenBodendruckRoute
@@ -620,7 +540,6 @@ export interface FileRoutesByTo {
   '/api/public/warnkarte-manifest': typeof ApiPublicWarnkarteManifestRoute
   '/api/public/arome/ingest-trigger': typeof ApiPublicAromeIngestTriggerRoute
   '/api/public/debug/r2-cache': typeof ApiPublicDebugR2CacheRoute
-  '/api/public/embed/region-lokal-static': typeof ApiPublicEmbedRegionLokalStaticRoute
   '/api/public/fronts/archive-config': typeof ApiPublicFrontsArchiveConfigRoute
   '/api/public/lightning/ingest-trigger': typeof ApiPublicLightningIngestTriggerRoute
   '/api/public/maps/europe-pressure.svg': typeof ApiPublicMapsEuropePressureDotsvgRoute
@@ -642,7 +561,6 @@ export interface FileRoutesById {
   '/admin': typeof AdminRoute
   '/admin-ticker': typeof AdminTickerRoute
   '/admin-warnungen': typeof AdminWarnungenRoute
-  '/embed-info': typeof EmbedInfoRoute
   '/foto-einsenden': typeof FotoEinsendenRoute
   '/gaestebuch': typeof GaestebuchRoute
   '/galerie': typeof GalerieRoute
@@ -661,22 +579,14 @@ export interface FileRoutesById {
   '/admin_/bericht': typeof AdminBerichtRoute
   '/admin_/fronten': typeof AdminFrontenRoute
   '/admin_/ranglisten': typeof AdminRanglistenRoute
-  '/embed/all': typeof EmbedAllRoute
-  '/embed/lokal': typeof EmbedLokalRoute
-  '/embed/lokal-suche': typeof EmbedLokalSucheRoute
+  '/embed/$': typeof EmbedSplatRoute
   '/embed/lokalprognose': typeof EmbedLokalprognoseRoute
   '/embed/niederschlag': typeof EmbedNiederschlagRoute
   '/embed/radar': typeof EmbedRadarRoute
   '/embed/region': typeof EmbedRegionRoute
-  '/embed/region-lokal': typeof EmbedRegionLokalRoute
-  '/embed/satellit': typeof EmbedSatellitRoute
   '/embed/satellit-loop': typeof EmbedSatellitLoopRoute
   '/embed/stationen-extrem': typeof EmbedStationenExtremRoute
-  '/embed/ticker': typeof EmbedTickerRoute
   '/embed/warnungen': typeof EmbedWarnungenRoute
-  '/embed/widget-radar': typeof EmbedWidgetRadarRoute
-  '/embed/widget-warnungen': typeof EmbedWidgetWarnungenRoute
-  '/embed/widget-wind': typeof EmbedWidgetWindRoute
   '/embed/wind': typeof EmbedWindRoute
   '/intern/icons': typeof InternIconsRoute
   '/karten/bodendruck': typeof KartenBodendruckRoute
@@ -699,7 +609,6 @@ export interface FileRoutesById {
   '/api/public/warnkarte-manifest': typeof ApiPublicWarnkarteManifestRoute
   '/api/public/arome/ingest-trigger': typeof ApiPublicAromeIngestTriggerRoute
   '/api/public/debug/r2-cache': typeof ApiPublicDebugR2CacheRoute
-  '/api/public/embed/region-lokal-static': typeof ApiPublicEmbedRegionLokalStaticRoute
   '/api/public/fronts/archive-config': typeof ApiPublicFrontsArchiveConfigRoute
   '/api/public/lightning/ingest-trigger': typeof ApiPublicLightningIngestTriggerRoute
   '/api/public/maps/europe-pressure.svg': typeof ApiPublicMapsEuropePressureDotsvgRoute
@@ -722,7 +631,6 @@ export interface FileRouteTypes {
     | '/admin'
     | '/admin-ticker'
     | '/admin-warnungen'
-    | '/embed-info'
     | '/foto-einsenden'
     | '/gaestebuch'
     | '/galerie'
@@ -741,22 +649,14 @@ export interface FileRouteTypes {
     | '/admin/bericht'
     | '/admin/fronten'
     | '/admin/ranglisten'
-    | '/embed/all'
-    | '/embed/lokal'
-    | '/embed/lokal-suche'
+    | '/embed/$'
     | '/embed/lokalprognose'
     | '/embed/niederschlag'
     | '/embed/radar'
     | '/embed/region'
-    | '/embed/region-lokal'
-    | '/embed/satellit'
     | '/embed/satellit-loop'
     | '/embed/stationen-extrem'
-    | '/embed/ticker'
     | '/embed/warnungen'
-    | '/embed/widget-radar'
-    | '/embed/widget-warnungen'
-    | '/embed/widget-wind'
     | '/embed/wind'
     | '/intern/icons'
     | '/karten/bodendruck'
@@ -779,7 +679,6 @@ export interface FileRouteTypes {
     | '/api/public/warnkarte-manifest'
     | '/api/public/arome/ingest-trigger'
     | '/api/public/debug/r2-cache'
-    | '/api/public/embed/region-lokal-static'
     | '/api/public/fronts/archive-config'
     | '/api/public/lightning/ingest-trigger'
     | '/api/public/maps/europe-pressure.svg'
@@ -800,7 +699,6 @@ export interface FileRouteTypes {
     | '/admin'
     | '/admin-ticker'
     | '/admin-warnungen'
-    | '/embed-info'
     | '/foto-einsenden'
     | '/gaestebuch'
     | '/galerie'
@@ -819,22 +717,14 @@ export interface FileRouteTypes {
     | '/admin/bericht'
     | '/admin/fronten'
     | '/admin/ranglisten'
-    | '/embed/all'
-    | '/embed/lokal'
-    | '/embed/lokal-suche'
+    | '/embed/$'
     | '/embed/lokalprognose'
     | '/embed/niederschlag'
     | '/embed/radar'
     | '/embed/region'
-    | '/embed/region-lokal'
-    | '/embed/satellit'
     | '/embed/satellit-loop'
     | '/embed/stationen-extrem'
-    | '/embed/ticker'
     | '/embed/warnungen'
-    | '/embed/widget-radar'
-    | '/embed/widget-warnungen'
-    | '/embed/widget-wind'
     | '/embed/wind'
     | '/intern/icons'
     | '/karten/bodendruck'
@@ -857,7 +747,6 @@ export interface FileRouteTypes {
     | '/api/public/warnkarte-manifest'
     | '/api/public/arome/ingest-trigger'
     | '/api/public/debug/r2-cache'
-    | '/api/public/embed/region-lokal-static'
     | '/api/public/fronts/archive-config'
     | '/api/public/lightning/ingest-trigger'
     | '/api/public/maps/europe-pressure.svg'
@@ -878,7 +767,6 @@ export interface FileRouteTypes {
     | '/admin'
     | '/admin-ticker'
     | '/admin-warnungen'
-    | '/embed-info'
     | '/foto-einsenden'
     | '/gaestebuch'
     | '/galerie'
@@ -897,22 +785,14 @@ export interface FileRouteTypes {
     | '/admin_/bericht'
     | '/admin_/fronten'
     | '/admin_/ranglisten'
-    | '/embed/all'
-    | '/embed/lokal'
-    | '/embed/lokal-suche'
+    | '/embed/$'
     | '/embed/lokalprognose'
     | '/embed/niederschlag'
     | '/embed/radar'
     | '/embed/region'
-    | '/embed/region-lokal'
-    | '/embed/satellit'
     | '/embed/satellit-loop'
     | '/embed/stationen-extrem'
-    | '/embed/ticker'
     | '/embed/warnungen'
-    | '/embed/widget-radar'
-    | '/embed/widget-warnungen'
-    | '/embed/widget-wind'
     | '/embed/wind'
     | '/intern/icons'
     | '/karten/bodendruck'
@@ -935,7 +815,6 @@ export interface FileRouteTypes {
     | '/api/public/warnkarte-manifest'
     | '/api/public/arome/ingest-trigger'
     | '/api/public/debug/r2-cache'
-    | '/api/public/embed/region-lokal-static'
     | '/api/public/fronts/archive-config'
     | '/api/public/lightning/ingest-trigger'
     | '/api/public/maps/europe-pressure.svg'
@@ -957,7 +836,6 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRoute
   AdminTickerRoute: typeof AdminTickerRoute
   AdminWarnungenRoute: typeof AdminWarnungenRoute
-  EmbedInfoRoute: typeof EmbedInfoRoute
   FotoEinsendenRoute: typeof FotoEinsendenRoute
   GaestebuchRoute: typeof GaestebuchRoute
   GalerieRoute: typeof GalerieRoute
@@ -976,22 +854,14 @@ export interface RootRouteChildren {
   AdminBerichtRoute: typeof AdminBerichtRoute
   AdminFrontenRoute: typeof AdminFrontenRoute
   AdminRanglistenRoute: typeof AdminRanglistenRoute
-  EmbedAllRoute: typeof EmbedAllRoute
-  EmbedLokalRoute: typeof EmbedLokalRoute
-  EmbedLokalSucheRoute: typeof EmbedLokalSucheRoute
+  EmbedSplatRoute: typeof EmbedSplatRoute
   EmbedLokalprognoseRoute: typeof EmbedLokalprognoseRoute
   EmbedNiederschlagRoute: typeof EmbedNiederschlagRoute
   EmbedRadarRoute: typeof EmbedRadarRoute
   EmbedRegionRoute: typeof EmbedRegionRoute
-  EmbedRegionLokalRoute: typeof EmbedRegionLokalRoute
-  EmbedSatellitRoute: typeof EmbedSatellitRoute
   EmbedSatellitLoopRoute: typeof EmbedSatellitLoopRoute
   EmbedStationenExtremRoute: typeof EmbedStationenExtremRoute
-  EmbedTickerRoute: typeof EmbedTickerRoute
   EmbedWarnungenRoute: typeof EmbedWarnungenRoute
-  EmbedWidgetRadarRoute: typeof EmbedWidgetRadarRoute
-  EmbedWidgetWarnungenRoute: typeof EmbedWidgetWarnungenRoute
-  EmbedWidgetWindRoute: typeof EmbedWidgetWindRoute
   EmbedWindRoute: typeof EmbedWindRoute
   InternIconsRoute: typeof InternIconsRoute
   KartenBodendruckRoute: typeof KartenBodendruckRoute
@@ -1014,7 +884,6 @@ export interface RootRouteChildren {
   ApiPublicWarnkarteManifestRoute: typeof ApiPublicWarnkarteManifestRoute
   ApiPublicAromeIngestTriggerRoute: typeof ApiPublicAromeIngestTriggerRoute
   ApiPublicDebugR2CacheRoute: typeof ApiPublicDebugR2CacheRoute
-  ApiPublicEmbedRegionLokalStaticRoute: typeof ApiPublicEmbedRegionLokalStaticRoute
   ApiPublicFrontsArchiveConfigRoute: typeof ApiPublicFrontsArchiveConfigRoute
   ApiPublicLightningIngestTriggerRoute: typeof ApiPublicLightningIngestTriggerRoute
   ApiPublicMapsEuropePressureDotsvgRoute: typeof ApiPublicMapsEuropePressureDotsvgRoute
@@ -1059,13 +928,6 @@ declare module '@tanstack/react-router' {
       path: '/admin-warnungen'
       fullPath: '/admin-warnungen'
       preLoaderRoute: typeof AdminWarnungenRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/embed-info': {
-      id: '/embed-info'
-      path: '/embed-info'
-      fullPath: '/embed-info'
-      preLoaderRoute: typeof EmbedInfoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/foto-einsenden': {
@@ -1194,25 +1056,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminRanglistenRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/embed/all': {
-      id: '/embed/all'
-      path: '/embed/all'
-      fullPath: '/embed/all'
-      preLoaderRoute: typeof EmbedAllRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/embed/lokal': {
-      id: '/embed/lokal'
-      path: '/embed/lokal'
-      fullPath: '/embed/lokal'
-      preLoaderRoute: typeof EmbedLokalRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/embed/lokal-suche': {
-      id: '/embed/lokal-suche'
-      path: '/embed/lokal-suche'
-      fullPath: '/embed/lokal-suche'
-      preLoaderRoute: typeof EmbedLokalSucheRouteImport
+    '/embed/$': {
+      id: '/embed/$'
+      path: '/embed/$'
+      fullPath: '/embed/$'
+      preLoaderRoute: typeof EmbedSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/embed/lokalprognose': {
@@ -1243,20 +1091,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EmbedRegionRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/embed/region-lokal': {
-      id: '/embed/region-lokal'
-      path: '/embed/region-lokal'
-      fullPath: '/embed/region-lokal'
-      preLoaderRoute: typeof EmbedRegionLokalRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/embed/satellit': {
-      id: '/embed/satellit'
-      path: '/embed/satellit'
-      fullPath: '/embed/satellit'
-      preLoaderRoute: typeof EmbedSatellitRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/embed/satellit-loop': {
       id: '/embed/satellit-loop'
       path: '/embed/satellit-loop'
@@ -1271,39 +1105,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EmbedStationenExtremRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/embed/ticker': {
-      id: '/embed/ticker'
-      path: '/embed/ticker'
-      fullPath: '/embed/ticker'
-      preLoaderRoute: typeof EmbedTickerRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/embed/warnungen': {
       id: '/embed/warnungen'
       path: '/embed/warnungen'
       fullPath: '/embed/warnungen'
       preLoaderRoute: typeof EmbedWarnungenRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/embed/widget-radar': {
-      id: '/embed/widget-radar'
-      path: '/embed/widget-radar'
-      fullPath: '/embed/widget-radar'
-      preLoaderRoute: typeof EmbedWidgetRadarRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/embed/widget-warnungen': {
-      id: '/embed/widget-warnungen'
-      path: '/embed/widget-warnungen'
-      fullPath: '/embed/widget-warnungen'
-      preLoaderRoute: typeof EmbedWidgetWarnungenRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/embed/widget-wind': {
-      id: '/embed/widget-wind'
-      path: '/embed/widget-wind'
-      fullPath: '/embed/widget-wind'
-      preLoaderRoute: typeof EmbedWidgetWindRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/embed/wind': {
@@ -1460,13 +1266,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicDebugR2CacheRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/public/embed/region-lokal-static': {
-      id: '/api/public/embed/region-lokal-static'
-      path: '/api/public/embed/region-lokal-static'
-      fullPath: '/api/public/embed/region-lokal-static'
-      preLoaderRoute: typeof ApiPublicEmbedRegionLokalStaticRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/public/fronts/archive-config': {
       id: '/api/public/fronts/archive-config'
       path: '/api/public/fronts/archive-config'
@@ -1573,7 +1372,6 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRoute,
   AdminTickerRoute: AdminTickerRoute,
   AdminWarnungenRoute: AdminWarnungenRoute,
-  EmbedInfoRoute: EmbedInfoRoute,
   FotoEinsendenRoute: FotoEinsendenRoute,
   GaestebuchRoute: GaestebuchRoute,
   GalerieRoute: GalerieRoute,
@@ -1592,22 +1390,14 @@ const rootRouteChildren: RootRouteChildren = {
   AdminBerichtRoute: AdminBerichtRoute,
   AdminFrontenRoute: AdminFrontenRoute,
   AdminRanglistenRoute: AdminRanglistenRoute,
-  EmbedAllRoute: EmbedAllRoute,
-  EmbedLokalRoute: EmbedLokalRoute,
-  EmbedLokalSucheRoute: EmbedLokalSucheRoute,
+  EmbedSplatRoute: EmbedSplatRoute,
   EmbedLokalprognoseRoute: EmbedLokalprognoseRoute,
   EmbedNiederschlagRoute: EmbedNiederschlagRoute,
   EmbedRadarRoute: EmbedRadarRoute,
   EmbedRegionRoute: EmbedRegionRoute,
-  EmbedRegionLokalRoute: EmbedRegionLokalRoute,
-  EmbedSatellitRoute: EmbedSatellitRoute,
   EmbedSatellitLoopRoute: EmbedSatellitLoopRoute,
   EmbedStationenExtremRoute: EmbedStationenExtremRoute,
-  EmbedTickerRoute: EmbedTickerRoute,
   EmbedWarnungenRoute: EmbedWarnungenRoute,
-  EmbedWidgetRadarRoute: EmbedWidgetRadarRoute,
-  EmbedWidgetWarnungenRoute: EmbedWidgetWarnungenRoute,
-  EmbedWidgetWindRoute: EmbedWidgetWindRoute,
   EmbedWindRoute: EmbedWindRoute,
   InternIconsRoute: InternIconsRoute,
   KartenBodendruckRoute: KartenBodendruckRoute,
@@ -1630,7 +1420,6 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicWarnkarteManifestRoute: ApiPublicWarnkarteManifestRoute,
   ApiPublicAromeIngestTriggerRoute: ApiPublicAromeIngestTriggerRoute,
   ApiPublicDebugR2CacheRoute: ApiPublicDebugR2CacheRoute,
-  ApiPublicEmbedRegionLokalStaticRoute: ApiPublicEmbedRegionLokalStaticRoute,
   ApiPublicFrontsArchiveConfigRoute: ApiPublicFrontsArchiveConfigRoute,
   ApiPublicLightningIngestTriggerRoute: ApiPublicLightningIngestTriggerRoute,
   ApiPublicMapsEuropePressureDotsvgRoute:

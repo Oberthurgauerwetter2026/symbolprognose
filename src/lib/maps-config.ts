@@ -16,13 +16,6 @@ export interface MapDefinition {
     | "/karten/niederschlag"
     | "/karten/satellit"
     | "/karten/warnungen";
-  embedPath?:
-    | "/embed/region"
-    | "/embed/lokal"
-    | "/embed/wind"
-    | "/embed/radar"
-    | "/embed/satellit"
-    | "/embed/warnungen";
   status: "live" | "coming-soon";
   internal?: boolean;
 }
@@ -36,7 +29,6 @@ export const MAPS: MapDefinition[] = [
       "Amtlich gestaltete Warnkarte für alle Gemeinden im Oberthurgau — Gewitter, Regen, Schnee, Strassenglätte, Wind und Frost in vier Gefahrenstufen.",
     icon: TriangleAlert,
     routePath: "/karten/warnungen",
-    embedPath: "/embed/warnungen",
     status: "live",
   },
   {
@@ -46,7 +38,6 @@ export const MAPS: MapDefinition[] = [
     description: "Symbolprognose, Temperatur und Wind für die Region Oberthurgau.",
     icon: MapIcon,
     routePath: "/karten/region",
-    embedPath: "/embed/region",
     status: "live",
   },
   {
@@ -56,7 +47,6 @@ export const MAPS: MapDefinition[] = [
     description: "5-Tage-Prognose im 3-Stunden-Takt für jeden Ort.",
     icon: MapPin,
     routePath: "/karten/lokal",
-    embedPath: "/embed/lokal",
     status: "live",
   },
   {
@@ -66,7 +56,6 @@ export const MAPS: MapDefinition[] = [
     description: "Animierte Windböen aus MeteoSchweiz ICON-CH1 (+0…+33 h) und ICON-CH2 (bis +48 h) — Farb-Layer, Strömungs-Partikel und Pfeile beim Zoom.",
     icon: Wind,
     routePath: "/karten/wind",
-    embedPath: "/embed/wind",
     status: "live",
   },
   {
@@ -76,7 +65,6 @@ export const MAPS: MapDefinition[] = [
     description: "Niederschlags-Animation: −6 h MCH-Radar, Nowcast aus ICON-CH1 (15-min) und ICON-seamless Vorhersage bis +48 h.",
     icon: CloudRain,
     routePath: "/karten/radar",
-    embedPath: "/embed/radar",
     status: "live",
   },
   {
@@ -95,7 +83,6 @@ export const MAPS: MapDefinition[] = [
     description: "Zeitraffer der letzten 5 Stunden — Schweiz, Alpen, Europa und Global aus EUMETSAT-Daten.",
     icon: Satellite,
     routePath: "/karten/satellit",
-    embedPath: "/embed/satellit",
     status: "live",
   },
 ];

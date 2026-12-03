@@ -9,11 +9,10 @@ import { shrinkImage } from "@/lib/image-shrink";
 import { createTickerPost, deleteTickerPost, updateTickerPost } from "@/lib/ticker.functions";
 import { MAX_BODY, TICKER_PRODUCTS, productById, productGroups, productUrl, visiblePosts } from "@/lib/ticker";
 import { ProductPreview, TickerTilePreview } from "@/components/ticker/ticker-view";
-import { tickerQuery } from "@/routes/embed.ticker";
+import { tickerQuery } from "@/lib/ticker-query";
 import { PhotoPushOptIn } from "@/components/ticker/photo-push-opt-in";
 import { Button } from "@/components/ui/button";
 import { AdminLikeCount } from "@/components/admin/like-count";
-import { WP_TICKER_SNIPPETS } from "@/lib/ticker-wp";
 
 const shrink = (f: File) => shrinkImage(f);
 
@@ -160,30 +159,5 @@ export function TickerPanel({ password, active = true }: { password: string; act
         ))}
       </ul>
     </div>
-  );
-}
-
-export function WpSnippets() {
-  const [copied, setCopied] = useState<number | null>(null);
-  return (
-    <details className="rounded-2xl border border-border bg-card p-4">
-      <summary className="cursor-pointer text-xs font-medium uppercase tracking-wide text-muted-foreground">Einbettung WordPress (Handy oben, Desktop Seitenleiste)</summary>
-      <div className="mt-3 space-y-4">
-        {WP_TICKER_SNIPPETS.map((x, i) => (
-          <div key={i}>
-            <div className="mb-1 flex items-center gap-2 text-sm font-medium">
-              <span className="flex-1">{x.label}</span>
-              <Button type="button" variant="outline" size="sm" className="text-accent"
-                onClick={async () => { await navigator.clipboard.writeText(x.code); setCopied(i); setTimeout(() => setCopied(null), 2000); }}>
-                {copied === i ? "Kopiert ✓" : "Kopieren"}
-              </Button>
-            </div>
-            <pre className="overflow-x-auto whitespace-pre-wrap break-all rounded-lg bg-muted p-3 text-[12px]">{x.code}</pre>
-          </div>
-        ))}
-        <p className="text-xs text-muted-foreground">Beide Codes einfügen: Auf dem Handy erscheint nur der obere Banner, auf dem Computer nur das Seitenleisten-Widget.</p>
-        <p className="text-xs text-muted-foreground">Vorhandene Ticker-Codes vollständig durch diese Codes ersetzen, auch das bisherige Höhenskript. Die Höhe passt sich beim Öffnen und Schliessen automatisch an.</p>
-      </div>
-    </details>
   );
 }
