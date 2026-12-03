@@ -38,7 +38,7 @@ function BodendruckPage() {
             <img src={`${SRC}?v=${v}`} alt="Bodendruckkarte Europa mit Isobaren" className="block h-auto w-full" />
           </a>
         </div>
-        <SourceFooter data="DWD ICON-EU" className="mt-3"><> · Fronten: Automatisierte Modellanalyse nach Hewson (1998) und Sansom &amp; Catto (2024).</></SourceFooter>
+        <SourceFooter data="DWD ICON-EU" className="mt-3" />
       </div>
     </DashboardLayout>
   );

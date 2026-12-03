@@ -40,7 +40,6 @@ function PressureMap() {
   if (missing) return null;
   return <figure className="mt-5 overflow-hidden rounded-lg border border-border shadow-lg">
     <img ref={ref} src="/api/public/maps/europe-pressure.svg" alt="Bodendruckkarte Europa mit Isobaren, Hoch- und Tiefdruckgebieten" width={1200} height={840} loading="lazy" onError={() => setMissing(true)} className="block h-auto w-full" />
-    <figcaption className="px-3 py-2 text-[10px] leading-relaxed text-muted-foreground">Fronten: Automatisierte Modellanalyse nach Hewson (1998) und Sansom &amp; Catto (2024).</figcaption>
   </figure>;
 }
 

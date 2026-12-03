@@ -923,6 +923,7 @@ function SatelliteMapInner({
           maxZoom={region.zoom}
           zoomSnap={loop ? 1 : 0.25}
           zoomAnimation={false}
+          fadeAnimation={!tabs}
           zoomControl={false}
           attributionControl={false}
           scrollWheelZoom={false}
@@ -1072,7 +1073,7 @@ function SatelliteMapInner({
                     onChange={handleTimelineChange}
                     isMobile={isMobile}
                     playing={playing}
-                    color={BRAND}
+                    color={tabs ? "var(--brand-blue)" : BRAND}
                     bandMode="measurement-only"
                     ariaLabel="Satellit-Zeit"
                     formatBubble={fmtBubble}

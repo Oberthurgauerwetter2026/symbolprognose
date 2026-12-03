@@ -1,5 +1,8 @@
 # Offene Aufgaben
 
+## Aktuelle Darstellungsfehler
+- [x] Öffentlichen Fronten-Untertitel entfernt; Satellitenkarte beim Scrollen dunkel und Filmstreifen-Punkt blau. Handy/Computer mit echten Bildern und Zeitwechseln geprüft, keine Seitenfehler; bestehende Einbettungen unverändert.
+
 ## Bodendruckkarte – Fronten
 - [x] Frontenanalyse nach Hewson (1998) / Sansom & Catto (2024) neu gebaut: Theta-W 850 hPa, Nulllinien zuerst, danach Maskierung, Lückenüberbrückung, Typ aus der Frontgeschwindigkeit; Darstellung unverändert. 17 Tests, neun Wetterlagen durchgerechnet, Karte für den 3. Dezember 2026 geprüft.
 - [x] Debug-Ebenen (Theta-W, Gradient, TFP, TFL, Kandidaten, verworfen, final) je Kartenlauf als Artefakt.

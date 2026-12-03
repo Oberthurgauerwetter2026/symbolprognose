@@ -82,6 +82,7 @@
   --muted-foreground: var(--zinc-500);
   --brand-blue: #2561a1;
   --brand-blue-deep: #183f6b;
+  --satellite-background: #000000;
   --accent: var(--brand-blue);
   --accent-soft: #e8f0f9;
   --accent-strong: #1c4d82;
@@ -355,6 +356,18 @@ html.admin-dark .weather-surface, html.admin-dark .leaflet-container { color-sch
 .weather-detail .leaflet-container, .weather-detail .weather-light { --background: var(--zinc-100); --foreground: var(--zinc-900); --card: var(--zinc-50); --card-foreground: var(--zinc-900); --popover: var(--zinc-50); --popover-foreground: var(--zinc-900); --primary: var(--zinc-900); --primary-foreground: var(--zinc-50); --secondary: var(--zinc-200); --secondary-foreground: var(--zinc-900); --muted: var(--zinc-200); --muted-foreground: var(--zinc-500); --border: var(--zinc-200); --input: var(--zinc-200); --accent: var(--brand-blue); --accent-foreground: var(--zinc-50); --accent-soft: #e8f0f9; --ring: var(--brand-blue); --destructive: #e62117; color: var(--foreground); }
 .weather-detail [data-satellite-frame] { background: transparent; border-color: transparent; box-shadow: none; }
 .weather-detail [data-satellite-frame] > [data-source-footer] { padding-left: 0; padding-right: 0; }
+/* App satellite only: opaque backing and ordinary compositing prevent light
+   Leaflet backgrounds flashing through during mobile scroll/tile updates.
+   Do not change the shared WordPress embeds or the transparent SVG overlays. */
+.weather-page [data-satellite-frame] [data-desktop-map],
+.weather-page [data-satellite-frame] .leaflet-container,
+.weather-page [data-satellite-frame] .leaflet-tile-pane {
+  background: var(--satellite-background);
+}
+.weather-page [data-satellite-frame] .leaflet-container { isolation: isolate; }
+.weather-page [data-satellite-frame] .leaflet-tile-pane,
+.weather-page [data-satellite-frame] .leaflet-tile-container,
+.weather-page [data-satellite-frame] .leaflet-tile { mix-blend-mode: normal; }
 /* App-only tint follows the main's gradient while preserving foreign terrain. */
 .weather-detail .radar-outside-ch { fill: var(--radar-page-gradient, var(--brand-blue)); fill-opacity: 0.65; }
 .weather-detail .radar-ch-outline { stroke: var(--radar-page-gradient, var(--brand-blue)); stroke-opacity: 1; }
