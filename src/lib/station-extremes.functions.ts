@@ -23,17 +23,15 @@ export const getStationExtremes = createServerFn({ method: "GET" }).handler(asyn
         return await res.json() as T[];
       } catch { return []; }
     };
-    const rows = await read<ExtremeDailyReading>(`readings_daily?select=station_id,temp_min,temp_max,wind_max_gust,rain_sum&day=eq.${day}&station_id=in.(${ids})`);
-    const live: StationLiveReading[] = [];
-    // Höchstens sechs gleichzeitige Verbindungen; pro Station exakt die jüngste Messung.
-    for (let i = 0; i < stations.length; i += 6) {
-      const chunk = await Promise.all(stations.slice(i, i + 6).map((station) =>
-        read<StationLiveReading>(`readings?select=station_id,measured_at,temperature,wind_speed,wind_gust,wind_dir,rain_rate&station_id=eq.${station.id}&order=measured_at.desc&limit=1`)));
-      live.push(...chunk.flat());
-    }
-    // Manuelle Tagessummen von heute: Weather Hub und Redaktion; die Redaktion geht vor.
+    // Alle Quellen gleichzeitig und die Livewerte in einer einzigen Abfrage: nacheinander
+    // gestellte Anfragen verzögerten die erste Auslieferung der Startseite um mehrere Umläufe.
+    // Nur Messungen der letzten halben Stunde gelten als aktuell (stationReadings), ältere braucht es nicht.
+    const since = new Date(now - 31 * 60_000).toISOString();
     const { editorOverrides } = await import("./rain-overrides.server");
-    const [hubFixes, ownFixes] = await Promise.all([
+    // Manuelle Tagessummen von heute: Weather Hub und Redaktion; die Redaktion geht vor.
+    const [rows, live, hubFixes, ownFixes] = await Promise.all([
+      read<ExtremeDailyReading>(`readings_daily?select=station_id,temp_min,temp_max,wind_max_gust,rain_sum&day=eq.${day}&station_id=in.(${ids})`),
+      read<StationLiveReading>(`readings?select=station_id,measured_at,temperature,wind_speed,wind_gust,wind_dir,rain_rate&station_id=in.(${ids})&measured_at=gte.${since}&order=measured_at.desc&limit=1000`),
       read<OverrideRow>(`rain_daily_overrides?select=station_id,day,rain_sum&day=eq.${day}&station_id=in.(${ids})`),
       editorOverrides(stations.map((s) => s.id), day, day),
     ]);
