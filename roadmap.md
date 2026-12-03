@@ -34,7 +34,7 @@
 - [ ] Übrige Stationswerte (Regensummen-Nacheichung, Post-Einbettung und Schichtdaten für Symbol/Phase) auf die eigene Datenbank umstellen.
 - [x] MeteoSchweiz-Stationen (Güttingen, Sitterdorf) direkt bei MeteoSchweiz abholen; Stunden- und Tageswerte aller Stationen selbst rechnen; Summenkarte, Startseiten-Messabgleich, Postseite und Radar-Datenlauf lesen nur noch die eigene Datenbank. Echter Lauf in der Vorschau geprüft (34 Messwerte, Stundenwerte aller 9 Stationen aktuell), Bestand mit dem alten Hub verglichen (Tages-/Stundenwerte und Korrekturen vollständig), 4 neue Tests.
 - [ ] Veröffentlichen (wartet auf den Nutzer); danach Zeitplan von `/api/public/stations/mirror` auf `/api/public/stations/refresh` umhängen und die alte Adresse entfernen.
-- [ ] Vor dem Löschen des alten Hubs: drei Ticker-Karten zeigen noch auf Hub-Seiten (Live-Stationskarte, Stations-Dashboard, Ziel «Stärkste Windböen heute») und die WordPress-Seite «Live-Wetterkarte» bettet den Hub ein; Ersatz mit dem Nutzer klären.
+- [x] Ticker-Karten zeigen auf die neue Webseite statt auf Hub- und gelöschte WordPress-Seiten (Tests + Vorschau geprüft); Hub löschbar nach Veröffentlichung.
 - [x] Direktempfang mit Amriswil getestet und anschliessend alle sieben eigenen Stationen auf die neue Sendeadresse umgestellt; aktuelle Messungen in der eigenen Datenbank geprüft.
 - [x] Ranglisten (Heute/Gestern/Monat) nur in der Redaktion (Werkzeuge → Ranglisten öffnen), nicht auf der Webseite; Regenkorrektur in der Redaktion (Werkzeuge), wirkt auf Summen, Ranglisten und Karten.
 - [ ] Stationsverwaltung (Name, Standort, Sendeschlüssel) in der Redaktion.

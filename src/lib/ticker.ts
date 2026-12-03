@@ -6,7 +6,6 @@ export interface TickerProduct { id: string; label: string; group: string; path:
 /** Öffentliche Webseite, auf der die Karten eingebunden sind. */
 export const WEB = "https://www.oberthurgauerwetter.ch";
 
-const HUB = "https://live-wetterkarte.lovable.app";
 const AMR = "https://oberthurgauerwetter2026.lovable.app";
 const W = [12, 24, 48, 72] as const;
 const sums = (m: "rain" | "snow", p: "past" | "future", name: string, hint: string): TickerProduct[] =>
@@ -19,21 +18,21 @@ export const TICKER_PRODUCTS: TickerProduct[] = [
   ...sums("rain", "future", "Regensumme Prognose", "z. B. bis 25 mm"),
   ...sums("snow", "future", "Neuschnee Prognose", "z. B. bis 10 cm"),
   { id: "wetterbericht", label: "Wetterbericht", group: "Karten", path: "/", site: WEB + "/wetterbericht/", hint: "z. B. Aktueller Bericht aufgeschaltet" },
-  { id: "radar", label: "Radar", group: "Karten", path: "/karten/radar", embed: "/embed/radar?clean=1",  site: WEB + "/niederschlagsradar-3/", hint: "z. B. Schauer ziehen ostwärts" },
+  { id: "radar", label: "Radar", group: "Karten", path: "/karten/radar", embed: "/embed/radar?clean=1",  hint: "z. B. Schauer ziehen ostwärts" },
   { id: "temperatur", label: "Regionskarte", group: "Karten", path: "/karten/region", embed: "/embed/region?clean=1", hint: "z. B. Amriswil −3.4 °C" },
   { id: "wind", label: "Wind", group: "Karten", path: "/karten/wind", embed: "/embed/wind?clean=1", hint: "z. B. Böen bis 75 km/h" },
   { id: "wind-max", label: "Stärkste Böen nächste 24 h", group: "Karten", path: "/karten/wind?max=1", embed: "/embed/wind?clean=1&max=1", hint: "z. B. Säntis bis 110 km/h" },
-  { id: "satellit", label: "Satellitenbild", group: "Karten", path: "/karten/satellit", embed: "/embed/satellit-loop?clean=1",  site: WEB + "/satellitenbild-schweiz/", hint: "z. B. Hochnebel bis 900 m" },
+  { id: "satellit", label: "Satellitenbild", group: "Karten", path: "/karten/satellit", embed: "/embed/satellit-loop?clean=1",  hint: "z. B. Hochnebel bis 900 m" },
   { id: "bodendruck", label: "Bodendruck", group: "Karten", path: "/karten/bodendruck", image: AMR + "/api/public/maps/europe-pressure-latest.svg", hint: "z. B. Tief über der Nordsee" },
   { id: "warnungen", label: "Warnungen", group: "Karten", path: "/karten/warnungen", embed: "/embed/warnungen?clean=1",  site: WEB + "/warnkarte/", hint: "z. B. Stufe 2 Glätte" },
   { id: "lokal", label: "Lokalprognose", group: "Karten", path: "/karten/lokal", embed: "/embed/lokalprognose",  hint: "z. B. morgen sonnig, 8 °C" },
-  { id: "temp-current", label: "Aktuelle Temperaturen (Live)", group: "Weather Hub", path: "/embed/stationen-extrem?stat=current", embed: "/embed/stationen-extrem?stat=current&clean=1", site: WEB + "/live-wetterkarte/", hint: "z. B. Amriswil 2.1 °C" },
-  { id: "gust-today", label: "Stärkste Windböen heute (km/h)", group: "Weather Hub", path: "/embed/stationen-extrem?stat=gust", embed: "/embed/stationen-extrem?stat=gust&clean=1", site: HUB + "/summenkarte?period=today&metric=wind", hint: "z. B. Böen bis 68 km/h" },
-  { id: "rain-today", label: "Gesamtniederschlag heute (mm)", group: "Weather Hub", path: "/embed/stationen-extrem?stat=rain", embed: "/embed/stationen-extrem?stat=rain&clean=1", site: WEB + "/live-wetterkarte/", hint: "z. B. Amriswil 12.4 mm" },
-  { id: "temp-min", label: "Tiefsttemperaturen heute", group: "Weather Hub", path: "/embed/stationen-extrem?stat=min", embed: "/embed/stationen-extrem?stat=min&clean=1", site: WEB + "/live-wetterkarte/", hint: "z. B. Opfershofen −3.1 °C" },
-  { id: "temp-max", label: "Höchsttemperaturen heute", group: "Weather Hub", path: "/embed/stationen-extrem?stat=max", embed: "/embed/stationen-extrem?stat=max&clean=1", site: WEB + "/live-wetterkarte/", hint: "z. B. Uttwil 3.2 °C" },
-  { id: "hub-karte", label: "Live-Stationskarte", group: "Weather Hub", path: HUB + "/", embed: HUB + "/embed/map", site: WEB + "/live-wetterkarte/", hint: "z. B. Amriswil 2.1 °C" },
-  { id: "hub-dashboard", label: "Stations-Dashboard", group: "Weather Hub", path: HUB + "/dashboard", embed: HUB + "/dashboard",  hint: "z. B. Böen 68 km/h" },
+  { id: "temp-current", label: "Aktuelle Temperaturen (Live)", group: "Messwerte", path: "/karten/messwerte?stat=current", embed: "/embed/stationen-extrem?stat=current&clean=1", hint: "z. B. Amriswil 2.1 °C" },
+  { id: "gust-today", label: "Stärkste Windböen heute (km/h)", group: "Messwerte", path: "/karten/messwerte?stat=gust", embed: "/embed/stationen-extrem?stat=gust&clean=1", hint: "z. B. Böen bis 68 km/h" },
+  { id: "rain-today", label: "Gesamtniederschlag heute (mm)", group: "Messwerte", path: "/karten/messwerte?stat=rain", embed: "/embed/stationen-extrem?stat=rain&clean=1", hint: "z. B. Amriswil 12.4 mm" },
+  { id: "temp-min", label: "Tiefsttemperaturen heute", group: "Messwerte", path: "/karten/messwerte?stat=min", embed: "/embed/stationen-extrem?stat=min&clean=1", hint: "z. B. Opfershofen −3.1 °C" },
+  { id: "temp-max", label: "Höchsttemperaturen heute", group: "Messwerte", path: "/karten/messwerte?stat=max", embed: "/embed/stationen-extrem?stat=max&clean=1", hint: "z. B. Uttwil 3.2 °C" },
+  { id: "hub-karte", label: "Live-Stationskarte", group: "Messwerte", path: "/karten/messwerte", embed: "/embed/stationen-extrem?stat=current&clean=1", hint: "z. B. Amriswil 2.1 °C" },
+  { id: "hub-dashboard", label: "Grafiken & Summen der Stationen", group: "Messwerte", path: "/karten/stationen?tab=summen", hint: "z. B. Böen 68 km/h" },
   { id: "amr-prognose", label: "Amriswil 10-Tage", group: "Amriswil Weather Watch", path: AMR + "/", embed: AMR + "/",  hint: "z. B. ab Sonntag kälter" },
 ];
 

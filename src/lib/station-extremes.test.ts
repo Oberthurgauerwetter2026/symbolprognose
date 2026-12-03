@@ -68,8 +68,8 @@ describe("Neue Stationskarten", () => {
       assert.equal(parseStat(stat), stat);
     }
   });
-  it("externe WordPress-Livekarte bleibt unverändert", () => {
-    assert.equal(productById("hub-karte")?.embed, "https://live-wetterkarte.lovable.app/embed/map");
+  it("Live-Stationskarte nutzt die eigene Karte statt des alten Hubs", () => {
+    assert.equal(productById("hub-karte")?.embed, "/embed/stationen-extrem?stat=current&clean=1");
   });
   it("aktueller Wind: Böe in km/h mit Richtung, sonst Mittelwind; Regenrate in mm/h", () => {
     const live = { station_id: id, measured_at: "2026-11-14T22:40:00Z", temperature: 2, wind_speed: 2, wind_gust: 5, wind_dir: 82, rain_rate: 1.2 };

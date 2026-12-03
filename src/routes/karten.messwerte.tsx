@@ -15,9 +15,16 @@ import { canonicalLink, ogUrl } from '@/lib/seo';
 const ExtremesMap = lazy(() => import('@/components/maps/extremes-map').then(m => ({ default: m.ExtremesMap })));
 const readingsQuery = () => queryOptions({ queryKey: ['overview-stations'], queryFn: () => getStationExtremes(), staleTime: 60_000, refetchInterval: 120_000 });
 
+const LINK_STATS = ['current', 'min', 'max', 'rainRate', 'rain', 'wind', 'gust'] as const satisfies readonly ExtremeStat[];
+
 export const Route = createFileRoute('/karten/messwerte')({
   staticData: { sitemap: true },
   ssr: false,
+  // Ticker-Links öffnen die Karte direkt in der gemeldeten Ansicht.
+  validateSearch: (raw: Record<string, unknown>): { stat?: ExtremeStat } => {
+    const stat = LINK_STATS.find(item => item === raw['stat']);
+    return stat ? { stat } : {};
+  },
   // Nicht warten: Kopfzeile und Bedienung stehen sofort, die Messwerte füllen die Karte nach.
   loader: ({ context }) => { void context.queryClient.prefetchQuery(readingsQuery()); },
   head: () => ({ meta: [
@@ -34,10 +41,13 @@ export const Route = createFileRoute('/karten/messwerte')({
 function StationReadingsPage() {
   const { data, isPending } = useQuery(readingsQuery());
   const stations = data ?? [];
-  const [metric, setMetric] = useState('temperature');
-  const [temperatureStat, setTemperatureStat] = useState<ExtremeStat>('current');
-  const [windStat, setWindStat] = useState<ExtremeStat>('wind');
-  const [rainStat, setRainStat] = useState<ExtremeStat>('rainRate');
+  const linked = Route.useSearch().stat;
+  const linkedWind = linked === 'wind' || linked === 'gust';
+  const linkedRain = linked === 'rain' || linked === 'rainRate';
+  const [metric, setMetric] = useState(linkedWind ? 'wind' : linkedRain ? 'rain' : 'temperature');
+  const [temperatureStat, setTemperatureStat] = useState<ExtremeStat>(linked && !linkedWind && !linkedRain ? linked : 'current');
+  const [windStat, setWindStat] = useState<ExtremeStat>(linkedWind ? linked : 'wind');
+  const [rainStat, setRainStat] = useState<ExtremeStat>(linkedRain ? linked : 'rainRate');
   const stat = metric === 'wind' ? windStat : metric === 'rain' ? rainStat : temperatureStat;
   const choice = metric === 'wind'
     ? { label: 'Windanzeige', value: windStat, set: setWindStat, options: [{ stat: 'wind', label: 'Aktuell' }, { stat: 'gust', label: 'Böenspitzen' }] as const }

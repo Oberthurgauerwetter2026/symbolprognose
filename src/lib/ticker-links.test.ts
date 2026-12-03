@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cleanLink, productById, productIds, productUrl } from "./ticker";
+import { cleanLink, productById, productIds, productUrl, TICKER_PRODUCTS } from "./ticker";
 
 function destination(id: string): string {
   const product = productById(id);
@@ -8,11 +8,9 @@ function destination(id: string): string {
   return productUrl(product);
 }
 
-test("Radar öffnet die WordPress-Seite mit dem aktuellen Radar", () => {
-  assert.equal(destination("radar"), "https://www.oberthurgauerwetter.ch/niederschlagsradar-3/");
-});
-test("Satellit öffnet die WordPress-Seite Schweiz/Europa", () => {
-  assert.equal(destination("satellit"), "https://www.oberthurgauerwetter.ch/satellitenbild-schweiz/");
+test("Radar und Satellit öffnen die eigenen Karten (die früheren WordPress-Seiten gibt es nicht mehr)", () => {
+  assert.equal(destination("radar"), "https://oberthurgauer-wetter.lovable.app/karten/radar");
+  assert.equal(destination("satellit"), "https://oberthurgauer-wetter.lovable.app/karten/satellit");
 });
 test("Wetterbericht bleibt auf der passenden WordPress-Seite", () => {
   assert.equal(destination("wetterbericht"), "https://www.oberthurgauerwetter.ch/wetterbericht/");
@@ -20,13 +18,16 @@ test("Wetterbericht bleibt auf der passenden WordPress-Seite", () => {
 test("Warnungen bleiben auf der WordPress-Warnkarte", () => {
   assert.equal(destination("warnungen"), "https://www.oberthurgauerwetter.ch/warnkarte/");
 });
-test("alle Stationskarten führen zur WordPress-Live-Wetterkarte", () => {
-  for (const id of ["temp-current", "rain-today", "temp-min", "temp-max", "hub-karte"]) {
-    assert.equal(destination(id), "https://www.oberthurgauerwetter.ch/live-wetterkarte/");
+test("alle Stationskarten öffnen die eigene Live-Messwertekarte in der gewählten Ansicht", () => {
+  for (const [id, stat] of [["temp-current", "current"], ["gust-today", "gust"], ["rain-today", "rain"], ["temp-min", "min"], ["temp-max", "max"]]) {
+    assert.equal(destination(id), `https://oberthurgauer-wetter.lovable.app/karten/messwerte?stat=${stat}`);
   }
+  assert.equal(destination("hub-karte"), "https://oberthurgauer-wetter.lovable.app/karten/messwerte");
 });
-test("Stärkste Windböen heute öffnen die Summenkarte Wind von heute", () => {
-  assert.equal(destination("gust-today"), "https://live-wetterkarte.lovable.app/summenkarte?period=today&metric=wind");
+test("kein Ticker-Ziel und keine Vorschau führt mehr zum alten Hub oder zu gelöschten WordPress-Seiten", () => {
+  for (const p of TICKER_PRODUCTS) for (const url of [productUrl(p), p.embed ?? "", p.path]) {
+    assert.doesNotMatch(url, /live-wetterkarte|niederschlagsradar-3|satellitenbild-schweiz/);
+  }
 });
 test("alle 16 Summenkarten behalten Niederschlagsart, Zeitraum und Stunden in der Grossansicht", () => {
   for (const phase of ["rain", "snow"]) for (const period of ["past", "future"]) for (const hours of [12, 24, 48, 72]) {
@@ -49,7 +50,7 @@ test("Lokalprognose öffnet die bestehende interaktive Grossansicht", () => {
   assert.equal(destination("lokal"), "https://oberthurgauer-wetter.lovable.app/karten/lokal");
 });
 test("externe Produkte ohne passende WordPress-Seite behalten ihre Grossansicht", () => {
-  assert.equal(destination("hub-dashboard"), "https://live-wetterkarte.lovable.app/dashboard");
+  assert.equal(destination("hub-dashboard"), "https://oberthurgauer-wetter.lovable.app/karten/stationen?tab=summen");
   assert.equal(destination("amr-prognose"), "https://oberthurgauerwetter2026.lovable.app/");
 });
 test("bereits veröffentlichte Meldungen mit alten Summen-IDs öffnen die korrekte Grossansicht", () => {
