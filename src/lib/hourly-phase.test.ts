@@ -52,9 +52,9 @@ describe('Stundenvorschau im Abgleich mit der Messung', () => {
     expect(adjustHour({ ...hour, phase: null, column: { ground: 3, humidity: 96, warm: 0.5 } })).toEqual({ temp: 3, phase: null });
   });
   it('liest die Niederschlagsart des Modells und lässt Gewitter und gefrierenden Regen unberührt', () => {
-    expect(forecastPhase(3, 115)).toBe('snow');
+    expect(forecastPhase(3, 116)).toBe('snow');
     expect(forecastPhase(3, 21)).toBe('sleet');
-    expect(forecastPhase(3, 8)).toBe('rain');
+    expect(forecastPhase(3, 17)).toBe('rain');
     expect(forecastPhase(95, 12)).toBeNull();
     expect(forecastPhase(73, undefined)).toBe('snow');
     expect(forecastPhase(66, undefined)).toBeNull();

@@ -8,9 +8,9 @@ export type MeasuredHours = ReadonlyMap<number, MeasuredHour>;
 const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 const stamp = (time: string | undefined) => time ? Date.parse(`${time.replace(/Z$/, '')}Z`) : NaN;
 const symbols: Record<HourPhase, { label: string; light: number; code: number }> = {
-  rain: { label: 'Regen', light: 6, code: 8 },
-  sleet: { label: 'Schneeregen', light: 21, code: 21 },
-  snow: { label: 'Schnee', light: 15, code: 15 },
+  rain: { label: 'Regen', light: 14, code: 17 },
+  sleet: { label: 'Schneeregen', light: 15, code: 18 },
+  snow: { label: 'Schnee', light: 16, code: 19 },
 };
 
 function forecastHours(data: HourlyForecast, now: Date) {

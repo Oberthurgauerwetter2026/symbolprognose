@@ -45,11 +45,13 @@ describe('IST-Zustand am Ort', () => {
     expect(parseSunStations({ features: [f(0)] }, null, null)[0]?.radiation).toBeUndefined();
   });
   it('beschriftet das Prognosesymbol nach demselben Code wie das Bild', () => {
-    expect(mchSymbolLabel(115)).toBe('Schnee');
-    expect(mchSymbolLabel(15)).toBe('Schnee');
+    expect(mchSymbolLabel(116)).toBe('Schnee');
+    expect(mchSymbolLabel(15)).toBe('Schneeregen');
     expect(mchSymbolLabel(21)).toBe('Schneeregen');
-    expect(mchSymbolLabel(108)).toBe('Regen');
-    expect(mchSymbolLabel(6)).toBe('Nieselregen');
+    expect(mchSymbolLabel(108)).toBe('Schnee');
+    expect(mchSymbolLabel(6)).toBe('Regen');
+    expect(mchSymbolLabel(14)).toBe('Leichter Regen');
+    expect(mchSymbolLabel(38)).toBe('Gewitter');
     expect(mchSymbolLabel(5)).toBe('Bewölkt');
     expect(mchSymbolLabel(null)).toBeNull();
     expect(mchSymbolLabel(undefined)).toBeNull();

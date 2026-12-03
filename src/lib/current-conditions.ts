@@ -2,6 +2,7 @@
 import type { PointOutlook, PrecipPhase } from './point-nowcast';
 import { distanceKm } from './weather-overview';
 import { FOG_ENGINE_ENABLED, FOG_LABELS, fogKindOfWmo, mchFogKind, type FogKind } from './fog-engine';
+import { mchMeaning } from './mch-codes';
 
 export type NowKind = 'clear' | 'mostly-clear' | 'partly-cloudy' | 'cloudy' | FogKind | 'rain' | 'sleet' | 'snow' | 'freezing-rain' | 'thunder';
 /** `derived`: aus Stationsmessungen abgeleitet (Nebel/Hochnebel), keine direkte Beobachtung. */
@@ -24,14 +25,11 @@ export function mchSymbolLabel(mchCode: number | null | undefined): string | nul
   const fog = mchFogKind(code);
   if (fog) return FOG_ENGINE_ENABLED ? FOG_LABELS[fog] : fog === 'stratus' ? 'Wechselnd bewölkt' : 'Bewölkt';
   if (code === 3 || code === 4) return 'Wechselnd bewölkt';
-  if (code === 6 || code === 29) return 'Nieselregen';
-  if (code >= 7 && code <= 9) return 'Regen';
-  if ([10, 11, 14, 15, 16].includes(code)) return 'Schnee';
-  if (code >= 17 && code <= 23) return 'Schneeregen';
-  if ([12, 13, 24, 25].includes(code)) return 'Gewitter';
-  if ([29, 32, 33].includes(code)) return 'Regen';
-  if (code === 30 || code === 34) return 'Schnee';
-  if (code === 31) return 'Schneeregen';
+  const meaning = mchMeaning(code);
+  if (meaning?.thunder) return 'Gewitter';
+  if (meaning?.precip === 'rain') return meaning.light ? 'Leichter Regen' : 'Regen';
+  if (meaning?.precip === 'snow') return 'Schnee';
+  if (meaning?.precip === 'sleet') return 'Schneeregen';
   return 'Bewölkt';
 }
 

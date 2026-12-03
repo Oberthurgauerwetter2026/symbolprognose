@@ -4,6 +4,7 @@
  * und – für das Live-Symbol – aus Stationsmessungen abgeleitet. Ohne belastbaren Hinweis ändert das Modul nichts.
  */
 import type { LayerStation } from './dry-layer';
+import { mchMeaning } from './mch-codes';
 
 /** Hauptschalter: `false` stellt die Logik ohne Nebelerkennung wieder her (Codes 45/48 bleiben «Nebel»). */
 export const FOG_ENGINE_ENABLED = true;
@@ -31,11 +32,11 @@ export function mchFogKind(mchCode: number | null | undefined): 'stratus' | 'fog
   return base === 27 ? 'stratus' : base === 28 ? 'fog' : null;
 }
 
-/**
- * Offizielle Bedeutung der Piktogramme 29–35 als WMO-Code: sonnige Abschnitte mit Regen- (29, 32, 33),
- * Schnee- (30, 34) oder Schneeregenschauern (31) und 35 «bedeckt». Früher standen hier Nebel, Sturm und Schneesturm.
- */
-export const MCH_OFFICIAL_WMO: Readonly<Record<number, number>> = { 29: 80, 30: 85, 31: 85, 32: 80, 33: 81, 34: 86, 35: 3 };
+/** Offizielle Bedeutung als WMO-Code für jede Niederschlags- und Gewitternummer sowie 35 «bedeckt und trocken» (lib/mch-codes.ts). */
+const officialWmo = (code: number): number | undefined => {
+  const meaning = mchMeaning(code);
+  return meaning && (meaning.precip || meaning.thunder || meaning.text === 'bedeckt und trocken') ? meaning.wmo : undefined;
+};
 
 interface FogHours {
   weathercode: number[];
@@ -56,7 +57,7 @@ export function correctOfficialMchCodes(h: FogHours): void {
   for (let i = 0; i < h.weathercode.length; i++) {
     const code = mch[i];
     if (!finite(code) || code < 1) continue;
-    const official = MCH_OFFICIAL_WMO[code >= 100 ? code - 100 : code];
+    const official = officialWmo(code);
     if (official !== undefined) h.weathercode[i] = official;
   }
 }

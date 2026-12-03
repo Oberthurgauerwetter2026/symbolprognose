@@ -2,7 +2,8 @@
 // All icons share viewBox 0 0 64 64 and use currentColor for the stroke.
 
 import type { ReactNode, SVGProps } from "react";
-import { FOG_ENGINE_ENABLED, fogKindOfWmo, mchFogKind, type FogKind } from "@/lib/fog-engine";
+import { FOG_ENGINE_ENABLED, fogKindOfWmo, type FogKind } from "@/lib/fog-engine";
+import { mchIconKind } from "@/lib/mch-codes";
 import { fogArt } from "./fog-art";
 
 type IconProps = SVGProps<SVGSVGElement> & { size?: number };
@@ -514,87 +515,41 @@ function mchToIcon(
   className?: string,
   temp?: number,
 ) {
-  const code = mchCode >= 100 ? mchCode - 100 : mchCode;
-  const isNight = typeof isDayOverride === "boolean" ? !isDayOverride : mchCode >= 100;
-  const isDay = !isNight;
+  const isDay = typeof isDayOverride === "boolean" ? isDayOverride : mchCode < 100;
   const p = { size, className };
-
-  // Temperatur-Gate: MeteoSwiss-Punktmodell liefert Schnee-/Mischcodes auch
-  // bei Plusgraden, wenn der Niederschlag in der Höhe als Schnee anfällt.
-  // Am Boden ist es dann längst Regen → entsprechendes Regen-Icon erzwingen.
   const t = typeof temp === "number" && Number.isFinite(temp) ? temp : null;
-  // 30/34 = Schneeschauer, 31 = Schneeregenschauer (offizielle Piktogramme mit sonnigen Abschnitten).
-  const mixCodes = new Set([11, 17, 18, 19, 20, 21, 22, 23, 30, 31, 34]);
-  const pureSnow = new Set([10, 14, 15, 16]);
-  const showerSnow = new Set([11, 19, 20, 22, 23, 30, 31, 34]);
-  if (t !== null) {
-    if (mixCodes.has(code) && t > 2) {
-      return showerSnow.has(code) && isDay ? <IconSunShower {...p} /> : <IconRain {...p} />;
-    }
-    if (pureSnow.has(code) && t > 3) {
-      return <IconRain {...p} />;
-    }
-  }
-
-  switch (code) {
-    case 1:
+  // Deutung, Tageszeit und Temperatur-Gate liegen in lib/mch-codes.ts (offizielle Tabelle 1–42).
+  const kind = mchIconKind(mchCode, isDay, t);
+  switch (kind) {
+    case "clear":
       return isDay ? <IconClear {...p} /> : <IconClearNight {...p} />;
-    case 2:
+    case "mostly-clear":
       return <IconMostlyClear isDay={isDay} {...p} />;
-    case 3:
+    case "partly-cloudy":
       return <IconPartlyCloudy isDay={isDay} {...p} />;
-    case 4:
-      return <IconPartlyCloudy isDay={isDay} {...p} />;
-    case 5:
-      return <IconCloudy {...p} />;
-    case 6:
-      return <IconDrizzle {...p} />;
-    case 7:
-    case 8:
-      return <IconRain {...p} />;
-    case 9:
-      return isDay ? <IconSunShower {...p} /> : <IconRain {...p} />;
-    case 17:
-    case 18:
-    case 19:
-    case 20:
-    case 21:
-    case 22:
-    case 23:
-      return <IconSleet {...p} />;
-    case 10:
-    case 11:
-    case 14:
-    case 15:
-    case 16:
-      return <IconSnow {...p} />;
-    case 12:
-    case 13:
-    case 24:
-    case 25:
-      return <IconThunderstorm {...p} />;
-    case 26:
-      return <IconMostlyClear isDay={isDay} {...p} />;
-    case 27:
-    case 28: {
+    case "stratus":
+    case "fog":
       // Offiziell: 27 Hochnebel, 28 Nebel (bei Frost gefrierend). Ohne Nebelerkennung wie bisher bewölkt.
-      const kind = mchFogKind(code);
-      if (!FOG_ENGINE_ENABLED || !kind) return code === 27 ? <IconPartlyCloudy isDay={isDay} {...p} /> : <IconCloudy {...p} />;
-      return <IconFogKind kind={kind === 'fog' && t !== null && t <= 0 ? 'freezing-fog' : kind} isDay={isDay} {...p} />;
-    }
-    case 29:
-    case 32:
-    case 33:
-      // Sonnige Abschnitte mit Regenschauern.
-      return isDay ? <IconSunShower {...p} /> : <IconRain {...p} />;
-    case 30:
-    case 34:
-      return <IconSnow {...p} />;
-    case 31:
+      if (!FOG_ENGINE_ENABLED) return kind === "stratus" ? <IconPartlyCloudy isDay={isDay} {...p} /> : <IconCloudy {...p} />;
+      return <IconFogKind kind={kind === "fog" && t !== null && t <= 0 ? "freezing-fog" : kind} isDay={isDay} {...p} />;
+    case "drizzle":
+      return <IconDrizzle {...p} />;
+    case "rain":
+      return <IconRain {...p} />;
+    case "sun-shower":
+      return <IconSunShower {...p} />;
+    case "sleet":
       return <IconSleet {...p} />;
-    case 35:
-      // 35 = bedeckt (helle Wolkendecke), weder Sturm noch Schnee.
-      return <IconCloudy {...p} />;
+    case "snow":
+      return <IconSnow {...p} />;
+    case "thunder":
+      return <IconThunderstorm {...p} />;
+    case "sun-thunder":
+      return <IconSunThunder {...p} />;
+    case "snow-thunder":
+      return <IconSnowThunder {...p} />;
+    case "sun-snow-thunder":
+      return <IconSunSnowThunder {...p} />;
     default:
       return <IconCloudy {...p} />;
   }
@@ -624,7 +579,7 @@ export function WeatherIcon({
   temp,
 }: {
   code: number;
-  /** MCH-Original-Icon-Code (1–35 Tag, 101–135 Nacht). Wenn vorhanden,
+  /** MCH-Original-Icon-Code (1–42 Tag, 101–142 Nacht). Wenn vorhanden,
    *  rendert das offizielle MCH-Pictogramm direkt. */
   mchCode?: number;
   isDay?: boolean;

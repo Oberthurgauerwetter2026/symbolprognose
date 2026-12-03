@@ -9,7 +9,7 @@ const data = {
     time: Array.from({ length: 11 }, (_, i) => new Date(Date.UTC(2026, 10, 29, 22 + i)).toISOString().slice(0, 16)),
     temperature_2m: Array<number>(11).fill(0.5),
     weathercode: Array<number>(11).fill(73),
-    weathercode_mch: Array<number>(11).fill(115),
+    weathercode_mch: Array<number>(11).fill(116),
     precipitation: Array<number>(11).fill(0.6),
   },
 };
@@ -21,22 +21,22 @@ describe('Gemeinsamer Abgleich für Startseite und ausführliche App-Prognose', 
     const preview = measuredHours(data, now, column, timeline);
     const detail = measuredHours(data, now, column, timeline);
     for (let i = 1; i <= 8; i++) {
-      expect(preview.get(i)).toEqual({ temp: 3, phase: 'rain', label: 'Regen', mchCode: 8 });
+      expect(preview.get(i)).toEqual({ temp: 3, phase: 'rain', label: 'Regen', mchCode: 17 });
       expect(detail.get(i)).toEqual(preview.get(i));
     }
     expect(detail.has(9)).toBe(false);
     expect(data.hourly.temperature_2m[8]).toBe(0.5);
-    expect(data.hourly.weathercode_mch[8]).toBe(115);
+    expect(data.hourly.weathercode_mch[8]).toBe(116);
     expect(data.hourly.precipitation[8]).toBe(0.6);
   });
   it('lässt bei echter Boden- und Höhenabkühlung Schnee in der achten Stunde zu', () => {
     const cooling = { ...data, hourly: { ...data.hourly, temperature_2m: data.hourly.temperature_2m.map((t, i) => i === 8 ? -2.5 : t) } };
     const heights = timeline.map((entry, i) => i === 8 ? { ...entry, layers: entry.layers.map(layer => ({ ...layer, temperature: (layer.temperature ?? 0) - 4 })) } : entry);
-    expect(measuredHours(cooling, now, column, heights).get(8)).toEqual({ temp: 0, phase: 'snow', label: 'Schnee', mchCode: 15 });
+    expect(measuredHours(cooling, now, column, heights).get(8)).toEqual({ temp: 0, phase: 'snow', label: 'Schnee', mchCode: 19 });
   });
   it('bestätigt Schnee bei Niederschlagsabkühlung trotz 3.5 °C ohne trockenes Symbol-Gate', () => {
     const wet = { ...data, hourly: { ...data.hourly, precipitation: Array<number>(11).fill(2) } };
-    expect(measuredHours(wet, now, { ground: 3.5, humidity: 55, warm: -1 }, []).get(1)).toEqual({ temp: 3.5, phase: 'snow', label: 'Schnee', mchCode: 15 });
+    expect(measuredHours(wet, now, { ground: 3.5, humidity: 55, warm: -1 }, []).get(1)).toEqual({ temp: 3.5, phase: 'snow', label: 'Schnee', mchCode: 19 });
   });
   it('berechnet nach neuen Messungen alle Stunden neu', () => {
     expect(measuredHours(data, now, column, timeline).get(8)?.temp).toBe(3);

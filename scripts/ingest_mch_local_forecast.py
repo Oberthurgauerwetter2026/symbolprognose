@@ -68,29 +68,23 @@ DAILY_PARAMS = {
 }
 
 
-# MeteoSwiss-Icon (1–35 Tag, 101–135 Nacht) → WMO-weather-code (best-effort).
-# Quelle: MeteoSwiss-App Pictogramme. Ziel ist eine plausible Symbol-Auswahl
-# im Widget; meteorologische Feinheiten bleiben unverändert in den Zahlenfeldern.
+# Offizielle MeteoSwiss-Wettersymbole (1–42 Tag, 101–142 Nacht) → WMO-weather-code.
+# Dieselbe Spalte wie `wmo` in src/lib/mch-codes.ts (dort Texte und Quelle); beide gemeinsam ändern.
 MCH_ICON_TO_WMO = {
     1: 0, 2: 1, 3: 2, 4: 3, 5: 3,
-    6: 51, 7: 71, 8: 67,
-    9: 80,         # Regenschauer
-    10: 85,        # Schneeschauer
-    11: 80,        # Schauer
-    12: 95,        # Gewitter
-    13: 95,        # Gewitter
-    14: 61, 15: 63, 16: 71, 17: 73,
-    18: 67, 19: 80, 20: 85,
-    21: 53, 22: 75, 23: 67,
-    24: 95, 25: 95,
-    # 27 Hochnebel und 28 Nebel (offiziell) bleiben hier Bewölkungscodes; die
+    6: 80, 7: 85, 8: 85,          # Aufhellungen, einzelne Regen-/Schneeregen-/Schneeschauer
+    9: 80, 10: 85, 11: 85,        # bewölkt, einige Schauer
+    12: 95, 13: 95,               # Aufhellungen, gewitterhaft
+    14: 61, 15: 67, 16: 71,       # schwacher Regen / Schneeregen / Schnee
+    17: 63, 18: 67, 19: 73,       # zeitweise
+    20: 65, 21: 67, 22: 75,       # anhaltend
+    23: 95, 24: 95, 25: 95,       # stark bewölkt, gewitterhaft
+    # 27 Hochnebel und 28 Nebel bleiben hier Bewölkungscodes; die
     # Nebelerkennung der App (src/lib/fog-engine.ts) liest das Original-Icon.
     26: 1, 27: 2, 28: 3,
-    # Offizielle Piktogramme 29–35: sonnige Abschnitte mit Regen- (29, 32, 33),
-    # Schnee- (30, 34) oder Schneeregenschauern (31); 35 = bedeckt.
-    # Keine Nebel-, Sturm- oder Gewittercodes (frühere Fehlzuordnung).
-    29: 80, 30: 85, 31: 85, 32: 80, 33: 81,
-    34: 86, 35: 3,
+    29: 80, 30: 85, 31: 85, 32: 80, 33: 81, 34: 86,
+    35: 3,                        # bedeckt und trocken
+    36: 95, 37: 95, 38: 95, 39: 95, 40: 95, 41: 95, 42: 95,
 }
 
 
@@ -261,7 +255,7 @@ def map_weathercode(v: float | None) -> float | None:
     if v is None:
         return None
     code = int(round(v))
-    # Nacht-Pictogramme 101–135 spiegeln auf 1–35
+    # Nacht-Pictogramme 101–142 spiegeln auf 1–42
     if 101 <= code <= 199:
         code -= 100
     return MCH_ICON_TO_WMO.get(code, 3)  # Fallback: bewölkt
@@ -299,7 +293,7 @@ def build_spot(spot: dict, hourly_data: dict[str, dict], daily_data: dict[str, d
     cc_high = series_for("cloud_cover_high")
 
     weathercode = [map_weathercode(v) for v in wcode_raw]
-    # MCH-Original-Icon-Code (1–35 Tag, 101–135 Nacht) als gerundeter Int
+    # MCH-Original-Icon-Code (1–42 Tag, 101–142 Nacht) als gerundeter Int
     # behalten — Frontend liest daraus die modell-eigene Tag/Nacht-Info.
     weathercode_mch = [
         int(round(v)) if v is not None else None for v in wcode_raw

@@ -11,7 +11,8 @@
 
 import { DROP_ANIM_CSS, dropDelay, flakeDelay } from "@/components/weather-icons";
 import { fogArt } from "@/components/weather-icons/fog-art";
-import { FOG_ENGINE_ENABLED, fogKindOfWmo, mchFogKind } from "./fog-engine";
+import { FOG_ENGINE_ENABLED, fogKindOfWmo } from "./fog-engine";
+import { mchIconKind } from "./mch-codes";
 
 const C = {
   sun: "var(--wx-sun)",
@@ -255,44 +256,26 @@ function pickDryDaily(opts: {
 // ---------- MCH → existing icon set mapping (mirrors mchToIcon) ----------
 
 function renderMchIconSvg(mchCode: number, size: number, isDayOverride?: boolean, temp?: number): string {
-  const code = mchCode >= 100 ? mchCode - 100 : mchCode;
-  const isNight = typeof isDayOverride === "boolean" ? !isDayOverride : mchCode >= 100;
-  const isDay = !isNight;
+  const isDay = typeof isDayOverride === "boolean" ? isDayOverride : mchCode < 100;
   const t = typeof temp === "number" && Number.isFinite(temp) ? temp : null;
-  const mixCodes = new Set([11, 17, 18, 19, 20, 21, 22, 23, 30, 31, 34]);
-  const pureSnow = new Set([10, 14, 15, 16]);
-  const showerSnow = new Set([11, 19, 20, 22, 23, 30, 31, 34]);
-  if (t !== null) {
-    if (mixCodes.has(code) && t > 2) return showerSnow.has(code) && isDay ? ISunShower(size) : IRain(size);
-    if (pureSnow.has(code) && t > 3) return IRain(size);
-  }
-  switch (code) {
-    case 1: return isDay ? IClear(size) : IClearNight(size);
-    case 2: return IMostlyClear(size, isDay);
-    case 3:
-    case 4: return IPartlyCloudy(size, isDay);
-    case 5: return ICloudy(size);
-    case 6: return IDrizzle(size);
-    case 7:
-    case 8: return IRain(size);
-    case 9: return isDay ? ISunShower(size) : IRain(size);
-    case 10:
-    case 11:
-    case 14: case 15: case 16:
-    case 17: case 18: case 19: case 20:
-    case 21: case 22: case 23: return ISnow(size);
-    case 12: case 13: case 24: case 25: return IThunderstorm(size);
-    case 26: return IMostlyClear(size, isDay);
-    case 27:
-    case 28: {
-      const kind = mchFogKind(code);
-      if (!FOG_ENGINE_ENABLED || !kind) return code === 27 ? IPartlyCloudy(size, isDay) : ICloudy(size);
+  const kind = mchIconKind(mchCode, isDay, t);
+  switch (kind) {
+    case "clear": return isDay ? IClear(size) : IClearNight(size);
+    case "mostly-clear": return IMostlyClear(size, isDay);
+    case "partly-cloudy": return IPartlyCloudy(size, isDay);
+    case "stratus":
+    case "fog":
+      if (!FOG_ENGINE_ENABLED) return kind === "stratus" ? IPartlyCloudy(size, isDay) : ICloudy(size);
       return svg(size, fogArt(kind === "fog" && t !== null && t <= 0 ? "freezing-fog" : kind, isDay));
-    }
-    case 29: case 32: case 33: return isDay ? ISunShower(size) : IRain(size);
-    case 30: case 34: return ISnow(size);
-    case 31: return ISnow(size);
-    case 35: return ICloudy(size); // bedeckt
+    case "drizzle": return IDrizzle(size);
+    case "rain": return IRain(size);
+    case "sun-shower": return ISunShower(size);
+    case "sleet":
+    case "snow": return ISnow(size);
+    case "thunder": return IThunderstorm(size);
+    case "sun-thunder": return ISunThunder(size, 2);
+    case "snow-thunder": return ISnowThunder(size);
+    case "sun-snow-thunder": return ISunSnowThunder(size, 2);
     default: return ICloudy(size);
   }
 }
@@ -301,7 +284,7 @@ function renderMchIconSvg(mchCode: number, size: number, isDayOverride?: boolean
 
 export interface RenderIconOpts {
   code: number;
-  /** MCH-Original-Icon-Code (1–35 Tag, 101–135 Nacht). Wenn vorhanden,
+  /** MCH-Original-Icon-Code (1–42 Tag, 101–142 Nacht). Wenn vorhanden,
    *  rendert das offizielle MCH-Pictogramm direkt. */
   mchCode?: number;
   isDay?: boolean;

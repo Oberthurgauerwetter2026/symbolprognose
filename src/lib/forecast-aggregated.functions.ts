@@ -438,7 +438,7 @@ function overlayHourlyFromOpenMeteo(fc: ForecastResponse, omLoc: Loc | null): vo
  */
 function dropImplausibleWetCodes(fc: ForecastResponse): void {
   const h = fc.hourly;
-  // Offizielle Bedeutung der Piktogramme 29–35, bevor die Gates ein Niederschlagssignal verlangen.
+  // Offizielle Bedeutung aller Niederschlags- und Gewitternummern, bevor die Gates ein Niederschlagssignal verlangen.
   correctOfficialMchCodes(h);
   applyWetCodeGates(fc);
   // Nebel/Hochnebel zuletzt: nur trockene Stunden, Niederschlag und Gewitter behalten Vorrang.
@@ -487,7 +487,7 @@ function applyWetCodeGates(fc: ForecastResponse): void {
         const night = typeof prev === "number" && prev >= 100;
         const t = fin(h.temperature_2m?.[i]);
         const snowy = t != null && t <= 2;
-        mchAll[i] = (snowy ? 10 : 9) + (night ? 100 : 0);
+        mchAll[i] = (snowy ? 11 : 9) + (night ? 100 : 0); // offiziell: 9 Regen-, 11 Schneeschauer
       }
       continue;
     }

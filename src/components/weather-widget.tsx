@@ -1,4 +1,5 @@
 import { withErrorBoundary } from "@/components/app-error-boundary";
+import { mchIsWet as isMchWet } from "@/lib/mch-codes";
 import { SourceFooter } from "@/components/source-footer";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -798,15 +799,7 @@ function CompactHourlyStrip({
             const mchCode = fit?.mchCode ?? h.weathercode_mch?.[idx];
             const wmoIsWet =
               (code >= 51 && code <= 67) || (code >= 71 && code <= 86) || code >= 95;
-            const mchBase =
-              typeof mchCode === "number" && Number.isFinite(mchCode)
-                ? mchCode >= 100
-                  ? mchCode - 100
-                  : mchCode
-                : null;
-            const mchIsWet =
-              mchBase != null &&
-              ((mchBase >= 6 && mchBase <= 25) || mchBase === 29 || mchBase === 35);
+            const mchIsWet = isMchWet(mchCode);
             const prob = h.precipitation_probability?.[idx] ?? 0;
             const statusText =
               precipitation > 0

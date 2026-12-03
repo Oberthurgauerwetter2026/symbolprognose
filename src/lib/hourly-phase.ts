@@ -2,6 +2,7 @@
 import type { LayerStation, ModelLayer } from './dry-layer';
 import { parseModelLayers } from './dry-layer';
 import { temperatureColumn } from './ground-phase';
+import { mchMeaning } from './mch-codes';
 
 export type HourPhase = 'rain' | 'sleet' | 'snow';
 export interface HourColumn { ground: number; humidity: number | null; warm: number | null; levels?: { altitude: number; temperature: number }[] }
@@ -37,10 +38,8 @@ export function wetBulb(temperature: number, humidity: number): number {
 /** Niederschlagsart, die das Modell für die Stunde zeigt; Gewitter, gefrierender Regen und trockene Stunden bleiben unberührt. */
 export function forecastPhase(code: number | undefined, mchCode: number | undefined): HourPhase | null {
   if (typeof mchCode === 'number' && Number.isFinite(mchCode) && mchCode >= 1) {
-    const base = mchCode >= 100 ? mchCode - 100 : mchCode;
-    if ([10, 11, 14, 15, 16, 30, 34].includes(base)) return 'snow';
-    if ((base >= 17 && base <= 23) || base === 31) return 'sleet';
-    return (base >= 6 && base <= 9) || [29, 32, 33].includes(base) ? 'rain' : null;
+    const meaning = mchMeaning(mchCode);
+    return meaning && !meaning.thunder ? meaning.precip : null;
   }
   if (typeof code !== 'number' || !Number.isFinite(code)) return null;
   if ((code >= 71 && code <= 77) || code === 85 || code === 86) return 'snow';
