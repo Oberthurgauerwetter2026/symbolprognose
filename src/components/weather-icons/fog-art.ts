@@ -3,7 +3,7 @@ import type { FogKind } from '@/lib/fog-engine';
 
 const V = {
   sun: 'var(--wx-sun)', sunCore: 'var(--wx-sun-core)', moon: 'var(--wx-moon)', moonShade: 'var(--wx-moon-shade)',
-  cloud: 'var(--wx-cloud)', cloudShade: 'var(--wx-cloud-shade)', fog: 'var(--wx-fog)', fogEdge: 'var(--wx-fog-edge, transparent)', snow: 'var(--wx-snow)', snowEdge: 'var(--wx-snow-edge)',
+  cloud: 'var(--wx-cloud)', cloudShade: 'var(--wx-cloud-shade)', fog: 'var(--wx-fog)', snow: 'var(--wx-snow)', snowEdge: 'var(--wx-snow-edge)',
 };
 
 function sun(cx: number, cy: number, r: number): string {
@@ -32,28 +32,39 @@ function deck(): string {
     + `<path d="M 7 38 C 7 42 9 44 12 44 L 52 44 C 55 44 57 42 57 38 C 54 41 49 42 44 41 C 38 43 26 43 20 41 C 15 42 10 41 7 38 Z" fill="${V.cloudShade}"/>`;
 }
 
-/** Kräftige Striche mit feinem Saum: bei 36–48 px bleiben sie sonst unter zwei Bildpunkten und verschwimmen mit der Wolke. */
-const bars = (list: [number, number, number][]): string =>
-  list.map(([x1, x2, y]) => `<line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" stroke="${V.fogEdge}" stroke-width="5.4" stroke-linecap="round"/>`).join('')
-  + list.map(([x1, x2, y]) => `<line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" stroke="${V.fog}" stroke-width="3.4" stroke-linecap="round"/>`).join('');
+/**
+ * Weiche Dunstschwade statt harter Striche: geschichtete, halbtransparente Kapseln, die nach aussen länger, höher
+ * und zarter werden. So läuft das Band an den Enden aus und Sonne oder Mond schimmern hindurch. Bewusst ohne
+ * Verlauf oder Filter: gleiche IDs in versteckten Kopien und Safari-Filter in kleinen Stundenkacheln entfallen.
+ */
+function band([cx, y, len]: [number, number, number]): string {
+  const steps = 12;
+  return Array.from({ length: steps }, (_, i) => {
+    const t = i / (steps - 1), w = len * (1 - 0.55 * t), h = 10 - 6.2 * t;
+    return `<rect x="${(cx - w / 2).toFixed(2)}" y="${(y - h / 2).toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}" rx="${(h / 2).toFixed(2)}" fill="${V.fog}" opacity="0.13"/>`;
+  }).join('');
+}
+
+const bands = (list: [number, number, number][]): string => list.map(band).join('');
 
 function crystal(x: number, y: number): string {
   const arm = (color: string, width: number) => [0, 60, 120].map(deg => `<line x1="-3.4" y1="0" x2="3.4" y2="0" stroke="${color}" stroke-width="${width}" stroke-linecap="round" transform="rotate(${deg})"/>`).join('');
   return `<g transform="translate(${x} ${y})">${arm(V.snowEdge, 2.6)}${arm(V.snow, 1.5)}</g>`;
 }
 
-const BARS: [number, number, number][] = [[10, 54, 45], [14, 50, 51.5], [20, 44, 58]];
+/** Je Band: Mitte, Höhe, Länge. Die Bänder sind gegeneinander versetzt wie ziehende Schwaden. */
+const FULL: [number, number, number][] = [[38, 40, 44], [27, 48, 46], [36, 56, 34]];
 
 /** Sonne und Nebel gibt es nur am Tag; nachts steht dafür der Nebel mit Mondsichel. */
 export function fogArt(kind: FogKind, isDay: boolean): string {
-  const sky = isDay ? '' : moon(20, 17, 10);
-  const veil = isDay ? cloud(32, 28, 1) : sky + cloud(36, 29, 0.95);
+  // Nachts liegt die grosse Mondsichel hinter den Schwaden, am Tag die Wolke darüber.
+  const night = moon(27, 24, 15) + bands([[41, 30, 40], [26, 40, 46], [37, 50, 34]]);
   switch (kind) {
     // Am Tag ohne Sonne: sie gehört zu «Sonne und Nebel». Nachts steht die Mondsichel über der Decke.
-    case 'stratus': return (isDay ? '' : moon(32, 18, 11)) + deck() + bars([[14, 50, 51.5], [22, 42, 58]]);
-    case 'fog-sun': return isDay ? sun(32, 24, 10) + bars([[10, 54, 43.5], [14, 50, 50.5], [20, 44, 57.5]]) : veil + bars(BARS);
-    case 'fog-patches': return (isDay ? sun(24, 22, 9) : moon(24, 21, 10)) + bars([[24, 56, 44], [18, 52, 50.5], [28, 50, 57]]);
-    case 'freezing-fog': return veil + bars([[10, 54, 45], [14, 50, 51.5]]) + crystal(24, 59) + crystal(40, 59);
-    case 'fog': return veil + bars(BARS);
+    case 'stratus': return (isDay ? '' : moon(32, 18, 11)) + deck() + bands([[35, 51, 44], [28, 58, 32]]);
+    case 'fog-sun': return isDay ? sun(32, 24, 10) + bands([[39, 32, 40], [26, 42, 46], [36, 52, 34]]) : night;
+    case 'fog-patches': return (isDay ? sun(22, 21, 8) : moon(22, 20, 10)) + bands([[43, 31, 30], [23, 43, 28], [44, 54, 26]]);
+    case 'freezing-fog': return (isDay ? cloud(32, 24, 1) + bands([[38, 40, 44], [27, 48, 46]]) : moon(27, 22, 14) + bands([[41, 29, 40], [26, 39, 46]])) + crystal(24, 58) + crystal(40, 58);
+    case 'fog': return isDay ? cloud(32, 24, 1) + bands(FULL) : night;
   }
 }
