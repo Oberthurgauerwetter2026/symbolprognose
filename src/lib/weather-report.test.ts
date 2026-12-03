@@ -1,23 +1,27 @@
 import { describe, it, expect } from 'vitest';
-import { copyFirstDayToForecast, copyFollowingDayText, defaultEdition, editionWeekday, followOutlookTitle, forecastProblem, joinForecast, nextWeekday, reportDays, reportDraftSaveSchema, reportSchedule, reportSchema, rollReport, scheduleMatches, splitForecast } from './weather-report';
+import { copyFirstDayToForecast, copyFollowingDayText, defaultEdition, editionWeekday, followOutlookTitle, forecastProblem, joinForecast, nextWeekday, reportDays, reportDraftSaveSchema, reportSchedule, reportSchema, rollReport, rememberTexts, scheduleMatches, splitForecast } from './weather-report';
 import { nearestLiveStation } from './weather-overview';
 
 describe('editorial weather report', () => {
   const input = {
     title: 'Zäher Hochnebel am See', situation: 'Ein Hoch bestimmt das Wetter.', forecast_title: 'Prognose bis Samstagabend',
     forecast: 'Hochnebel mit sonnigen Phasen.', outlook_title: 'Aussichten bis Mittwoch',
-    days: [{ label: 'Sonntag', text: 'Tiefer Hochnebel.' }], trend: 'Hochdruckeinfluss.',
+    days: [{ label: 'Sonntag', text: 'Tiefer Hochnebel.' }, { label: 'Montag', text: 'Nebel.' }, { label: 'Dienstag', text: 'Wolken.' }, { label: 'Mittwoch', text: 'Hochnebel.' }], trend: 'Hochdruckeinfluss.',
   };
   it('keeps the sections of a complete report', () => {
     expect(reportSchema.parse(input)).toEqual(input);
   });
   it('requires a title and a forecast, the other sections may stay empty', () => {
     for (const key of ['title', 'forecast']) expect(reportSchema.safeParse({ ...input, [key]: ' ' }).success).toBe(false);
-    expect(reportSchema.safeParse({ ...input, situation: '', forecast_title: '', outlook_title: '', days: [], trend: '' }).success).toBe(true);
+    expect(reportSchema.safeParse({ ...input, situation: '', forecast_title: '', outlook_title: '', trend: '' }).success).toBe(true);
+  });
+  it('requires four outlook days', () => {
+    expect(reportSchema.safeParse({ ...input, days: input.days.slice(0, 3) }).success).toBe(false);
+    expect(reportSchema.safeParse({ ...input, days: [] }).success).toBe(false);
   });
   it('rejects an outlook day without weekday or text', () => {
-    expect(reportSchema.safeParse({ ...input, days: [{ label: '', text: 'Nebel.' }] }).success).toBe(false);
-    expect(reportSchema.safeParse({ ...input, days: [{ label: 'Montag', text: '' }] }).success).toBe(false);
+    expect(reportSchema.safeParse({ ...input, days: [...input.days.slice(0, 3), { label: '', text: 'Nebel.' }] }).success).toBe(false);
+    expect(reportSchema.safeParse({ ...input, days: [...input.days.slice(0, 3), { label: 'Montag', text: '' }] }).success).toBe(false);
   });
   it('saves an unfinished draft that could not be published yet, but no overlong one', () => {
     const draft = { ...input, title: '', forecast: '', days: [{ label: 'Montag', text: '' }] };
@@ -80,10 +84,10 @@ describe('editorial workflow of the weather report', () => {
     const fridayMorning = new Date('2026-12-04T07:00:00Z');
     expect(defaultEdition(fridayMorning)).toBe('day');
     const schedule = reportSchedule('day', editionWeekday(fridayMorning, 'day'));
-    expect(schedule.headings).toEqual(['Am Freitag']);
+    expect(schedule.headings).toEqual(['Heute Freitag']);
     expect(schedule.forecast_title).toBe('Prognose bis Freitagabend');
     expect(scheduleMatches(thursday, schedule)).toBe(true);
-    expect(splitForecast(rollReport(thursday, schedule, true).forecast)).toEqual([{ heading: 'Am Freitag', text: 'Hochnebel.' }]);
+    expect(splitForecast(rollReport(thursday, schedule, true).forecast)).toEqual([{ heading: 'Heute Freitag', text: 'Hochnebel.' }]);
   });
   it('keeps the evening edition on the previous day shortly after midnight', () => {
     const afterMidnight = new Date('2026-12-03T23:30:00Z');
@@ -109,6 +113,14 @@ describe('editorial workflow of the weather report', () => {
     expect(rolled.days).toEqual([{ label: 'Sonntag', text: 'So.' }, { label: 'Montag', text: 'Mo.' }, { label: 'Dienstag', text: 'Di.' }, { label: 'Mittwoch', text: '' }]);
     expect(rolled.outlook_title).toBe('Aussichten bis Mittwoch');
     expect(rolled.title).toBe(thursday.title);
+  });
+  it('switching to the day edition and back loses no written text', () => {
+    const memory = rememberTexts(thursday);
+    const day = rollReport(thursday, reportSchedule('day', 3), true, memory);
+    expect(splitForecast(day.forecast)).toEqual([{ heading: 'Heute Donnerstag', text: '' }]);
+    expect(day.days.map(d => d.label)).toEqual(['Freitag', 'Samstag', 'Sonntag', 'Montag']);
+    expect(day.days[0]?.text).toBe('Hochnebel.');
+    expect(rollReport(day, reportSchedule('evening', 3), true, rememberTexts(day, memory))).toEqual(thursday);
   });
   it('does not carry texts of an old report into new weekdays', () => {
     const rolled = rollReport(thursday, reportSchedule('evening', 4), false);

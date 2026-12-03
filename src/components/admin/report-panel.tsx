@@ -1,14 +1,14 @@
 import { Link } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { CalendarDays, Check, CloudSun, Copy, Eye, Globe2, Heading1, Moon, Pencil, Plus, RefreshCw, Save, Send, Sun, Trash2, TrendingUp, Undo2, type LucideIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { WeatherReportArticle } from '@/components/weather-report-view';
 import { discardWeatherReportDraft, getWeatherReport, getWeatherReportDraft, publishWeatherReport, saveWeatherReportDraft } from '@/lib/weather-report.functions';
-import { WEEKDAYS, copyFirstDayToForecast, copyFollowingDayText, defaultEdition, editionWeekday, followOutlookTitle, forecastProblem, joinForecast, nextWeekday, NIGHT_HEADING, reportDraftSchema, reportSchedule, reportSchema, reportTime, rollReport, scheduleMatches, splitForecast, type ForecastBlock, type ReportDay, type ReportEdition, type ReportInput } from '@/lib/weather-report';
+import { WEEKDAYS, copyFirstDayToForecast, copyFollowingDayText, defaultEdition, editionWeekday, followOutlookTitle, forecastProblem, joinForecast, nextWeekday, NIGHT_HEADING, reportDraftSchema, reportSchedule, reportSchema, reportTime, rollReport, rememberTexts, scheduleMatches, splitForecast, type ForecastBlock, type ReportDay, type ReportEdition, type ReportInput } from '@/lib/weather-report';
 
 const EMPTY: ReportInput = { title: '', situation: '', forecast_title: '', forecast: '', outlook_title: '', days: [], trend: '' };
 const label = 'mb-1.5 block text-sm font-semibold text-muted-foreground';
@@ -48,6 +48,8 @@ export default function ReportPanel({ password }: { password: string }) {
   const [edition, setEdition] = useState<ReportEdition>('evening');
   const [undo, setUndo] = useState<ReportInput | null>(null);
   const [rolled, setRolled] = useState('');
+  // Alle in dieser Sitzung gesehenen Texte: ein Wechsel der Ausgabe und zurück verliert nichts.
+  const remembered = useRef(new Map<string, string>());
   const qc = useQueryClient();
 
   // An unsaved text draft is not a credential; keep it on this device only.
@@ -65,6 +67,8 @@ export default function ReportPanel({ password }: { password: string }) {
       if (local && saved.success) next = { ...next, ...Object.fromEntries(Object.entries(saved.data).filter(([, value]) => value !== undefined)) };
     } catch { /* no local draft */ }
     // Ohne angefangenen Entwurf stellen sich die Wochentage von selbst auf die heutige Ausgabe um.
+    // Zuerst der veröffentlichte Stand, darüber der Entwurf: fehlt im Entwurf ein Tag, kommt sein Text beim Umstellen zurück.
+    remembered.current = rememberTexts(next, result.report ? rememberTexts(result.report) : new Map());
     const now = new Date(); const auto = defaultEdition(now);
     const schedule = reportSchedule(auto, editionWeekday(now, auto));
     if (!stored.draft && !local && !scheduleMatches(next, schedule)) {
@@ -82,7 +86,7 @@ export default function ReportPanel({ password }: { password: string }) {
   /** Stellt Überschriften und Tage auf die gewählte Ausgabe um; Texte wandern mit ihrem Wochentag. */
   function applyEdition(target: ReportEdition) {
     const now = new Date();
-    const next = rollReport(form, reportSchedule(target, editionWeekday(now, target)), true);
+    const next = rollReport(form, reportSchedule(target, editionWeekday(now, target)), true, rememberTexts(form, remembered.current));
     setUndo(form); setRolled(describe(target, now)); setEdition(target);
     update(next); setBlocks(blocksOf(next.forecast));
   }
@@ -142,6 +146,7 @@ export default function ReportPanel({ password }: { password: string }) {
     e.preventDefault(); setBusy(true); setError(''); setSuccess('');
     const problem = forecastProblem(blocks);
     if (problem) { setError(problem); setBusy(false); return; }
+    if (form.days.length < 4 || form.days.slice(0, 4).some(day => !day.text.trim())) { setError('Die Aussichten brauchen vier Tage mit Text. Bitte die fehlenden Tage ausfüllen.'); setBusy(false); return; }
     const parsed = reportSchema.safeParse(form);
     if (!parsed.success) { setError(parsed.error.issues[0]?.message ?? 'Bitte alle Felder ausfüllen.'); setBusy(false); return; }
     try {
@@ -183,7 +188,7 @@ export default function ReportPanel({ password }: { password: string }) {
         <div><label htmlFor="report-situation" className="sr-only">Allgemeine Lage</label><Textarea id="report-situation" rows={5} value={form.situation} maxLength={6000} onChange={e => update({ situation: e.target.value })} className={field} /></div>
       </Section>
 
-      <Section icon={CloudSun} title="Prognose" note="Die Blöcke erscheinen für die Leser als ein zusammenhängender Text.">
+      <Section icon={CloudSun} title="Prognose" note="Die fette Überschrift steht für die Leser direkt vor deinem Text, in derselben Zeile.">
         <div className="rounded-lg border border-border bg-muted p-3">
           <p className="text-sm font-semibold">Ausgabe vom {editionDay}</p>
           <div role="group" aria-label="Ausgabe" className="mt-2 grid grid-cols-2 gap-2">
@@ -222,13 +227,13 @@ export default function ReportPanel({ password }: { password: string }) {
         </div>
       </Section>
 
-      <Section icon={CalendarDays} title="Aussichten" note="Vier Folgetage; die Wochentage rücken von selbst nach.">
+      <Section icon={CalendarDays} title="Aussichten" note="Vier Folgetage sind Pflicht; die Wochentage rücken von selbst nach.">
         <div><label htmlFor="report-outlook-title" className={label}>Überschrift der Aussichten</label><Input id="report-outlook-title" value={form.outlook_title} maxLength={120} placeholder="Aussichten bis Mittwoch" onChange={e => update({ outlook_title: e.target.value })} className="h-12 text-lg font-semibold md:text-lg" /></div>
         <datalist id="report-weekdays">{WEEKDAYS.map(day => <option key={day} value={day} />)}</datalist>
         {form.days.map((day, i) => <div key={i} className="rounded-lg border border-border bg-background p-3">
           <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
             <div><label htmlFor={`report-day-${i}`} className={label}>Tag {i + 1}</label><Input id={`report-day-${i}`} list="report-weekdays" value={day.label} maxLength={60} placeholder="Wochentag wählen oder selber schreiben" onChange={e => updateDay(i, { label: e.target.value })} className="h-12 text-lg font-bold md:text-lg" /></div>
-            <Button type="button" variant="outline" size="icon" className="size-11" aria-label={`Tag ${i + 1} entfernen`} title="Tag entfernen" onClick={() => setDays(form.days.filter((_, j) => j !== i))}><Trash2 /></Button>
+            <Button type="button" variant="outline" size="icon" className="size-11" disabled={form.days.length <= 4} aria-label={`Tag ${i + 1} entfernen`} title={form.days.length <= 4 ? 'Vier Tage sind Pflicht.' : 'Tag entfernen'} onClick={() => setDays(form.days.filter((_, j) => j !== i))}><Trash2 /></Button>
           </div>
           <label htmlFor={`report-day-text-${i}`} className="sr-only">Text für Tag {i + 1}</label>
           <Textarea id={`report-day-text-${i}`} rows={5} value={day.text} maxLength={4000} placeholder="Wetter, Tiefst- und Höchstwerte, Wind" onChange={e => updateDay(i, { text: e.target.value })} className={`mt-2 ${field}`} />

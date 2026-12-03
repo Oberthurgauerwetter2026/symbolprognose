@@ -25,13 +25,21 @@ export function WeatherReportTile({ report, unavailable, morph = false, onOpen }
   </Link>;
 }
 
+const inline = (text: string) => text.split(/\*\*(.+?)\*\*/g).map((part, j) => j % 2 ? <strong key={j}>{part}</strong> : <Fragment key={j}>{part}</Fragment>);
+
 /** Absätze durch Leerzeilen, **fett** für Hervorhebungen. */
 function Prose({ text }: { text: string }) {
-  return <div className="space-y-4">{text.split(/\n\s*\n/).filter(paragraph => paragraph.trim()).map((paragraph, i) => {
-    // Ein Absatz nur aus **fett** ist die Überschrift eines Prognoseblocks.
+  const paragraphs = text.split(/\n\s*\n/).filter(paragraph => paragraph.trim());
+  const body = 'whitespace-pre-wrap break-words text-base leading-7';
+  return <div className="space-y-4">{paragraphs.map((paragraph, i) => {
+    // Ein Absatz nur aus **fett** ist die Überschrift eines Prognoseblocks: Sie steht fett direkt vor dem folgenden Text.
     const title = forecastHeading(paragraph);
-    return title !== null ? <h4 key={i} className="break-words pt-2 text-base font-extrabold first:pt-0">{title}</h4> :
-    <p key={i} className="whitespace-pre-wrap break-words text-base leading-7">{paragraph.split(/\*\*(.+?)\*\*/g).map((part, j) => j % 2 ? <strong key={j}>{part}</strong> : <Fragment key={j}>{part}</Fragment>)}</p>;
+    const before = i > 0 ? forecastHeading(paragraphs[i - 1]!) : null;
+    if (title !== null) {
+      const next = paragraphs[i + 1];
+      return next !== undefined && forecastHeading(next) === null ? null : <p key={i} className={`${body} font-extrabold`}>{title}</p>;
+    }
+    return <p key={i} className={`${body}${before !== null && i > 1 ? ' pt-2' : ''}`}>{before !== null && <><strong className="font-extrabold">{before}</strong>{' '}</>}{inline(paragraph)}</p>;
   })}</div>;
 }
 
