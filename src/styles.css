@@ -361,7 +361,10 @@ html.admin-dark .weather-surface, html.admin-dark .leaflet-container { color-sch
    Do not change the shared WordPress embeds or the transparent SVG overlays. */
 .weather-page [data-satellite-frame] [data-desktop-map],
 .weather-page [data-satellite-frame] .leaflet-container,
-.weather-page [data-satellite-frame] .leaflet-tile-pane {
+.weather-page [data-satellite-frame] .leaflet-map-pane,
+.weather-page [data-satellite-frame] .leaflet-layer,
+.weather-page [data-satellite-frame] .leaflet-tile-pane,
+.weather-page [data-satellite-frame] .leaflet-tile-container {
   background: var(--satellite-background);
 }
 .weather-page [data-satellite-frame] .leaflet-container { isolation: isolate; }

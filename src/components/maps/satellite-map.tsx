@@ -36,6 +36,7 @@ import { getLightningStrikes, type LightningStrike } from "@/lib/lightning.funct
 import { FilmstripTimeline } from "./filmstrip-timeline";
 import { SatelliteCities } from "./satellite-cities";
 import { SATELLITE_SWISS_BOUNDS, SATELLITE_FIT_PADDING, satelliteFitZoom } from "./satellite-framing";
+import { satelliteFrameOpacity, shouldRetainSatelliteFrame } from "./satellite-frame-cache";
 
 
 const WMS_URL = "https://view.eumetsat.int/geoserver/wms";
@@ -400,7 +401,9 @@ function FrameStack({
       const c = lastCenterRef.current;
       const tl = layersRef.current[c];
       if (!tl || !loadedRef.current.has(c)) return;
-      layersRef.current.forEach((l, i) => l?.setOpacity(i === c ? 1 : 0));
+      layersRef.current.forEach((l, i) => l?.setOpacity(
+        satelliteFrameOpacity(i === c, loadedRef.current.has(i)),
+      ));
     };
     applyVisibilityRef.current = applyVisibility;
 
@@ -466,11 +469,13 @@ function FrameStack({
         const url =
           `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/${effectiveLayer}` +
           `/default/${f.time}/${tms}/{z}/{y}/{x}.jpg`;
-        tl = L.tileLayer(url, { ...gibsOpts, opacity: i === lastCenterRef.current ? 1 : 0 });
+        tl = L.tileLayer(url, { ...gibsOpts, opacity: 0 });
       } else {
         const wl = hiDpiWms(WMS_URL, {
           ...wmsOpts,
-          opacity: i === lastCenterRef.current ? 1 : 0,
+          // Auch der aktive Zeitschritt bleibt bis zum load-Ereignis deckend
+          // unsichtbar; sonst liegt eine leere Ebene über dem bisherigen Bild.
+          opacity: 0,
           noSupersample,
         });
 
@@ -510,9 +515,10 @@ function FrameStack({
     };
 
     /**
-     * Speicherbremse: nur ein Fenster um den aktiven Zeitschritt bleibt als
-     * Kachel-Ebene in der Karte. Vorher hingen alle 18 Zeitschritte dauerhaft
-     * im DOM — das war die grösste Speicherlast und liess Tabs abstürzen.
+     * Speicherbremse für Desktop und Einbettungen: nur ein Fenster um den
+     * aktiven Zeitschritt bleibt montiert. In der Handy-App bleiben einmal
+     * geladene, nicht hochaufgelöste Bilder zusätzlich bestehen, damit ein
+     * Hin- und Herziehen sie nicht erneut laden und leer überblenden muss.
      */
     const ensureWindow = (center: number) => {
       if (cancelled || frames.length === 0) return;
@@ -526,7 +532,9 @@ function FrameStack({
       const keep = new Set<number>();
       for (let d = -back; d <= ahead; d++) keep.add(wrap(c + d));
       for (let i = 0; i < n; i++) {
-        if (!keep.has(i)) unmountFrame(i);
+        if (!shouldRetainSatelliteFrame(keep.has(i), everLoadedRef.current.has(i), lowMemory)) {
+          unmountFrame(i);
+        }
       }
       // Reihenfolge: aktiver Frame, dann in Abspielrichtung, dann zurück.
       queue = [];
