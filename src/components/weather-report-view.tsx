@@ -82,5 +82,7 @@ export function WeatherReportArticle({ report, unavailable }: { report: WeatherR
       <h3 id="report-trend" className={heading}>Trend für die Folgetage</h3>
       <div className="mt-3"><Prose text={report.trend} /></div>
     </section>}
+
+    <p className="border-t border-border pt-4 text-sm text-muted-foreground">Der Wetterbericht wird jeweils am Abend erstellt und je nach Wetteränderung aktualisiert.</p>
   </article>;
 }
