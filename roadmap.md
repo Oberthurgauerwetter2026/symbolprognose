@@ -30,9 +30,10 @@
 - [x] Messgeschichte seit 2013 vollständig übernommen (2,75 Mio. Messwerte) und alle Stationen auf Fehlwerte geprüft; Sensorfehler in der eigenen Datenbank geleert, Stunden-/Tageswerte der betroffenen Tage neu berechnet.
 - [x] Plausibilitätsprüfung beim Empfang und bei der laufenden Übernahme: unplausible Einzelwerte werden geleert, bevor sie gespeichert werden.
 - [x] Grafiken und Summen unter «Messwerte» lesen aus der eigenen, bereinigten Datenbank.
-- [ ] Übrige Stationswerte (Live-Messwerte, Kartenbeschriftungen, Startseite, Regensummen-Nacheichung, Post-Einbettung) auf die eigene Datenbank umstellen.
-- [ ] MeteoSchweiz-Stationen (Güttingen, Sitterdorf) und Stunden-/Tageswerte selbst nachführen, sobald direkt empfangen wird.
-- [ ] Direktempfang mit einer Station testen (wartet auf den Nutzer; ältere Meteobridges erreichen die Adresse evtl. nicht).
+- [x] Live-Messwerte und Kartenbeschriftungen der gemeinsamen Stationskarte (Startseite, Messwerte, interne Ranglisten) auf eigene aktuelle Stationszeilen, Tageswerte und Regenkorrekturen umstellen; 44 Tests bestanden, Handy-Karte mit neun echten Stationen sowie Temperatur, Regensumme und Wind ohne Seitenfehler geprüft.
+- [ ] Übrige Stationswerte (Regensummen-Nacheichung, Post-Einbettung und Schichtdaten für Symbol/Phase) auf die eigene Datenbank umstellen.
+- [ ] MeteoSchweiz-Stationen (Güttingen, Sitterdorf) und Stunden-/Tageswerte selbst nachführen, sobald direkt empfangen wird; aktuell laufen ihre aktuellen Werte noch über den Hub-Abgleich.
+- [x] Direktempfang mit Amriswil getestet und anschliessend alle sieben eigenen Stationen auf die neue Sendeadresse umgestellt; aktuelle Messungen in der eigenen Datenbank geprüft.
 - [x] Ranglisten (Heute/Gestern/Monat) nur in der Redaktion (Werkzeuge → Ranglisten öffnen), nicht auf der Webseite; Regenkorrektur in der Redaktion (Werkzeuge), wirkt auf Summen, Ranglisten und Karten.
 - [ ] Stationsverwaltung (Name, Standort, Sendeschlüssel) in der Redaktion.
 - [ ] Hub-Produkte (Live-Karte, Dashboard, Stationsseiten) im Look der Webseite.
