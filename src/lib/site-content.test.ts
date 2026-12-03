@@ -107,4 +107,15 @@ describe('TWINT payment link', () => {
     expect(twintLinkSchema.safeParse('https://go.twint.ch/1/e/tw?tw=acq.abc').success).toBe(true);
     expect(twintLinkSchema.safeParse('https://example.com/spende').success).toBe(false);
   });
+  it('accepts the supplied RaiseNow PayLink on read and write', () => {
+    expect(twintLink('https://pay.raisenow.io/wzcxh')).toBe('https://pay.raisenow.io/wzcxh');
+    expect(twintLinkSchema.safeParse('https://pay.raisenow.io/wzcxh').success).toBe(true);
+    expect(twintLink('https://donate.raisenow.io/wzcxh')).toBe('https://donate.raisenow.io/wzcxh');
+  });
+  it('rejects RaiseNow lookalikes, terminal links and unsafe payment addresses', () => {
+    for (const value of ['https://terminal.raisenow.io/wzcxh', 'https://pay.raisenow.io.example.com/wzcxh', 'http://pay.raisenow.io/wzcxh', 'https://user@pay.raisenow.io/wzcxh', 'https://pay.raisenow.io:8443/wzcxh', 'https://pay.raisenow.io/']) {
+      expect(twintLink(value)).toBeNull();
+      expect(twintLinkSchema.safeParse(value).success).toBe(false);
+    }
+  });
 });

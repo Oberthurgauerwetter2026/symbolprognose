@@ -97,4 +97,4 @@
 
 ## TWINT antippbar
 - [x] TWINT-Code auf «Unterstützen» mit dem TWINT-Zahlungslink verknüpfen; Link in der Redaktion (Inhalte → Unterstützen) eintragbar, nur https://go.twint.ch/; Postseite unverändert; 15 Tests bestanden, Speichern/Antippen/Leeren in der Vorschau geprüft.
-- [ ] Wartet auf den Zahlungslink aus dem TWINT Business Portal (vom Nutzer einzutragen).
+- [x] RaiseNow-Zahlungslink https://pay.raisenow.io/wzcxh zugelassen und hinterlegt; Code und Spendenknopf in der Handyvorschau geprüft, echte RaiseNow-Bezahlseite für Oberthurgauer Wetter mit freiem Betrag und TWINT geöffnet; 17 Tests bestanden, Postseite unverändert. App-Öffnung auf echtem Handy und Zahlung nicht durchgeführt; Code noch nicht veröffentlicht.

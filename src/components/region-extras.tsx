@@ -18,7 +18,7 @@ export function SupportPage() {
   </PublicWeatherLayout>;
 }
 
-/** Spendencode; mit hinterlegtem Zahlungslink führt ein Tipp direkt in die TWINT-App. */
+/** Spendencode; mit hinterlegtem Zahlungslink führt ein Tipp zur Zahlung. */
 function TwintSection() {
   const { data } = useQuery(twintLinkQuery());
   const link = data?.link ?? null;
@@ -28,7 +28,7 @@ function TwintSection() {
     {link ? <>
       <a href={link} target="_blank" rel="noopener noreferrer" aria-label="Mit TWINT spenden" className="inline-block rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">{image}</a>
       <div className="mt-5"><Button asChild><a href={link} target="_blank" rel="noopener noreferrer"><Smartphone />Mit TWINT spenden</a></Button></div>
-      <p className="mt-3 max-w-xs text-sm text-muted-foreground">Auf dem Handy öffnet sich die TWINT-App; den Betrag wählst du dort selbst. Am Computer den Code mit der TWINT-App scannen.</p>
+      <p className="mt-3 max-w-xs text-sm text-muted-foreground">Auf der Bezahlseite kannst du deinen Beitrag mit TWINT bezahlen. Am Computer den Code mit der TWINT-App scannen.</p>
     </> : image}
   </section>;
 }

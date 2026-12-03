@@ -346,10 +346,10 @@ function TwintLinkEditor({ password }: { password: string }) {
     setLink(parsed.data);
     mutation.mutate(parsed.data);
   };
-  return <Card title="TWINT-Zahlungslink" hint="Mit diesem Link wird der TWINT-Code auf der Seite «Unterstützen» antippbar: Auf dem Handy öffnet sich die TWINT-App, den Betrag wählt die Person dort. Den Link bekommst du im TWINT Business Portal unter «Zahlungslink»; er beginnt mit https://go.twint.ch/. Leer lassen, dann bleibt der Code ein Bild zum Scannen.">
+  return <Card title="TWINT-Zahlungslink" hint="Zahlungslink aus dem TWINT Business Portal oder RaiseNow Hub: https://go.twint.ch/…, https://pay.raisenow.io/… oder https://donate.raisenow.io/…. Bei RaiseNow öffnet sich zuerst die Bezahlseite; dort kann mit TWINT bezahlt werden. Leer lassen, dann bleibt der Code ein Bild zum Scannen.">
     {isError && <p className="text-sm text-destructive">Der Link konnte nicht geladen werden.</p>}
     {(isPending || link === null) && !isError ? <p className="text-sm text-muted-foreground">Wird geladen …</p> : link !== null && <>
-      <div className="space-y-2"><Label htmlFor="twint-link">Zahlungslink</Label><Input id="twint-link" type="url" inputMode="url" autoComplete="off" placeholder="https://go.twint.ch/…" value={link} onChange={(e) => { mutation.reset(); setError(null); setLink(e.target.value); }} /></div>
+      <div className="space-y-2"><Label htmlFor="twint-link">Zahlungslink</Label><Input id="twint-link" type="url" inputMode="url" autoComplete="off" placeholder="https://pay.raisenow.io/…" value={link} onChange={(e) => { mutation.reset(); setError(null); setLink(e.target.value); }} /></div>
       <div className="flex flex-wrap items-center gap-3"><Button disabled={mutation.isPending} onClick={submit}><Save />{mutation.isPending ? "Speichert …" : "Speichern"}</Button><Button asChild variant="outline"><a href="/unterstuetzen" target="_blank" rel="noopener noreferrer"><ExternalLink />Seite ansehen</a></Button><Status error={error} saved={mutation.isSuccess} /></div>
     </>}
   </Card>;

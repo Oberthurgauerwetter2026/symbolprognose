@@ -123,7 +123,7 @@ export type PageKey = (typeof PAGE_KEYS)[number];
 /** Speicherort des TWINT-Zahlungslinks der Seite «Unterstützen». */
 export const TWINT_KEY = 'twint';
 /**
- * Gültiger TWINT-Zahlungslink oder null. Nur die offizielle Adresse https://go.twint.ch/… gilt,
+ * Gültiger TWINT-Zahlungslink oder null. Nur offizielle TWINT- und RaiseNow-Zahlungsadressen gelten,
  * damit ein Tipp auf den Spendencode nie auf eine fremde Seite führt.
  */
 export function twintLink(raw: unknown): string | null {
@@ -132,11 +132,12 @@ export function twintLink(raw: unknown): string | null {
   if (!value || value.length > 600 || /\s/.test(value)) return null;
   let url: URL;
   try { url = new URL(value); } catch { return null; }
-  if (url.protocol !== 'https:' || url.hostname !== 'go.twint.ch' || url.port || url.username || url.password) return null;
+  const allowedHosts = ['go.twint.ch', 'pay.raisenow.io', 'donate.raisenow.io'];
+  if (url.protocol !== 'https:' || !allowedHosts.includes(url.hostname) || url.port || url.username || url.password) return null;
   return url.pathname.length > 1 ? url.toString() : null;
 }
 /** Eingabe der Redaktion: leer (kein Link) oder ein gültiger TWINT-Zahlungslink. */
-export const twintLinkSchema = z.string().trim().max(600).refine((v) => v === '' || twintLink(v) !== null, 'Der Link muss mit https://go.twint.ch/ beginnen.');
+export const twintLinkSchema = z.string().trim().max(600).refine((v) => v === '' || twintLink(v) !== null, 'Bitte einen offiziellen HTTPS-Zahlungslink von go.twint.ch, pay.raisenow.io oder donate.raisenow.io eingeben.');
 
 /* ---------- Textformat der Artikel ---------- */
 
