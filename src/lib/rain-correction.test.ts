@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { checkCorrection, mergeOverrides } from "./rain-overrides";
-import { overridePlan } from "./station-mirror";
 import { withRainOverrides } from "./station-extremes";
 import { rankStations } from "./station-ranking";
 import type { StationSum } from "./station-series";
@@ -16,14 +15,6 @@ describe("Regenkorrektur aus der Redaktion", () => {
     expect(merged).toHaveLength(3);
     expect(merged.find((r) => r.station_id === A && r.day === "2026-11-19")?.rain_sum).toBe(12.5);
     expect(merged.find((r) => r.station_id === A && r.day === "2026-11-18")?.rain_sum).toBe(1.2);
-  });
-
-  it("wird vom laufenden Abgleich weder überschrieben noch gelöscht", () => {
-    const local = [{ station_id: A, day: "2026-11-19", origin: "editor" }, { station_id: A, day: "2026-11-10", origin: "editor" }, { station_id: B, day: "2026-11-01", origin: "hub" }];
-    const plan = overridePlan(local, [{ station_id: A, day: "2026-11-19", rain_sum: 4 }, { station_id: B, day: "2026-11-19", rain_sum: 2 }], true);
-    expect(plan.write).toEqual([{ station_id: B, day: "2026-11-19", rain_sum: 2 }]);
-    expect(plan.remove).toEqual([{ station_id: B, day: "2026-11-01", origin: "hub" }]);
-    expect(overridePlan(local, [], false).remove).toEqual([]);
   });
 
   it("nimmt nur Tage bis heute und Summen von 0 bis 500 mm an", () => {

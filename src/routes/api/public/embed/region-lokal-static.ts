@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { buildLokalNoscriptData } from "@/lib/embed-noscript.server";
-import { fetchAmriswilStation } from "@/lib/weather-hub.server";
+import { fetchAmriswilStation } from "@/lib/amriswil-station.server";
 import { renderWeatherIconSvg, WX_ICON_CSS_VARS } from "@/lib/weather-icon-svg.server";
 
 const AMRISWIL = { name: "Amriswil", lat: 47.5469, lon: 9.2986 };

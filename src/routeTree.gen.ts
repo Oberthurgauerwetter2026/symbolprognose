@@ -80,6 +80,8 @@ import { Route as ApiPublicRadarIngestTriggerRouteImport } from './routes/api/pu
 import { Route as ApiPublicRadarProxyRouteImport } from './routes/api/public/radar/proxy'
 import { Route as ApiPublicSnapshotMapRouteImport } from './routes/api/public/snapshot/$map'
 import { Route as ApiPublicStationsMirrorRouteImport } from './routes/api/public/stations/mirror'
+import { Route as ApiPublicStationsRecentRouteImport } from './routes/api/public/stations/recent'
+import { Route as ApiPublicStationsRefreshRouteImport } from './routes/api/public/stations/refresh'
 import { Route as ApiPublicSymbolIngestTriggerRouteImport } from './routes/api/public/symbol/ingest-trigger'
 import { Route as ApiPublicWarningsAutoThunderRouteImport } from './routes/api/public/warnings/auto-thunder'
 import { Route as ApiPublicWebcamsFogRouteImport } from './routes/api/public/webcams/fog'
@@ -449,6 +451,17 @@ const ApiPublicStationsMirrorRoute = ApiPublicStationsMirrorRouteImport.update({
   path: '/api/public/stations/mirror',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicStationsRecentRoute = ApiPublicStationsRecentRouteImport.update({
+  id: '/api/public/stations/recent',
+  path: '/api/public/stations/recent',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicStationsRefreshRoute =
+  ApiPublicStationsRefreshRouteImport.update({
+    id: '/api/public/stations/refresh',
+    path: '/api/public/stations/refresh',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicSymbolIngestTriggerRoute =
   ApiPublicSymbolIngestTriggerRouteImport.update({
     id: '/api/public/symbol/ingest-trigger',
@@ -539,6 +552,8 @@ export interface FileRoutesByFullPath {
   '/api/public/radar/proxy': typeof ApiPublicRadarProxyRoute
   '/api/public/snapshot/$map': typeof ApiPublicSnapshotMapRoute
   '/api/public/stations/mirror': typeof ApiPublicStationsMirrorRoute
+  '/api/public/stations/recent': typeof ApiPublicStationsRecentRoute
+  '/api/public/stations/refresh': typeof ApiPublicStationsRefreshRoute
   '/api/public/symbol/ingest-trigger': typeof ApiPublicSymbolIngestTriggerRoute
   '/api/public/warnings/auto-thunder': typeof ApiPublicWarningsAutoThunderRoute
   '/api/public/webcams/fog': typeof ApiPublicWebcamsFogRoute
@@ -615,6 +630,8 @@ export interface FileRoutesByTo {
   '/api/public/radar/proxy': typeof ApiPublicRadarProxyRoute
   '/api/public/snapshot/$map': typeof ApiPublicSnapshotMapRoute
   '/api/public/stations/mirror': typeof ApiPublicStationsMirrorRoute
+  '/api/public/stations/recent': typeof ApiPublicStationsRecentRoute
+  '/api/public/stations/refresh': typeof ApiPublicStationsRefreshRoute
   '/api/public/symbol/ingest-trigger': typeof ApiPublicSymbolIngestTriggerRoute
   '/api/public/warnings/auto-thunder': typeof ApiPublicWarningsAutoThunderRoute
   '/api/public/webcams/fog': typeof ApiPublicWebcamsFogRoute
@@ -692,6 +709,8 @@ export interface FileRoutesById {
   '/api/public/radar/proxy': typeof ApiPublicRadarProxyRoute
   '/api/public/snapshot/$map': typeof ApiPublicSnapshotMapRoute
   '/api/public/stations/mirror': typeof ApiPublicStationsMirrorRoute
+  '/api/public/stations/recent': typeof ApiPublicStationsRecentRoute
+  '/api/public/stations/refresh': typeof ApiPublicStationsRefreshRoute
   '/api/public/symbol/ingest-trigger': typeof ApiPublicSymbolIngestTriggerRoute
   '/api/public/warnings/auto-thunder': typeof ApiPublicWarningsAutoThunderRoute
   '/api/public/webcams/fog': typeof ApiPublicWebcamsFogRoute
@@ -770,6 +789,8 @@ export interface FileRouteTypes {
     | '/api/public/radar/proxy'
     | '/api/public/snapshot/$map'
     | '/api/public/stations/mirror'
+    | '/api/public/stations/recent'
+    | '/api/public/stations/refresh'
     | '/api/public/symbol/ingest-trigger'
     | '/api/public/warnings/auto-thunder'
     | '/api/public/webcams/fog'
@@ -846,6 +867,8 @@ export interface FileRouteTypes {
     | '/api/public/radar/proxy'
     | '/api/public/snapshot/$map'
     | '/api/public/stations/mirror'
+    | '/api/public/stations/recent'
+    | '/api/public/stations/refresh'
     | '/api/public/symbol/ingest-trigger'
     | '/api/public/warnings/auto-thunder'
     | '/api/public/webcams/fog'
@@ -922,6 +945,8 @@ export interface FileRouteTypes {
     | '/api/public/radar/proxy'
     | '/api/public/snapshot/$map'
     | '/api/public/stations/mirror'
+    | '/api/public/stations/recent'
+    | '/api/public/stations/refresh'
     | '/api/public/symbol/ingest-trigger'
     | '/api/public/warnings/auto-thunder'
     | '/api/public/webcams/fog'
@@ -999,6 +1024,8 @@ export interface RootRouteChildren {
   ApiPublicRadarProxyRoute: typeof ApiPublicRadarProxyRoute
   ApiPublicSnapshotMapRoute: typeof ApiPublicSnapshotMapRoute
   ApiPublicStationsMirrorRoute: typeof ApiPublicStationsMirrorRoute
+  ApiPublicStationsRecentRoute: typeof ApiPublicStationsRecentRoute
+  ApiPublicStationsRefreshRoute: typeof ApiPublicStationsRefreshRoute
   ApiPublicSymbolIngestTriggerRoute: typeof ApiPublicSymbolIngestTriggerRoute
   ApiPublicWarningsAutoThunderRoute: typeof ApiPublicWarningsAutoThunderRoute
   ApiPublicWebcamsFogRoute: typeof ApiPublicWebcamsFogRoute
@@ -1503,6 +1530,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicStationsMirrorRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/stations/recent': {
+      id: '/api/public/stations/recent'
+      path: '/api/public/stations/recent'
+      fullPath: '/api/public/stations/recent'
+      preLoaderRoute: typeof ApiPublicStationsRecentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/stations/refresh': {
+      id: '/api/public/stations/refresh'
+      path: '/api/public/stations/refresh'
+      fullPath: '/api/public/stations/refresh'
+      preLoaderRoute: typeof ApiPublicStationsRefreshRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/symbol/ingest-trigger': {
       id: '/api/public/symbol/ingest-trigger'
       path: '/api/public/symbol/ingest-trigger'
@@ -1600,6 +1641,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicRadarProxyRoute: ApiPublicRadarProxyRoute,
   ApiPublicSnapshotMapRoute: ApiPublicSnapshotMapRoute,
   ApiPublicStationsMirrorRoute: ApiPublicStationsMirrorRoute,
+  ApiPublicStationsRecentRoute: ApiPublicStationsRecentRoute,
+  ApiPublicStationsRefreshRoute: ApiPublicStationsRefreshRoute,
   ApiPublicSymbolIngestTriggerRoute: ApiPublicSymbolIngestTriggerRoute,
   ApiPublicWarningsAutoThunderRoute: ApiPublicWarningsAutoThunderRoute,
   ApiPublicWebcamsFogRoute: ApiPublicWebcamsFogRoute,

@@ -45,9 +45,8 @@ export function StationsSection({ password }: { password: string }) {
     <section className="space-y-3 rounded-lg border border-border bg-card p-5">
       <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Stationen</h2>
       <p className="text-sm text-muted-foreground">
-        Die Messwerte werden laufend aus dem Weather Hub übernommen; an den Stationen muss dafür nichts geändert werden.
-        Die Sendeadresse ist für später gedacht, wenn eine Meteobridge direkt hierher senden soll: zuerst nur an einer Station ausprobieren,
-        denn ältere Geräte erreichen diese Adresse möglicherweise nicht.
+        Die eigenen Stationen senden ihre Messwerte direkt an diese Webseite; Güttingen und Sitterdorf werden laufend bei MeteoSchweiz abgeholt.
+        Die Sendeadresse gehört in die Meteobridge der jeweiligen Station.
       </p>
       {query.isPending ? <p className="text-sm text-muted-foreground">Stationen werden geladen …</p>
         : query.isError ? <p className="text-sm text-destructive">Die Stationen konnten nicht geladen werden.</p>

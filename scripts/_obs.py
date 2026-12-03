@@ -108,11 +108,8 @@ MCH = [
     ("SHA", 47.6898, 8.6201, 438), ("HOE", 47.3709, 8.9416, 1133),
     ("EBK", 47.2734, 9.1085, 623), ("OBR", 47.3766, 9.6127, 409),
 ]
-HUB_URL = "https://eqnhgnirvpblmmvtdzvo.supabase.co"
-HUB_KEY = (
-    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVxbmhnbmlydnBibG1tdnRkenZvIiwicm9sZSI6"
-    "ImFub24iLCJpYXQiOjE3NzkwMjQwMjAsImV4cCI6MjA5NDYwMDAyMH0.w-MBYTiHoOiE-DX3Hyf-1dsAC2DxGZzJ0YoQUlkwpZU"
-)
+# Öffentliche Reihen der eigenen Stationen (letzte 8 h) von der eigenen Webseite.
+OWN_URL = "https://oberthurgauerwetter.ch/api/public/stations/recent"
 OWN = [
     ("69a6f29c-6603-43fe-90a7-c92796183531", 47.5531, 9.3204, 437),
     ("ba4b631b-cf76-4b79-8f0d-4f9a334e02a4", 47.578, 9.3504, 405),
@@ -258,20 +255,20 @@ def _load_mch() -> list:
 
 
 def _load_own() -> list:
+    try:
+        r = requests.get(OWN_URL, timeout=20)
+        r.raise_for_status()
+        stations = r.json().get("stations", {})
+    except Exception as exc:  # noqa: BLE001
+        print(f"obs: own stations unavailable ({exc!r})", flush=True)
+        return []
     out = []
-    since = (datetime.now(timezone.utc) - timedelta(hours=8)).isoformat()
     for sid, la, lo, alt in OWN:
         try:
-            r = requests.get(
-                f"{HUB_URL}/rest/v1/readings",
-                params={"select": "measured_at,temperature,dew_point", "station_id": f"eq.{sid}",
-                        "measured_at": f"gt.{since}", "order": "measured_at.asc", "limit": "1000"},
-                headers={"apikey": HUB_KEY}, timeout=20,
-            )
-            r.raise_for_status()
-            ser = [(datetime.fromisoformat(x["measured_at"]), _f(x.get("temperature")), _f(x.get("dew_point")))
-                   for x in r.json()]
-            out.append((la, lo, alt, ser))
+            ser = [(datetime.fromisoformat(str(x[0]).replace("Z", "+00:00")), _f(x[1]), _f(x[2]))
+                   for x in stations.get(sid, [])]
+            if ser:
+                out.append((la, lo, alt, ser))
         except Exception as exc:  # noqa: BLE001
             print(f"obs: own station {sid[:8]} unavailable ({exc!r})", flush=True)
     return out
