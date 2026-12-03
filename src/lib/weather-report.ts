@@ -63,3 +63,122 @@ export function reportTime(iso: string) {
 export function reportTimeLong(iso: string) {
   return `${new Intl.DateTimeFormat('de-CH', { timeZone: 'Europe/Zurich', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(iso))} Uhr`;
 }
+
+// ---- Redaktionsablauf: Prognoseblöcke und automatische Wochentage ----
+
+export type ForecastBlock = { heading: string; text: string };
+export type ReportEdition = 'evening' | 'day';
+export type ReportSchedule = { forecast_title: string; headings: string[]; dayLabels: string[]; outlook_title: string };
+export const NIGHT_HEADING = 'Am Abend und in der Nacht';
+export const OUTLOOK_DAYS = 4;
+
+/** Ein Absatz, der nur aus **fett** besteht, ist die Überschrift eines Prognoseblocks. */
+const HEADING = /^\*\*([^*\n]+)\*\*$/;
+export function forecastHeading(paragraph: string): string | null {
+  return HEADING.exec(paragraph.trim())?.[1]?.trim() ?? null;
+}
+
+/** Zerlegt den gespeicherten Prognosetext in Blöcke; Text vor der ersten Überschrift bleibt ein Block ohne Überschrift. */
+export function splitForecast(text: string): ForecastBlock[] {
+  const blocks: { heading: string; parts: string[] }[] = [];
+  for (const paragraph of text.split(/\n\s*\n/)) {
+    if (!paragraph.trim()) continue;
+    const heading = forecastHeading(paragraph);
+    if (heading !== null) blocks.push({ heading, parts: [] });
+    else { if (!blocks.length) blocks.push({ heading: '', parts: [] }); blocks.at(-1)!.parts.push(paragraph.trim()); }
+  }
+  return blocks.map(block => ({ heading: block.heading, text: block.parts.join('\n\n') }));
+}
+
+/** Fügt die Blöcke zu dem einen Prognosetext zusammen, den die Leser sehen. */
+export function joinForecast(blocks: readonly ForecastBlock[]): string {
+  return blocks.flatMap(block => {
+    const heading = block.heading.trim(); const text = block.text.trim();
+    return [...(heading ? [`**${heading}**`] : []), ...(text ? [text] : [])];
+  }).join('\n\n');
+}
+
+/** Ein Block mit Überschrift braucht Text, sonst stünde die Überschrift allein im Bericht. */
+export function forecastProblem(blocks: readonly ForecastBlock[]): string | null {
+  const empty = blocks.find(block => block.heading.trim() && !block.text.trim());
+  return empty ? `Bitte bei «${empty.heading.trim()}» einen Text eingeben oder den Block entfernen.` : null;
+}
+
+function zurich(now: Date) {
+  const parts = new Intl.DateTimeFormat('de-CH', { timeZone: 'Europe/Zurich', weekday: 'long', hour: '2-digit', hourCycle: 'h23' }).formatToParts(now);
+  const name = parts.find(part => part.type === 'weekday')?.value ?? '';
+  return { weekday: Math.max(0, WEEKDAYS.findIndex(day => day === name)), hour: Number(parts.find(part => part.type === 'hour')?.value ?? 12) };
+}
+
+/** Standard: ab dem Nachmittag (und bis in die frühen Morgenstunden) Abend-Ausgabe, sonst Tages-Ausgabe. */
+export function defaultEdition(now: Date): ReportEdition {
+  const { hour } = zurich(now);
+  return hour >= 15 || hour < 4 ? 'evening' : 'day';
+}
+
+/** Wochentag (0 = Montag), auf den sich die Ausgabe bezieht; nach Mitternacht gehört die Abend-Ausgabe noch zum Vortag. */
+export function editionWeekday(now: Date, edition: ReportEdition): number {
+  const { weekday, hour } = zurich(now);
+  return edition === 'evening' && hour < 4 ? (weekday + 6) % 7 : weekday;
+}
+
+/** Überschriften einer Ausgabe: abends Nacht + Folgetag, tagsüber nur der laufende Tag; danach vier Aussichtstage. */
+export function reportSchedule(edition: ReportEdition, weekday: number): ReportSchedule {
+  const name = (offset: number) => WEEKDAYS[(weekday + offset) % 7]!;
+  const last = edition === 'evening' ? 1 : 0;
+  const dayLabels = Array.from({ length: OUTLOOK_DAYS }, (_, i) => name(last + 1 + i));
+  return {
+    forecast_title: `Prognose bis ${name(last)}abend`,
+    headings: edition === 'evening' ? [NIGHT_HEADING, `Am ${name(1)}`] : [`Am ${name(0)}`],
+    dayLabels,
+    outlook_title: `Aussichten bis ${dayLabels.at(-1)!}`,
+  };
+}
+
+function weekdayOf(label: string): string | null {
+  const word = label.trim().replace(/^(am|heute,?)\s+/i, '').toLowerCase();
+  return WEEKDAYS.find(day => day.toLowerCase() === word) ?? null;
+}
+
+/** Stimmen Prognose-Überschrift und Aussichtstage schon mit der Ausgabe überein? */
+export function scheduleMatches(report: Pick<ReportInput, 'forecast_title' | 'days'>, schedule: ReportSchedule): boolean {
+  return report.forecast_title.trim() === schedule.forecast_title
+    && report.days.length === schedule.dayLabels.length
+    && report.days.every((day, i) => day.label.trim() === schedule.dayLabels[i]);
+}
+
+/**
+ * Stellt den Bericht auf eine Ausgabe um. Mit `carry` wandert jeder Text mit seinem Wochentag mit
+ * (ein Aussichtstag rückt in die Prognose auf, hinten kommt ein leerer Tag dazu); der Nachttext
+ * bleibt nur, wenn die Prognose denselben Zeitraum behält, weil er sonst von gestern stammt.
+ */
+export function rollReport(report: ReportInput, schedule: ReportSchedule, carry: boolean): ReportInput {
+  const blocks = splitForecast(report.forecast);
+  const samePeriod = report.forecast_title.trim() === schedule.forecast_title;
+  const texts = new Map<string, string>();
+  if (carry) {
+    for (const day of report.days) { const key = weekdayOf(day.label); if (key && !texts.has(key)) texts.set(key, day.text); }
+    for (const block of blocks) { const key = weekdayOf(block.heading); if (key && block.text.trim()) texts.set(key, block.text); }
+  }
+  const next = schedule.headings.map(heading => {
+    const key = weekdayOf(heading);
+    if (key) return { heading, text: texts.get(key) ?? '' };
+    return { heading, text: carry && samePeriod ? blocks.find(block => block.heading.trim() === heading)?.text ?? '' : '' };
+  });
+  // Bisheriger Text ohne Überschrift geht bei gleichem Zeitraum nicht verloren.
+  const loose = blocks.find(block => !block.heading.trim())?.text ?? '';
+  if (carry && samePeriod && loose && next[0] && !next[0].text) next[0] = { ...next[0], text: loose };
+  return {
+    ...report,
+    forecast_title: schedule.forecast_title,
+    forecast: joinForecast(next),
+    outlook_title: schedule.outlook_title,
+    days: schedule.dayLabels.map(label => ({ label, text: texts.get(label) ?? '' })),
+  };
+}
+
+/** Folgt die Überschrift der Aussichten dem letzten Tag, wandert sie beim Hinzufügen/Entfernen mit. */
+export function followOutlookTitle(title: string, days: readonly { label: string }[]): string {
+  const last = days.at(-1)?.label.trim();
+  return /^Aussichten bis \S+$/.test(title.trim()) && last && weekdayOf(last) ? `Aussichten bis ${last}` : title;
+}

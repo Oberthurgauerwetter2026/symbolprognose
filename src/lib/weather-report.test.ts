@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { copyFirstDayToForecast, copyFollowingDayText, nextWeekday, reportDays, reportDraftSaveSchema, reportSchema } from './weather-report';
+import { copyFirstDayToForecast, copyFollowingDayText, defaultEdition, editionWeekday, followOutlookTitle, forecastProblem, joinForecast, nextWeekday, reportDays, reportDraftSaveSchema, reportSchedule, reportSchema, rollReport, scheduleMatches, splitForecast } from './weather-report';
 import { nearestLiveStation } from './weather-overview';
 
 describe('editorial weather report', () => {
@@ -60,3 +60,69 @@ describe('current temperature near the visitor', () => {
     expect(nearestLiveStation(rows.map(s => ({ ...s, current: null })), 47.54, 9.28)).toBeNull();
   });
 });
+describe('editorial workflow of the weather report', () => {
+  // Donnerstag, 3. Dezember 2026, 20:30 Uhr Schweizer Zeit.
+  const thursdayEvening = new Date('2026-12-03T19:30:00Z');
+  const base = { title: 'Zäher Hochnebel', situation: 'Hochdruck.', trend: 'Bleibt grau.' };
+  const thursday = {
+    ...base, forecast_title: 'Prognose bis Freitagabend', outlook_title: 'Aussichten bis Dienstag',
+    forecast: '**Am Abend und in der Nacht**\n\nNebel.\n\nTiefstwerte -2 Grad.\n\n**Am Freitag**\n\nHochnebel.',
+    days: [{ label: 'Samstag', text: 'Sa.' }, { label: 'Sonntag', text: 'So.' }, { label: 'Montag', text: 'Mo.' }, { label: 'Dienstag', text: 'Di.' }],
+  };
+  it('written in the evening: night plus the following day, then the four following days', () => {
+    expect(defaultEdition(thursdayEvening)).toBe('evening');
+    expect(reportSchedule('evening', editionWeekday(thursdayEvening, 'evening'))).toEqual({
+      forecast_title: 'Prognose bis Freitagabend', headings: ['Am Abend und in der Nacht', 'Am Freitag'],
+      dayLabels: ['Samstag', 'Sonntag', 'Montag', 'Dienstag'], outlook_title: 'Aussichten bis Dienstag',
+    });
+  });
+  it('updated in the morning of the following day: only that day, same outlook days', () => {
+    const fridayMorning = new Date('2026-12-04T07:00:00Z');
+    expect(defaultEdition(fridayMorning)).toBe('day');
+    const schedule = reportSchedule('day', editionWeekday(fridayMorning, 'day'));
+    expect(schedule.headings).toEqual(['Am Freitag']);
+    expect(schedule.forecast_title).toBe('Prognose bis Freitagabend');
+    expect(scheduleMatches(thursday, schedule)).toBe(true);
+    expect(splitForecast(rollReport(thursday, schedule, true).forecast)).toEqual([{ heading: 'Am Freitag', text: 'Hochnebel.' }]);
+  });
+  it('keeps the evening edition on the previous day shortly after midnight', () => {
+    const afterMidnight = new Date('2026-12-03T23:30:00Z');
+    expect(defaultEdition(afterMidnight)).toBe('evening');
+    expect(WEEKDAY(editionWeekday(afterMidnight, 'evening'))).toBe('Donnerstag');
+  });
+  it('shows both blocks to the reader as one text and reads them back as separate blocks', () => {
+    const blocks = [{ heading: 'Am Abend und in der Nacht', text: 'Nebel.\n\nTiefstwerte -2 Grad.' }, { heading: 'Am Freitag', text: 'Hochnebel.' }];
+    expect(joinForecast(blocks)).toBe(thursday.forecast);
+    expect(splitForecast(thursday.forecast)).toEqual(blocks);
+    expect(splitForecast('In der **Nacht** Nebel.\n\nAm **Freitag** grau.')).toEqual([{ heading: '', text: 'In der **Nacht** Nebel.\n\nAm **Freitag** grau.' }]);
+  });
+  it('refuses a block heading without text', () => {
+    expect(forecastProblem([{ heading: 'Am Freitag', text: ' ' }])).toContain('Am Freitag');
+    expect(forecastProblem([{ heading: 'Am Freitag', text: 'Grau.' }, { heading: '', text: '' }])).toBeNull();
+  });
+  it('the next evening every text moves with its weekday and a new fourth day is appended', () => {
+    const schedule = reportSchedule('evening', 4);
+    expect(scheduleMatches(thursday, schedule)).toBe(false);
+    const rolled = rollReport(thursday, schedule, true);
+    expect(rolled.forecast_title).toBe('Prognose bis Samstagabend');
+    expect(splitForecast(rolled.forecast)).toEqual([{ heading: 'Am Abend und in der Nacht', text: '' }, { heading: 'Am Samstag', text: 'Sa.' }]);
+    expect(rolled.days).toEqual([{ label: 'Sonntag', text: 'So.' }, { label: 'Montag', text: 'Mo.' }, { label: 'Dienstag', text: 'Di.' }, { label: 'Mittwoch', text: '' }]);
+    expect(rolled.outlook_title).toBe('Aussichten bis Mittwoch');
+    expect(rolled.title).toBe(thursday.title);
+  });
+  it('does not carry texts of an old report into new weekdays', () => {
+    const rolled = rollReport(thursday, reportSchedule('evening', 4), false);
+    expect(rolled.days.every(day => day.text === '')).toBe(true);
+    expect(splitForecast(rolled.forecast).every(block => block.text === '')).toBe(true);
+  });
+  it('keeps unheaded text and the night text when the period stays the same', () => {
+    const legacy = { ...thursday, forecast: 'In der **Nacht** Nebel.' };
+    expect(splitForecast(rollReport(legacy, reportSchedule('evening', 3), true).forecast)[0]).toEqual({ heading: 'Am Abend und in der Nacht', text: 'In der **Nacht** Nebel.' });
+    expect(rollReport(thursday, reportSchedule('evening', 3), true)).toEqual(thursday);
+  });
+  it('lets the outlook heading follow the last day only while it is the automatic one', () => {
+    expect(followOutlookTitle('Aussichten bis Dienstag', [{ label: 'Mittwoch' }])).toBe('Aussichten bis Mittwoch');
+    expect(followOutlookTitle('Ausblick aufs Wochenende', [{ label: 'Mittwoch' }])).toBe('Ausblick aufs Wochenende');
+  });
+});
+const WEEKDAY = (index: number) => ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'][index];

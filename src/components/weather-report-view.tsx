@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import authorAsset from '@/assets/bruno-rutishauser.jpg.asset.json';
-import { REPORT_AUTHOR, reportTime, reportTimeLong, type WeatherReport } from '@/lib/weather-report';
+import { REPORT_AUTHOR, forecastHeading, reportTime, reportTimeLong, type WeatherReport } from '@/lib/weather-report';
 
 function Author({ size }: { size: number }) {
   return <span className="flex min-w-0 items-center gap-2.5">
@@ -27,8 +27,12 @@ export function WeatherReportTile({ report, unavailable, morph = false, onOpen }
 
 /** Absätze durch Leerzeilen, **fett** für Hervorhebungen. */
 function Prose({ text }: { text: string }) {
-  return <div className="space-y-4">{text.split(/\n\s*\n/).filter(paragraph => paragraph.trim()).map((paragraph, i) =>
-    <p key={i} className="whitespace-pre-wrap break-words text-base leading-7">{paragraph.split(/\*\*(.+?)\*\*/g).map((part, j) => j % 2 ? <strong key={j}>{part}</strong> : <Fragment key={j}>{part}</Fragment>)}</p>)}</div>;
+  return <div className="space-y-4">{text.split(/\n\s*\n/).filter(paragraph => paragraph.trim()).map((paragraph, i) => {
+    // Ein Absatz nur aus **fett** ist die Überschrift eines Prognoseblocks.
+    const title = forecastHeading(paragraph);
+    return title !== null ? <h4 key={i} className="break-words pt-2 text-base font-extrabold first:pt-0">{title}</h4> :
+    <p key={i} className="whitespace-pre-wrap break-words text-base leading-7">{paragraph.split(/\*\*(.+?)\*\*/g).map((part, j) => j % 2 ? <strong key={j}>{part}</strong> : <Fragment key={j}>{part}</Fragment>)}</p>;
+  })}</div>;
 }
 
 /** Bodendruckkarte Europa; fehlt sie, bleibt der Abschnitt ohne Karte statt mit einem kaputten Bild. */

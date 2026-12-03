@@ -1,18 +1,36 @@
 import { Link } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState, type FormEvent } from 'react';
-import { Send, Check, Copy, Eye, Pencil, Plus, Save, Trash2 } from 'lucide-react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { CalendarDays, Check, CloudSun, Copy, Eye, Globe2, Heading1, Moon, Pencil, Plus, RefreshCw, Save, Send, Sun, Trash2, TrendingUp, Undo2, type LucideIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { WeatherReportArticle } from '@/components/weather-report-view';
 import { discardWeatherReportDraft, getWeatherReport, getWeatherReportDraft, publishWeatherReport, saveWeatherReportDraft } from '@/lib/weather-report.functions';
-import { WEEKDAYS, copyFirstDayToForecast, copyFollowingDayText, nextWeekday, reportDraftSchema, reportSchema, reportTime, type ReportDay, type ReportInput } from '@/lib/weather-report';
+import { WEEKDAYS, copyFirstDayToForecast, copyFollowingDayText, defaultEdition, editionWeekday, followOutlookTitle, forecastProblem, joinForecast, nextWeekday, NIGHT_HEADING, reportDraftSchema, reportSchedule, reportSchema, reportTime, rollReport, scheduleMatches, splitForecast, type ForecastBlock, type ReportDay, type ReportEdition, type ReportInput } from '@/lib/weather-report';
 
 const EMPTY: ReportInput = { title: '', situation: '', forecast_title: '', forecast: '', outlook_title: '', days: [], trend: '' };
-const label = 'mb-2 block text-base font-semibold';
-const hint = 'mt-1 text-sm text-muted-foreground';
+const label = 'mb-1.5 block text-sm font-semibold text-muted-foreground';
+const field = 'text-lg leading-7 md:text-lg';
+const CARRY_LIMIT_MS = 5 * 86400000;
+
+function blocksOf(forecast: string): ForecastBlock[] {
+  const blocks = splitForecast(forecast);
+  return blocks.length ? blocks : [{ heading: '', text: '' }];
+}
+
+/** Ein Abschnitt des Berichts als eigene Karte mit Symbol, damit die Teile beim Schreiben klar getrennt sind. */
+function Section({ icon: Icon, title, note, strong = false, children }: { icon: LucideIcon; title: string; note?: string; strong?: boolean; children: ReactNode }) {
+  return <section aria-label={title} className={`overflow-hidden rounded-xl border bg-card text-card-foreground shadow-sm ${strong ? 'border-accent' : 'border-border'}`}>
+    <header className="flex items-center gap-3 border-b border-border bg-muted px-4 py-3">
+      <span className="grid size-9 shrink-0 place-items-center rounded-full bg-accent text-accent-foreground"><Icon className="size-5" /></span>
+      <div className="min-w-0"><h3 className="text-lg font-semibold leading-tight">{title}</h3>{note && <p className="text-sm text-muted-foreground">{note}</p>}</div>
+    </header>
+    <div className="space-y-4 p-4">{children}</div>
+  </section>;
+}
+
 export default function ReportPanel({ password }: { password: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -26,22 +44,62 @@ export default function ReportPanel({ password }: { password: string }) {
   const saveDraft = useServerFn(saveWeatherReportDraft);
   const discardDraft = useServerFn(discardWeatherReportDraft);
   const [draftAt, setDraftAt] = useState('');
+  const [blocks, setBlocks] = useState<ForecastBlock[]>(() => blocksOf(''));
+  const [edition, setEdition] = useState<ReportEdition>('evening');
+  const [undo, setUndo] = useState<ReportInput | null>(null);
+  const [rolled, setRolled] = useState('');
   const qc = useQueryClient();
 
   // An unsaved text draft is not a credential; keep it on this device only.
   // Reihenfolge: veröffentlichter Stand, darüber der gespeicherte Entwurf, darüber nur neuere, noch ungesicherte Eingaben dieses Geräts.
   async function load() {
     const [result, stored] = await Promise.all([read(), readDraft({ data: { password } }).catch(() => ({ draft: null, saved_at: null }))]);
-    let next = EMPTY; let published = '';
+    let next = EMPTY; let published = ''; let local = false;
     if (result.report) { const { published_at, ...fields } = result.report; next = fields; published = published_at; }
     if (stored.draft) next = stored.draft;
     try {
       const localAt = localStorage.getItem('owt-report-draft-at');
       const newest = [published, stored.saved_at ?? ''].sort().at(-1) ?? '';
       const saved = reportDraftSchema.safeParse(JSON.parse(localStorage.getItem('owt-report-draft') ?? 'null'));
-      if (saved.success && (!localAt || localAt > newest)) next = { ...next, ...Object.fromEntries(Object.entries(saved.data).filter(([, value]) => value !== undefined)) };
+      if (saved.success && (!localAt || localAt > newest)) local = true;
+      if (local && saved.success) next = { ...next, ...Object.fromEntries(Object.entries(saved.data).filter(([, value]) => value !== undefined)) };
     } catch { /* no local draft */ }
-    setForm(next); setPublishedAt(published); setDraftAt(stored.saved_at ?? '');
+    // Ohne angefangenen Entwurf stellen sich die Wochentage von selbst auf die heutige Ausgabe um.
+    const now = new Date(); const auto = defaultEdition(now);
+    const schedule = reportSchedule(auto, editionWeekday(now, auto));
+    if (!stored.draft && !local && !scheduleMatches(next, schedule)) {
+      const carry = !!published && now.getTime() - Date.parse(published) < CARRY_LIMIT_MS;
+      setUndo(next); setRolled(describe(auto, now));
+      next = rollReport(next, schedule, carry); setEdition(auto);
+    } else { setUndo(null); setRolled(''); setEdition(splitForecast(next.forecast).some(block => block.heading === NIGHT_HEADING) ? 'evening' : auto); }
+    setForm(next); setBlocks(blocksOf(next.forecast)); setPublishedAt(published); setDraftAt(stored.saved_at ?? '');
+  }
+
+  function describe(target: ReportEdition, now: Date) {
+    return `${target === 'evening' ? 'Abend-Ausgabe' : 'Tages-Ausgabe'} vom ${WEEKDAYS[editionWeekday(now, target)]}`;
+  }
+
+  /** Stellt Überschriften und Tage auf die gewählte Ausgabe um; Texte wandern mit ihrem Wochentag. */
+  function applyEdition(target: ReportEdition) {
+    const now = new Date();
+    const next = rollReport(form, reportSchedule(target, editionWeekday(now, target)), true);
+    setUndo(form); setRolled(describe(target, now)); setEdition(target);
+    update(next); setBlocks(blocksOf(next.forecast));
+  }
+
+  function undoRoll() {
+    if (!undo) return;
+    update(undo); setBlocks(blocksOf(undo.forecast)); setUndo(null); setRolled('');
+  }
+
+  function updateBlocks(next: ForecastBlock[]) {
+    setBlocks(next); update({ forecast: joinForecast(next) });
+  }
+  function updateBlock(index: number, patch: Partial<ForecastBlock>) {
+    updateBlocks(blocks.map((block, i) => i === index ? { ...block, ...patch } : block));
+  }
+  function setDays(days: ReportDay[]) {
+    update({ days, outlook_title: followOutlookTitle(form.outlook_title, days) });
   }
   useEffect(() => { void load(); }, [password]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -82,12 +140,14 @@ export default function ReportPanel({ password }: { password: string }) {
 
   async function submit(e: FormEvent) {
     e.preventDefault(); setBusy(true); setError(''); setSuccess('');
+    const problem = forecastProblem(blocks);
+    if (problem) { setError(problem); setBusy(false); return; }
     const parsed = reportSchema.safeParse(form);
     if (!parsed.success) { setError(parsed.error.issues[0]?.message ?? 'Bitte alle Felder ausfüllen.'); setBusy(false); return; }
     try {
       const saved = await publish({ data: { ...parsed.data, password } });
       const { published_at, ...fields } = saved;
-      setForm(fields); setPublishedAt(published_at);
+      setForm(fields); setBlocks(blocksOf(fields.forecast)); setUndo(null); setRolled(''); setPublishedAt(published_at);
       clearLocal(); setDraftAt('');
       await qc.invalidateQueries({ queryKey: ['weather-report'] });
       setSuccess('Veröffentlicht. Der Wetterbericht ist jetzt auf der Startseite sichtbar.');
@@ -95,6 +155,7 @@ export default function ReportPanel({ password }: { password: string }) {
     finally { setBusy(false); }
   }
 
+  const editionDay = WEEKDAYS[editionWeekday(new Date(), edition)];
   return <div className="mx-auto max-w-3xl px-4 pb-28 pt-5 sm:px-8">
     <nav className="mb-4 flex flex-wrap items-center justify-between gap-2">
       <h2 className="text-2xl font-semibold">Wetterbericht</h2>
@@ -104,40 +165,73 @@ export default function ReportPanel({ password }: { password: string }) {
       {publishedAt && <p>Zuletzt veröffentlicht: {reportTime(publishedAt)}</p>}
       {draftAt && <p className="flex flex-wrap items-center gap-x-3 gap-y-1"><span className="font-semibold text-foreground">Entwurf gespeichert: {reportTime(draftAt)} – noch nicht veröffentlicht</span><button type="button" disabled={busy} onClick={dropDraft} className="underline underline-offset-2">Entwurf verwerfen</button></p>}
     </div>
-    {preview ? <WeatherReportArticle report={{ ...form, published_at: publishedAt || new Date().toISOString() }} unavailable={false} /> : <form id="report-form" onSubmit={submit} className="space-y-8">
-      <div><label htmlFor="report-title" className={label}>Titel</label><Input id="report-title" value={form.title} maxLength={160} required onChange={e => update({ title: e.target.value })} className="h-12 text-lg md:text-lg" /><p className={hint}>Erscheint gross auf der Startseite, mit deinem Foto und Namen.</p></div>
+    {preview ? <WeatherReportArticle report={{ ...form, published_at: publishedAt || new Date().toISOString() }} unavailable={false} /> : <form id="report-form" onSubmit={submit} className="space-y-6">
+      {rolled && undo && <div role="status" className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl border border-accent bg-card px-4 py-3 text-sm">
+        <p className="min-w-0"><span className="font-semibold">Wochentage umgestellt: {rolled}.</span> Die Texte sind mit ihrem Wochentag mitgewandert, leere Felder sind neu.</p>
+        <Button type="button" variant="outline" size="sm" onClick={undoRoll}><Undo2 />Rückgängig</Button>
+      </div>}
 
-      <div><label htmlFor="report-situation" className={label}>Allgemeine Lage</label><Textarea id="report-situation" rows={5} value={form.situation} maxLength={6000} onChange={e => update({ situation: e.target.value })} className="text-lg leading-7 md:text-lg" /><p className={hint}>Die Druckkarte von Europa erscheint automatisch unter diesem Text.</p></div>
-
-      <fieldset className="space-y-3"><legend className="text-lg font-semibold">Prognose</legend>
-        <div><label htmlFor="report-forecast-title" className={label}>Überschrift</label><Input id="report-forecast-title" value={form.forecast_title} maxLength={120} placeholder="Prognose bis Samstagabend" onChange={e => update({ forecast_title: e.target.value })} className="h-12 text-lg md:text-lg" /></div>
+      <Section icon={Heading1} title="Titel" note="Erscheint gross auf der Startseite, mit deinem Foto und Namen." strong>
         <div>
-          <label htmlFor="report-forecast" className={label}>Text</label>
-          <Textarea id="report-forecast" rows={7} value={form.forecast} required maxLength={8000} onChange={e => update({ forecast: e.target.value })} className="text-lg leading-7 md:text-lg" />
-          <Button
+          <label htmlFor="report-title" className="sr-only">Titel</label>
+          <Input id="report-title" value={form.title} maxLength={160} required placeholder="Zäher Hochnebel am See" onChange={e => update({ title: e.target.value })} className="h-14 text-xl font-semibold md:text-xl" />
+          <p className="mt-1 text-right text-xs tabular-nums text-muted-foreground">{form.title.length} / 160</p>
+        </div>
+      </Section>
+
+      <Section icon={Globe2} title="Allgemeine Lage" note="Die Druckkarte von Europa erscheint automatisch unter diesem Text.">
+        <div><label htmlFor="report-situation" className="sr-only">Allgemeine Lage</label><Textarea id="report-situation" rows={5} value={form.situation} maxLength={6000} onChange={e => update({ situation: e.target.value })} className={field} /></div>
+      </Section>
+
+      <Section icon={CloudSun} title="Prognose" note="Die Blöcke erscheinen für die Leser als ein zusammenhängender Text.">
+        <div className="rounded-lg border border-border bg-muted p-3">
+          <p className="text-sm font-semibold">Ausgabe vom {editionDay}</p>
+          <div role="group" aria-label="Ausgabe" className="mt-2 grid grid-cols-2 gap-2">
+            <Button type="button" variant={edition === 'evening' ? 'default' : 'outline'} aria-pressed={edition === 'evening'} onClick={() => applyEdition('evening')} className="h-11"><Moon />Abend</Button>
+            <Button type="button" variant={edition === 'day' ? 'default' : 'outline'} aria-pressed={edition === 'day'} onClick={() => applyEdition('day')} className="h-11"><Sun />Tagsüber</Button>
+          </div>
+          <div className="mt-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+            <p className="min-w-0 text-sm text-muted-foreground">{edition === 'evening' ? 'Abend und Nacht, dazu der Folgetag.' : 'Nur der laufende Tag, etwa für eine Aktualisierung am Morgen.'} Überschriften bleiben frei änderbar.</p>
+            <Button type="button" variant="ghost" size="sm" onClick={() => applyEdition(edition)} title="Überschriften und Wochentage neu auf heute ausrichten"><RefreshCw />Wochentage neu setzen</Button>
+          </div>
+        </div>
+
+        <div><label htmlFor="report-forecast-title" className={label}>Überschrift der Prognose</label><Input id="report-forecast-title" value={form.forecast_title} maxLength={120} placeholder="Prognose bis Samstagabend" onChange={e => update({ forecast_title: e.target.value })} className="h-12 text-lg font-semibold md:text-lg" /></div>
+
+        {blocks.map((block, i) => <div key={i} className="rounded-lg border border-l-4 border-border border-l-accent bg-background p-3">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
+            <div><label htmlFor={`report-block-${i}`} className={label}>Block {i + 1}: fette Überschrift</label><Input id={`report-block-${i}`} value={block.heading} maxLength={80} placeholder="Ohne Überschrift" onChange={e => updateBlock(i, { heading: e.target.value.replace(/\*/g, '') })} className="h-12 text-lg font-bold md:text-lg" /></div>
+            <Button type="button" variant="outline" size="icon" className="size-11" disabled={blocks.length < 2} aria-label={`Block ${i + 1} entfernen`} title="Block entfernen" onClick={() => updateBlocks(blocks.filter((_, j) => j !== i))}><Trash2 /></Button>
+          </div>
+          <label htmlFor={`report-block-text-${i}`} className="sr-only">Text für Block {i + 1}</label>
+          <Textarea id={`report-block-text-${i}`} rows={6} value={block.text} maxLength={Math.max(block.text.length, 7800 - joinForecast(blocks.filter((_, j) => j !== i)).length)} placeholder="Wetter, Temperaturen, Wind" onChange={e => updateBlock(i, { text: e.target.value })} className={`mt-2 ${field}`} />
+          {i === blocks.length - 1 && <Button
             type="button"
             variant="ghost"
             size="sm"
             className="mt-2 w-full"
             disabled={!form.days[0]}
-            aria-label="Heute: Folgetag übernehmen"
-            title={form.days[0] ? 'Text des ersten Aussichtstags als heutige Prognose übernehmen.' : 'Zuerst einen Aussichtstag hinzufügen.'}
-            onClick={() => update({ forecast: copyFirstDayToForecast(form.days, form.forecast) })}
-          ><Copy />Folgetag übernehmen</Button>
-          <p className={hint}>Leerzeile = neuer Absatz. **Samstag** erscheint fett.</p>
+            aria-label="Prognose: Folgetag übernehmen"
+            title={form.days[0] ? 'Text des ersten Aussichtstags in diesen Block übernehmen.' : 'Zuerst einen Aussichtstag hinzufügen.'}
+            onClick={() => updateBlock(i, { text: copyFirstDayToForecast(form.days, block.text) })}
+          ><Copy />Folgetag übernehmen</Button>}
+        </div>)}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {blocks.length < 4 && <Button type="button" variant="outline" onClick={() => updateBlocks([...blocks, { heading: '', text: '' }])}><Plus />Block hinzufügen</Button>}
+          <p className="text-sm text-muted-foreground">Leerzeile = neuer Absatz. **Wort** erscheint fett.</p>
         </div>
-      </fieldset>
+      </Section>
 
-      <fieldset className="space-y-3"><legend className="text-lg font-semibold">Aussichten</legend>
-        <div><label htmlFor="report-outlook-title" className={label}>Überschrift</label><Input id="report-outlook-title" value={form.outlook_title} maxLength={120} placeholder="Aussichten bis Mittwoch" onChange={e => update({ outlook_title: e.target.value })} className="h-12 text-lg md:text-lg" /></div>
+      <Section icon={CalendarDays} title="Aussichten" note="Vier Folgetage; die Wochentage rücken von selbst nach.">
+        <div><label htmlFor="report-outlook-title" className={label}>Überschrift der Aussichten</label><Input id="report-outlook-title" value={form.outlook_title} maxLength={120} placeholder="Aussichten bis Mittwoch" onChange={e => update({ outlook_title: e.target.value })} className="h-12 text-lg font-semibold md:text-lg" /></div>
         <datalist id="report-weekdays">{WEEKDAYS.map(day => <option key={day} value={day} />)}</datalist>
-        {form.days.map((day, i) => <div key={i} className="rounded-lg border border-border p-3">
+        {form.days.map((day, i) => <div key={i} className="rounded-lg border border-border bg-background p-3">
           <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
-            <div><label htmlFor={`report-day-${i}`} className={label}>Tag {i + 1}</label><Input id={`report-day-${i}`} list="report-weekdays" value={day.label} maxLength={60} placeholder="Wochentag wählen oder selber schreiben" onChange={e => updateDay(i, { label: e.target.value })} className="h-12 text-lg md:text-lg" /></div>
-            <Button type="button" variant="outline" size="icon" className="size-11" aria-label={`Tag ${i + 1} entfernen`} title="Tag entfernen" onClick={() => update({ days: form.days.filter((_, j) => j !== i) })}><Trash2 /></Button>
+            <div><label htmlFor={`report-day-${i}`} className={label}>Tag {i + 1}</label><Input id={`report-day-${i}`} list="report-weekdays" value={day.label} maxLength={60} placeholder="Wochentag wählen oder selber schreiben" onChange={e => updateDay(i, { label: e.target.value })} className="h-12 text-lg font-bold md:text-lg" /></div>
+            <Button type="button" variant="outline" size="icon" className="size-11" aria-label={`Tag ${i + 1} entfernen`} title="Tag entfernen" onClick={() => setDays(form.days.filter((_, j) => j !== i))}><Trash2 /></Button>
           </div>
           <label htmlFor={`report-day-text-${i}`} className="sr-only">Text für Tag {i + 1}</label>
-          <Textarea id={`report-day-text-${i}`} rows={5} value={day.text} maxLength={4000} placeholder="Wetter, Tiefst- und Höchstwerte, Wind" onChange={e => updateDay(i, { text: e.target.value })} className="mt-2 text-lg leading-7 md:text-lg" />
+          <Textarea id={`report-day-text-${i}`} rows={5} value={day.text} maxLength={4000} placeholder="Wetter, Tiefst- und Höchstwerte, Wind" onChange={e => updateDay(i, { text: e.target.value })} className={`mt-2 ${field}`} />
           <Button
             type="button"
             variant="ghost"
@@ -149,10 +243,12 @@ export default function ReportPanel({ password }: { password: string }) {
             onClick={() => update({ days: copyFollowingDayText(form.days, i) })}
           ><Copy />Folgetag übernehmen</Button>
         </div>)}
-        {form.days.length < 10 && <Button type="button" variant="outline" onClick={() => update({ days: [...form.days, { label: nextWeekday(form.days, new Date()), text: '' }] })}><Plus />Tag hinzufügen</Button>}
-      </fieldset>
+        {form.days.length < 10 && <Button type="button" variant="outline" onClick={() => setDays([...form.days, { label: nextWeekday(form.days, new Date()), text: '' }])}><Plus />Tag hinzufügen</Button>}
+      </Section>
 
-      <div><label htmlFor="report-trend" className={label}>Trend für die Folgetage</label><Textarea id="report-trend" rows={3} value={form.trend} maxLength={4000} onChange={e => update({ trend: e.target.value })} className="text-lg leading-7 md:text-lg" /></div>
+      <Section icon={TrendingUp} title="Trend für die Folgetage" note="Kurzer Ausblick über die Aussichten hinaus; darf leer bleiben.">
+        <div><label htmlFor="report-trend" className="sr-only">Trend für die Folgetage</label><Textarea id="report-trend" rows={3} value={form.trend} maxLength={4000} onChange={e => update({ trend: e.target.value })} className={field} /></div>
+      </Section>
     </form>}
     {error && <p role="alert" className="mt-5 text-sm text-destructive">{error}</p>}
     {success && <div role="status" className="mt-5 flex items-start gap-2 text-sm text-accent"><Check className="size-5 shrink-0" /><div>{success}{success.startsWith('Veröffentlicht') && <Button asChild variant="link" className="mt-2 block px-0"><Link to="/wetterbericht">Wetterbericht ansehen</Link></Button>}</div></div>}
