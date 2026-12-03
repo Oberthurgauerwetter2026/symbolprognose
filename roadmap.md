@@ -1,5 +1,8 @@
 # Offene Aufgaben
 
+## Ranglisten – aktuelle Karte
+- [x] Oberthurgauer Stationskarte oberhalb der internen Ranglisten mit Temperatur, aktuellem Niederschlag und Wind ergänzt; nach Redaktionslogin auf Handy und Computer alle drei Ansichten mit neun echten Stationen geprüft, keine Seitenfehler oder Überbreite; 18 Stationstests bestanden.
+
 ## Aktuelle Darstellungsfehler
 - [x] Öffentlichen Fronten-Untertitel entfernt; Satellitenkarte beim Scrollen dunkel und Filmstreifen-Punkt blau. Handy/Computer mit echten Bildern und Zeitwechseln geprüft, keine Seitenfehler; bestehende Einbettungen unverändert.
 - [x] Satelliten-Filmstreifen: Zielbild erst nach fertigem Kachelladen einblenden, geladene Handy-Bilder beim Hin- und Herziehen behalten und interne Kartenflächen deckend dunkel halten; Handy-Test mit echten Bildern und 13 zurückbehaltenen Zeitschritten ohne Seitenfehler, vier neue Regeln plus vier bestehende Ausrichtungstests bestanden. Echtes iPhone nicht verfügbar.
