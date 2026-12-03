@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyFogForecast, correctOfficialMchCodes, dailyFogCode, dewPoint, diagnoseFog, fogKindOfWmo, mchFogKind } from './fog-engine';
+import { applyFogForecast, bridgeLiveFog, correctOfficialMchCodes, dailyFogCode, dewPoint, diagnoseFog, fogKindOfWmo, fogSourceNote, mchFogKind, type FogBridgeHour } from './fog-engine';
 import { mchSymbolLabel, observedCondition } from './current-conditions';
 import { forecastPhase } from './hourly-phase';
 import { aggregateDailyFromHourly, weatherLabel, type HourlyData } from './weather';
@@ -142,5 +142,103 @@ describe('Live-Symbol mit Nebelerkennung', () => {
     expect(observedCondition({ modelCode: 3, radarNow: 'dry', sun: { minutes: 4, humidity: 99 }, elevation: 20, fog: 'fog-sun' })).toEqual({ kind: 'fog-sun', source: 'derived' });
     expect(observedCondition({ modelCode: 40, radarNow: 'dry', sun, elevation: 20 })).toEqual({ kind: 'stratus', source: 'station' });
     expect(fogKindOfWmo(3)).toBeNull();
+  });
+});
+
+describe('Verfeinerte Hochnebelerkennung', () => {
+  const fill = (n: number, v: number) => Array<number>(n).fill(v);
+  it('hält die Decke bei Bise auch mit kräftigerem Wind, bei anderem Wind nicht', () => {
+    const bise = hours(4, { windspeed_10m: fill(4, 25), winddirection_10m: fill(4, 60) });
+    expect(applyFogForecast(bise)).toEqual(['derived', 'derived', 'derived', 'derived']);
+    const west = hours(4, { windspeed_10m: fill(4, 25), winddirection_10m: fill(4, 250) });
+    applyFogForecast(west);
+    expect(west.weathercode).toEqual([3, 3, 3, 3]);
+    const storm = hours(4, { windspeed_10m: fill(4, 40), winddirection_10m: fill(4, 60) });
+    applyFogForecast(storm);
+    expect(storm.weathercode).toEqual([3, 3, 3, 3]);
+  });
+  it('erkennt die Decke unter einem Schleier hoher Wolken, aber nicht unter mittelhoher Bewölkung', () => {
+    const veil = hours(4, { cloud_cover_high: fill(4, 90) });
+    applyFogForecast(veil);
+    expect(veil.weathercode).toEqual([40, 40, 40, 40]);
+    const front = hours(4, { cloud_cover_high: fill(4, 90), cloud_cover_mid: fill(4, 25) });
+    applyFogForecast(front);
+    expect(front.weathercode).toEqual([3, 3, 3, 3]);
+    const thin = hours(4, { cloud_cover_high: fill(4, 90), cloud_cover_low: fill(4, 92) });
+    applyFogForecast(thin);
+    expect(thin.weathercode).toEqual([3, 3, 3, 3]);
+  });
+  it('lässt Hochnebel über 12 °C nur als längere, stabile Phase zu', () => {
+    const long = hours(6, { temperature_2m: fill(6, 14) });
+    applyFogForecast(long);
+    expect(long.weathercode).toEqual(fill(6, 40));
+    const brief = hours(4, { temperature_2m: fill(4, 14) });
+    applyFogForecast(brief);
+    expect(brief.weathercode).toEqual([3, 3, 3, 3]);
+    const showery = hours(6, { temperature_2m: fill(6, 14), precipitation_probability: fill(6, 40) });
+    applyFogForecast(showery);
+    expect(showery.weathercode).toEqual(fill(6, 3));
+    const unstable = hours(6, { temperature_2m: fill(6, 14), cape: fill(6, 300) });
+    applyFogForecast(unstable);
+    expect(unstable.weathercode).toEqual(fill(6, 3));
+    const summer = hours(8, { temperature_2m: fill(8, 19) });
+    applyFogForecast(summer);
+    expect(summer.weathercode).toEqual(fill(8, 3));
+  });
+  it('zählt eine warme Nachmittagsstunde innerhalb einer langen kühlen Decke mit', () => {
+    const h = hours(6, { temperature_2m: [8, 9, 11, 13, 11, 9] });
+    applyFogForecast(h);
+    expect(h.weathercode).toEqual(fill(6, 40));
+  });
+  it('nimmt bei Bise eine warme, trockene Bergstation als gemessene Sperrschicht', () => {
+    const ground = station({ humidity: 85, temperature: 5 });
+    const summit = station({ id: 's', lat: 47.25, lon: 9.34, altitude: 2500, humidity: 30, temperature: -1 });
+    const biseModel = { ...model, wind: 18, windDir: 60 };
+    expect(diagnoseFog({ ...night, stations: [ground, summit], model: biseModel })).toBe('stratus');
+    expect(diagnoseFog({ ...night, stations: [ground, summit], model: { ...model, wind: 18, windDir: 250 } })).toBeNull();
+    expect(diagnoseFog({ ...night, stations: [ground, { ...summit, temperature: -8 }], model: biseModel })).toBeNull();
+    expect(diagnoseFog({ ...night, stations: [ground, { ...summit, humidity: 95 }], model: biseModel })).toBeNull();
+  });
+});
+
+describe('Live-Nebel und die nächsten Prognosestunden', () => {
+  const hour = (lead: number, over: Partial<FogBridgeHour> = {}): FogBridgeHour => ({ lead, code: 3, precip: 0, low: 90, wind: 4, sun: 0, temp: 2, isDay: false, ...over });
+  it('trägt Nebel nur so weit, wie die Prognose ihn stützt, höchstens drei Stunden', () => {
+    expect(bridgeLiveFog('fog', [1, 2, 3, 4, 5].map(l => hour(l)))).toEqual(['fog', 'fog', 'fog', null, null]);
+    expect(bridgeLiveFog('fog', [hour(1), hour(2, { low: 10, wind: 14 }), hour(3)])).toEqual(['fog', null, null]);
+    expect(bridgeLiveFog('fog', [hour(1, { wind: 30 }), hour(2)])).toEqual([null, null]);
+  });
+  it('schreibt nichts fort, wenn Niederschlag kommt oder keine Beobachtung vorliegt', () => {
+    expect(bridgeLiveFog('fog', [hour(1, { code: 61 }), hour(2)])).toEqual([null, null]);
+    expect(bridgeLiveFog('fog', [hour(1, { precip: 0.4 }), hour(2)])).toEqual([null, null]);
+    expect(bridgeLiveFog(null, [hour(1)])).toEqual([null]);
+    expect(bridgeLiveFog('fog', [hour(1)], false)).toEqual([null]);
+  });
+  it('macht aus der ersten sonnigen Stunde die Auflösung und endet dort', () => {
+    const sunny = { isDay: true, low: 20, sun: 1800 };
+    expect(bridgeLiveFog('fog', [hour(1, sunny), hour(2, sunny)])).toEqual(['fog-sun', null]);
+    expect(bridgeLiveFog('fog', [hour(1, { isDay: true, sun: 3500, low: 0 }), hour(2)])).toEqual([null, null]);
+    expect(bridgeLiveFog('fog', [hour(1, { isDay: true }), hour(2, sunny)])).toEqual(['fog', null]);
+  });
+  it('hält Bodennebel in windstiller Nacht, Hochnebel nur unter tiefer Modelldecke', () => {
+    const clearCalm = { code: 0, low: 0, wind: 3 };
+    expect(bridgeLiveFog('fog', [hour(1, clearCalm)])).toEqual(['fog']);
+    expect(bridgeLiveFog('stratus', [hour(1, clearCalm)])).toEqual([null]);
+    expect(bridgeLiveFog('stratus', [hour(1), hour(2)])).toEqual(['stratus', 'stratus']);
+    expect(bridgeLiveFog('fog', [hour(1, { ...clearCalm, isDay: true })])).toEqual([null]);
+  });
+  it('folgt der Temperatur zwischen Nebel und gefrierendem Nebel und lässt Nebelstunden der Prognose stehen', () => {
+    expect(bridgeLiveFog('fog', [hour(1, { temp: -1 }), hour(2, { temp: 1 })])).toEqual(['freezing-fog', 'fog']);
+    // Knapp um den Gefrierpunkt bleibt die gemessene Art: das Modell liegt dort oft ein Grad daneben.
+    expect(bridgeLiveFog('fog', [hour(1, { temp: -0.3 })])).toEqual(['fog']);
+    expect(bridgeLiveFog('freezing-fog', [hour(1, { temp: 0.4 }), hour(2, { temp: 1.5 })])).toEqual(['freezing-fog', 'fog']);
+    expect(bridgeLiveFog('fog', [hour(1, { code: 40 }), hour(2)])).toEqual([null, 'fog']);
+    expect(bridgeLiveFog('stratus', [hour(0, { code: 3 }), hour(1)])).toEqual(['stratus', 'stratus']);
+    expect(bridgeLiveFog('fog-sun', [hour(1, { isDay: true }), hour(2, { isDay: true })])).toEqual(['fog-sun', null]);
+  });
+  it('nennt die Herkunft lückenloser Zeiträume', () => {
+    expect(fogSourceNote([])).toBeNull();
+    expect(fogSourceNote([{ hour: 6, source: 'live' }, { hour: 7, source: 'derived' }, { hour: 8, source: 'derived' }, { hour: 15, source: 'derived' }, { hour: 21, span: 3, source: 'mch' }, { hour: 0, span: 3, source: 'mch' }]))
+      .toBe('Nebel und Hochnebel: 06 Uhr an die aktuelle Messung angeglichen (Stationen, Webcam); 07–08 Uhr aus den Wolkenschichten des Modells abgeleitet (geschlossene tiefe Decke, kaum Wind, keine Sonne); 15 Uhr aus den Wolkenschichten des Modells abgeleitet (geschlossene tiefe Decke, kaum Wind, keine Sonne); 21–00 Uhr Symbol von MeteoSchweiz.');
   });
 });

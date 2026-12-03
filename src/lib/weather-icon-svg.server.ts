@@ -12,7 +12,7 @@
 import { DROP_ANIM_CSS, dropDelay, flakeDelay } from "@/components/weather-icons";
 import { fogArt } from "@/components/weather-icons/fog-art";
 import { FOG_ENGINE_ENABLED, fogKindOfWmo } from "./fog-engine";
-import { mchIconKind } from "./mch-codes";
+import { mchIconKind, surfacePrecip, type PhaseHint } from "./mch-codes";
 
 const C = {
   sun: "var(--wx-sun)",
@@ -255,10 +255,10 @@ function pickDryDaily(opts: {
 
 // ---------- MCH → existing icon set mapping (mirrors mchToIcon) ----------
 
-function renderMchIconSvg(mchCode: number, size: number, isDayOverride?: boolean, temp?: number): string {
+function renderMchIconSvg(mchCode: number, size: number, isDayOverride?: boolean, temp?: number, hint?: PhaseHint): string {
   const isDay = typeof isDayOverride === "boolean" ? isDayOverride : mchCode < 100;
   const t = typeof temp === "number" && Number.isFinite(temp) ? temp : null;
-  const kind = mchIconKind(mchCode, isDay, t);
+  const kind = mchIconKind(mchCode, isDay, t, hint);
   switch (kind) {
     case "clear": return isDay ? IClear(size) : IClearNight(size);
     case "mostly-clear": return IMostlyClear(size, isDay);
@@ -301,6 +301,8 @@ export interface RenderIconOpts {
   cloudHigh?: number;
   /** 2 m-Temperatur in °C zum Icon-Zeitpunkt. Gate für Schnee-Icons. */
   temp?: number;
+  /** Nullgradgrenze minus Ortshöhe (m); verfeinert das Gate wie im Client. */
+  freezingMargin?: number;
 }
 
 export function renderWeatherIconSvg(o: RenderIconOpts): string {
@@ -319,6 +321,7 @@ export function renderWeatherIconSvg(o: RenderIconOpts): string {
     cloudMid,
     cloudHigh,
     temp,
+    freezingMargin,
   } = o;
 
   const hasMch =
@@ -328,7 +331,7 @@ export function renderWeatherIconSvg(o: RenderIconOpts): string {
   // MCH-Pictogramm hat Vorrang — 1:1 das MeteoSwiss-Symbol, gerendert
   // im bestehenden Icon-Stil (Mondsichel, puffige Wolken).
   if (hasMch) {
-    return renderMchIconSvg(mchCode as number, size, o.isDay, temp);
+    return renderMchIconSvg(mchCode as number, size, o.isDay, temp, { precip, freezingMargin });
   }
 
 
@@ -337,7 +340,10 @@ export function renderWeatherIconSvg(o: RenderIconOpts): string {
   // wenn Open-Meteo/ICON snowfall aus Höhenschichten meldet.
   const tNum = typeof temp === "number" && Number.isFinite(temp) ? temp : null;
   const snowTempMax = scope === "hourly" ? 2 : 3;
-  const isSnow = !!isSnowRaw && (tNum === null || tNum <= snowTempMax);
+  const groundSnow = scope === "hourly"
+    ? surfacePrecip("snow", snowTempMax, tNum, { precip, freezingMargin })
+    : tNum !== null && tNum > snowTempMax ? "rain" : "snow";
+  const isSnow = !!isSnowRaw && groundSnow !== "rain";
 
   const wmoIsWet = (code >= 51 && code <= 67) || (code >= 71 && code <= 86) || code >= 95;
   const wmoIsThunder = code === 95 || code === 96 || code === 99;
@@ -433,10 +439,10 @@ export function renderWeatherIconSvg(o: RenderIconOpts): string {
   if (fogKind) return svg(size, fogArt(fogKind, isDay));
   if (code >= 51 && code <= 57) return scope === "daily" ? pickWetDaily({ size, sunshineRatio, precipHours, precip, isSnow }) : IDrizzle(size);
   if (code >= 61 && code <= 67) return scope === "daily" ? pickWetDaily({ size, sunshineRatio, precipHours, precip, isSnow }) : IRain(size);
-  if (code >= 71 && code <= 77) return (tNum !== null && tNum > snowTempMax) ? IRain(size) : ISnow(size);
+  if (code >= 71 && code <= 77) return groundSnow === "rain" ? IRain(size) : ISnow(size);
   if (code === 80 || code === 81) return scope === "daily" ? pickWetDaily({ size, sunshineRatio, precipHours, precip, isSnow }) : IDrizzle(size);
   if (code === 82) return scope === "daily" ? pickWetDaily({ size, sunshineRatio, precipHours, precip, isSnow }) : IRain(size);
-  if (code === 85 || code === 86) return (tNum !== null && tNum > snowTempMax) ? IRain(size) : ISnow(size);
+  if (code === 85 || code === 86) return groundSnow === "rain" ? IRain(size) : ISnow(size);
   if (code >= 95) return IThunderstorm(size);
   return ICloudy(size);
 }
@@ -450,5 +456,5 @@ export const WX_ICON_CSS_VARS = `:root{
   --wx-rain:#38bdf8;--wx-rain-edge:#0c2a4a;--wx-drop:#38bdf8;--wx-drop-hi:#ffffff;--wx-drop-edge:#0b3a6b;
   --wx-snow:#ffffff;--wx-snow-edge:#3b4a5c;
   --wx-bolt:#facc15;--wx-bolt-edge:#b45309;
-  --wx-fog:#4b5563;
+  --wx-fog:#4b5563;--wx-fog-edge:rgba(255,255,255,0.85);
 }`;

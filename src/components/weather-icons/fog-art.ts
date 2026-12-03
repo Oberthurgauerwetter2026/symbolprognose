@@ -3,7 +3,7 @@ import type { FogKind } from '@/lib/fog-engine';
 
 const V = {
   sun: 'var(--wx-sun)', sunCore: 'var(--wx-sun-core)', moon: 'var(--wx-moon)', moonShade: 'var(--wx-moon-shade)',
-  cloud: 'var(--wx-cloud)', cloudShade: 'var(--wx-cloud-shade)', fog: 'var(--wx-fog)', snow: 'var(--wx-snow)', snowEdge: 'var(--wx-snow-edge)',
+  cloud: 'var(--wx-cloud)', cloudShade: 'var(--wx-cloud-shade)', fog: 'var(--wx-fog)', fogEdge: 'var(--wx-fog-edge, transparent)', snow: 'var(--wx-snow)', snowEdge: 'var(--wx-snow-edge)',
 };
 
 function sun(cx: number, cy: number, r: number): string {
@@ -32,15 +32,17 @@ function deck(): string {
     + `<path d="M 7 38 C 7 42 9 44 12 44 L 52 44 C 55 44 57 42 57 38 C 54 41 49 42 44 41 C 38 43 26 43 20 41 C 15 42 10 41 7 38 Z" fill="${V.cloudShade}"/>`;
 }
 
+/** Kräftige Striche mit feinem Saum: bei 36–48 px bleiben sie sonst unter zwei Bildpunkten und verschwimmen mit der Wolke. */
 const bars = (list: [number, number, number][]): string =>
-  list.map(([x1, x2, y]) => `<line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" stroke="${V.fog}" stroke-width="2.5" stroke-linecap="round"/>`).join('');
+  list.map(([x1, x2, y]) => `<line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" stroke="${V.fogEdge}" stroke-width="5.4" stroke-linecap="round"/>`).join('')
+  + list.map(([x1, x2, y]) => `<line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" stroke="${V.fog}" stroke-width="3.4" stroke-linecap="round"/>`).join('');
 
 function crystal(x: number, y: number): string {
   const arm = (color: string, width: number) => [0, 60, 120].map(deg => `<line x1="-3.4" y1="0" x2="3.4" y2="0" stroke="${color}" stroke-width="${width}" stroke-linecap="round" transform="rotate(${deg})"/>`).join('');
   return `<g transform="translate(${x} ${y})">${arm(V.snowEdge, 2.6)}${arm(V.snow, 1.5)}</g>`;
 }
 
-const BARS: [number, number, number][] = [[10, 54, 46], [14, 50, 52], [20, 44, 58]];
+const BARS: [number, number, number][] = [[10, 54, 45], [14, 50, 51.5], [20, 44, 58]];
 
 /** Sonne und Nebel gibt es nur am Tag; nachts steht dafür der Nebel mit Mondsichel. */
 export function fogArt(kind: FogKind, isDay: boolean): string {
@@ -48,10 +50,10 @@ export function fogArt(kind: FogKind, isDay: boolean): string {
   const veil = isDay ? cloud(32, 28, 1) : sky + cloud(36, 29, 0.95);
   switch (kind) {
     // Am Tag ohne Sonne: sie gehört zu «Sonne und Nebel». Nachts steht die Mondsichel über der Decke.
-    case 'stratus': return (isDay ? '' : moon(32, 18, 11)) + deck() + bars([[14, 50, 52], [22, 42, 58]]);
-    case 'fog-sun': return isDay ? sun(32, 24, 10) + bars([[10, 54, 43], [14, 50, 50], [20, 44, 57]]) : veil + bars(BARS);
-    case 'fog-patches': return (isDay ? sun(24, 22, 9) : moon(24, 21, 10)) + bars([[24, 56, 44], [18, 52, 50], [28, 50, 56]]);
-    case 'freezing-fog': return veil + bars([[10, 54, 46], [14, 50, 52]]) + crystal(24, 59) + crystal(40, 59);
+    case 'stratus': return (isDay ? '' : moon(32, 18, 11)) + deck() + bars([[14, 50, 51.5], [22, 42, 58]]);
+    case 'fog-sun': return isDay ? sun(32, 24, 10) + bars([[10, 54, 43.5], [14, 50, 50.5], [20, 44, 57.5]]) : veil + bars(BARS);
+    case 'fog-patches': return (isDay ? sun(24, 22, 9) : moon(24, 21, 10)) + bars([[24, 56, 44], [18, 52, 50.5], [28, 50, 57]]);
+    case 'freezing-fog': return veil + bars([[10, 54, 45], [14, 50, 51.5]]) + crystal(24, 59) + crystal(40, 59);
     case 'fog': return veil + bars(BARS);
   }
 }

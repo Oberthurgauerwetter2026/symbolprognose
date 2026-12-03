@@ -6,7 +6,7 @@ import { mchMeaning } from './mch-codes';
 
 export type NowKind = 'clear' | 'mostly-clear' | 'partly-cloudy' | 'cloudy' | FogKind | 'rain' | 'sleet' | 'snow' | 'freezing-rain' | 'thunder';
 /** `derived`: aus Stationsmessungen abgeleitet (Nebel/Hochnebel), keine direkte Beobachtung. */
-export type NowCondition = { kind: NowKind; source: 'radar' | 'station' | 'webcam' | 'derived' } | { kind: 'model'; source: 'model' };
+export type NowCondition = { kind: NowKind; source: 'radar' | 'station' | 'webcam' | 'derived' | 'lightning' } | { kind: 'model'; source: 'model' };
 export interface SunStation { id: string; name: string; lat: number; lon: number; altitude: number; minutes: number; humidity: number | null; t: number; radiation?: { watts: number; t: number } }
 
 export const NOW_LABELS: Record<NowKind, string> = {
@@ -95,11 +95,13 @@ const isWet = (code: number) => (code >= 51 && code <= 67) || (code >= 71 && cod
  * Messung vor Modell: Niederschlag nur aus dem Radar, Sonne/Wolken aus der 10-Minuten-Sonnenscheindauer.
  * Bei tiefer Sonne beweist fehlender Sonnenschein keine Wolken; nachts bleibt die Bewölkung beim Modell.
  */
-export function observedCondition(input: { modelCode: number | null; radarNow: PrecipPhase | null; sun: Pick<SunStation, 'minutes' | 'humidity'> | null; elevation: number; aloft?: boolean; radiationOvercast?: boolean; webcam?: 'sunny' | 'clear' | 'fog' | null; fog?: FogKind | null }): NowCondition | null {
+export function observedCondition(input: { modelCode: number | null; radarNow: PrecipPhase | null; sun: Pick<SunStation, 'minutes' | 'humidity'> | null; elevation: number; aloft?: boolean; radiationOvercast?: boolean; webcam?: 'sunny' | 'clear' | 'fog' | null; fog?: FogKind | null; lightning?: boolean }): NowCondition | null {
   const { modelCode, radarNow, sun, elevation } = input;
   if (radarNow && radarNow !== 'dry') {
     // Niederschlag nur in der Höhe: darunter ist es bedeckt, am Boden fällt (noch) nichts.
     if (input.aloft && radarNow !== 'freezing-rain') return { kind: 'cloudy', source: 'radar' };
+    // Geortete Blitze gehen dem Modell vor: auch wenn das Gewitter-Gate den Modellcode zum Schauer zurückgestuft hat.
+    if (input.lightning && (radarNow === 'rain' || radarNow === 'sleet')) return { kind: 'thunder', source: 'lightning' };
     return { kind: radarNow === 'rain' && modelCode !== null && modelCode >= 95 ? 'thunder' : radarNow, source: 'radar' };
   }
   const modelWet = modelCode !== null && isWet(modelCode);

@@ -8,11 +8,13 @@ import { isDayAtIso, weatherLabel } from '@/lib/weather';
 import { IconClear, IconCloudy, IconFogKind, IconMostlyClear, IconPartlyCloudy, IconRain, IconSleet, IconSnow, IconThunderstorm, WeatherIcon } from '@/components/weather-icons';
 import { OverviewRadarOutlook, usePointRadarOutlook } from '@/components/overview-radar-outlook';
 import { getLayerStations, getSunStations } from '@/lib/current-conditions.functions';
-import { FOG_ENGINE_ENABLED, diagnoseFog } from '@/lib/fog-engine';
+import { FOG_ENGINE_ENABLED, FOG_WMO, diagnoseFog, fogKindOfWmo } from '@/lib/fog-engine';
 import { NOW_LABELS, mchSymbolLabel, nearestSunStation, observedCondition, radarPhaseNow, radiationOvercast, sunElevation, type NowKind } from '@/lib/current-conditions';
 import { readHomeSymbol, saveHomeSymbol, selectHomeSymbol, type HomeSymbol, type SavedHomeSymbol } from '@/lib/home-symbol';
 import { getWebcamFog } from '@/lib/webcam-fog.functions';
 import { nearestFogObservation } from '@/lib/webcam-fog';
+import { useNearbyLightning, usePublishLiveNow } from '@/components/use-live-hours';
+import { lightningObserved } from '@/lib/lightning-observed';
 
 function ObservedIcon({ kind, isDay }: { kind: NowKind; isDay: boolean }) {
   const p = { size: 96 };
@@ -35,6 +37,7 @@ const SOURCE_HINT = {
   model: 'Aktuelles Wettersymbol · Lokalprognose MeteoSchweiz / DWD',
   webcam: 'Aktueller Zustand · örtlicher Webcam-Nebelcheck; Niederschlag vom Radar',
   derived: 'Aktueller Zustand · Nebel aus Stationsmessungen abgeleitet (Feuchte, Temperatur, Inversion); Niederschlag vom Radar',
+  lightning: 'Aktueller Zustand · Niederschlag vom Radar, Blitze geortet von Blitzortung.org',
 };
 
 /** Grosses Symbol der Startseite: gemessener IST-Zustand (Radar, Sonnenschein), sonst die Lokalprognose der aktuellen Stunde. */
@@ -61,13 +64,17 @@ export function OverviewWeatherSymbol({ location }: { location: { lat: number; l
   const pick = (values: number[] | undefined) => { const v = index !== null ? values?.[index] : undefined; return typeof v === 'number' && Number.isFinite(v) ? v : null; };
   const fogNow = fogCandidate && location && layers.data ? diagnoseFog({
     ...location, now, stations: layers.data.stations, daylight: elevation > 0, sunMinutes: sun?.minutes ?? null,
-    model: data ? { low: pick(data.hourly.cloud_cover_low), mid: pick(data.hourly.cloud_cover_mid), wind: pick(data.hourly.windspeed_10m), code, mchCode: pick(data.hourly.weathercode_mch) } : null,
+    model: data ? { low: pick(data.hourly.cloud_cover_low), mid: pick(data.hourly.cloud_cover_mid), wind: pick(data.hourly.windspeed_10m), code, mchCode: pick(data.hourly.weathercode_mch), windDir: pick(data.hourly.winddirection_10m) } : null,
   }) : null;
+  // Geortete Blitze stehen über dem Modell-Gewitter-Gate; gefragt wird nur, wenn das Radar Niederschlag misst.
+  const lightning = useNearbyLightning(location, radarNow === 'rain' || radarNow === 'sleet');
+  const publishLive = usePublishLiveNow();
   const condition = location ? observedCondition({
     modelCode: code,
     // Solange offen ist, ob der Niederschlag den Boden erreicht, entscheidet das Radar noch nicht.
     radarNow,
     fog: fogNow,
+    lightning: lightningObserved(lightning.data),
     aloft,
     sun,
     webcam: webcam?.status === 'sunny' || webcam?.status === 'clear' || webcam?.status === 'fog' ? webcam.status : null,
@@ -82,7 +89,7 @@ export function OverviewWeatherSymbol({ location }: { location: { lat: number; l
   const source = condition?.source;
   const current = useMemo<HomeSymbol | null>(() => {
     if (!kind || !source) return null;
-    const nextCondition = kind === 'model' ? { kind, source: 'model' } as const : { kind, source: source === 'webcam' || source === 'station' || source === 'derived' ? source : 'radar' } as const;
+    const nextCondition = kind === 'model' ? { kind, source: 'model' } as const : { kind, source: source === 'webcam' || source === 'station' || source === 'derived' || source === 'lightning' ? source : 'radar' } as const;
     return { condition: nextCondition, code, mchCode: mchCode ?? null, isDay };
   }, [kind, source, code, mchCode, isDay]);
   const settling = radarSettling || forecast.isFetching || sunStations.isFetching || fog.isPending || (fogCandidate && layers.isPending);
@@ -99,7 +106,10 @@ export function OverviewWeatherSymbol({ location }: { location: { lat: number; l
     const snapshot = { ...current, lat, lon, savedAt: Date.now() };
     setSaved(snapshot);
     try { saveHomeSymbol(window.localStorage, snapshot); } catch { /* Storage unavailable. */ }
-  }, [current, settling, lat, lon]);
+    // Beobachteter Nebel für die Stundenansichten desselben Orts; jede andere Beobachtung löscht ihn.
+    const observedKind = current.condition.kind;
+    publishLive({ lat, lon, t: snapshot.savedAt, fog: observedKind !== 'model' && observedKind in FOG_WMO ? fogKindOfWmo(FOG_WMO[observedKind as keyof typeof FOG_WMO]) : null });
+  }, [current, settling, lat, lon, publishLive]);
   const display = selectHomeSymbol(current, saved, location, settling, Date.now());
   const shown = display?.condition;
   const label = !display ? null : display.condition.kind === 'model' ? mchSymbolLabel(display.mchCode) ?? (display.code !== null ? weatherLabel(display.code) : null) : NOW_LABELS[display.condition.kind];

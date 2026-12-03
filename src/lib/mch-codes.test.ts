@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MCH_CODE_COUNT, mchIconKind, mchIsWet, mchMeaning, mchText } from './mch-codes';
+import { MCH_CODE_COUNT, mchIconKind, mchIsWet, mchMeaning, mchText, surfacePrecip } from './mch-codes';
 
 describe('Offizielle MeteoSchweiz-Symbolnummern', () => {
   it('kennt jede Nummer 1–42 und spiegelt die Nacht', () => {
@@ -47,5 +47,27 @@ describe('Offizielle MeteoSchweiz-Symbolnummern', () => {
     expect(mchText(17)).toBe('stark bewölkt, zeitweise Regen');
     expect(mchText(101)).toBe('klar');
     expect(mchText(120)).toBe('stark bewölkt, anhaltender Regen');
+  });
+  it('wandelt Schnee über der Temperaturschwelle nicht pauschal in Regen: die Nullgradgrenze entscheidet mit', () => {
+    // Ohne Höhenangabe wie bisher.
+    expect(surfacePrecip('snow', 3, 3.5)).toBe('rain');
+    expect(surfacePrecip('snow', 3, 2.5)).toBe('snow');
+    // Nullgradgrenze 250 m über dem Ort: Schnee reicht bis zum Boden.
+    expect(surfacePrecip('snow', 3, 3.5, { freezingMargin: 250 })).toBe('snow');
+    // 450 m darüber: bei schwachem Niederschlag Schneeregen, bei kräftigem (Abkühlung) Schnee.
+    expect(surfacePrecip('snow', 3, 3.5, { freezingMargin: 450, precip: 0.3 })).toBe('sleet');
+    expect(surfacePrecip('snow', 3, 3.5, { freezingMargin: 450, precip: 2 })).toBe('snow');
+    expect(surfacePrecip('snow', 3, 3.5, { freezingMargin: 900, precip: 2 })).toBe('rain');
+    // Schneeregen wird durch das Profil nie zu Schnee, und Regen bleibt Regen.
+    expect(surfacePrecip('sleet', 2, 3, { freezingMargin: 100 })).toBe('sleet');
+    expect(surfacePrecip('rain', 2, 0, { freezingMargin: -200 })).toBe('rain');
+    // Profil und Bodenwert widersprechen sich: keine Schneeaussage.
+    expect(surfacePrecip('snow', 3, 7, { freezingMargin: 100 })).toBe('rain');
+  });
+  it('gibt die Nullgradgrenze an das Symbol weiter', () => {
+    expect(mchIconKind(19, true, 3.6)).toBe('rain');
+    expect(mchIconKind(19, true, 3.6, { freezingMargin: 200 })).toBe('snow');
+    expect(mchIconKind(8, true, 2.6, { freezingMargin: 400, precip: 0.2 })).toBe('sleet');
+    expect(mchIconKind(39, false, 3.2, { freezingMargin: 200 })).toBe('snow-thunder');
   });
 });

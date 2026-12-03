@@ -31,16 +31,17 @@ STAC_ITEMS = "https://data.geo.admin.ch/api/stac/v1/collections/ch.meteoschweiz.
 ZURICH_TZ_NAME = "Europe/Zurich"
 
 
-# Spot-Liste muss synchron zu src/data/spots.ts bleiben.
+# Spot-Liste muss synchron zu src/data/spots.ts bleiben. `alt` = point_height_masl aus
+# ogd-local-forecasting_meta_point.csv (Höhe des Prognosepunkts, m ü. M.).
 SPOTS = [
-    {"id": "horn",            "name": "Horn",                "lat": 47.4929, "lon": 9.4610, "mch": 932600},
-    {"id": "amriswil",        "name": "Amriswil",            "lat": 47.5428, "lon": 9.2871, "mch": 858000},
-    {"id": "bischofszell",    "name": "Bischofszell",        "lat": 47.4957, "lon": 9.2158, "mch": 922301},
-    {"id": "muensterlingen",  "name": "Münsterlingen",       "lat": 47.6254, "lon": 9.2356, "mch": 859601},
-    {"id": "romanshorn",      "name": "Romanshorn",          "lat": 47.5636, "lon": 9.3569, "mch": 859000},
-    {"id": "hauptwil",        "name": "Hauptwil-Gottshaus",  "lat": 47.4896, "lon": 9.2801, "mch": 922500},
-    {"id": "langrickenbach",  "name": "Langrickenbach",      "lat": 47.5946, "lon": 9.2409, "mch": 858508},
-    {"id": "egnach",          "name": "Egnach",              "lat": 47.5288, "lon": 9.3652, "mch": 931500},
+    {"id": "horn",            "name": "Horn",                "lat": 47.4929, "lon": 9.4610, "mch": 932600, "alt": 402},
+    {"id": "amriswil",        "name": "Amriswil",            "lat": 47.5428, "lon": 9.2871, "mch": 858000, "alt": 447},
+    {"id": "bischofszell",    "name": "Bischofszell",        "lat": 47.4957, "lon": 9.2158, "mch": 922301, "alt": 503},
+    {"id": "muensterlingen",  "name": "Münsterlingen",       "lat": 47.6254, "lon": 9.2356, "mch": 859601, "alt": 412},
+    {"id": "romanshorn",      "name": "Romanshorn",          "lat": 47.5636, "lon": 9.3569, "mch": 859000, "alt": 412},
+    {"id": "hauptwil",        "name": "Hauptwil-Gottshaus",  "lat": 47.4896, "lon": 9.2801, "mch": 922500, "alt": 561},
+    {"id": "langrickenbach",  "name": "Langrickenbach",      "lat": 47.5946, "lon": 9.2409, "mch": 858508, "alt": 525},
+    {"id": "egnach",          "name": "Egnach",              "lat": 47.5288, "lon": 9.3652, "mch": 931500, "alt": 446},
 ]
 
 # Parameter, die wir holen. `granularity` ist H (stündlich) oder D (täglich).
@@ -54,6 +55,7 @@ HOURLY_PARAMS = {
     "windgusts_10m":             "fu3010h1",
     "winddirection_10m":         "dkl010h0",
     "weathercode_mch":           "jww003i0",   # MCH-Icon-Nummer, wird zu WMO gemappt
+    "freezing_level_height":     "zprfr0hs",   # Nullgradgrenze (m ü. M.): Schneephase bei Plusgraden
     "sunshine_minutes":          "sre000h0",   # min → s
     "cloud_cover_low":           "nprolohs",
     "cloud_cover_mid":           "npromths",
@@ -287,6 +289,7 @@ def build_spot(spot: dict, hourly_data: dict[str, dict], daily_data: dict[str, d
     windgusts = series_for("windgusts_10m")
     winddir = series_for("winddirection_10m")
     wcode_raw = series_for("weathercode_mch")
+    freezing_level = series_for("freezing_level_height")
     sunshine_min = series_for("sunshine_minutes")
     cc_low = series_for("cloud_cover_low")
     cc_mid = series_for("cloud_cover_mid")
@@ -352,12 +355,14 @@ def build_spot(spot: dict, hourly_data: dict[str, dict], daily_data: dict[str, d
         "name": spot["name"],
         "latitude": spot["lat"],
         "longitude": spot["lon"],
+        "elevation": spot.get("alt"),
         "utc_offset_seconds": offset,
         "timezone": ZURICH_TZ_NAME,
         "hourly": {
             "time": time_iso,
             "weathercode": weathercode,
             "weathercode_mch": weathercode_mch,
+            "freezing_level_height": freezing_level,
             "temperature_2m": temperature_2m,
             "precipitation": precipitation,
             "precipitation_probability": precip_prob,

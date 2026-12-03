@@ -104,3 +104,12 @@
 ## TWINT antippbar
 - [x] TWINT-Code auf «Unterstützen» mit dem TWINT-Zahlungslink verknüpfen; Link in der Redaktion (Inhalte → Unterstützen) eintragbar, nur https://go.twint.ch/; Postseite unverändert; 15 Tests bestanden, Speichern/Antippen/Leeren in der Vorschau geprüft.
 - [x] RaiseNow-Zahlungslink https://pay.raisenow.io/wzcxh zugelassen und hinterlegt; Code und Spendenknopf in der Handyvorschau geprüft, echte RaiseNow-Bezahlseite für Oberthurgauer Wetter mit freiem Betrag und TWINT geöffnet; 17 Tests bestanden, Postseite unverändert. App-Öffnung auf echtem Handy und Zahlung nicht durchgeführt; Code noch nicht veröffentlicht.
+
+## Meteorologischer Feinschliff (3. Dez.)
+- [x] Live-Nebel trägt in die laufende und höchstens drei folgende Stunden, nur solange die Prognose ihn stützt; in der Vorschau für Amriswil geprüft (Nebel jetzt, 22 und 23 Uhr Nebel, danach Modell-Hochnebel).
+- [x] Hochnebel bei Bise, unter hohen Schleierwolken und bis 16 °C (nur als längere stabile Phase); live bei Bise mit warmer, trockener Bergstation.
+- [x] Schnee/Schneeregen bei Plusgraden: Nullgradgrenze entscheidet über der Temperaturschwelle mit. Wirkt erst, sobald der Prognose-Abruf die Nullgradgrenze liefert (nächster Lauf nach Veröffentlichung).
+- [x] Geortete Blitze stehen über dem Modell-Gewitter-Gate (Live-Symbol, laufende und nächste Stunde); Blitzdaten aktuell (7 min alt), echte Gewitterlage nicht prüfbar.
+- [x] Nebelstriche kräftiger und auf dunklen Flächen hell; 18 Einbettungen ohne Fehler geladen, dort keine neuen Hinweise.
+- [x] Herkunft der Nebel-/Hochnebelstunden in den Prognosedetails (Zeile pro Tag, Hinweis je Stunde).
+- [x] Regressionstests; nicht veröffentlicht.

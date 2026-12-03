@@ -33,10 +33,14 @@ export interface MchLocalForecastLocation {
   longitude: number;
   utc_offset_seconds: number;
   timezone?: string;
+  /** Höhe des Prognosepunkts (m ü. M.). */
+  elevation?: number | null;
   hourly: {
     time: string[];
     weathercode: (number | null)[];
     weathercode_mch?: (number | null)[];
+    /** Nullgradgrenze (m ü. M.). MCH `zprfr0hs`. */
+    freezing_level_height?: (number | null)[];
     temperature_2m: (number | null)[];
     precipitation: (number | null)[];
     precipitation_probability: (number | null)[];

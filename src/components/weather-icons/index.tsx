@@ -3,7 +3,7 @@
 
 import type { ReactNode, SVGProps } from "react";
 import { FOG_ENGINE_ENABLED, fogKindOfWmo, type FogKind } from "@/lib/fog-engine";
-import { mchIconKind } from "@/lib/mch-codes";
+import { mchIconKind, surfacePrecip, type PhaseHint } from "@/lib/mch-codes";
 import { fogArt } from "./fog-art";
 
 type IconProps = SVGProps<SVGSVGElement> & { size?: number };
@@ -514,12 +514,13 @@ function mchToIcon(
   size?: number,
   className?: string,
   temp?: number,
+  hint?: PhaseHint,
 ) {
   const isDay = typeof isDayOverride === "boolean" ? isDayOverride : mchCode < 100;
   const p = { size, className };
   const t = typeof temp === "number" && Number.isFinite(temp) ? temp : null;
   // Deutung, Tageszeit und Temperatur-Gate liegen in lib/mch-codes.ts (offizielle Tabelle 1–42).
-  const kind = mchIconKind(mchCode, isDay, t);
+  const kind = mchIconKind(mchCode, isDay, t, hint);
   switch (kind) {
     case "clear":
       return isDay ? <IconClear {...p} /> : <IconClearNight {...p} />;
@@ -577,6 +578,7 @@ export function WeatherIcon({
   cloudMid,
   cloudHigh,
   temp,
+  freezingMargin,
 }: {
   code: number;
   /** MCH-Original-Icon-Code (1–42 Tag, 101–142 Nacht). Wenn vorhanden,
@@ -599,7 +601,8 @@ export function WeatherIcon({
   /** 2 m-Temperatur in °C zum Icon-Zeitpunkt. Wird genutzt, um MCH-Schneecodes
    *  bei Plusgraden auf Regen herabzustufen. */
   temp?: number;
-
+  /** Nullgradgrenze minus Ortshöhe (m). Lässt Schnee und Schneeregen bei Plusgraden zu, wenn die Luftsäule es stützt. */
+  freezingMargin?: number;
 }) {
   // MCH-Pictogramme haben absoluten Vorrang: 1:1 das MeteoSwiss-Symbol
   // zur jeweiligen Code-Nummer — gerendert im bestehenden Icon-Stil
@@ -607,7 +610,7 @@ export function WeatherIcon({
   const hasMch =
     typeof mchCode === "number" && Number.isFinite(mchCode) && mchCode >= 1;
   if (hasMch) {
-    return mchToIcon(mchCode as number, isDay, size, className, temp);
+    return mchToIcon(mchCode as number, isDay, size, className, temp, { precip, freezingMargin });
   }
 
   // Temperatur-Gate: Open-Meteo/ICON melden „snowfall" auch dann, wenn der
@@ -616,9 +619,14 @@ export function WeatherIcon({
   // täglich (Tagesmax übergeben) bei > 3 °C herabstufen.
   const tNum = typeof temp === "number" && Number.isFinite(temp) ? temp : null;
   const snowTempMax = scope === "hourly" ? 2 : 3;
-  const isSnow = !!isSnowRaw && (tNum === null || tNum <= snowTempMax);
+  // Stündlich entscheidet über der Schwelle die Nullgradgrenze mit (lib/mch-codes.ts); ohne sie wie bisher Regen.
+  const groundSnow = scope === "hourly"
+    ? surfacePrecip("snow", snowTempMax, tNum, { precip, freezingMargin })
+    : tNum !== null && tNum > snowTempMax ? "rain" : "snow";
+  const isSnow = !!isSnowRaw && groundSnow !== "rain";
 
   const props = { size, className };
+  const snowIcon = groundSnow === "rain" ? <IconRain {...props} /> : groundSnow === "sleet" ? <IconSleet {...props} /> : <IconSnow {...props} />;
 
 
   // Override: Wenn das Modell selbst klaren Niederschlag prognostiziert,
@@ -780,7 +788,7 @@ export function WeatherIcon({
     }
     return <IconRain {...props} />;
   }
-  if (code >= 71 && code <= 77) return (tNum !== null && tNum > snowTempMax) ? <IconRain {...props} /> : <IconSnow {...props} />;
+  if (code >= 71 && code <= 77) return snowIcon;
   if (code === 80 || code === 81) {
     if (scope === "daily") {
       return pickWetDailyIcon({ sunshineRatio, precipHours, precip, isSnow, size, className });
@@ -793,7 +801,7 @@ export function WeatherIcon({
     }
     return <IconRain {...props} />;
   }
-  if (code === 85 || code === 86) return (tNum !== null && tNum > snowTempMax) ? <IconRain {...props} /> : <IconSnow {...props} />;
+  if (code === 85 || code === 86) return snowIcon;
   if (code >= 95) return <IconThunderstorm {...props} />;
   return <IconCloudy {...props} />;
 }

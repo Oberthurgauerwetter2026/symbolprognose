@@ -1,6 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
+import { z } from "zod";
 import { fetchR2, r2ObjectUrlCandidates } from "./r2-url.server";
+import { nearbyLightning, type NearbyLightning } from "./lightning-observed";
 
 /**
  * Blitz-Overlay für die Satellit-Karte.
@@ -95,3 +97,14 @@ export const getLightningStrikes = createServerFn({ method: "GET" }).handler(asy
   const payload = await fetchR2Lightning();
   return payload ?? emptyPayload();
 });
+
+/** Nur die Zusammenfassung für einen Ort: das Sechs-Stunden-Archiv bleibt auf dem Server. */
+export const getNearbyLightning = createServerFn({ method: "GET" })
+  .inputValidator((d) => z.object({ lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180) }).parse(d))
+  .handler(async ({ data }): Promise<NearbyLightning> => {
+    setResponseHeader("Cache-Control", "public, max-age=60, s-maxage=60");
+    const payload = await fetchR2Lightning().catch(() => null);
+    // Ohne Datei gibt es keine Aussage; ein leerer Ersatz würde wie «keine Blitze» aussehen.
+    if (!payload) return { fresh: false, count: 0, nearestKm: null };
+    return nearbyLightning(payload.strikes, payload.generatedAt, data.lat, data.lon, Date.now());
+  });

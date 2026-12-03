@@ -95,19 +95,45 @@ export function mchText(code: number): string {
   return meaning.text;
 }
 
+const WARMTH: Record<MchPrecip, number> = { snow: 0, sleet: 1, rain: 2 };
 /**
- * Symbol zur Nummer. Schnee und Schneeregen werden bei Plusgraden am Boden zu Regen
- * (Schauer und Schneeregen über 2 °C, anhaltender Schnee über 3 °C), weil das Punktmodell die Art in der Höhe meldet.
+ * Schneefallgrenze unter der Nullgradgrenze: rund 300 m, bei kräftigem Niederschlag (Schmelz- und Verdunstungskälte)
+ * rund 500 m; darunter folgt ein 200 m dickes Schneeregenband. Über `maxTemp` passen Profil und Bodenwert nicht zusammen.
  */
-export function mchIconKind(code: number, isDay: boolean, temp?: number | null): MchIconKind {
+export const SNOW_LINE = { below: 300, heavyBelow: 500, sleetBand: 200, heavyMm: 1, maxTemp: 4.5 } as const;
+export interface PhaseHint {
+  /** Stundenniederschlag in mm. */
+  precip?: number | null | undefined;
+  /** Nullgradgrenze minus Ortshöhe in m; fehlt sie, gilt nur die Temperaturschwelle. */
+  freezingMargin?: number | null | undefined;
+}
+
+/**
+ * Niederschlagsart am Boden. Bis `limit` °C bleibt die Art des Modells. Darüber entscheidet nicht die Lufttemperatur
+ * allein: liegt die Nullgradgrenze knapp über dem Ort, reichen Schnee oder Schneeregen auch bei Plusgraden bis zum Boden.
+ * Ohne Höhenangabe wird wie bisher Regen daraus. Nie kälter als das Modellsymbol.
+ */
+export function surfacePrecip(model: MchPrecip, limit: number, temp: number | null | undefined, hint?: PhaseHint): MchPrecip {
+  if (model === 'rain' || typeof temp !== 'number' || !Number.isFinite(temp) || temp <= limit) return model;
+  const margin = hint?.freezingMargin;
+  if (typeof margin !== 'number' || !Number.isFinite(margin) || temp > SNOW_LINE.maxTemp) return 'rain';
+  const depth = (hint?.precip ?? 0) >= SNOW_LINE.heavyMm ? SNOW_LINE.heavyBelow : SNOW_LINE.below;
+  const profile: MchPrecip = margin <= depth ? 'snow' : margin <= depth + SNOW_LINE.sleetBand ? 'sleet' : 'rain';
+  return WARMTH[profile] < WARMTH[model] ? model : profile;
+}
+
+/**
+ * Symbol zur Nummer. Schnee und Schneeregen bleiben bis 2 °C (Schauer, Schneeregen) bzw. 3 °C (anhaltender Schnee);
+ * darüber entscheidet `surfacePrecip` mit der Nullgradgrenze, weil das Punktmodell die Art in der Höhe meldet.
+ */
+export function mchIconKind(code: number, isDay: boolean, temp?: number | null, hint?: PhaseHint): MchIconKind {
   const b = base(code), meaning = b === null ? null : TABLE[b];
   if (b === null || !meaning) return 'cloudy';
   if (b === 27) return 'stratus';
   if (b === 28) return 'fog';
   const t = typeof temp === 'number' && Number.isFinite(temp) ? temp : null;
   const sun = meaning.sun && isDay;
-  let precip = meaning.precip;
-  if (t !== null && ((precip === 'sleet' && t > 2) || (precip === 'snow' && t > (meaning.sun ? 2 : 3)))) precip = 'rain';
+  const precip = meaning.precip && surfacePrecip(meaning.precip, meaning.precip === 'sleet' || meaning.sun ? 2 : 3, t, hint);
   if (meaning.thunder) {
     if (precip === 'snow') return sun ? 'sun-snow-thunder' : 'snow-thunder';
     return sun ? 'sun-thunder' : 'thunder';

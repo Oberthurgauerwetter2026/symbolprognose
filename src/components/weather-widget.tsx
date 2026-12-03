@@ -25,6 +25,9 @@ import { getPrecisePosition } from "@/lib/precise-geolocation";
 import { WeatherIcon } from "@/components/weather-icons";
 import { useMeasuredHourly } from "@/components/use-measured-hourly";
 import type { MeasuredHours } from "@/lib/measured-hourly";
+import { useLiveHours } from "@/components/use-live-hours";
+import { freezingMarginAt, type LiveHours } from "@/lib/live-hours";
+import { fogKindOfWmo, fogSourceNote, FOG_SOURCE_TEXT, type FogSource } from "@/lib/fog-engine";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { ScrollEdgeShadows } from "@/components/ui/scroll-edge-shadows";
@@ -285,6 +288,8 @@ function WeatherWidgetInner({
     refetchInterval: appView ? 5 * 60_000 : false,
   });
   const measured = useMeasuredHourly(forecast.data, location ? { lat: location.latitude, lon: location.longitude } : null, now, appView);
+  // Nur in der App: laufende und nächste Stunden an Live-Nebel und geortete Blitze angleichen; Einbettungen bleiben roh.
+  const liveHours = useLiveHours(forecast.data, location ? { lat: location.latitude, lon: location.longitude } : null, now, appView);
 
   const days = useMemo(() => {
     if (!forecast.data) return [];
@@ -384,7 +389,7 @@ function WeatherWidgetInner({
           {forecast.data && (
             <DetailPanel
               forecast={forecast.data}
-              measured={measured}
+              measured={measured} live={liveHours}
               hourlyIndices={allHourly}
               days={days}
               selectedDayIdx={selectedDayIdx}
@@ -511,7 +516,7 @@ function WeatherWidgetInner({
 
             {!showFullForecast ? (
               <>
-                <CompactHourlyStrip forecast={forecast.data} hourlyIndices={allHourly} measured={measured} warnings={bandWarnings} onOpenWarnings={openWarnings} />
+                <CompactHourlyStrip forecast={forecast.data} hourlyIndices={allHourly} measured={measured} live={liveHours} warnings={bandWarnings} onOpenWarnings={openWarnings} />
                 <div className="flex justify-center pt-1">
                   <Button type="button" onClick={() => setShowFullForecast(true)}>
                     Ganze Prognose anzeigen
@@ -529,7 +534,7 @@ function WeatherWidgetInner({
                 <DetailPanel
                   appView={appView}
                   forecast={forecast.data}
-                  measured={measured}
+                  measured={measured} live={liveHours}
                   hourlyIndices={allHourly}
                   days={days}
                   selectedDayIdx={selectedDayIdx}
@@ -761,12 +766,14 @@ function CompactHourlyStrip({
   forecast,
   hourlyIndices,
   measured,
+  live,
   warnings,
   onOpenWarnings,
 }: {
   forecast: import("@/lib/weather").ForecastResponse;
   hourlyIndices: { idx: number; cadence: "1h" | "3h" }[];
   measured: MeasuredHours;
+  live: LiveHours;
   warnings: WarningDTO[];
   onOpenWarnings: () => void;
 }) {
@@ -793,10 +800,12 @@ function CompactHourlyStrip({
           <WarningBands warnings={warnings} slots={bandSlots} growMinPx={76} onOpen={onOpenWarnings} />
           <div className="flex">
           {slots.map(({ idx }) => {
-            const fit = measured.get(idx);
+            const liveHour = live.get(idx);
+            const fit = liveHour ? undefined : measured.get(idx);
             const precipitation = h.precipitation?.[idx] ?? 0;
-            const code = h.weathercode[idx] ?? 0;
-            const mchCode = fit?.mchCode ?? h.weathercode_mch?.[idx];
+            const code = liveHour?.code ?? h.weathercode[idx] ?? 0;
+            const mchCode = liveHour ? undefined : fit?.mchCode ?? h.weathercode_mch?.[idx];
+            const margin = freezingMarginAt(forecast, idx);
             const wmoIsWet =
               (code >= 51 && code <= 67) || (code >= 71 && code <= 86) || code >= 95;
             const mchIsWet = isMchWet(mchCode);
@@ -824,6 +833,7 @@ function CompactHourlyStrip({
                     isDay={isDayAtIso(h.time[idx], forecast.daily)}
                     size={40}
                     {...(!fit?.phase ? { temp: fit?.temp ?? h.temperature_2m[idx] } : {})}
+                    {...(margin !== undefined ? { freezingMargin: margin } : {})}
                     precip={precipitation}
                   />
                 </span>
@@ -1136,6 +1146,7 @@ function DetailPanel({
   appView = false,
   forecast,
   measured,
+  live,
   hourlyIndices,
   days,
   selectedDayIdx,
@@ -1153,6 +1164,7 @@ function DetailPanel({
   onOpenWarnings?: () => void;
   forecast: import("@/lib/weather").ForecastResponse;
   measured: MeasuredHours;
+  live: LiveHours;
   hourlyIndices: { idx: number; cadence: "1h" | "3h" }[];
   days: { iso: string; date: Date; idx: number }[];
   selectedDayIdx: number;
@@ -1321,6 +1333,15 @@ function DetailPanel({
 
   if (!selectedDay) return null;
   const nowMs = now.getTime();
+  // Prognosedetails: woher die Nebel- und Hochnebelstunden der gezeigten Stunden stammen.
+  const fogNote = appView ? fogSourceNote(hourlyIndices.flatMap(({ idx, cadence }) => {
+    const iso = h.time[idx] ?? "";
+    if (iso.slice(0, 10) !== selectedDay.iso) return [];
+    const liveHour = cadence === "1h" ? live.get(idx) : undefined;
+    const source: FogSource | null = liveHour?.source === "live" ? "live" : !liveHour && fogKindOfWmo(h.weathercode?.[idx]) ? h.fog_origin?.[idx] ?? null : null;
+    const hour = Number(iso.slice(11, 13));
+    return source && Number.isFinite(hour) ? [{ hour, span: cadence === "1h" ? 1 : 3, source }] : [];
+  })) : null;
   const slotWidthClass = (cadence: "1h" | "3h") =>
     appView ? (cadence === "1h" ? "w-[72px]" : "w-[120px]") : cadence === "1h"
       ? "w-[62px] @[640px]:w-[72px]"
@@ -1442,8 +1463,15 @@ function DetailPanel({
             <div className="flex">
               {hourlyIndices.map((s, i) => {
                 const { idx, cadence } = s;
-                const fit = measured.get(idx);
-                const temperature = fit?.temp ?? h.temperature_2m[idx];
+                const liveHour = cadence === "1h" ? live.get(idx) : undefined;
+                const fit = liveHour ? undefined : measured.get(idx);
+                const temperature = (fit ?? measured.get(idx))?.temp ?? h.temperature_2m[idx];
+                const shownCode = liveHour?.code ?? h.weathercode?.[idx] ?? 0;
+                const margin = freezingMarginAt(forecast, idx);
+                // Herkunft einer Nebel-/Hochnebelstunde: Messung von jetzt, MeteoSchweiz-Symbol oder aus Modellfeldern abgeleitet.
+                const fogSource: FogSource | null = !appView ? null : liveHour?.source === "live" ? "live" : fogKindOfWmo(shownCode) ? h.fog_origin?.[idx] ?? null : null;
+                const hourLabel = liveHour?.label ?? fit?.label ?? weatherLabel(shownCode);
+                const hourTitle = fogSource ? `${hourLabel} · ${FOG_SOURCE_TEXT[fogSource]}` : liveHour?.source === "lightning" ? `${hourLabel} · Blitze geortet (Blitzortung.org)` : hourLabel;
                 const iso = h.time[idx];
                 const prev = i > 0 ? hourlyIndices[i - 1] : null;
                 const prevIso = prev ? h.time[prev.idx] : null;
@@ -1495,13 +1523,14 @@ function DetailPanel({
                     <div
                       data-local-hour-icon
                       className="flex h-16 items-center justify-center"
-                      title={fit?.label ?? weatherLabel(h.weathercode?.[idx] ?? 0)}
+                      title={hourTitle}
                       role="img"
-                      aria-label={fit?.label ?? weatherLabel(h.weathercode?.[idx] ?? 0)}
+                      aria-label={hourTitle}
+                      {...(fogSource ? { "data-fog-source": fogSource } : {})}
                     >
                       <WeatherIcon
-                        code={h.weathercode?.[idx] ?? 0}
-                        mchCode={fit?.mchCode ?? h.weathercode_mch?.[idx]}
+                        code={shownCode}
+                        {...(liveHour ? {} : { mchCode: fit?.mchCode ?? h.weathercode_mch?.[idx] })}
                         isDay={isDayAtIso(iso, forecast.daily)}
                         size={cadence === "1h" ? 48 : 64}
                         precip={h.precipitation?.[idx]}
@@ -1512,6 +1541,7 @@ function DetailPanel({
                         cloudMid={h.cloud_cover_mid?.[idx]}
                         cloudHigh={h.cloud_cover_high?.[idx]}
                         {...(!fit?.phase ? { temp: temperature } : {})}
+                        {...(margin !== undefined ? { freezingMargin: margin } : {})}
                       />
                     </div>
                     <div data-local-hour-temp className="flex h-6 items-center justify-center text-lg font-bold tabular-nums text-zinc-900">
@@ -1806,6 +1836,11 @@ function DetailPanel({
           <span className="inline-flex items-center gap-1.5"><span className="inline-block w-2 h-2 rounded-sm bg-[var(--wx-snow-bar)] border border-sky-300 align-middle" /><Snowflake className="w-3.5 h-3.5" aria-label="Neuschnee" /> cm</span>
         )}
       </div>
+      {appView && fogNote && (
+        <p data-fog-note className="border-t border-zinc-200 px-4 py-2 text-xs leading-snug text-zinc-700">
+          {fogNote}
+        </p>
+      )}
     </section>
   );
 }

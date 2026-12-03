@@ -59,6 +59,10 @@ export interface HourlyData {
   cape?: number[];
   /** Lifted Index (K) — negativ = labil. Gate für Gewittersymbole. */
   lifted_index?: number[];
+  /** Nullgradgrenze (m ü. M.), NaN = fehlt. Nur MCH-Quelle; verfeinert die Schneephase bei Plusgraden. */
+  freezing_level_height?: number[];
+  /** Herkunft einer Nebel-/Hochnebelstunde: offizielles MeteoSchweiz-Symbol oder aus Modellfeldern abgeleitet. */
+  fog_origin?: ("mch" | "derived" | null)[];
 }
 
 const fin1 = (v: number | undefined | null): number | null =>
@@ -99,6 +103,8 @@ export interface ForecastResponse {
   timezone: string;
   daily: DailyData;
   hourly: HourlyData;
+  /** Höhe des Prognosepunkts (m ü. M.), falls bekannt. */
+  elevation?: number;
   generationtime_ms?: number;
 }
 
@@ -821,6 +827,12 @@ export function sanitizeForecast(data: ForecastResponse): ForecastResponse {
   };
   // MCH-Original-Icon-Codes als NaN-für-fehlt durchreichen, damit das Frontend
   // pro Stunde entscheiden kann: vorhanden → Tag/Nacht aus MCH; sonst Fallback.
+  if (h?.freezing_level_height) {
+    sanitizedHourly.freezing_level_height = (h.freezing_level_height as (number | null)[]).map(
+      (v) => (typeof v === "number" && Number.isFinite(v) ? v : NaN),
+    );
+  }
+  if (h?.fog_origin) sanitizedHourly.fog_origin = h.fog_origin.map((v) => (v === "mch" || v === "derived" ? v : null));
   if (h?.weathercode_mch) {
     sanitizedHourly.weathercode_mch = (h.weathercode_mch as (number | null)[]).map(
       (v) => (typeof v === "number" && Number.isFinite(v) ? v : NaN),

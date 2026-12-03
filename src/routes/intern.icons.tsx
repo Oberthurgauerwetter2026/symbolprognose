@@ -20,7 +20,7 @@ import {
 } from "@/components/weather-icons";
 import { MCH_CODE_COUNT, mchText as mchLabel } from "@/lib/mch-codes";
 import { FOG_LABELS } from "@/lib/fog-engine";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 
 export const Route = createFileRoute("/intern/icons")({
   staticData: { sitemap: false },
@@ -52,7 +52,7 @@ function Tile({
     <div className="flex flex-col items-center gap-2 rounded-lg border border-border bg-card p-4">
       <div className="flex w-full items-end justify-around gap-3">
         <div className="rounded-md bg-white p-3 shadow-sm">{children}</div>
-        <div className="rounded-md bg-slate-900 p-3 shadow-sm">{children}</div>
+        <div className="rounded-md bg-slate-900 p-3 shadow-sm" style={{ "--wx-fog": "#e3e9f2", "--wx-fog-edge": "rgba(8,20,40,0.55)" } as CSSProperties}>{children}</div>
       </div>
       <div className="text-center">
         <div className="font-mono text-xs font-semibold text-foreground">{label}</div>

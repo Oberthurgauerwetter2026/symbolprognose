@@ -359,6 +359,11 @@ function buildForecastFromMchLoc(loc: MchLocalForecastLocation): ForecastRespons
       typeof v === "number" && Number.isFinite(v) ? v : NaN,
     );
   }
+  if (h.freezing_level_height) {
+    hourly.freezing_level_height = h.freezing_level_height.map((v) =>
+      typeof v === "number" && Number.isFinite(v) ? v : NaN,
+    );
+  }
   if (hourly.time.length !== hLen) hourly.time = hourly.time.slice(0, hLen);
 
   const d = loc.daily;
@@ -384,6 +389,7 @@ function buildForecastFromMchLoc(loc: MchLocalForecastLocation): ForecastRespons
     latitude: loc.latitude,
     longitude: loc.longitude,
     timezone: loc.timezone ?? "Europe/Zurich",
+    ...(typeof loc.elevation === "number" && Number.isFinite(loc.elevation) ? { elevation: loc.elevation } : {}),
     hourly,
     daily,
   };
@@ -442,7 +448,9 @@ function dropImplausibleWetCodes(fc: ForecastResponse): void {
   correctOfficialMchCodes(h);
   applyWetCodeGates(fc);
   // Nebel/Hochnebel zuletzt: nur trockene Stunden, Niederschlag und Gewitter behalten Vorrang.
-  applyFogForecast(h);
+  const origin = applyFogForecast(h);
+  // Herkunft je Stunde mitgeben, damit die Prognosedetails abgeleiteten Hochnebel als solchen ausweisen.
+  if (origin.some((o) => o !== null)) h.fog_origin = origin;
 }
 
 function applyWetCodeGates(fc: ForecastResponse): void {
