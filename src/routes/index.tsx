@@ -352,7 +352,7 @@ function WeatherOverview() {
     </div>
     {/* Der Link selbst hielte Home in jedem Reiter für aktiv (leere Suche passt immer): explicitUndefined schaltet das ab, aria-current kommt vom Reiter. */}
     <nav aria-label="Hauptbereiche" className="home-tabbar">
-      {HOME_TABS.map(item => <Link key={item} to="/" search={{ reiter: item === 'home' ? undefined : item }} replace activeOptions={{ exact: true, includeSearch: true, explicitUndefined: true }} aria-current={item === tab ? 'page' : undefined} data-bounce={bounce === item ? '' : undefined} onClick={() => setBounce(item)} onAnimationEnd={() => setBounce(null)}>{TAB_ICONS[item]}<span>{HOME_TAB_NAMES[item]}</span></Link>)}
+      {HOME_TABS.map(item => <Link key={item} to="/" search={{ reiter: item === 'home' ? undefined : item }} replace activeOptions={{ exact: true, includeSearch: true, explicitUndefined: true }} aria-current={item === tab ? 'page' : undefined} data-bounce={bounce === item ? '' : undefined} onClick={() => setBounce(item)} onAnimationEnd={() => setBounce(null)}><span className="home-tab-icon">{TAB_ICONS[item]}{item === 'karten' && warningCount > 0 && <span className="home-tab-badge" role="status" aria-label={warningCount === 1 ? '1 aktive Warnung' : `${warningCount} aktive Warnungen`}>{warningCount > 9 ? '9+' : warningCount}</span>}</span><span>{HOME_TAB_NAMES[item]}</span></Link>)}
     </nav>
     <AnnouncementPopup />
   </DashboardLayout>;
