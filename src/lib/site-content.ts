@@ -107,12 +107,26 @@ export interface GuestbookEntry { id: string; created_at: string; name: string; 
 export interface GuestbookAdminEntry extends GuestbookEntry { email: string; approved: boolean }
 
 /** Offene Eingänge der Redaktion: neue Leserfotos, unerledigte Nachrichten, Gästebucheinträge ohne Freigabe. */
-export interface AdminInbox { photos: number; contact: number; guestbook: number }
-/** Zahl je Reiter: Leserfotos gehören zum Ticker, Nachrichten und Gästebuch zu den Inhalten. */
+export interface AdminInbox { photos: number; contact: number; guestbook: number; tickerLikes: number; galleryLikes: number }
+/** Speicher der Zeitpunkte, bis zu denen die Redaktion Likes gesehen hat (privat, nicht öffentlich lesbar). */
+export const LIKES_SEEN_KEY = 'likes_seen';
+/** Zahl je Reiter: Leserfotos und Ticker-Likes gehören zum Ticker, Nachrichten, Gästebuch und Galerie-Likes zu den Inhalten. */
 export function inboxBadges(inbox: AdminInbox): { ticker: number; inhalte: number; total: number } {
-  const ticker = Math.max(0, inbox.photos);
-  const inhalte = Math.max(0, inbox.contact) + Math.max(0, inbox.guestbook);
+  const n = (v: number | undefined) => Math.max(0, v ?? 0);
+  const ticker = n(inbox.photos) + n(inbox.tickerLikes);
+  const inhalte = n(inbox.contact) + n(inbox.guestbook) + n(inbox.galleryLikes);
   return { ticker, inhalte, total: ticker + inhalte };
+}
+/** Kurze Übersicht der Neuigkeiten für die Kopfzeile der Redaktion, nur Einträge mit Zahl. */
+export function inboxSummary(inbox: AdminInbox): string[] {
+  const likes = Math.max(0, inbox.tickerLikes ?? 0) + Math.max(0, inbox.galleryLikes ?? 0);
+  const items: [number, string, string][] = [
+    [likes, 'neues Like', 'neue Likes'],
+    [inbox.photos, 'Leserfoto', 'Leserfotos'],
+    [inbox.guestbook, 'Gästebucheintrag', 'Gästebucheinträge'],
+    [inbox.contact, 'Nachricht', 'Nachrichten'],
+  ];
+  return items.filter(([c]) => c > 0).map(([c, one, many]) => `${c} ${c === 1 ? one : many}`);
 }
 
 export const pageTextSchema = z.string().max(20000);

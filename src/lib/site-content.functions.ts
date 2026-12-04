@@ -5,7 +5,7 @@ import { partnersSchema } from './partners';
 import { logoSettingsSchema } from './brand-logo';
 import { ANNOUNCEMENT_KEY, announcementSchema } from './announcement';
 import { LAYOUT_KEY, layoutSchema, normalizeLayout } from './tile-layout';
-import { ARTICLE_KINDS, articleSchema, CONTACT_BURST, CONTENT_BUCKET, contactSchema, galleryMetaSchema, GUESTBOOK_BURST, guestbookSchema, PAGE_KEYS, pageTextSchema, TWINT_KEY, twintLinkSchema, videoSource, webcamsSchema, type AdminInbox, type Article, type ContactMessage, type GalleryItem, type GuestbookAdminEntry, type PageKey } from './site-content';
+import { ARTICLE_KINDS, articleSchema, CONTACT_BURST, CONTENT_BUCKET, contactSchema, galleryMetaSchema, GUESTBOOK_BURST, guestbookSchema, LIKES_SEEN_KEY, PAGE_KEYS, pageTextSchema, TWINT_KEY, twintLinkSchema, videoSource, webcamsSchema, type AdminInbox, type Article, type ContactMessage, type GalleryItem, type GuestbookAdminEntry, type PageKey } from './site-content';
 
 /* ---------- Öffentlich lesen ---------- */
 
@@ -387,16 +387,43 @@ export const deleteGuestbookEntry = createServerFn({ method: 'POST' })
 
 /* ---------- Redaktion: offene Eingänge ---------- */
 
-/** Was auf die Redaktion wartet: neue Leserfotos, unerledigte Nachrichten, Gästebucheinträge ohne Freigabe. */
+/** Was auf die Redaktion wartet: neue Leserfotos, unerledigte Nachrichten, Gästebucheinträge ohne Freigabe, neue Likes. */
 export const getAdminInbox = createServerFn({ method: 'POST' })
   .inputValidator((input: unknown) => adminOnly.parse(input))
   .handler(async ({ data }): Promise<AdminInbox> => {
     const sb = await admin(data.password);
-    const [photos, contact, guestbook] = await Promise.all([
+    const seen = await readLikesSeen(sb);
+    const likesSince = (type: 'ticker' | 'gallery') => sb.from('likes').select('id', { count: 'exact', head: true }).eq('target_type', type).gt('created_at', seen[type]);
+    const [photos, contact, guestbook, tickerLikes, galleryLikes] = await Promise.all([
       sb.from('photo_submissions').select('id', { count: 'exact', head: true }).eq('seen', false),
       sb.from('contact_messages').select('id', { count: 'exact', head: true }).eq('handled', false),
       sb.from('guestbook_entries').select('id', { count: 'exact', head: true }).eq('approved', false),
+      likesSince('ticker'),
+      likesSince('gallery'),
     ]);
     if (photos.error || contact.error || guestbook.error) throw new Error('Die Eingänge konnten nicht geladen werden.');
-    return { photos: photos.count ?? 0, contact: contact.count ?? 0, guestbook: guestbook.count ?? 0 };
+    return { photos: photos.count ?? 0, contact: contact.count ?? 0, guestbook: guestbook.count ?? 0, tickerLikes: tickerLikes.count ?? 0, galleryLikes: galleryLikes.count ?? 0 };
+  });
+
+type LikesSeen = { ticker: string; gallery: string };
+/** Bis wann die Redaktion Likes gesehen hat; beim ersten Mal ab jetzt, damit alte Likes nicht als neu erscheinen. */
+async function readLikesSeen(sb: Awaited<ReturnType<typeof admin>>): Promise<LikesSeen> {
+  const { data: row } = await sb.from('site_content').select('content').eq('key', LIKES_SEEN_KEY).maybeSingle();
+  const c = (row?.content ?? null) as Partial<LikesSeen> | null;
+  const now = new Date().toISOString();
+  const seen = { ticker: typeof c?.ticker === 'string' ? c.ticker : now, gallery: typeof c?.gallery === 'string' ? c.gallery : now };
+  if (!row) await sb.from('site_content').upsert({ key: LIKES_SEEN_KEY, content: seen, updated_at: now });
+  return seen;
+}
+
+/** Likes eines Bereichs gelten als gesehen, sobald die Redaktion ihn öffnet. */
+export const markLikesSeen = createServerFn({ method: 'POST' })
+  .inputValidator((input: unknown) => adminOnly.extend({ type: z.enum(['ticker', 'gallery']) }).parse(input))
+  .handler(async ({ data }) => {
+    const sb = await admin(data.password);
+    const seen = await readLikesSeen(sb);
+    const now = new Date().toISOString();
+    const { error } = await sb.from('site_content').upsert({ key: LIKES_SEEN_KEY, content: { ...seen, [data.type]: now }, updated_at: now });
+    if (error) throw new Error('Speichern fehlgeschlagen');
+    return { ok: true };
   });

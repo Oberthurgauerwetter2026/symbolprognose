@@ -17,7 +17,7 @@ import { Switch } from '@/components/ui/switch';
 import { webcamPosition } from '@/lib/webcam-fog';
 import { WebcamFogStatus } from './webcam-fog-status';
 import {
-  addGalleryPhoto, addGalleryVideo, deleteArticle, deleteContactMessage, deleteGalleryItem, deleteGuestbookEntry, galleryQuery, listArticlesAdmin, listContactMessages, listGuestbookAdmin,
+  addGalleryPhoto, addGalleryVideo, markLikesSeen, deleteArticle, deleteContactMessage, deleteGalleryItem, deleteGuestbookEntry, galleryQuery, listArticlesAdmin, listContactMessages, listGuestbookAdmin,
   pageTextQuery, saveArticle, savePageText, saveTwintLink, saveWebcams, twintLinkQuery, setContactHandled, updateGalleryItem, updateGuestbookEntry, uploadArticleImage, webcamsQuery,
 } from "@/lib/site-content.functions";
 
@@ -41,7 +41,14 @@ function Status({ error, saved }: { error: string | null; saved: boolean }) {
 /** Alle Rubriken der Wetterseite: Webcams, Galerie, Wissenswertes, Kontakt und Impressum. */
 export default function ContentPanel({ password, inbox }: { password: string; inbox: AdminInbox }) {
   const [section, setSection] = useState<Section>("news");
-  const waiting: Partial<Record<Section, number>> = { kontakt: inbox.contact, gaestebuch: inbox.guestbook };
+  const waiting: Partial<Record<Section, number>> = { kontakt: inbox.contact, gaestebuch: inbox.guestbook, galerie: inbox.galleryLikes };
+  const qc = useQueryClient();
+  const markSeen = useServerFn(markLikesSeen);
+  // Neue Galerie-Likes gelten als gesehen, sobald die Galerie offen ist.
+  useEffect(() => {
+    if (section !== "galerie" || inbox.galleryLikes <= 0) return;
+    void markSeen({ data: { password, type: "gallery" } }).then(() => qc.invalidateQueries({ queryKey: ["admin", "inbox"] })).catch(() => undefined);
+  }, [section, inbox.galleryLikes, password, markSeen, qc]);
   return <div className="mx-auto max-w-5xl space-y-5 px-4 py-6">
     <nav aria-label="Rubriken" className="flex gap-2 overflow-x-auto pb-1">
       {SECTIONS.map(([id, label]) => <Button key={id} size="sm" variant={id === section ? "default" : "outline"} className="shrink-0" aria-pressed={id === section} onClick={() => setSection(id)}>{label}<CountBadge count={waiting[id] ?? 0} label="offen" /></Button>)}

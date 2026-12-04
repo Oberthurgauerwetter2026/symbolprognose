@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { articleSchema, guestbookSchema, inboxBadges, contactSchema, contentPath, groupByYear, parseBody, parseInline, slugify, storedWebcams, twintLink, twintLinkSchema, videoSource, webcamSchema } from './site-content';
+import { articleSchema, guestbookSchema, inboxBadges, inboxSummary, contactSchema, contentPath, groupByYear, parseBody, parseInline, slugify, storedWebcams, twintLink, twintLinkSchema, videoSource, webcamSchema } from './site-content';
 
 describe('webcams', () => {
   const cam = { name: 'Arbon', source: 'wetter-arbon.ch', source_url: 'https://www.wetter-arbon.ch', image_url: 'https://webcam.example/bild.jpg', large_url: '' };
@@ -85,9 +85,15 @@ describe('guestbook and inbox', () => {
     expect(guestbookSchema.safeParse({ ...entry, website: 'https://spam.example' }).success).toBe(false);
   });
   it('shows new photos on the ticker tab and messages plus guestbook entries on the content tab', () => {
-    expect(inboxBadges({ photos: 1, contact: 0, guestbook: 0 })).toEqual({ ticker: 1, inhalte: 0, total: 1 });
-    expect(inboxBadges({ photos: 0, contact: 2, guestbook: 1 })).toEqual({ ticker: 0, inhalte: 3, total: 3 });
-    expect(inboxBadges({ photos: 0, contact: 0, guestbook: 0 }).total).toBe(0);
+    expect(inboxBadges({ photos: 1, contact: 0, guestbook: 0, tickerLikes: 0, galleryLikes: 0 })).toEqual({ ticker: 1, inhalte: 0, total: 1 });
+    expect(inboxBadges({ photos: 0, contact: 2, guestbook: 1, tickerLikes: 0, galleryLikes: 0 })).toEqual({ ticker: 0, inhalte: 3, total: 3 });
+    expect(inboxBadges({ photos: 0, contact: 0, guestbook: 0, tickerLikes: 0, galleryLikes: 0 }).total).toBe(0);
+  });
+  it('counts new likes on the ticker and gallery tabs and summarises them', () => {
+    const inbox = { photos: 0, contact: 0, guestbook: 1, tickerLikes: 2, galleryLikes: 1 };
+    expect(inboxBadges(inbox)).toEqual({ ticker: 2, inhalte: 2, total: 4 });
+    expect(inboxSummary(inbox)).toEqual(['3 neue Likes', '1 Gästebucheintrag']);
+    expect(inboxSummary({ photos: 0, contact: 0, guestbook: 0, tickerLikes: 1, galleryLikes: 0 })).toEqual(['1 neues Like']);
   });
 });
 

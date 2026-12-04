@@ -3,11 +3,11 @@ import { Link } from "@tanstack/react-router";
 import { ExternalLink, Images, LogOut, Newspaper, Radio, TriangleAlert, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { ADMIN_TABS, type AdminTab } from "@/lib/admin-tabs";
-import { inboxBadges, type AdminInbox } from "@/lib/site-content";
-import { getAdminInbox } from "@/lib/site-content.functions";
+import { inboxBadges, inboxSummary, type AdminInbox } from "@/lib/site-content";
+import { getAdminInbox, markLikesSeen } from "@/lib/site-content.functions";
 import { useAdminSession } from "./use-admin-session";
 import { useAdminTheme, type AdminTheme } from "./use-admin-theme";
 import { AdminThemeToggle } from "./theme-toggle";
@@ -43,7 +43,7 @@ export function AdminHub({ tab, onTab }: { tab: AdminTab; onTab: (tab: AdminTab)
   return <Hub tab={tab} onTab={onTab} password={password} logout={logout} opened={opened} theme={theme} toggleTheme={toggle} />;
 }
 
-const NO_INBOX: AdminInbox = { photos: 0, contact: 0, guestbook: 0 };
+const NO_INBOX: AdminInbox = { photos: 0, contact: 0, guestbook: 0, tickerLikes: 0, galleryLikes: 0 };
 
 /** Zahl an einem Reiter oder einer Rubrik, solange dort etwas auf die Redaktion wartet. */
 export function CountBadge({ count, label }: { count: number; label: string }) {
@@ -56,6 +56,14 @@ function Hub({ tab, onTab, password, logout, opened, theme, toggleTheme }: { tab
   const { data: inbox = NO_INBOX } = useQuery({ queryKey: ["admin", "inbox"], queryFn: () => readInbox({ data: { password } }), refetchInterval: 60_000, refetchOnWindowFocus: true });
   const badges = inboxBadges(inbox);
   const tabCount: Partial<Record<AdminTab, number>> = { ticker: badges.ticker, inhalte: badges.inhalte };
+  const summary = inboxSummary(inbox);
+  const qc = useQueryClient();
+  const markSeen = useServerFn(markLikesSeen);
+  // Neue Ticker-Likes gelten als gesehen, sobald der Ticker-Reiter offen ist.
+  useEffect(() => {
+    if (tab !== "ticker" || inbox.tickerLikes <= 0) return;
+    void markSeen({ data: { password, type: "ticker" } }).then(() => qc.invalidateQueries({ queryKey: ["admin", "inbox"] })).catch(() => undefined);
+  }, [tab, inbox.tickerLikes, password, markSeen, qc]);
   // Installierte Redaktions-App: dieselbe Zahl am App-Symbol, wo das Gerät es unterstützt.
   useEffect(() => {
     const nav = navigator as Navigator & { setAppBadge?: (count: number) => Promise<void>; clearAppBadge?: () => Promise<void> };
@@ -69,6 +77,7 @@ function Hub({ tab, onTab, password, logout, opened, theme, toggleTheme }: { tab
           <div className="min-w-0">
             <p className="truncate text-xs font-semibold text-accent">Oberthurgauer Wetter</p>
             <h1 className="truncate text-lg font-semibold">Redaktion</h1>
+            {summary.length > 0 && <p role="status" className="truncate text-xs font-medium text-destructive">Neu: {summary.join(" · ")}</p>}
           </div>
           <div className="flex shrink-0 items-center gap-1">
             <AdminThemeToggle theme={theme} toggle={toggleTheme} />
