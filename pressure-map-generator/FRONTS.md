@@ -8,7 +8,7 @@ Daten: `icon_data.py`, Tests: `test_front_analysis.py`.
 
 | | |
 |---|---|
-| Modell | ICON global des DWD, direkt von DWD Open Data (`opendata.dwd.de/weather/nwp/icon`) |
+| Modell | ICON global des DWD, direkt von DWD Open Data (`opendata.dwd.de/weather/nwp/v1/m/icon/p/`) |
 | Native Auflösung | Dreiecksgitter, rund 13 km |
 | Analysegitter | 0,5° × 0,5°, Mittel aller nativen Zellen je Kästchen (keine Interpolation) |
 | Gebiet | 37° W – 57° E, 20° – 82° N: Kartenausschnitt plus Rand von `nsmooth + 2` Kästchen |
@@ -20,8 +20,15 @@ Theta-W wird auf den nativen Zellen gerechnet und danach gemittelt. Zellen, dere
 Druckfläche unter dem Boden liegt (Bodendruck < Niveau), zählen nicht; ein Kästchen
 mit weniger als der Hälfte gültiger Zellen gilt als unterirdisch.
 
-Isobaren und Niederschlag der Karte kommen weiterhin von Open-Meteo (ICON). Die
-Fronten werden nur gezeichnet, wenn ihre Gültigkeitszeit mit der der Karte übereinstimmt.
+Isobaren und Niederschlag kommen aus demselben DWD-Lauf wie die Fronten (siehe Phase 4).
+Nur beim fehlgeschlagenen DWD-Abruf wird Open-Meteo verwendet, dann ohne Fronten.
+
+Abrufkorrektur vom 4. Dezember 2026: Die bisherige `icon/grib`-Struktur liefert 404.
+DWD v1 führt Druckflächen unter `<PARAMETER>/lvt1/100/lv1/<Pa>/r/<Lauf>/s/PT<Stunde>H00M.grib2`,
+Bodenfelder und Gitterkoordinaten ohne Druckflächenpfad. Dateien sind unkomprimiertes GRIB2;
+Koordinaten stehen bei Vorhersagestunde 0. Cache-Schlüssel enthalten die vollständige URL,
+damit gleiche Dateinamen verschiedener Parameter, Niveaus und Läufe nicht kollidieren.
+Verfahren, Datenmodell, Schwellen und Algorithmusversion bleiben unverändert.
 
 ## Mit der Referenz identisch
 

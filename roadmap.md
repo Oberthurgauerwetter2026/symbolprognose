@@ -8,6 +8,7 @@
 - [x] Satelliten-Filmstreifen: Zielbild erst nach fertigem Kachelladen einblenden, geladene Handy-Bilder beim Hin- und Herziehen behalten und interne Kartenflächen deckend dunkel halten; Handy-Test mit echten Bildern und 13 zurückbehaltenen Zeitschritten ohne Seitenfehler, vier neue Regeln plus vier bestehende Ausrichtungstests bestanden. Echtes iPhone nicht verfügbar.
 
 ## Bodendruckkarte – Fronten
+- [x] DWD-v1-Datenabruf repariert (Druck in Pa, rohe GRIB2-Dateien, kollisionsfreie Cache-Schlüssel); 74 Tests bestanden. Vollständige Probekarte für 5. Dez. 12 UTC mit sieben Frontabschnitten und einheitlichem ICON-Lauf vom 4. Dez. 06 UTC im Browser geprüft; Algorithmusversion 2.0+21cfbae0 unverändert. Öffentliche Karte wird erst durch den nächsten automatischen Kartenlauf ersetzt.
 - [x] Frontenanalyse nach Hewson (1998) / Sansom & Catto (2024) neu gebaut: Theta-W 850 hPa, Nulllinien zuerst, danach Maskierung, Lückenüberbrückung, Typ aus der Frontgeschwindigkeit; Darstellung unverändert. 17 Tests, neun Wetterlagen durchgerechnet, Karte für den 3. Dezember 2026 geprüft.
 - [x] Debug-Ebenen (Theta-W, Gradient, TFP, TFL, Kandidaten, verworfen, final) je Kartenlauf als Artefakt.
 - [x] Phase 2: ICON global direkt vom DWD (13 km, je 0,5°-Kästchen gemittelt, mit Rand), 925/850/700 hPa, Kernkriterium, Zeitprüfung über 3 und 6 h, Typ auch aus der Verlagerung; Referenzcode abgeglichen (FRONTS.md); 32 Tests; gegen vier DWD-Analysen und die MeteoSchweiz-Karte vom 3. Dezember geprüft; Abschlussbericht in den Dateien.

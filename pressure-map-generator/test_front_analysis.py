@@ -1,4 +1,6 @@
 import unittest
+import bz2
+from unittest.mock import patch
 
 import numpy as np
 
@@ -174,6 +176,45 @@ class Occlusion(unittest.TestCase):
 
 class IconData(unittest.TestCase):
     grid = {"west": 0.0, "east": 2.0, "south": 40.0, "north": 41.0, "step": 1.0}
+
+    def test_v1_pressure_levels_use_pascals_and_run_timestamp(self):
+        run = dt.datetime(2026, 12, 4, 6)
+        for lev in (925, 850, 700):
+            for var in ("t", "relhum", "u", "v"):
+                self.assertEqual(icon_data._url(run, 3, var, lev),
+                    f"https://opendata.dwd.de/weather/nwp/v1/m/icon/p/{var.upper()}/lvt1/100/lv1/{lev * 100}/r/2026-12-04T06%3A00/s/PT003H00M.grib2")
+
+    def test_v1_surface_and_geometry_paths(self):
+        run = dt.datetime(2026, 12, 4, 0)
+        for var in ("ps", "pmsl", "tot_prec"):
+            self.assertEqual(icon_data._url(run, 6, var, None),
+                f"https://opendata.dwd.de/weather/nwp/v1/m/icon/p/{var.upper()}/r/2026-12-04T00%3A00/s/PT006H00M.grib2")
+        for var in ("clon", "clat"):
+            self.assertEqual(icon_data._url(run, None, var, None),
+                f"https://opendata.dwd.de/weather/nwp/v1/m/icon/p/{var.upper()}/r/2026-12-04T00%3A00/s/PT000H00M.grib2")
+
+    def test_cache_distinguishes_parameters_levels_runs_and_steps(self):
+        run = dt.datetime(2026, 12, 4, 6)
+        urls = [icon_data._url(r, st, var, lev)
+                for r in (run, run - dt.timedelta(hours=6))
+                for st in (0, 3) for var in ("t", "v") for lev in (850, 700)]
+        paths = [icon_data._cache_path(u, "/tmp/icon") for u in urls]
+        self.assertEqual(len(set(paths)), 16)
+        self.assertEqual(icon_data._cache_path(urls[0], "/tmp/icon"), paths[0])
+        self.assertIsNone(icon_data._cache_path(urls[0], None))
+
+    def test_raw_and_legacy_compressed_grib_are_decoded_and_released(self):
+        import sys
+        from unittest.mock import Mock
+        raw = b"GRIB-test-field"
+        decoder = Mock()
+        decoder.codes_new_from_message.return_value = 123
+        decoder.codes_get_values.return_value = np.array([1.0, 2.0])
+        with patch.dict(sys.modules, {"eccodes": decoder}):
+            for body in (raw, bz2.compress(raw)):
+                np.testing.assert_array_equal(icon_data._values("unused", None, body), [1.0, 2.0])
+                decoder.codes_new_from_message.assert_called_with(raw)
+                decoder.codes_release.assert_called_with(123)
 
     def test_cells_are_averaged_into_their_box_not_interpolated(self):
         clon = np.array([0.1, -0.2, 0.4, 1.0, 2.6])

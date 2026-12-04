@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import bz2
 import datetime as dt
+import hashlib
 import os
 import sys
 import time
@@ -22,7 +23,7 @@ import urllib.request
 
 import numpy as np
 
-BASE = "https://opendata.dwd.de/weather/nwp/icon/grib"
+BASE = "https://opendata.dwd.de/weather/nwp/v1/m/icon/p"
 LEVELS = (925, 850, 700)
 NATIVE_KM = 13.0
 # Analysis grid: map extent plus a rim for smoothing and derivatives
@@ -84,20 +85,22 @@ def plan_runs(valid: dt.datetime, now: dt.datetime, max_step=MAX_STEP_H):
     return out
 
 
-def _url(run: dt.datetime, step: int, var: str, level: int | None):
-    stamp = run.strftime("%Y%m%d%H")
-    kind = "time-invariant" if step is None else "single-level" if level is None else "pressure-level"
-    parts = [f"icon_global_icosahedral_{kind}_{stamp}"]
-    if step is not None:
-        parts.append(f"{step:03d}")
-    if level is not None:
-        parts.append(str(level))
-    parts.append(var.upper())
-    return f"{BASE}/{run:%H}/{var.lower()}/{'_'.join(parts)}.grib2.bz2"
+def _url(run: dt.datetime, step: int | None, var: str, level: int | None):
+    # DWD v1: parameter first, WMO isobaric level type 100, pressure in Pa.
+    # Geometry is time-invariant but supplied at step zero of each run.
+    pressure = f"/lvt1/100/lv1/{level * 100}" if level is not None else ""
+    stamp = run.strftime("%Y-%m-%dT%H%%3A00")
+    hour = 0 if step is None else step
+    return f"{BASE}/{var.upper()}{pressure}/r/{stamp}/s/PT{hour:03d}H00M.grib2"
+
+
+def _cache_path(url: str, cache: str | None):
+    # All v1 fields share the same basename; the complete URL identifies a field.
+    return os.path.join(cache, hashlib.sha256(url.encode()).hexdigest() + ".grib2") if cache else None
 
 
 def _download(url: str, cache: str | None, tries=3):
-    path = os.path.join(cache, os.path.basename(url)) if cache else None
+    path = _cache_path(url, cache)
     if path and os.path.exists(path):
         with open(path, "rb") as fh:
             return fh.read()
@@ -132,7 +135,9 @@ def _prefetch(urls, cache):
 
 def _values(url: str, cache: str | None, body: bytes | None = None):
     import eccodes
-    gid = eccodes.codes_new_from_message(bz2.decompress(body if body is not None else _download(url, cache)))
+    raw = body if body is not None else _download(url, cache)
+    # v1 publishes raw GRIB2; retained legacy compressed files remain readable.
+    gid = eccodes.codes_new_from_message(bz2.decompress(raw) if raw.startswith(b"BZh") else raw)
     try:
         return eccodes.codes_get_values(gid)
     finally:
