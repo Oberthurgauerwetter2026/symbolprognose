@@ -63,17 +63,23 @@ describe('quick home location', () => {
   it('resolves the municipality directly without an extra sequential request', async () => {
     const fetcher = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ address: { town: 'Horn' } }) });
     vi.stubGlobal('fetch', fetcher);
-    expect(await resolveHomePlaceName(47.5, 9.4)).toBe('Horn');
+    expect(await resolveHomePlaceName(47.3, 9.6)).toBe('Horn');
     expect(fetcher).toHaveBeenCalledTimes(1);
     const url = fetcher.mock.calls[0]?.[0];
     expect(String(url)).toContain('nominatim.openstreetmap.org/reverse');
+  });
+  it('names a listed village or hamlet without any request', async () => {
+    const fetcher = vi.fn();
+    vi.stubGlobal('fetch', fetcher);
+    expect(await resolveHomePlaceName(47.5286, 9.3079)).toBe('Hagenwil b. Amriswil');
+    expect(fetcher).not.toHaveBeenCalled();
   });
   it('bounds the name lookup to three seconds without losing position data', async () => {
     vi.useFakeTimers();
     vi.stubGlobal('fetch', (_url: URL, options: RequestInit) => new Promise((_resolve, reject) => {
       options.signal?.addEventListener('abort', () => reject(new Error('aborted')));
     }));
-    const pending = resolveHomePlaceName(place.lat, place.lon);
+    const pending = resolveHomePlaceName(47.3, 9.6);
     await vi.advanceTimersByTimeAsync(3000);
     expect(await pending).toBeNull();
   });

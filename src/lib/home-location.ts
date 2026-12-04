@@ -1,3 +1,5 @@
+import { localPlaceName, nominatimPlaceName, nominatimReverseUrl } from './place-name';
+
 export interface HomeLocation {
   name: string;
   lat: number;
@@ -47,23 +49,16 @@ export function previousPlaceName(previous: HomeLocation | null, lat: number, lo
     ? previous.name : 'Aktueller Standort';
 }
 
-/** The existing Open-Meteo reverse endpoint is unavailable; go directly to its fallback. */
+/** Listed Oberthurgau places answer without a request; otherwise one bounded OpenStreetMap lookup. */
 export async function resolveHomePlaceName(lat: number, lon: number): Promise<string | null> {
+  const local = localPlaceName(lat, lon);
+  if (local) return local;
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 3000);
   try {
-    const url = new URL('https://nominatim.openstreetmap.org/reverse');
-    url.searchParams.set('format', 'jsonv2');
-    url.searchParams.set('lat', String(lat));
-    url.searchParams.set('lon', String(lon));
-    url.searchParams.set('zoom', '12');
-    url.searchParams.set('accept-language', 'de');
-    const response = await fetch(url, { signal: controller.signal });
+    const response = await fetch(nominatimReverseUrl(lat, lon), { signal: controller.signal });
     if (!response.ok) return null;
-    const data = await response.json();
-    const address = data?.address;
-    const name = address?.city ?? address?.town ?? address?.village ?? address?.municipality ?? address?.suburb ?? address?.county;
-    return typeof name === 'string' && name.trim() ? name : null;
+    return nominatimPlaceName(await response.json(), lat, lon);
   } catch { return null; }
   finally { clearTimeout(timeout); }
 }
