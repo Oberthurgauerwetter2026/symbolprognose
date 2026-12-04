@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, afterEach } from 'vitest';
-import { HomeLocationSelection, HOME_LOCATION_KEY, HOME_POSITION_OPTIONS, previousPlaceName, readHomeLocation, resolveHomePlaceName, saveHomeLocation } from './home-location';
+import { HomeLocationSelection, HOME_LOCATION_KEY, previousPlaceName, readHomeLocation, resolveHomePlaceName, saveHomeLocation } from './home-location';
 
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 const place = { name: 'Amriswil', lat: 47.546, lon: 9.298 };
@@ -31,9 +31,6 @@ describe('quick home location', () => {
     expect(selection.reset()).toBeNull();
     expect(selection.manual).toBe(false);
   });
-  it('allows a ten-minute device position without waiting for high-accuracy GPS', () => {
-    expect(HOME_POSITION_OPTIONS).toEqual({ enableHighAccuracy: false, maximumAge: 600000, timeout: 6000 });
-  });
   it('reads the last place for provisional display and writes only a dated location', () => {
     const setItem = vi.fn();
     saveHomeLocation({ setItem }, place, now);
@@ -50,6 +47,7 @@ describe('quick home location', () => {
   });
   it('does not carry a cached place name to a different location', () => {
     expect(previousPlaceName(place, 47.5461, 9.2981)).toBe('Amriswil');
+    expect(previousPlaceName(place, 47.548, 9.303)).toBe('Amriswil');
     expect(previousPlaceName(place, 47.565, 9.378)).toBe('Aktueller Standort');
     expect(previousPlaceName(null, place.lat, place.lon)).toBe('Aktueller Standort');
   });
@@ -60,27 +58,31 @@ describe('quick home location', () => {
     expect(cached).toEqual({ name: 'Amriswil', lat: 47.546, lon: 9.298 });
     expect(fetcher).not.toHaveBeenCalled();
   });
-  it('resolves the municipality directly without an extra sequential request', async () => {
-    const fetcher = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ address: { town: 'Horn' } }) });
+  it('keeps the measured accuracy with the stored position and tolerates older entries without it', () => {
+    const measured = { ...place, accuracy: 18, fixedAt: now - 5000 };
+    expect(readHomeLocation({ getItem: () => JSON.stringify({ ...measured, savedAt: now }) }, now)).toEqual(measured);
+    expect(readHomeLocation({ getItem: () => JSON.stringify({ ...place, accuracy: -1, fixedAt: now + 9, savedAt: now }) }, now)).toEqual(place);
+  });
+  it('falls back to OpenStreetMap where swisstopo knows no place', async () => {
+    const fetcher = vi.fn(async (url: URL) => ({ ok: true, json: async () => String(url).includes('geo.admin.ch') ? { results: [] } : { address: { town: 'Horn' } } }));
     vi.stubGlobal('fetch', fetcher);
     expect(await resolveHomePlaceName(47.3, 9.6)).toBe('Horn');
-    expect(fetcher).toHaveBeenCalledTimes(1);
-    const url = fetcher.mock.calls[0]?.[0];
-    expect(String(url)).toContain('nominatim.openstreetmap.org/reverse');
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(String(fetcher.mock.calls[1]?.[0])).toContain('nominatim.openstreetmap.org/reverse');
   });
-  it('names a listed village or hamlet without any request', async () => {
-    const fetcher = vi.fn();
+  it('names a listed village or hamlet from the lists alone when swisstopo is unreachable', async () => {
+    const fetcher = vi.fn().mockRejectedValue(new Error('offline'));
     vi.stubGlobal('fetch', fetcher);
     expect(await resolveHomePlaceName(47.5286, 9.3079)).toBe('Hagenwil b. Amriswil');
-    expect(fetcher).not.toHaveBeenCalled();
+    expect(fetcher).toHaveBeenCalledTimes(1);
   });
-  it('bounds the name lookup to three seconds without losing position data', async () => {
+  it('bounds the name lookup to four seconds without losing position data', async () => {
     vi.useFakeTimers();
     vi.stubGlobal('fetch', (_url: URL, options: RequestInit) => new Promise((_resolve, reject) => {
       options.signal?.addEventListener('abort', () => reject(new Error('aborted')));
     }));
     const pending = resolveHomePlaceName(47.3, 9.6);
-    await vi.advanceTimersByTimeAsync(3000);
+    await vi.advanceTimersByTimeAsync(4000);
     expect(await pending).toBeNull();
   });
 });

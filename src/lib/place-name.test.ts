@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { afterEach, vi } from 'vitest';
 import { OBERTHURGAU_PLACES } from '@/data/oberthurgau-places';
 import { SURROUNDING_PLACES } from '@/data/surrounding-places';
-import { localPlaceName, nominatimLargerName, nominatimNeedsFineLookup, nominatimPlaceName, resolvePlaceName, withParent } from './place-name';
+import { SWISSTOPO_LOCALITY, SWISSTOPO_NAMES, localPlace, localPlaceName, nominatimLargerName, nominatimNeedsFineLookup, nominatimPlaceName, officialPlaceName, parseSwisstopoPlace, resolvePlace, resolvePlaceName, swisstopoIdentifyUrl, withParent } from './place-name';
+import { SWISSTOPO_FIXTURES } from './place-name.fixtures';
 
 const KNOWN = [...OBERTHURGAU_PLACES, ...SURROUNDING_PLACES];
 // Echte OpenStreetMap-Antworten für einen Standort in Happerswil (47.57741, 9.2232).
@@ -50,10 +51,11 @@ describe('place name for a device position', () => {
     expect(localPlaceName(47.57741, 9.2232, KNOWN)).toBe('Happerswil');
     expect(localPlaceName(47.5790, 9.2255, KNOWN)).toBe('Happerswil');
     expect(localPlaceName(47.5655, 9.2178, KNOWN)).toBe('Andwil TG');
-    const fetcher = vi.fn();
+    // Ohne swisstopo-Antwort entscheidet die Ortsliste allein, ohne OpenStreetMap-Anfrage.
+    const fetcher = vi.fn().mockRejectedValue(new Error('offline'));
     vi.stubGlobal('fetch', fetcher);
     expect(await resolvePlaceName(47.57741, 9.2232)).toBe('Happerswil');
-    expect(fetcher).not.toHaveBeenCalled();
+    expect(fetcher).toHaveBeenCalledTimes(1);
   });
   it('keeps places of the surroundings out of the map label list', () => {
     expect(OBERTHURGAU_PLACES.some(place => place.name === 'Happerswil')).toBe(false);
@@ -65,18 +67,70 @@ describe('place name for a device position', () => {
     expect(nominatimLargerName(HAPPERSWIL_FINE)).toBe('Happerswil');
     // Position ausserhalb beider Ortslisten, damit die Anfragen wirklich laufen.
     const fetcher = vi.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ results: [] }) })
       .mockResolvedValueOnce({ ok: true, json: async () => ({ ...HAPPERSWIL_COARSE, lat: '47.2', lon: '8.5' }) })
       .mockResolvedValueOnce({ ok: true, json: async () => HAPPERSWIL_FINE });
     vi.stubGlobal('fetch', fetcher);
     expect(await resolvePlaceName(47.21, 8.52)).toBe('Happerswil');
-    expect(fetcher).toHaveBeenCalledTimes(2);
-    expect(String(fetcher.mock.calls[1]?.[0])).toContain('zoom=16');
+    expect(fetcher).toHaveBeenCalledTimes(3);
+    expect(String(fetcher.mock.calls[2]?.[0])).toContain('zoom=16');
   });
   it('keeps the first answer when the street-exact lookup fails', async () => {
     const fetcher = vi.fn()
+      .mockRejectedValueOnce(new Error('offline'))
       .mockResolvedValueOnce({ ok: true, json: async () => ({ ...HAPPERSWIL_COARSE, lat: '47.2', lon: '8.5' }) })
       .mockRejectedValueOnce(new Error('offline'));
     vi.stubGlobal('fetch', fetcher);
     expect(await resolvePlaceName(47.21, 8.52)).toBe('Andwil TG');
+  });
+});
+
+describe('official Swiss place names (swisstopo)', () => {
+  const name = (key: keyof typeof SWISSTOPO_FIXTURES) => {
+    const { lat, lon, data } = SWISSTOPO_FIXTURES[key];
+    const official = parseSwisstopoPlace(data);
+    return official && officialPlaceName(official, localPlace(lat, lon, KNOWN));
+  };
+  it('names Klarsreuti in Klarsreuti, as MeteoSchweiz does', () => {
+    expect(name('KLARSREUTI')).toEqual({ name: 'Klarsreuti', provider: expect.stringContaining(SWISSTOPO_NAMES) });
+  });
+  it('never lets the radius of a neighbouring village overrule the official settlement', () => {
+    const official = parseSwisstopoPlace(SWISSTOPO_FIXTURES.KLARSREUTI.data);
+    const neighbour = localPlace(SWISSTOPO_FIXTURES.HEIMENHOFEN.lat, SWISSTOPO_FIXTURES.HEIMENHOFEN.lon, KNOWN);
+    expect(neighbour?.name).toBe('Heimenhofen');
+    expect(official && officialPlaceName(official, neighbour)?.name).toBe('Klarsreuti');
+  });
+  it('names the hamlet Heimenhofen that swisstopo confirms inside Andwil TG', () => {
+    expect(parseSwisstopoPlace(SWISSTOPO_FIXTURES.HEIMENHOFEN.data)).toEqual({ settlements: ['Andwil TG'], parts: ['Heimenhofen'], locality: 'Andwil TG' });
+    expect(name('HEIMENHOFEN')?.name).toBe('Heimenhofen');
+  });
+  it('uses the official locality between settlements instead of the nearest village', () => {
+    expect(name('FIELD')).toEqual({ name: 'Mattwil', provider: expect.stringContaining(SWISSTOPO_LOCALITY) });
+    const official = parseSwisstopoPlace(SWISSTOPO_FIXTURES.FIELD.data);
+    expect(official && officialPlaceName(official, localPlace(SWISSTOPO_FIXTURES.KLARSREUTI.lat, SWISSTOPO_FIXTURES.KLARSREUTI.lon, KNOWN))).toEqual({ name: 'Mattwil', provider: SWISSTOPO_LOCALITY });
+  });
+  it('keeps a real hamlet outside every named settlement', () => {
+    expect(name('UNDERAU')?.name).toBe('Underau b. Hagenwil');
+  });
+  it('keeps towns and villages with their official names', () => {
+    expect(name('AMRISWIL')?.name).toBe('Amriswil');
+    expect(name('HAGENWIL')?.name).toBe('Hagenwil b. Amriswil');
+  });
+  it('prefers the local name of a city over foreign-language names and never a quarter', () => {
+    expect(name('ZURICH')?.name).toBe('Zürich');
+  });
+  it('ignores answers without a place', () => {
+    expect(parseSwisstopoPlace({ results: [] })).toBeNull();
+    expect(parseSwisstopoPlace(null)).toBeNull();
+    expect(parseSwisstopoPlace({ results: [{ layerBodId: 'ch.swisstopo.swissnames3d', attributes: { objektklasse: 'TLM_GEBIETSNAME', objektart: 'Grossregion', name: 'Mittelland' } }] })).toBeNull();
+  });
+  it('asks swisstopo for the areas containing the exact point', async () => {
+    const url = swisstopoIdentifyUrl(47.58723, 9.21293);
+    expect(url.searchParams.get('geometry')).toBe('9.21293,47.58723');
+    expect(url.searchParams.get('layers')).toBe('all:ch.swisstopo.swissnames3d,ch.swisstopo-vd.ortschaftenverzeichnis_plz');
+    const fetcher = vi.fn().mockResolvedValue({ ok: true, json: async () => SWISSTOPO_FIXTURES.KLARSREUTI.data });
+    vi.stubGlobal('fetch', fetcher);
+    expect(await resolvePlace(47.58723, 9.21293)).toEqual({ name: 'Klarsreuti', provider: expect.stringContaining('swisstopo') });
+    expect(fetcher).toHaveBeenCalledTimes(1);
   });
 });

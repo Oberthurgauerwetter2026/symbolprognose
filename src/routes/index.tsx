@@ -28,7 +28,8 @@ import { useIsDesktop } from '@/hooks/use-desktop';
 import { regionForecastQuery } from '@/lib/map-queries';
 import { tickerQuery } from '@/lib/ticker-query';
 import { visiblePosts } from '@/lib/ticker';
-import { HomeLocationSelection, HOME_POSITION_OPTIONS, previousPlaceName, readHomeLocation, resolveHomePlaceName, saveHomeLocation, type HomeLocation } from '@/lib/home-location';
+import { HomeLocationSelection, previousPlaceName, readHomeLocation, resolveHomePlace, saveHomeLocation, type HomeLocation } from '@/lib/home-location';
+import { PRECISE_ACCURACY_M, UNKNOWN_ACCURACY_M, accuracyHint, formatAccuracy, judgeFix, keepsPlaceName, measurePosition, type FixVerdict, type PositionFix } from '@/lib/home-position';
 import { weatherReportQuery } from '@/lib/weather-report.functions';
 import { getStationExtremes } from '@/lib/station-extremes.functions';
 import { nearestLiveStation } from '@/lib/weather-overview';
@@ -91,6 +92,10 @@ export const Route = createFileRoute('/')({
   component: WeatherOverview,
 });
 
+const LOCATION_DEBUG_KEY = 'owt-location-debug';
+const LOCATION_RECHECK_MS = 2 * 60_000;
+const FIX_VERDICT: Record<FixVerdict, string> = { adopt: 'übernommen', refine: 'bestätigt', ignore: 'verworfen (zu ungenau)' };
+
 const MORE_ROWS = [
   { id: 'unterstuetzen', to: '/unterstuetzen', icon: <Heart aria-hidden />, name: 'Unterstützen', hint: 'TWINT oder Überweisung' },
   { id: 'wissenswertes', to: '/wissenswertes', icon: <BookOpen aria-hidden />, name: 'Wissenswertes', hint: 'Wetter einfach erklärt' },
@@ -144,48 +149,93 @@ function WeatherOverview() {
     }
   }
   const locationRequest = useRef(0);
-  const locationInFlight = useRef(false);
+  const stopMeasuring = useRef<(() => void) | null>(null);
+  // Geltende Messung und die Stelle, an der der Ortsname bestimmt wurde (gegen Springen zwischen Nachbarorten).
+  const acceptedFix = useRef<PositionFix | null>(null);
+  const nameAnchor = useRef<PositionFix | null>(null);
+  const nameLookup = useRef(0);
+  const [locationNote, setLocationNote] = useState('');
+  // Vorübergehende Prüfanzeige der Standortbestimmung: fünfmal kurz nacheinander auf den Ortsnamen tippen.
+  const [locationDebug, setLocationDebug] = useState<{ fix: PositionFix; verdict: FixVerdict; provider: string } | null>(null);
+  const [debugOpen, setDebugOpen] = useState(false);
+  const debugTaps = useRef<number[]>([]);
+  function tapPlaceName() {
+    const now = Date.now();
+    debugTaps.current = [...debugTaps.current.filter(t => now - t < 3000), now];
+    if (debugTaps.current.length < 5) return;
+    debugTaps.current = [];
+    setDebugOpen(open => {
+      try { window.localStorage.setItem(LOCATION_DEBUG_KEY, open ? '0' : '1'); } catch { /* Anzeige gilt dann nur bis zum Neuladen. */ }
+      return !open;
+    });
+  }
   const [morph, setMorph] = useState<string | null>(() => getMorphCard());
   const openCard = (path: string) => { setMorphCard(path); flushSync(() => setMorph(path)); };
   const [locating, setLocating] = useState(false);
   const [locationError, setLocationError] = useState('');
   const nearest = location ? nearestLiveStation(stations, location.lat, location.lon) : null;
   const station = nearest?.station;
+  function cancelLocate() {
+    locationRequest.current++;
+    stopMeasuring.current?.();
+    stopMeasuring.current = null;
+  }
+  function storeDevice(place: HomeLocation) {
+    setLocation(place); locationSelection.current.device = place; setPreviousLocation(false);
+    try { saveHomeLocation(window.localStorage, place, Date.now()); } catch { /* Storage can be unavailable. */ }
+  }
+  async function applyFix(fix: PositionFix, request: number) {
+    const verdict = judgeFix(acceptedFix.current, fix, Date.now());
+    setLocationDebug(previous => ({ fix, verdict, provider: previous?.provider ?? '–' }));
+    const previous = locationSelection.current.device;
+    if (verdict === 'ignore') return;
+    const held = previous !== null && keepsPlaceName(nameAnchor.current, fix);
+    let shown: HomeLocation;
+    if (verdict === 'refine' && acceptedFix.current && previous) {
+      // Gleiche Stelle, nur besser oder neu bestätigt: Koordinaten und Wetterabfragen bleiben stehen.
+      acceptedFix.current = { ...acceptedFix.current, accuracy: Math.min(acceptedFix.current.accuracy, fix.accuracy), at: fix.at };
+      shown = { ...previous, accuracy: acceptedFix.current.accuracy, fixedAt: fix.at };
+    } else {
+      acceptedFix.current = fix;
+      shown = { name: held ? previous.name : previousPlaceName(previous, fix.lat, fix.lon), lat: fix.lat, lon: fix.lon, accuracy: fix.accuracy, fixedAt: fix.at };
+    }
+    storeDevice(shown);
+    if (held) return;
+    const point = acceptedFix.current;
+    const lookup = ++nameLookup.current;
+    const place = await resolveHomePlace(point.lat, point.lon);
+    // Nur die Abfrage zur zuletzt übernommenen Messung darf den Namen setzen – nie eine ältere oder abgebrochene.
+    if (request !== locationRequest.current || lookup !== nameLookup.current || !place) return;
+    nameAnchor.current = point;
+    setLocationDebug(current => current && { ...current, provider: place.provider });
+    storeDevice({ ...(locationSelection.current.device ?? shown), name: place.name });
+  }
   function locate() {
-    if (locationInFlight.current) return;
+    if (stopMeasuring.current) return;
     const request = ++locationRequest.current;
     setLocationError('');
     if (!navigator.geolocation) { setLocationError('Standort nicht verfügbar. Bitte einen Ort wählen.'); return; }
     setLocating(true);
-    locationInFlight.current = true;
-    navigator.geolocation.getCurrentPosition(async p => {
-      if (request !== locationRequest.current) return;
-      locationInFlight.current = false;
-      const next = { name: previousPlaceName(locationSelection.current.device, p.coords.latitude, p.coords.longitude), lat: p.coords.latitude, lon: p.coords.longitude };
-      setLocation(next); locationSelection.current.device = next; setPreviousLocation(false); setLocating(false);
-      try { saveHomeLocation(window.localStorage, next, Date.now()); } catch { /* Storage can be unavailable. */ }
-      const name = await resolveHomePlaceName(next.lat, next.lon);
-      if (request !== locationRequest.current || !name) return;
-      const resolved = { ...next, name };
-      setLocation(resolved); locationSelection.current.device = resolved;
-      try { saveHomeLocation(window.localStorage, resolved, Date.now()); } catch { /* Storage can be unavailable. */ }
-    }, error => {
-      if (request !== locationRequest.current) return;
-      locationInFlight.current = false;
-      setLocating(false);
-      setLocationError(locationSelection.current.device ? '' : error.code === 1 ? 'Standort nicht freigegeben. Bitte einen Ort suchen.' : 'Standort momentan nicht ermittelbar. Bitte einen Ort suchen.');
-    }, HOME_POSITION_OPTIONS);
+    stopMeasuring.current = measurePosition({
+      onFix: fix => { if (request === locationRequest.current) void applyFix(fix, request); },
+      onEnd: (best, denied) => {
+        if (request !== locationRequest.current) return;
+        stopMeasuring.current = null;
+        setLocating(false);
+        setLocationNote(accuracyHint(best?.accuracy ?? null));
+        if (best && best.accuracy <= PRECISE_ACCURACY_M) setPreviousLocation(false);
+        if (!best) setLocationError(locationSelection.current.device ? '' : denied ? 'Standort nicht freigegeben. Bitte einen Ort suchen.' : 'Standort momentan nicht ermittelbar. Bitte einen Ort suchen.');
+      },
+    });
   }
   function chooseLocation(place: HomeLocation) {
-    locationRequest.current++;
-    locationInFlight.current = false;
+    cancelLocate();
     setManualLocation(true);
-    setLocation(locationSelection.current.choose(place)); setPreviousLocation(false); setLocating(false); setLocationError(''); setSearchOpen(false);
+    setLocation(locationSelection.current.choose(place)); setPreviousLocation(false); setLocating(false); setLocationError(''); setLocationNote(''); setSearchOpen(false);
   }
   function returnToDeviceLocation() {
     if (window.matchMedia(DESKTOP_QUERY).matches) return;
-    locationRequest.current++;
-    locationInFlight.current = false;
+    cancelLocate();
     const previous = locationSelection.current.reset();
     setManualLocation(false);
     setLocation(previous); setPreviousLocation(previous !== null); setSearchOpen(false);
@@ -198,11 +248,17 @@ function WeatherOverview() {
       try {
         const cached = readHomeLocation(window.localStorage, Date.now());
         locationSelection.current.device = cached;
-        if (cached) { setLocation(cached); setPreviousLocation(true); }
+        if (cached) {
+          setLocation(cached); setPreviousLocation(true);
+          // Der gespeicherte Name gilt nur weiter, wenn er an einer genau gemessenen Stelle bestimmt wurde.
+          acceptedFix.current = { lat: cached.lat, lon: cached.lon, accuracy: cached.accuracy ?? UNKNOWN_ACCURACY_M, at: cached.fixedAt ?? 0 };
+          nameAnchor.current = acceptedFix.current;
+        }
+        setDebugOpen(window.localStorage.getItem(LOCATION_DEBUG_KEY) === '1');
       } catch { /* GPS still works if local storage is blocked. */ }
       locate();
     }
-    return () => { locationRequest.current++; locationInFlight.current = false; };
+    return () => cancelLocate();
   }, []);
   useEffect(() => {
     const resume = () => {
@@ -212,7 +268,10 @@ function WeatherOverview() {
     document.addEventListener('visibilitychange', resume);
     window.addEventListener('pageshow', resume);
     window.addEventListener('online', resume);
+    // Offene Startseite: regelmässig nachmessen, damit ein Ortswechsel unterwegs ankommt.
+    const again = window.setInterval(resume, LOCATION_RECHECK_MS);
     return () => {
+      window.clearInterval(again);
       document.removeEventListener('visibilitychange', resume);
       window.removeEventListener('pageshow', resume);
       window.removeEventListener('online', resume);
@@ -313,12 +372,22 @@ function WeatherOverview() {
       <section aria-label="Wetter an deinem Ort" className={`pb-6 sm:pb-8 lg:hidden${tab === 'home' ? '' : ' hidden'}`}>
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
           <div className="min-w-0">
-            <div className="flex items-center gap-2"><MapPin className="size-4 shrink-0" /><h1 className="min-w-0 break-words font-display text-2xl font-semibold sm:text-4xl">{location?.name ?? (locating ? 'Standort wird ermittelt …' : 'Ort wählen')}</h1>{homeWarning && <Link to="/karten/warnungen" viewTransition onClick={() => openCard('/karten/warnungen')} title="Aktive Warnung – Warnkarte öffnen" aria-label={`${homeWarningText} – Warnkarte öffnen`} className="ml-1 grid size-9 shrink-0 place-items-center rounded-full shadow-md ring-2 ring-white/70" style={{ backgroundColor: LEVELS[3].color, color: LEVELS[3].textOnColor }}><TriangleAlert className="size-5" aria-hidden /></Link>}</div>
+            <div className="flex items-center gap-2"><MapPin className="size-4 shrink-0" /><h1 onClick={tapPlaceName} className="min-w-0 break-words font-display text-2xl font-semibold sm:text-4xl">{location?.name ?? (locating ? 'Standort wird ermittelt …' : 'Ort wählen')}</h1>{homeWarning && <Link to="/karten/warnungen" viewTransition onClick={() => openCard('/karten/warnungen')} title="Aktive Warnung – Warnkarte öffnen" aria-label={`${homeWarningText} – Warnkarte öffnen`} className="ml-1 grid size-9 shrink-0 place-items-center rounded-full shadow-md ring-2 ring-white/70" style={{ backgroundColor: LEVELS[3].color, color: LEVELS[3].textOnColor }}><TriangleAlert className="size-5" aria-hidden /></Link>}</div>
             {previousLocation && <p role="status" className="mt-1 text-xs text-muted-foreground">Letzter Standort{locating ? ' · wird überprüft …' : ''}</p>}
             {manualLocation && <Button size="icon" variant="ghost" className="mt-1 size-11" onClick={returnToDeviceLocation} title="Zu meinem Standort" aria-label="Zu meinem Standort"><LocateFixed className="size-5" /></Button>}
             <div className="mt-1 flex items-baseline"><span className="font-display text-4xl font-semibold tabular-nums">{station?.current != null ? `${station.current.toFixed(1)}°` : '—'}</span>{station?.rain != null && <span className="ml-3 flex items-center gap-1 text-sm font-medium tabular-nums" title="Niederschlag heute"><Droplets className="size-4 shrink-0" aria-hidden />{station.rain.toFixed(1)} mm heute</span>}</div>
             <p className="mt-2 text-xs text-muted-foreground">{station && nearest ? `Messstation ${station.name} · ${nearest.distance.toFixed(1)} km entfernt` : 'Momentan keine aktuelle Messung verfügbar.'}</p>
             {locationError && <p role="status" className="mt-2 text-xs text-destructive">{locationError}</p>}
+            {!locationError && !manualLocation && locationNote && <p role="status" className="mt-2 text-xs text-muted-foreground">{locationNote}</p>}
+            {debugOpen && <dl data-testid="location-debug" className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 text-[11px] leading-4 text-muted-foreground tabular-nums">
+              <dt>GPS</dt><dd>{locationDebug ? `${locationDebug.fix.lat.toFixed(5)}, ${locationDebug.fix.lon.toFixed(5)}` : 'noch keine Messung'}</dd>
+              <dt>Genauigkeit</dt><dd>{locationDebug ? `${formatAccuracy(locationDebug.fix.accuracy)} · ${FIX_VERDICT[locationDebug.verdict]}` : '–'}</dd>
+              <dt>Zeit</dt><dd>{locationDebug ? new Date(locationDebug.fix.at).toLocaleTimeString('de-CH') : '–'}</dd>
+              <dt>Angezeigt</dt><dd>{location ? `${location.lat.toFixed(5)}, ${location.lon.toFixed(5)}${manualLocation ? ' (gesucht)' : ''}` : '–'}</dd>
+              <dt>Namensquelle</dt><dd>{locationDebug?.provider ?? '–'}</dd>
+              <dt>Ort</dt><dd>{location?.name ?? '–'}</dd>
+              <dt>Station</dt><dd>{station && nearest ? `${station.name} (${nearest.distance.toFixed(1)} km)` : '–'}</dd>
+            </dl>}
           </div>
           <OverviewWeatherSymbol location={location} />
         </div>

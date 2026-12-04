@@ -1,9 +1,13 @@
-import { resolvePlaceName } from './place-name';
+import { distanceMeters, resolvePlace, type ResolvedPlace } from './place-name';
 
 export interface HomeLocation {
   name: string;
   lat: number;
   lon: number;
+  /** Unsicherheitsradius der Messung in Metern; fehlt bei gesuchten Orten und älteren Speicherständen. */
+  accuracy?: number;
+  /** Zeitpunkt der Messung. */
+  fixedAt?: number;
 }
 
 /** A searched place is temporary and must never replace the last device position. */
@@ -18,11 +22,6 @@ export class HomeLocationSelection {
 }
 
 export const HOME_LOCATION_KEY = 'owt-home-location-v1';
-export const HOME_POSITION_OPTIONS: PositionOptions = {
-  enableHighAccuracy: false,
-  maximumAge: 10 * 60 * 1000,
-  timeout: 6000,
-};
 const CACHE_LIFETIME = 7 * 24 * 60 * 60 * 1000;
 
 export function readHomeLocation(storage: Pick<Storage, 'getItem'>, now: number): HomeLocation | null {
@@ -34,7 +33,10 @@ export function readHomeLocation(storage: Pick<Storage, 'getItem'>, now: number)
       !Number.isFinite(value.lat) || Math.abs(value.lat) > 90 ||
       !Number.isFinite(value.lon) || Math.abs(value.lon) > 180 ||
       !Number.isFinite(value.savedAt) || value.savedAt > now || now - value.savedAt > CACHE_LIFETIME) return null;
-    return { name: value.name, lat: value.lat, lon: value.lon };
+    const place: HomeLocation = { name: value.name, lat: value.lat, lon: value.lon };
+    if (Number.isFinite(value.accuracy) && value.accuracy >= 0) place.accuracy = value.accuracy;
+    if (Number.isFinite(value.fixedAt) && value.fixedAt <= now) place.fixedAt = value.fixedAt;
+    return place;
   } catch { return null; }
 }
 
@@ -43,17 +45,23 @@ export function saveHomeLocation(storage: Pick<Storage, 'setItem'>, place: HomeL
   catch { /* Private browsing / full storage must never block weather. */ }
 }
 
-/** Call only after hydration. Reusing a name never reuses the old coordinates. */
+/** Beyond this distance the previous name says nothing about the new position. */
+const SAME_AREA_M = 1000;
+
+/** Name shown while the lookup runs: the previous name nearby, never for a position somewhere else. */
 export function previousPlaceName(previous: HomeLocation | null, lat: number, lon: number): string {
-  return previous && Math.abs(previous.lat - lat) < 0.001 && Math.abs(previous.lon - lon) < 0.001
-    ? previous.name : 'Aktueller Standort';
+  return previous && distanceMeters(previous.lat, previous.lon, lat, lon) < SAME_AREA_M ? previous.name : 'Aktueller Standort';
 }
 
-/** Listed places (region and surroundings) answer without a request; otherwise a bounded OpenStreetMap lookup. */
-export async function resolveHomePlaceName(lat: number, lon: number): Promise<string | null> {
+/** Official Swiss names first, then listed places and OpenStreetMap; bounded so the position never waits. */
+export async function resolveHomePlace(lat: number, lon: number): Promise<ResolvedPlace | null> {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 3000);
-  try { return await resolvePlaceName(lat, lon, controller.signal); }
+  const timeout = setTimeout(() => controller.abort(), 4000);
+  try { return await resolvePlace(lat, lon, controller.signal); }
   catch { return null; }
   finally { clearTimeout(timeout); }
+}
+
+export async function resolveHomePlaceName(lat: number, lon: number): Promise<string | null> {
+  return (await resolveHomePlace(lat, lon))?.name ?? null;
 }
