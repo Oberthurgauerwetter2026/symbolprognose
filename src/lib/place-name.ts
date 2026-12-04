@@ -59,30 +59,81 @@ export function localPlaceName(lat: number, lon: number, places: Place[] = OBERT
 }
 
 const HAMLET_REACH_M = 400;
+const VILLAGE_REACH_M = 1500;
+
+type NominatimResult = { lat?: string | number; lon?: string | number; addresstype?: string; address?: Record<string, unknown> } | null;
+
+function addressText(data: unknown, key: string): string | null {
+  const value = (data as NominatimResult)?.address?.[key];
+  return typeof value === 'string' && value.trim() ? value.trim() : null;
+}
+
+function nodeDistance(data: unknown, lat: number, lon: number): number | null {
+  const result = data as NominatimResult;
+  const nodeLat = Number(result?.lat);
+  const nodeLon = Number(result?.lon);
+  return Number.isFinite(nodeLat) && Number.isFinite(nodeLon) ? distanceMeters(lat, lon, nodeLat, nodeLon) : null;
+}
+
+/** Stadt, Dorf oder Gemeinde der Adresse, ohne Weiler. */
+export function nominatimLargerName(data: unknown): string | null {
+  return addressText(data, 'city') ?? addressText(data, 'town') ?? addressText(data, 'village') ?? addressText(data, 'municipality');
+}
 
 /** Name aus einer Nominatim-Antwort (zoom 14). Ein Weiler zählt nur, wenn sein Ortspunkt wirklich nahe liegt. */
 export function nominatimPlaceName(data: unknown, lat: number, lon: number): string | null {
-  const result = data as { lat?: string | number; lon?: string | number; address?: Record<string, unknown> } | null;
-  const address = result?.address ?? {};
-  const text = (key: string) => {
-    const value = address[key];
-    return typeof value === 'string' && value.trim() ? value.trim() : null;
-  };
-  const larger = text('city') ?? text('town') ?? text('village') ?? text('municipality');
-  const hamlet = text('hamlet');
-  const nodeLat = Number(result?.lat);
-  const nodeLon = Number(result?.lon);
-  if (hamlet && Number.isFinite(nodeLat) && Number.isFinite(nodeLon) &&
-    distanceMeters(lat, lon, nodeLat, nodeLon) <= HAMLET_REACH_M) return withParent(hamlet, larger);
-  return larger ?? text('suburb') ?? text('county');
+  const larger = nominatimLargerName(data);
+  const hamlet = addressText(data, 'hamlet');
+  const distance = nodeDistance(data, lat, lon);
+  if (hamlet && distance !== null && distance <= HAMLET_REACH_M) return withParent(hamlet, larger);
+  return larger ?? addressText(data, 'suburb') ?? addressText(data, 'county');
 }
 
-export function nominatimReverseUrl(lat: number, lon: number): URL {
+/**
+ * Die grobe Antwort (zoom 14) beschreibt den nächsten Ortspunkt, nicht die Position: liegt dieser Weiler oder
+ * dieses Dorf zu weit weg, gehört auch das mitgelieferte grössere Dorf zu ihm und nicht zum Standort.
+ */
+export function nominatimNeedsFineLookup(data: unknown, lat: number, lon: number): boolean {
+  const distance = nodeDistance(data, lat, lon);
+  if (distance === null) return false;
+  if (addressText(data, 'hamlet')) return distance > HAMLET_REACH_M;
+  return (data as NominatimResult)?.addresstype === 'village' && distance > VILLAGE_REACH_M;
+}
+
+export function nominatimReverseUrl(lat: number, lon: number, zoom = 14): URL {
   const url = new URL('https://nominatim.openstreetmap.org/reverse');
   url.searchParams.set('format', 'jsonv2');
   url.searchParams.set('lat', String(lat));
   url.searchParams.set('lon', String(lon));
-  url.searchParams.set('zoom', '14');
+  url.searchParams.set('zoom', String(zoom));
   url.searchParams.set('accept-language', 'de');
   return url;
+}
+
+/** Kuratierte Region plus nachgeladene Umgebung; ohne Umgebungsliste bleibt die Region allein. */
+async function knownPlaces(): Promise<Place[]> {
+  try {
+    const { SURROUNDING_PLACES } = await import('@/data/surrounding-places');
+    return [...OBERTHURGAU_PLACES, ...SURROUNDING_PLACES];
+  } catch { return OBERTHURGAU_PLACES; }
+}
+
+/**
+ * Ortsname zu einer Position: Ortslisten ohne Anfrage, sonst OpenStreetMap. Zeigt die grobe Antwort auf einen
+ * entfernten Nachbarort, entscheidet eine zweite, strassengenaue Anfrage über das Dorf des Standorts.
+ */
+export async function resolvePlaceName(lat: number, lon: number, signal?: AbortSignal): Promise<string | null> {
+  const local = localPlaceName(lat, lon, await knownPlaces());
+  if (local) return local;
+  const init: RequestInit = signal ? { signal } : {};
+  const coarseResponse = await fetch(nominatimReverseUrl(lat, lon), init);
+  if (!coarseResponse.ok) return null;
+  const coarse: unknown = await coarseResponse.json();
+  const coarseName = nominatimPlaceName(coarse, lat, lon);
+  if (!nominatimNeedsFineLookup(coarse, lat, lon)) return coarseName;
+  try {
+    const fineResponse = await fetch(nominatimReverseUrl(lat, lon, 16), init);
+    if (fineResponse.ok) return nominatimLargerName(await fineResponse.json()) ?? coarseName;
+  } catch { /* grobe Antwort bleibt */ }
+  return coarseName;
 }

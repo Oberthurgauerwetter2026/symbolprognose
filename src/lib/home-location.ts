@@ -1,4 +1,4 @@
-import { localPlaceName, nominatimPlaceName, nominatimReverseUrl } from './place-name';
+import { resolvePlaceName } from './place-name';
 
 export interface HomeLocation {
   name: string;
@@ -49,16 +49,11 @@ export function previousPlaceName(previous: HomeLocation | null, lat: number, lo
     ? previous.name : 'Aktueller Standort';
 }
 
-/** Listed Oberthurgau places answer without a request; otherwise one bounded OpenStreetMap lookup. */
+/** Listed places (region and surroundings) answer without a request; otherwise a bounded OpenStreetMap lookup. */
 export async function resolveHomePlaceName(lat: number, lon: number): Promise<string | null> {
-  const local = localPlaceName(lat, lon);
-  if (local) return local;
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 3000);
-  try {
-    const response = await fetch(nominatimReverseUrl(lat, lon), { signal: controller.signal });
-    if (!response.ok) return null;
-    return nominatimPlaceName(await response.json(), lat, lon);
-  } catch { return null; }
+  try { return await resolvePlaceName(lat, lon, controller.signal); }
+  catch { return null; }
   finally { clearTimeout(timeout); }
 }

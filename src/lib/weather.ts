@@ -1,6 +1,6 @@
 // Open-Meteo client-side fetchers (ICON-seamless / MeteoSchweiz model).
 // CORS-enabled, no API key required. DWD-MOSMIX wird via Server Function dazugemerged.
-import { localPlaceName, nominatimPlaceName, nominatimReverseUrl } from "./place-name";
+import { resolvePlaceName } from "./place-name";
 import { fetchMosmix, type MosmixHourly } from "./mosmix.functions";
 import { FOG_LABELS, dailyFogCode, fogKindOfWmo } from "./fog-engine";
 
@@ -127,31 +127,10 @@ export async function reverseGeocode(
   latitude: number,
   longitude: number,
 ): Promise<string> {
-  // 0) Kuratierte Oberthurgauer Orte und Weiler, ohne Netzwerk
-  const local = localPlaceName(latitude, longitude);
-  if (local) return local;
-  // 1) Open-Meteo
+  // Ortslisten (Region und Umgebung) ohne Netzwerk, sonst OpenStreetMap
   try {
-    const url = new URL("https://geocoding-api.open-meteo.com/v1/reverse");
-    url.searchParams.set("latitude", String(latitude));
-    url.searchParams.set("longitude", String(longitude));
-    url.searchParams.set("language", "de");
-    const res = await fetch(url.toString());
-    if (res.ok) {
-      const data = await res.json();
-      const first = data?.results?.[0];
-      if (first?.name) return first.name as string;
-    }
-  } catch {
-    /* ignore */
-  }
-  // 2) Nominatim Fallback
-  try {
-    const res = await fetch(nominatimReverseUrl(latitude, longitude).toString());
-    if (res.ok) {
-      const name = nominatimPlaceName(await res.json(), latitude, longitude);
-      if (name) return name;
-    }
+    const name = await resolvePlaceName(latitude, longitude);
+    if (name) return name;
   } catch {
     /* ignore */
   }
