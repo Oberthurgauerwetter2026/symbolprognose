@@ -5,6 +5,7 @@ import { MarkerPill, markerSize, pillValues, spotMarkerPosition } from '@/compon
 import warnRegions from '@/data/preview-warn-regions.json';
 import { SPOTS } from '@/data/spots';
 import { regionForecastQuery, satelliteManifestQuery, sumsPreviewQuery } from '@/lib/map-queries';
+import { mercatorRadius, useLivePosition } from '@/lib/live-position';
 import { getPointRadarFrames } from '@/lib/point-nowcast.functions';
 import { stationColor, stationTextColor } from '@/lib/station-colors';
 import { formatStationValue, type StationExtreme } from '@/lib/station-extremes';
@@ -107,8 +108,17 @@ export function RadarPreview() {
     return () => { abort.abort(); window.clearTimeout(timer); };
   }, [url, box?.minLat, box?.maxLat, box?.minLon, box?.maxLon]);
   const missing = failed || manifest.isError || (manifest.isSuccess && !url);
+  // Gemessener Gerätestandort (nie ein gesuchter Ort); ohne Freigabe oder ausserhalb des Ausschnitts kein Punkt.
+  const live = useLivePosition();
+  const spot = live.fix ? previewPoint(view, live.fix.lat, live.fix.lon) : null;
+  const inside = spot !== null && spot.x >= 0 && spot.x <= 1 && spot.y >= 0 && spot.y <= 1;
+  const ring = live.fix ? (2 * mercatorRadius(live.fix.accuracy, live.fix.lat)) / (view.x1 - view.x0) : 0;
   return <Frame view={view} note={missing ? 'Radarbild momentan nicht verfügbar' : null}>
     <canvas ref={canvas} className={LAYER} style={{ opacity: missing ? 0 : 0.8 }} />
+    {inside && spot && <>
+      <span className="pointer-events-none absolute z-[1] aspect-square -translate-x-1/2 -translate-y-1/2 rounded-full border border-[#4285F4]/35 bg-[#4285F4]/10" style={{ left: `${spot.x * 100}%`, top: `${spot.y * 100}%`, width: `${ring * 100}%` }} />
+      <span data-live-location className="pointer-events-none absolute isolate z-[1] -translate-x-1/2 -translate-y-1/2" style={{ left: `${spot.x * 100}%`, top: `${spot.y * 100}%` }}><span key={live.moves} className="live-location-dot is-pulsing" /></span>
+    </>}
   </Frame>;
 }
 

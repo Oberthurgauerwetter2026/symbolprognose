@@ -22,7 +22,7 @@ import { boltJitter, boltSvg, BOLT_RADAR, LIGHTNING_ENABLED } from "./lightning-
 import type { Feature, FeatureCollection, Polygon } from "geojson";
 import { REGION, LAKE, LAKE_FULL, SWITZERLAND, THURGAU, OUTSIDE_MASK, REGION_OUTLINE, OUTSIDE_CH_MASK } from "./radar-base-geo";
 import { blendPhaseRgb, phaseCore } from "@/lib/phase-blend";
-import { Pause, Play, ChevronLeft, ChevronRight, Settings, Clock, Info, Zap, Snowflake, Plus, Minus } from "lucide-react";
+import { Pause, Play, ChevronLeft, ChevronRight, Settings, Clock, Info, Zap, Snowflake, Plus, Minus, LocateFixed } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Switch } from "@/components/ui/switch";
 
@@ -35,6 +35,8 @@ import { cn } from "@/lib/utils";
 import { FilmstripTimeline } from "./filmstrip-timeline";
 import { advancePlayback, playbackSample, buildTimelineSteps, nextModelHour, type PlaybackPosition } from "./radar-playback";
 import { CityMarkers } from "./city-markers";
+import { LiveLocationLayer } from "./live-location";
+import { requestLivePosition, useLivePosition } from "@/lib/live-position";
 import { sampleRadarBand } from "./forecast-edge-sampling";
 import { attenuateRadarBand } from "@/lib/radar-nowcast";
 import { SCALE, DISPLAY_SCALE, EMBED_DISPLAY_SCALE, SNOW_SCALE, SLEET_SCALE, FZRA_SCALE, phaseFromAlpha } from "@/lib/radar-palette";
@@ -1944,8 +1946,11 @@ function RadarMapInner({
   bare = false,
   snapshot = false,
   initialFrames,
+  liveLocation = false,
 }: {
   bare?: boolean;
+  /** App-Radar: Gerätestandort als Punkt samt Standortknopf; Vorschau-Ansichten bleiben ohne. */
+  liveLocation?: boolean;
   /** Widget-Modus: nur aktuelle Messung, ohne Zeitsteuerung/Filmstrip. */
   snapshot?: boolean;
   initialFrames?: RadarPayload;
@@ -1991,6 +1996,28 @@ function RadarMapInner({
   const showLightning = LIGHTNING_ENABLED && lightningPref;
   const [flakesOn, setFlakesOn] = useState(true);
   const [mapInst, setMapInst] = useState<L.Map | null>(null);
+  const live = useLivePosition(liveLocation);
+  const [locationTaps, setLocationTaps] = useState(0);
+  // Die Karte folgt dem Standort nie von selbst; nur der Knopf führt einmal dorthin.
+  const centerPending = useRef(false);
+  const centerOn = (fix: NonNullable<typeof live.fix>) => {
+    if (!mapInst) return;
+    const point = L.latLng(fix.lat, fix.lon);
+    if (!toLeafletBounds(maxBoundsExt).contains(point)) { toast.info("Dein Standort liegt ausserhalb dieser Karte."); return; }
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    mapInst.setView(point, Math.max(mapInst.getZoom(), 11), { animate: !calm });
+    setLocationTaps((n) => n + 1);
+  };
+  const goToLocation = () => {
+    if (live.fix) { centerOn(live.fix); return; }
+    centerPending.current = true;
+    if (!requestLivePosition()) { centerPending.current = false; toast.error("Standort auf diesem Gerät nicht verfügbar."); }
+  };
+  useEffect(() => {
+    if (!centerPending.current) return;
+    if (live.fix) { centerPending.current = false; centerOn(live.fix); }
+    else if (live.denied) { centerPending.current = false; toast.error("Standort nicht freigegeben. Bitte in den Geräteeinstellungen erlauben."); }
+  }, [live.fix, live.denied, mapInst]);
   useEffect(() => {
     const v = window.localStorage.getItem("radar.flakes") !== "0";
     FLAKES_ON = v;
@@ -2432,6 +2459,7 @@ function RadarMapInner({
 
 
           <CityMarkers />
+          {liveLocation && <LiveLocationLayer fix={live.fix} pulse={live.moves + locationTaps} />}
           <MapGrabber onMap={setMapInst} />
 
         </MapContainer>
@@ -2482,6 +2510,21 @@ function RadarMapInner({
             <Info className="h-4 w-4" />
           </button>
         </div>
+
+        {liveLocation && (
+          <button
+            type="button"
+            onClick={goToLocation}
+            aria-label="Zu meinem Standort"
+            title="Zu meinem Standort"
+            className={cn(
+              "absolute right-3 z-[450] flex h-9 w-9 items-center justify-center rounded-full bg-white/85 text-[#4285F4] shadow-sm ring-1 ring-black/[0.06] backdrop-blur-md transition-colors hover:bg-white",
+              legendOpen ? "bottom-20" : bare ? "bottom-[4.5rem]" : "bottom-3",
+            )}
+          >
+            <LocateFixed className="h-[18px] w-[18px]" />
+          </button>
+        )}
 
         {legendOpen && <RadarLegendStrip bare={bare} />}
 

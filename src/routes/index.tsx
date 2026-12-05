@@ -30,6 +30,7 @@ import { tickerQuery } from '@/lib/ticker-query';
 import { visiblePosts } from '@/lib/ticker';
 import { HomeLocationSelection, previousPlaceName, readHomeLocation, resolveHomePlace, saveHomeLocation, type HomeLocation } from '@/lib/home-location';
 import { PRECISE_ACCURACY_M, UNKNOWN_ACCURACY_M, accuracyHint, formatAccuracy, judgeFix, keepsPlaceName, measurePosition, type FixVerdict, type PositionFix } from '@/lib/home-position';
+import { markLiveDenied, publishLiveFix } from '@/lib/live-position';
 import { weatherReportQuery } from '@/lib/weather-report.functions';
 import { getStationExtremes } from '@/lib/station-extremes.functions';
 import { nearestLiveStation } from '@/lib/weather-overview';
@@ -217,10 +218,11 @@ function WeatherOverview() {
     if (!navigator.geolocation) { setLocationError('Standort nicht verfügbar. Bitte einen Ort wählen.'); return; }
     setLocating(true);
     stopMeasuring.current = measurePosition({
-      onFix: fix => { if (request === locationRequest.current) void applyFix(fix, request); },
+      onFix: fix => { publishLiveFix(fix); if (request === locationRequest.current) void applyFix(fix, request); },
       onEnd: (best, denied) => {
         if (request !== locationRequest.current) return;
         stopMeasuring.current = null;
+        if (denied) markLiveDenied();
         setLocating(false);
         setLocationNote(accuracyHint(best?.accuracy ?? null));
         if (best && best.accuracy <= PRECISE_ACCURACY_M) setPreviousLocation(false);

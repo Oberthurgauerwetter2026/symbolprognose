@@ -676,3 +676,11 @@ html.home-return::view-transition-new(product-card) { width: 100%; height: auto;
 }
 .mascot-float { animation: mascot-float 4s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .mascot-float { animation: none; } }
+
+/* Standortmarkierung des Geräts auf Radar und Radar-Kachel: Punkt, weisser Rand, auslaufender Puls (4 × 2,5 s = 10 s). */
+.live-location-icon { background: none; border: 0; }
+.live-location-dot { position: relative; display: block; box-sizing: border-box; width: 19px; height: 19px; border: 2.5px solid #fff; border-radius: 9999px; background: #4285F4; box-shadow: 0 1px 4px rgb(0 0 0 / 0.35); }
+.live-location-dot::before { content: ""; position: absolute; inset: -2.5px; z-index: -1; border-radius: inherit; background: #4285F4; opacity: 0; pointer-events: none; }
+.live-location-dot.is-pulsing::before { animation: live-location-pulse 2.5s ease-out 4; }
+@keyframes live-location-pulse { from { transform: scale(1); opacity: 0.45; } to { transform: scale(3.6); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .live-location-dot.is-pulsing::before { animation: none; } }
