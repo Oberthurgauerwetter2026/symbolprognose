@@ -35,6 +35,7 @@ import { Route as EmbedSplatRouteImport } from './routes/embed.$'
 import { Route as EmbedLokalprognoseRouteImport } from './routes/embed.lokalprognose'
 import { Route as EmbedNiederschlagRouteImport } from './routes/embed.niederschlag'
 import { Route as EmbedRadarRouteImport } from './routes/embed.radar'
+import { Route as EmbedRanglistenRouteImport } from './routes/embed.ranglisten'
 import { Route as EmbedRegionRouteImport } from './routes/embed.region'
 import { Route as EmbedSatellitLoopRouteImport } from './routes/embed.satellit-loop'
 import { Route as EmbedStationenExtremRouteImport } from './routes/embed.stationen-extrem'
@@ -204,6 +205,11 @@ const EmbedNiederschlagRoute = EmbedNiederschlagRouteImport.update({
 const EmbedRadarRoute = EmbedRadarRouteImport.update({
   id: '/embed/radar',
   path: '/embed/radar',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EmbedRanglistenRoute = EmbedRanglistenRouteImport.update({
+  id: '/embed/ranglisten',
+  path: '/embed/ranglisten',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EmbedRegionRoute = EmbedRegionRouteImport.update({
@@ -446,6 +452,7 @@ export interface FileRoutesByFullPath {
   '/embed/lokalprognose': typeof EmbedLokalprognoseRoute
   '/embed/niederschlag': typeof EmbedNiederschlagRoute
   '/embed/radar': typeof EmbedRadarRoute
+  '/embed/ranglisten': typeof EmbedRanglistenRoute
   '/embed/region': typeof EmbedRegionRoute
   '/embed/satellit-loop': typeof EmbedSatellitLoopRoute
   '/embed/stationen-extrem': typeof EmbedStationenExtremRoute
@@ -514,6 +521,7 @@ export interface FileRoutesByTo {
   '/embed/lokalprognose': typeof EmbedLokalprognoseRoute
   '/embed/niederschlag': typeof EmbedNiederschlagRoute
   '/embed/radar': typeof EmbedRadarRoute
+  '/embed/ranglisten': typeof EmbedRanglistenRoute
   '/embed/region': typeof EmbedRegionRoute
   '/embed/satellit-loop': typeof EmbedSatellitLoopRoute
   '/embed/stationen-extrem': typeof EmbedStationenExtremRoute
@@ -583,6 +591,7 @@ export interface FileRoutesById {
   '/embed/lokalprognose': typeof EmbedLokalprognoseRoute
   '/embed/niederschlag': typeof EmbedNiederschlagRoute
   '/embed/radar': typeof EmbedRadarRoute
+  '/embed/ranglisten': typeof EmbedRanglistenRoute
   '/embed/region': typeof EmbedRegionRoute
   '/embed/satellit-loop': typeof EmbedSatellitLoopRoute
   '/embed/stationen-extrem': typeof EmbedStationenExtremRoute
@@ -653,6 +662,7 @@ export interface FileRouteTypes {
     | '/embed/lokalprognose'
     | '/embed/niederschlag'
     | '/embed/radar'
+    | '/embed/ranglisten'
     | '/embed/region'
     | '/embed/satellit-loop'
     | '/embed/stationen-extrem'
@@ -721,6 +731,7 @@ export interface FileRouteTypes {
     | '/embed/lokalprognose'
     | '/embed/niederschlag'
     | '/embed/radar'
+    | '/embed/ranglisten'
     | '/embed/region'
     | '/embed/satellit-loop'
     | '/embed/stationen-extrem'
@@ -789,6 +800,7 @@ export interface FileRouteTypes {
     | '/embed/lokalprognose'
     | '/embed/niederschlag'
     | '/embed/radar'
+    | '/embed/ranglisten'
     | '/embed/region'
     | '/embed/satellit-loop'
     | '/embed/stationen-extrem'
@@ -858,6 +870,7 @@ export interface RootRouteChildren {
   EmbedLokalprognoseRoute: typeof EmbedLokalprognoseRoute
   EmbedNiederschlagRoute: typeof EmbedNiederschlagRoute
   EmbedRadarRoute: typeof EmbedRadarRoute
+  EmbedRanglistenRoute: typeof EmbedRanglistenRoute
   EmbedRegionRoute: typeof EmbedRegionRoute
   EmbedSatellitLoopRoute: typeof EmbedSatellitLoopRoute
   EmbedStationenExtremRoute: typeof EmbedStationenExtremRoute
@@ -1082,6 +1095,13 @@ declare module '@tanstack/react-router' {
       path: '/embed/radar'
       fullPath: '/embed/radar'
       preLoaderRoute: typeof EmbedRadarRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/embed/ranglisten': {
+      id: '/embed/ranglisten'
+      path: '/embed/ranglisten'
+      fullPath: '/embed/ranglisten'
+      preLoaderRoute: typeof EmbedRanglistenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/embed/region': {
@@ -1394,6 +1414,7 @@ const rootRouteChildren: RootRouteChildren = {
   EmbedLokalprognoseRoute: EmbedLokalprognoseRoute,
   EmbedNiederschlagRoute: EmbedNiederschlagRoute,
   EmbedRadarRoute: EmbedRadarRoute,
+  EmbedRanglistenRoute: EmbedRanglistenRoute,
   EmbedRegionRoute: EmbedRegionRoute,
   EmbedSatellitLoopRoute: EmbedSatellitLoopRoute,
   EmbedStationenExtremRoute: EmbedStationenExtremRoute,
