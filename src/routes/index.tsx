@@ -391,7 +391,7 @@ function WeatherOverview() {
           </div>
           <OverviewWeatherSymbol location={location} />
         </div>
-        {searchOpen && <div className="weather-surface relative z-30 mt-3 rounded-md bg-card p-3"><LocationSearch preventMobileZoom onSelect={place => chooseLocation({ name: place.name, lat: place.latitude, lon: place.longitude })} /><div className="mt-2 flex flex-wrap gap-1">{SPOTS.map(spot => <Button key={spot.id} size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={() => chooseLocation({ name: spot.name, lat: spot.lat, lon: spot.lon })}>{spot.name}</Button>)}</div></div>}
+        {searchOpen && <div className="weather-dark relative z-30 mt-3 rounded-md bg-card p-3"><LocationSearch preventMobileZoom onSelect={place => chooseLocation({ name: place.name, lat: place.latitude, lon: place.longitude })} /><div className="mt-2 flex flex-wrap gap-1">{SPOTS.map(spot => <Button key={spot.id} size="sm" variant="outline" className="h-7 border-border px-2 text-xs text-foreground" onClick={() => chooseLocation({ name: spot.name, lat: spot.lat, lon: spot.lon })}>{spot.name}</Button>)}</div></div>}
         <OverviewHourlyForecast location={location} onOpen={() => openCard('/karten/lokal')} morph={morph === '/karten/lokal'} />
       </section>
 
