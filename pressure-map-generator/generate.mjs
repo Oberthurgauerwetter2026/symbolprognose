@@ -17,6 +17,7 @@ import { fileURLToPath } from "node:url";
 import { contours as d3contours } from "d3-contour";
 import { attachFuBerlinNames } from "./fu-berlin-names.mjs";
 import { frontLegendSample, frontsFromGeoJson, frontsSvg } from "./fronts.mjs";
+import { pickTargetTime } from "./target-time.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = resolve(__dirname, "data");
@@ -699,10 +700,6 @@ function buildSvg(grids, targetUtcIso, extremaOverride, fronts = null, iconRun =
 }
 
 // ── Target picker + main ───────────────────────────────────────────────────
-function pickTargetTime(now = new Date()) {
-  const tomorrow = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1, 12, 0, 0));
-  return tomorrow.toISOString().slice(0, 16);
-}
 function shiftHour(iso, deltaH) {
   const d = new Date(`${iso}:00Z`);
   d.setUTCHours(d.getUTCHours() + deltaH);

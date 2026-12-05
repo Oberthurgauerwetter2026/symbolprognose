@@ -2,8 +2,8 @@ name: Pressure map (weather report)
 
 on:
   schedule:
-    # Map for the following day from the 12Z model run (available ~16 UTC),
-    # with later slots and a morning run as safety net.
+    # Before 15 UTC: today's 12 UTC chart (morning safety net).
+    # From 15 UTC: tomorrow's chart for the evening report; 12Z run ~16 UTC.
     - cron: "15 16 * * *"
     - cron: "15 19 * * *"
     - cron: "15 5 * * *"

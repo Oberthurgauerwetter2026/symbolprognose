@@ -6,7 +6,7 @@
   "description": "Europe surface pressure map for the weather report. Runs in GitHub Actions and is published to R2.",
   "scripts": {
     "generate": "node generate.mjs",
-    "test": "python3 -m unittest -v test_front_analysis test_front_validation test_front_retention"
+    "test": "node --test test_target_time.mjs && python3 -m unittest -v test_front_analysis test_front_validation test_front_retention"
   },
   "dependencies": {
     "d3-contour": "^4.0.2"
