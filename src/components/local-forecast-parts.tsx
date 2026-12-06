@@ -7,6 +7,25 @@ import { curveDomain, curveRuns, curveY, daylightMinutes, formatDaylight, monoto
 /** Hourly temperatures span at least this many degrees, so a flat night does not look like a swing. */
 const HOUR_MIN_SPAN = 10;
 
+/** Fixed labels inside the chart, independent of the horizontally scrolling hours. */
+export function InlineChartScale({ values, unit }: { values: readonly number[]; unit: string }) {
+  const maximum = values[0];
+  if (maximum == null || maximum <= 0) return null;
+  return (
+    <div data-inline-chart-scale className="relative h-[48px]" aria-label={`Skala in ${unit}`}>
+      {values.map((value) => (
+        <span
+          key={value}
+          className="absolute left-1 whitespace-nowrap text-[9px] leading-none tabular-nums text-muted-foreground"
+          style={{ top: `${(1 - value / maximum) * 100}%`, transform: value === 0 ? "translateY(-100%)" : value === maximum ? "none" : "translateY(-50%)" }}
+        >
+          {value}{value === maximum ? ` ${unit}` : ""}
+        </span>
+      ))}
+    </div>
+  );
+}
+
 export type HourCurveCell = { x0: number; width: number; y: number | null; path: string };
 export type HourCurve = { cells: HourCurveCell[] };
 

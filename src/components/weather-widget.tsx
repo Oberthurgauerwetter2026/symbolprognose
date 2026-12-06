@@ -20,7 +20,7 @@ import { getAggregatedForecast } from "@/lib/forecast-aggregated.functions";
 import { LocationSearch } from "@/components/location-search";
 import { forecastTemperature } from "@/lib/forecast-temperature";
 import { LocalForecastDays } from "@/components/local-forecast-days";
-import { buildHourCurve, HourCurveCell, LocalDaySummary } from "@/components/local-forecast-parts";
+import { buildHourCurve, HourCurveCell, InlineChartScale, LocalDaySummary } from "@/components/local-forecast-parts";
 import { useFavoritePlaces } from "@/lib/favorites";
 import { SITE_URL } from "@/lib/site-url";
 import { getPrecisePosition } from "@/lib/precise-geolocation";
@@ -1357,7 +1357,7 @@ function DetailPanel({
       </div>
       <div className="flex items-stretch">
         {/* Y-axes for charts */}
-        <div className="w-10 shrink-0 border-r border-zinc-200 bg-[color-mix(in_oklab,var(--accent)_10%,white)] flex flex-col justify-end">
+        {!appView && <div className="w-10 shrink-0 border-r border-zinc-200 bg-[color-mix(in_oklab,var(--accent)_10%,white)] flex flex-col justify-end">
           <div className="flex-1" />
           {/* Precipitation axis */}
           <div className="relative h-[48px] text-[10px] text-zinc-900 font-bold tabular-nums">
@@ -1431,7 +1431,7 @@ function DetailPanel({
               </div>
             </>
           )}
-        </div>
+        </div>}
         {/* Scroll area: slots on top, precipitation bars below */}
         <div className="relative min-w-0 flex-1 overflow-hidden">
           <div
@@ -1828,6 +1828,19 @@ function DetailPanel({
             </div>
           </div>
           <ScrollEdgeShadows scrollRef={scrollerRef} />
+          {appView && (
+            <div data-inline-chart-scales className="pointer-events-none absolute inset-y-0 left-0 z-10 flex flex-col justify-end">
+              <InlineChartScale values={[5, 2.5, 0]} unit="mm" />
+              {extended && <>
+                <div className="border-t border-border"><InlineChartScale values={[60, 30, 0]} unit="min" /></div>
+                <div className="h-[33px]" />
+              </>}
+              {snow && <>
+                <div className="border-t border-border"><InlineChartScale values={[2, 1, 0]} unit="cm" /></div>
+                <div className="h-[33px]" />
+              </>}
+            </div>
+          )}
         </div>
       </div>
       <div className="px-4 py-2 border-t border-zinc-200 bg-[color-mix(in_oklab,var(--accent)_10%,white)] text-[11px] text-zinc-800 font-bold flex flex-wrap items-center gap-x-4 gap-y-1">
