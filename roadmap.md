@@ -145,3 +145,4 @@
 - [x] Genaues GPS statt grober/alter Position, amtliche swisstopo-Ortsnamen, kein Springen zwischen Nachbarorten; in der Vorschau mit Klarsreuti/Heimenhofen geprüft. Nicht veröffentlicht.
 - [ ] Vorübergehende Prüfanzeige (fünfmal auf den Ortsnamen tippen) wieder entfernen, sobald der Nutzer die Erkennung unterwegs bestätigt hat.
 - [x] Lokalprognose Etappe 2: Temperaturkurven (Tage, Stunden), Übersichtsbalken mit Sonnenbogen, «Stundenverlauf»
+- [x] Lokalprognose: Temperaturlinien laufen in Tages- und Stundenübersicht am Anfang und Ende weich ein und aus (bis an den Rand verlängert, ausgeblendet); in Chrome und Safari auf Handygrösse geprüft. Nicht veröffentlicht.

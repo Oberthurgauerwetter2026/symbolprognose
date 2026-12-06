@@ -463,15 +463,16 @@ html.admin-dark .weather-surface, html.admin-dark .leaflet-container { color-sch
 [data-curve-line] { fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 [data-curve-line="high"] { stroke: var(--curve-high); }
 [data-curve-line="low"] { stroke: var(--curve-low); }
-[data-curve-dot] { position: absolute; box-sizing: border-box; width: 6px; height: 6px; border: 1.5px solid var(--curve-high); border-radius: 9999px; background: var(--card); transform: translate(-50%, -50%); }
-[data-curve-dot="low"] { border-color: var(--curve-low); }
+/* Colour stops of the fade at the lines' first and last column. */
+[data-curve-stop="high"] { stop-color: var(--curve-high); }
+[data-curve-stop="low"] { stop-color: var(--curve-low); }
 [data-curve-label] { position: absolute; transform: translate(-50%, calc(-100% - var(--curve-label-gap, 7px))); font-size: 13px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--curve-high); }
 [data-curve-label="low"] { transform: translate(-50%, var(--curve-label-gap, 7px)); color: var(--curve-low); }
 /* Hour columns: each draws its own stretch of the one curve, clipped at its edges only. */
 .local-forecast [data-local-hour-curve] { position: relative; height: 48px; margin-inline: -6px; }
 [data-local-hour-curve] [data-curve-plot] { inset: 20px 0 6px; }
 [data-local-hour-curve] svg { clip-path: inset(-12px 0); }
-[data-local-hour-curve] [data-curve-dot], [data-local-hour-curve] [data-curve-label] { left: 50%; }
+[data-local-hour-curve] [data-curve-label] { left: 50%; }
 [data-local-hour-curve] [data-curve-label] { font-size: 14px; color: var(--foreground); }
 /* Day overview: heading, three equal measures, compact daylight row; no inner frames. */
 [data-local-day-summary] { display: grid; gap: 5px; padding: 8px 12px; }

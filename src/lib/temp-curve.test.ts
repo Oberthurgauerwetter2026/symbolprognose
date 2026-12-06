@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { curveDomain, curveRuns, curveY, daylightMinutes, daylightProgress, formatDaylight, monotoneSegments, zeroLineY } from "./temp-curve";
+import { curveDomain, curveRuns, curveY, daylightMinutes, daylightProgress, formatDaylight, leadSegments, monotoneSegments, zeroLineY } from "./temp-curve";
 
 describe("temperature curve scale", () => {
   it("does not exaggerate small temperature differences", () => {
@@ -44,6 +44,31 @@ describe("temperature curve shape", () => {
   it("stays flat between equal values", () => {
     const [g] = monotoneSegments([{ x: 0, y: 5 }, { x: 1, y: 5 }]);
     expect([g!.c1.y, g!.c2.y]).toEqual([5, 5]);
+  });
+  it("runs in before the first and out after the last value", () => {
+    const points = [{ x: 0.5, y: 40 }, { x: 1.5, y: 60 }, { x: 2.5, y: 50 }];
+    const segments = leadSegments(points, 0.5, 0.5);
+    expect(segments).toHaveLength(4);
+    const lead = segments[0]!;
+    const out = segments[3]!;
+    expect(lead.from.x).toBe(0);
+    expect(lead.to).toEqual(points[0]);
+    expect(out.from).toEqual(points[2]);
+    expect(out.to.x).toBe(3);
+    // Levels out at the outer ends and keeps the line's direction at the values (no kink).
+    expect(lead.c1.y).toBe(lead.from.y);
+    expect(out.c2.y).toBe(out.to.y);
+    const next = segments[1]!;
+    expect((lead.to.y - lead.c2.y) / (lead.to.x - lead.c2.x)).toBeCloseTo((next.c1.y - next.from.y) / (next.c1.x - next.from.x));
+    expect(lead.from.y).toBeLessThan(40);
+    expect(out.to.y).toBeLessThan(50);
+  });
+  it("runs a single value in and out level and never leaves the plot", () => {
+    const [a, b] = leadSegments([{ x: 1, y: 30 }], 1, 1);
+    expect([a!.from, b!.to]).toEqual([{ x: 0, y: 30 }, { x: 2, y: 30 }]);
+    const steep = leadSegments([{ x: 1, y: 2 }, { x: 2, y: 90 }], 1, 1);
+    expect(steep[0]!.from.y).toBe(0);
+    expect(steep[2]!.to.y).toBe(100);
   });
 });
 

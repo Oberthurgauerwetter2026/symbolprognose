@@ -1,8 +1,8 @@
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { Droplet, Sun, Sunrise, Sunset } from "lucide-react";
 import { WindsockIcon } from "@/components/warnings/hazard-icons";
 import { formatDateShort, formatTimeHHMM, weekdayLong, type ForecastResponse } from "@/lib/weather";
-import { curveDomain, curveRuns, curveY, daylightMinutes, formatDaylight, monotoneSegments, segmentsPath, type CurveSegment } from "@/lib/temp-curve";
+import { CURVE_FADE, curveDomain, curveRuns, curveY, daylightMinutes, formatDaylight, leadSegments, segmentsPath, type CurveSegment } from "@/lib/temp-curve";
 
 /** Hourly temperatures span at least this many degrees, so a flat night does not look like a swing. */
 const HOUR_MIN_SPAN = 10;
@@ -26,7 +26,8 @@ export function InlineChartScale({ values, unit }: { values: readonly number[]; 
   );
 }
 
-export type HourCurveCell = { x0: number; width: number; y: number | null; path: string };
+/** `path` is in the column's own coordinates (0 to `width`). `fadeIn`/`fadeOut`: the line starts or ends in this column and runs in from, or out to, its edge. */
+export type HourCurveCell = { width: number; y: number | null; path: string; fadeIn: boolean; fadeOut: boolean };
 export type HourCurve = { cells: HourCurveCell[] };
 
 /** One curve across all hour columns; every column draws only its own stretch of it. */
@@ -39,20 +40,27 @@ export function buildHourCurve(temps: readonly (number | null | undefined)[], wi
   if (domain) {
     for (const run of curveRuns(temps)) {
       const points = run.values.map((v, k) => ({ x: (starts[run.start + k] ?? 0) + (widths[run.start + k] ?? 0) / 2, y: curveY(v, domain) * 100 }));
-      monotoneSegments(points).forEach((segment, k) => {
-        outOf.set(run.start + k, segment);
-        into.set(run.start + k + 1, segment);
+      const last = run.start + run.values.length - 1;
+      // The first segment leads into the run's first column, the last one out of its last column.
+      leadSegments(points, (widths[run.start] ?? 0) / 2, (widths[last] ?? 0) / 2).forEach((segment, k) => {
+        if (k > 0) outOf.set(run.start + k - 1, segment);
+        if (k <= run.values.length - 1) into.set(run.start + k, segment);
       });
     }
   }
   const cells = widths.map((width, i) => {
     const value = temps[i];
-    const segments = [into.get(i), outOf.get(i)].filter((g): g is CurveSegment => !!g);
+    const x0 = starts[i] ?? 0;
+    const local = (pt: { x: number; y: number }) => ({ x: pt.x - x0, y: pt.y });
+    const segments = [into.get(i), outOf.get(i)]
+      .filter((g): g is CurveSegment => !!g)
+      .map((g) => ({ from: local(g.from), c1: local(g.c1), c2: local(g.c2), to: local(g.to) }));
     return {
-      x0: starts[i] ?? 0,
       width,
       y: domain && typeof value === "number" && Number.isFinite(value) ? curveY(value, domain) : null,
       path: segmentsPath(segments),
+      fadeIn: !!into.get(i) && !outOf.get(i - 1),
+      fadeOut: !!outOf.get(i) && !into.get(i + 1),
     };
   });
   return { cells };
@@ -60,12 +68,22 @@ export function buildHourCurve(temps: readonly (number | null | undefined)[], wi
 
 /** A column's piece of the shared curve, with its value at the data point. */
 export function HourCurveCell({ cell, inset = 0, label }: { cell: HourCurveCell | undefined; inset?: number; label: string }) {
+  const gradientId = useId();
   if (!cell) return <div data-local-hour-temp data-local-hour-curve />;
+  const fades = cell.fadeIn || cell.fadeOut;
   return (
     <div data-local-hour-temp data-local-hour-curve>
       <div data-curve-plot>
-        <svg viewBox={`${cell.x0 + inset} 0 ${cell.width - inset} 100`} preserveAspectRatio="none" aria-hidden="true">
-          {cell.path && <path data-curve-line="high" d={cell.path} />}
+        <svg viewBox={`${inset} 0 ${cell.width - inset} 100`} preserveAspectRatio="none" aria-hidden="true">
+          {fades && (
+            <linearGradient id={gradientId} gradientUnits="userSpaceOnUse" x1={0} y1={0} x2={cell.width} y2={0}>
+              <stop data-curve-stop="high" offset={0} stopOpacity={cell.fadeIn ? 0 : 1} />
+              <stop data-curve-stop="high" offset={cell.fadeIn ? 0.5 * CURVE_FADE : 0} stopOpacity={1} />
+              <stop data-curve-stop="high" offset={cell.fadeOut ? 1 - 0.5 * CURVE_FADE : 1} stopOpacity={1} />
+              <stop data-curve-stop="high" offset={1} stopOpacity={cell.fadeOut ? 0 : 1} />
+            </linearGradient>
+          )}
+          {cell.path && <path data-curve-line="high" d={cell.path} {...(fades ? { style: { stroke: `url(#${gradientId})` } } : {})} />}
         </svg>
         <span data-curve-label="high" style={{ top: `${(cell.y ?? 0.5) * 100}%` }}>{label}</span>
       </div>

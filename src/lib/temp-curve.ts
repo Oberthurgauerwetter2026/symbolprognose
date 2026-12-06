@@ -76,6 +76,37 @@ export function monotoneSegments(points: readonly CurvePoint[]): CurveSegment[] 
   });
 }
 
+/** Share of a lead-in or lead-out over which the line fades; the rest next to the value is fully drawn. */
+export const CURVE_FADE = 0.8;
+
+/**
+ * The line of one run of values, run on by `leadIn` before its first and `leadOut` after its last value.
+ * Each lead keeps the line's direction at the value and levels out at half that rise, within `range`,
+ * so the line can fade in and out instead of starting and stopping at a value.
+ */
+export function leadSegments(points: readonly CurvePoint[], leadIn: number, leadOut: number, range: readonly [number, number] = [0, 100]): CurveSegment[] {
+  const first = points[0];
+  const last = points[points.length - 1];
+  if (!first || !last) return [];
+  const inner = monotoneSegments(points);
+  const head = inner[0];
+  const tail = inner[inner.length - 1];
+  const slopeIn = head ? (head.c1.y - head.from.y) / (head.c1.x - head.from.x) : 0;
+  const slopeOut = tail ? (tail.to.y - tail.c2.y) / (tail.to.x - tail.c2.x) : 0;
+  const clamp = (y: number) => Math.min(range[1], Math.max(range[0], y));
+  const segments: CurveSegment[] = [];
+  if (leadIn > 0) {
+    const from = { x: first.x - leadIn, y: clamp(first.y - (slopeIn * leadIn) / 2) };
+    segments.push({ from, c1: { x: from.x + leadIn / 3, y: from.y }, c2: { x: first.x - leadIn / 3, y: clamp(first.y - (slopeIn * leadIn) / 3) }, to: first });
+  }
+  segments.push(...inner);
+  if (leadOut > 0) {
+    const to = { x: last.x + leadOut, y: clamp(last.y + (slopeOut * leadOut) / 2) };
+    segments.push({ from: last, c1: { x: last.x + leadOut / 3, y: clamp(last.y + (slopeOut * leadOut) / 3) }, c2: { x: to.x - leadOut / 3, y: to.y }, to });
+  }
+  return segments;
+}
+
 const n2 = (v: number) => Number(v.toFixed(2));
 
 /** SVG path of connected segments; `move` false continues an open path (area outlines). */

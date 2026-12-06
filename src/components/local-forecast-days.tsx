@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef, type CSSProperties } from "react";
+import { useEffect, useId, useMemo, useRef, type CSSProperties } from "react";
 import { Button } from "@/components/ui/button";
 import { WeatherIcon } from "@/components/weather-icons";
 import { formatDateShort, weatherLabel, weekdayLong, type ForecastResponse } from "@/lib/weather";
-import { curveDomain, curveRuns, curveY, monotoneSegments, segmentsPath, type CurveDomain } from "@/lib/temp-curve";
+import { CURVE_FADE, curveDomain, curveRuns, curveY, leadSegments, segmentsPath, type CurveDomain } from "@/lib/temp-curve";
 
 import { forecastTemperature } from "@/lib/forecast-temperature";
 
@@ -78,17 +78,38 @@ export function LocalForecastDays({ forecast, days, selectedIdx, onSelect }: {
   );
 }
 
-/** Columns are one unit wide and each value sits at its column centre. */
-function linePaths(values: readonly (number | undefined)[], domain: CurveDomain): string {
-  return curveRuns(values)
-    .map((run) => segmentsPath(monotoneSegments(run.values.map((v, k) => ({ x: run.start + k + 0.5, y: curveY(v, domain) * 100 })))))
-    .join("");
+type LineRun = { d: string; from: number; to: number };
+
+/** Columns are one unit wide and each value sits at its column centre; every run reaches its outer column edges. */
+function lineRuns(values: readonly (number | undefined)[], domain: CurveDomain): LineRun[] {
+  return curveRuns(values).map((run) => ({
+    d: segmentsPath(leadSegments(run.values.map((v, k) => ({ x: run.start + k + 0.5, y: curveY(v, domain) * 100 })), 0.5, 0.5)),
+    from: run.start,
+    to: run.start + run.values.length,
+  }));
+}
+
+/** A run of the line, fading in from its first column edge and out to its last. */
+function FadingLine({ run, kind, id }: { run: LineRun; kind: "high" | "low"; id: string }) {
+  const fade = (0.5 * CURVE_FADE) / (run.to - run.from);
+  return (
+    <>
+      <linearGradient id={id} gradientUnits="userSpaceOnUse" x1={run.from} y1={0} x2={run.to} y2={0}>
+        <stop data-curve-stop={kind} offset={0} stopOpacity={0} />
+        <stop data-curve-stop={kind} offset={fade} stopOpacity={1} />
+        <stop data-curve-stop={kind} offset={1 - fade} stopOpacity={1} />
+        <stop data-curve-stop={kind} offset={1} stopOpacity={0} />
+      </linearGradient>
+      <path data-curve-line={kind} d={run.d} style={{ stroke: `url(#${id})` }} />
+    </>
+  );
 }
 
 function DayTemperatureCurves({ highs, lows }: { highs: readonly (number | undefined)[]; lows: readonly (number | undefined)[] }) {
   const count = Math.max(1, highs.length);
   const domain = useMemo(() => curveDomain([highs, lows], DAY_MIN_SPAN), [highs, lows]);
-  const paths = useMemo(() => (domain ? { high: linePaths(highs, domain), low: linePaths(lows, domain) } : null), [highs, lows, domain]);
+  const paths = useMemo(() => (domain ? { high: lineRuns(highs, domain), low: lineRuns(lows, domain) } : null), [highs, lows, domain]);
+  const gradientId = useId();
   if (!domain || !paths) return <div data-forecast-day-curves aria-hidden="true" />;
   const marks = (values: readonly (number | undefined)[], kind: "high" | "low") => values.map((value, i) => {
     const label = degrees(value);
@@ -104,8 +125,8 @@ function DayTemperatureCurves({ highs, lows }: { highs: readonly (number | undef
     <div data-forecast-day-curves aria-hidden="true">
       <div data-curve-plot>
         <svg viewBox={`0 0 ${count} 100`} preserveAspectRatio="none">
-          <path data-curve-line="low" d={paths.low} />
-          <path data-curve-line="high" d={paths.high} />
+          {paths.low.map((run) => <FadingLine key={`low-${run.from}`} run={run} kind="low" id={`${gradientId}-low-${run.from}`} />)}
+          {paths.high.map((run) => <FadingLine key={`high-${run.from}`} run={run} kind="high" id={`${gradientId}-high-${run.from}`} />)}
         </svg>
         {marks(lows, "low")}
         {marks(highs, "high")}
