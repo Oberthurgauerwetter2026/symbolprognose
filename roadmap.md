@@ -1,5 +1,8 @@
 # Offene Aufgaben
 
+## Lokalprognose – ruhige Übersicht
+- [x] Tagesleiste und Übersicht von Sonne/Schnee entkoppelt, feste Höhen und Wertezeilen; nur Stundenverlauf verteilt freie Höhe. Alle sieben Tageswechsel und Schalterkombinationen mit echten Daten auf vier Bildschirmgrössen geprüft: obere Höhe und Position unverändert. 19 Regressionstests bestanden; kleine Displays bleiben scrollbar, Postseite unverändert. Nicht veröffentlicht.
+
 ## Lokalprognose – Abstand und verfügbare Höhe
 - [x] Abstand zwischen Stundensymbol und Temperatur vergrössert (mindestens 10 px), Tagesindikator entfernt; freie Handyhöhe abhängig von Sonne/Schnee verteilt. Alle Schalterkombinationen und Tageswechsel auf fünf Bildschirmgrössen mit echten Daten geprüft; 19 Regressionstests bestanden. 402×725 und 390×844 passen vollständig, sehr kleine Displays bleiben scrollbar statt Werte abzuschneiden; nicht veröffentlicht.
 
