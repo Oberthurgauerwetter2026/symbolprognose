@@ -16,7 +16,8 @@ import "leaflet/dist/leaflet.css";
 import { LAKE, LAKE_FULL, SWITZERLAND, THURGAU, OUTSIDE_MASK, OUTSIDE_CH_MASK, REGION_OUTLINE } from "./radar-base-geo";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { History, ChartNoAxesCombined, MapPin, Snowflake, Plus, Minus } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { History, ChartNoAxesCombined, MapPin, Snowflake, Plus, Minus, Info } from "lucide-react";
 
 
 // Gleiche Karte wie Radar, aber näher auf den Oberthurgau gezoomt.
@@ -172,6 +173,7 @@ interface Props {
   dataLabel?: string;
   forecast?: boolean;
   clean?: boolean;
+  compactInfo?: boolean;
   updatedLabel?: string;
   endLabel?: string;
   stations?: { id: string; name: string; lat: number; lon: number; value: number; own?: boolean }[];
@@ -191,7 +193,7 @@ function stationIcon(name: string, value: number, unit: string, own = false) {
   });
 }
 
-function PrecipAccumMapInner({ values, gridLat, gridLon, mode, hours, sourceLabel, updatedLabel, endLabel, dataLabel = "eigene Stationen, MeteoSchweiz", forecast = false, clean = false, stations = [] }: Props) {
+function PrecipAccumMapInner({ values, gridLat, gridLon, mode, hours, sourceLabel, updatedLabel, endLabel, dataLabel = "eigene Stationen, MeteoSchweiz", forecast = false, clean = false, compactInfo = false, stations = [] }: Props) {
   const classes = mode === "snow" ? SNOW_CLASSES : ACCUM_CLASSES;
   const unit = mode === "snow" ? "cm" : "mm";
   const accum = useMemo(() => {
@@ -221,7 +223,7 @@ function PrecipAccumMapInner({ values, gridLat, gridLon, mode, hours, sourceLabe
 
   return (
     <Card ref={cardRef} data-sums-map className="overflow-hidden border-border shadow-sm bg-card">
-      {!clean && <div data-sums-summary className={`flex items-center justify-between gap-3 flex-wrap px-4 py-3 border-b border-border/60 ${forecast ? "sums-model-header" : "bg-card"}`}>
+      {!clean && !compactInfo && <div data-sums-summary className={`flex items-center justify-between gap-3 flex-wrap px-4 py-3 border-b border-border/60 ${forecast ? "sums-model-header" : "bg-card"}`}>
         <div className="flex items-center gap-3">
           <span className="inline-flex items-center gap-1.5 rounded-md bg-accent px-2.5 py-1 text-xs font-semibold text-accent-foreground tabular-nums shadow-sm">
             {forecast ? <ChartNoAxesCombined className="size-3.5" /> : <History className="size-3.5" />}
@@ -236,12 +238,15 @@ function PrecipAccumMapInner({ values, gridLat, gridLon, mode, hours, sourceLabe
           {accum.hasData ? <>Max <span className="font-semibold text-card-foreground/90">{accum.maxMm.toFixed(1)} {unit}</span> · {pctWet}% der Fläche ≥ {mode === "snow" ? "0.5 cm" : "1 mm"}</> : "Mengen derzeit nicht verfügbar"}
         </p>
       </div>}
-      {!clean && mode === "snow" && (
+      {!clean && !compactInfo && mode === "snow" && (
         <div data-sums-note className="flex items-center gap-2 px-4 py-2 text-xs text-muted-foreground border-b border-border/60">
           <Snowflake className="size-3.5 shrink-0 text-accent" />
           {!accum.hasData ? "Neuschneedaten derzeit nicht verfügbar" : accum.incomplete ? "Modellierter Neuschnee · Daten teilweise unvollständig" : accum.maxMm === 0 ? "Kein modellierter Neuschnee im dargestellten Gebiet" : forecast ? "Neuschnee aus Modellberechnung · schneefreie Orte: 0.0 cm" : "Fläche: Modellberechnung ICON-CH1/CH2 · Stationen: gemessene Schneehöhen-Zunahme (MeteoSchweiz)"}
         </div>
       )}
+      {!clean && compactInfo && (!accum.hasData || accum.incomplete) && <p className="mb-1 text-xs text-muted-foreground" role="status">
+        {accum.hasData ? "Daten teilweise unvollständig" : "Mengen derzeit nicht verfügbar"}
+      </p>}
       <CardContent className="p-0">
         <div data-sums-map-frame className="map-attrib-compact relative h-[clamp(380px,60vh,620px)] w-full">
           <style>{`
@@ -369,6 +374,20 @@ function PrecipAccumMapInner({ values, gridLat, gridLon, mode, hours, sourceLabe
             </Button>
           )}
 
+          {!clean && compactInfo && <Popover>
+            <PopoverTrigger asChild>
+              <Button variant="ghost" size="icon" className="sums-info-control" data-stations={stations.length > 0} aria-label="Karteninformationen" title="Karteninformationen"><Info className="size-5" /></Button>
+            </PopoverTrigger>
+            <PopoverContent side="right" align="start" className="sums-info-popover space-y-2 text-xs" aria-label="Karteninformationen">
+              <p className="font-semibold">{forecast ? "Prognose" : "Rückblick"} · {hours} h · {mode === "snow" ? "Neuschnee" : "Regen"}</p>
+              {forecast && endLabel && <p>{endLabel}</p>}
+              {accum.hasData && <p>Max {accum.maxMm.toFixed(1)} {unit} · {pctWet}% der Fläche ≥ {mode === "snow" ? "0.5 cm" : "1 mm"}</p>}
+              {updatedLabel && <p>Aktualisiert {updatedLabel}</p>}
+              <p>Daten: {dataLabel}</p>
+              {sourceLabel && <p>{sourceLabel}</p>}
+            </PopoverContent>
+          </Popover>}
+
           {/* Schlanker Legenden-Streifen (Radar-Stil) */}
           <div data-map-legend className="sums-legend pointer-events-none absolute bottom-2 left-1/2 z-[500] flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-2 rounded-2xl bg-white/90 px-3 py-1.5 shadow-md ring-1 ring-black/5 backdrop-blur-md">
             <div className="w-52 sm:w-64">
@@ -391,8 +410,8 @@ function PrecipAccumMapInner({ values, gridLat, gridLon, mode, hours, sourceLabe
             <span className="text-[9px] font-semibold text-neutral-500">{unit}</span>
           </div>
         </div>
-        <SourceFooter updated={updatedLabel} map data={dataLabel}>
-          {sourceLabel ? ` · ${sourceLabel}` : null}
+        <SourceFooter {...(!compactInfo && updatedLabel ? { updated: updatedLabel } : {})} map data={compactInfo ? (dataLabel.includes("eigene") ? "eigene Stationen, MeteoSchweiz" : "MeteoSchweiz") : dataLabel}>
+          {!compactInfo && sourceLabel ? ` · ${sourceLabel}` : null}
         </SourceFooter>
       </CardContent>
     </Card>

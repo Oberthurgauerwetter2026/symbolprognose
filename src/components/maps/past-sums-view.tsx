@@ -136,6 +136,7 @@ export function PastSumsView({ embed = false }: { embed?: boolean }) {
           return (
             <Suspense fallback={<div className="h-[420px] rounded-lg bg-muted" />}>
               <LazyPrecipAccumMap
+                compactInfo={!embed && !clean}
                 clean={clean}
                 values={mode === "snow" ? fineSnow?.values ?? f.snow[hours] : f.rain[hours]}
                 gridLat={mode === "snow" && fineSnow ? fineSnow.gridLat : data.gridLat}
@@ -170,6 +171,7 @@ export function PastSumsView({ embed = false }: { embed?: boolean }) {
         return (
         <Suspense fallback={<div className="h-[420px] rounded-lg bg-muted" />}>
           <LazyPrecipAccumMap
+            compactInfo={!embed && !clean}
             clean={clean}
             values={values}
             gridLat={grid.gridLat}
