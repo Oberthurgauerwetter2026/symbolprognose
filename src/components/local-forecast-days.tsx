@@ -60,8 +60,8 @@ export function LocalForecastDays({ forecast, days, selectedIdx, onSelect }: {
                 className="h-auto w-full min-w-0 snap-start rounded-none border-0 px-2 py-2.5 text-foreground [&_svg]:size-auto">
                 <span data-day-band="weekday" className="text-sm font-bold">{i === 0 ? "Heute" : i === 1 ? "Morgen" : weekdayLong(day.date).slice(0, 2)}</span>
                 <span data-day-band="date" className="text-[11px] font-normal text-muted-foreground">{formatDateShort(day.date)}</span>
-                <span data-day-band="symbol" className="flex h-10 items-center justify-center" title={weatherLabel(d.weathercode[di])}>
-                  <WeatherIcon code={d.weathercode[di]} size={36} scope="daily" precip={d.precipitation_sum[di]} precipProb={d.precipitation_probability_max?.[di]} precipHours={d.precipitation_hours?.[di]} thunderHours={d.thunderstorm_hours?.[di]} isSnow={(d.snowfall_sum?.[di] ?? 0) > 0.1} temp={d.temperature_2m_max?.[di]} sunshineRatio={(d.sunshine_duration?.[di] ?? 0) / (15 * 3600)} cloudLow={d.cloud_cover_low_mean?.[di]} cloudMid={d.cloud_cover_mid_mean?.[di]} cloudHigh={d.cloud_cover_high_mean?.[di]} />
+                <span data-day-band="symbol" className="flex h-11 items-center justify-center" title={weatherLabel(d.weathercode[di])}>
+                  <WeatherIcon code={d.weathercode[di]} size={40} scope="daily" precip={d.precipitation_sum[di]} precipProb={d.precipitation_probability_max?.[di]} precipHours={d.precipitation_hours?.[di]} thunderHours={d.thunderstorm_hours?.[di]} isSnow={(d.snowfall_sum?.[di] ?? 0) > 0.1} temp={d.temperature_2m_max?.[di]} sunshineRatio={(d.sunshine_duration?.[di] ?? 0) / (15 * 3600)} cloudLow={d.cloud_cover_low_mean?.[di]} cloudMid={d.cloud_cover_mid_mean?.[di]} cloudHigh={d.cloud_cover_high_mean?.[di]} />
                 </span>
                 {/* The curve overlay draws the values in this band; screen readers get them as text. */}
                 <span data-day-band="temperature"><span className="sr-only">Tiefst {degrees(lows[i]) ?? "unbekannt"}, Höchst {degrees(highs[i]) ?? "unbekannt"}</span></span>

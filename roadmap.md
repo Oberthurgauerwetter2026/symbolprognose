@@ -1,5 +1,8 @@
 # Offene Aufgaben
 
+## Lokalprognose – kompakte Legende
+- [x] App-Legende auf eine kompakte Zeile reduziert (mobil 29 px), ausführliche Niederschlags-/Unsicherheitsangaben beim Antippen; Tagessymbole rund 12 % grösser. Alle sieben Tageswechsel, Stundensynchronisation, linke Stundenwerte und Zusatzgrafiken auf 320/402/1280 px mit echten Daten geprüft; 21 Regressionstests bestanden. Wetterdaten, Skalierung und Postseite unverändert; nicht veröffentlicht.
+
 ## Lokalprognose – minimalistischer Feinschliff
 - [x] Kurven und Übersicht gestrafft, Symbol-/Schriftgrössen sowie Niederschlagsgrafik bewahrt; Prognosen nur sichtbar ganzzahlig gerundet. Alle sieben Tageswechsel, Stundensynchronisation und Zusatzgrafiken auf fünf Bildschirmgrössen mit echten Daten geprüft; 30 Tests bestanden. Keine echte iOS-/Android-/PWA-Geräteprüfung möglich; nicht veröffentlicht. Höhe zugunsten der Lesbarkeit nur moderat reduziert (402×725: rund 9 %), kein Wiederauffüllen durch automatische Leerraumverteilung.
 

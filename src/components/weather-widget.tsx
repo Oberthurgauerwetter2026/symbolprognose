@@ -1843,7 +1843,20 @@ function DetailPanel({
           )}
         </div>
       </div>
-      <div className="px-4 py-2 border-t border-zinc-200 bg-[color-mix(in_oklab,var(--accent)_10%,white)] text-[11px] text-zinc-800 font-bold flex flex-wrap items-center gap-x-4 gap-y-1">
+      {appView ? (
+        <div data-local-legend className="flex items-center gap-3 border-t border-border text-[11px] text-muted-foreground">
+          <TooltipProvider delayDuration={150}>
+          <TapTooltip content={<><div>mm: Niederschlagsmenge · %: Niederschlagswahrscheinlichkeit</div><div>Helle Spanne: 10–90-%-Bereich der MeteoSchweiz-Prognose.</div></>}>
+            <Button type="button" variant="ghost" aria-label="Niederschlagslegende" className="h-6 gap-1.5 rounded-sm px-1 text-[11px] font-normal text-muted-foreground">
+              <Droplet className="size-3 text-[var(--wx-rain)]" /> mm · % · Spanne
+            </Button>
+          </TapTooltip>
+          </TooltipProvider>
+          <span className="inline-flex items-center gap-1"><WindsockIcon className="size-3" aria-label="Wind und Böen" /> km/h</span>
+          {extended && <span className="inline-flex items-center gap-1"><Sun className="size-3 text-[var(--wx-sun)]" aria-label="Sonnenschein" /> min/h</span>}
+          {snow && <span className="inline-flex items-center gap-1"><Snowflake className="size-3" aria-label="Neuschnee" /> cm</span>}
+        </div>
+      ) : <div className="px-4 py-2 border-t border-zinc-200 bg-[color-mix(in_oklab,var(--accent)_10%,white)] text-[11px] text-zinc-800 font-bold flex flex-wrap items-center gap-x-4 gap-y-1">
         <span className="inline-flex items-center gap-1.5"><Droplet className="w-3.5 h-3.5 text-[var(--wx-rain)] fill-[var(--wx-rain)]" aria-label="Regen" /> mm (sicher) · % (Risiko)</span>
         <span className="inline-flex items-center gap-1.5"><span className="inline-block w-2.5 h-3 rounded-sm bg-[var(--wx-rain)] align-middle" style={{ opacity: 0.18 }} /> 10–90 % Bereich (MCH)</span>
         <span className="inline-flex items-center gap-1.5"><WindsockIcon className="w-3.5 h-3.5" aria-label="Wind" /> km/h (Wind / Böen)</span>
@@ -1853,7 +1866,7 @@ function DetailPanel({
         {snow && (
           <span className="inline-flex items-center gap-1.5"><span className="inline-block w-2 h-2 rounded-sm bg-[var(--wx-snow-bar)] border border-sky-300 align-middle" /><Snowflake className="w-3.5 h-3.5" aria-label="Neuschnee" /> cm</span>
         )}
-      </div>
+      </div>}
     </section>
   );
 }
