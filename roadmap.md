@@ -1,5 +1,8 @@
 # Offene Aufgaben
 
+## Tagesprognose – versetzte Symbole
+- [x] Gemeinsame feste Zeilen statt Safari-anfälligem Subgrid; Symbole bleiben oberhalb der Temperaturkurve. Alle sieben Tageswechsel mit echten Daten in Chromium und WebKit auf vier Bildschirmgrössen geprüft; Übersicht bei Sonne/Schnee stabil, 17 Temperaturtests bestanden. Nicht veröffentlicht.
+
 ## Lokalprognose – ruhige Übersicht
 - [x] Tagesleiste und Übersicht von Sonne/Schnee entkoppelt, feste Höhen und Wertezeilen; nur Stundenverlauf verteilt freie Höhe. Alle sieben Tageswechsel und Schalterkombinationen mit echten Daten auf vier Bildschirmgrössen geprüft: obere Höhe und Position unverändert. 19 Regressionstests bestanden; kleine Displays bleiben scrollbar, Postseite unverändert. Nicht veröffentlicht.
 

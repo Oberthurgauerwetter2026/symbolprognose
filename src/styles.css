@@ -445,9 +445,17 @@ html.admin-dark .weather-surface, html.admin-dark .leaflet-container { color-sch
    Band markers and this shared track provide coordinates for a future continuous curve. */
 [data-forecast-days] { --forecast-day-selected: color-mix(in srgb, var(--foreground) 6%, var(--card)); }
 [data-forecast-days] [aria-label="Prognosetag"] { scroll-behavior: smooth; }
-[data-forecast-day-track] { position: relative; display: grid; min-width: calc(var(--day-count) * 116px); min-height: 190px; grid-template-columns: repeat(var(--day-count), minmax(116px, 1fr)); grid-template-rows: auto auto auto minmax(78px, 1fr) auto; row-gap: 1px; }
-/* Day columns share the track's rows (subgrid), so the curve band lines up across all days. */
-[data-forecast-day-track] [data-forecast-day] { display: grid; grid-row: 1 / -1; grid-template-rows: subgrid; grid-template-columns: minmax(0, 1fr); row-gap: 1px; align-items: center; justify-items: center; margin: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; white-space: normal; transition: background-color 240ms ease; }
+[data-forecast-day-track] { --forecast-day-rows: 20px 16px 44px minmax(78px, 1fr) 16px; position: relative; display: grid; min-width: calc(var(--day-count) * 116px); min-height: 190px; padding-block: 10px; grid-template-columns: repeat(var(--day-count), minmax(116px, 1fr)); grid-template-rows: var(--forecast-day-rows); row-gap: 1px; }
+/* Shared explicit tracks avoid WebKit subgrid sizing differences on rainy days. */
+[data-forecast-day-column] { position: relative; display: grid; grid-row: 1 / -1; grid-template-rows: var(--forecast-day-rows); grid-template-columns: minmax(0, 1fr); row-gap: 1px; align-items: center; justify-items: center; padding-inline: 8px; }
+/* Keep the native selection button independent from the shared visual bands. */
+[data-forecast-day-track] [data-forecast-day] { position: absolute; inset: 0; display: block; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; white-space: normal; transition: background-color 240ms ease; }
+[data-forecast-day-column] > [data-day-band] { grid-column: 1; position: relative; pointer-events: none; }
+[data-forecast-day-column] > [data-day-band="weekday"] { grid-row: 1; }
+[data-forecast-day-column] > [data-day-band="date"] { grid-row: 2; }
+[data-forecast-day-column] > [data-day-band="symbol"] { grid-row: 3; }
+[data-forecast-day-column] > [data-day-band="temperature"] { grid-row: 4; }
+[data-forecast-day-column] > [data-day-band="precipitation"] { grid-row: 5; }
 [data-forecast-day-curves] { position: relative; grid-row: 4; grid-column: 1 / -1; min-width: 0; pointer-events: none; }
 /* Shared curve parts (day strip and hour columns): the plot leaves room for the values at the points. */
 [data-curve-plot] { position: absolute; inset: 20px 0; }
@@ -661,8 +669,8 @@ html.home-return::view-transition-new(product-card) { width: 100%; height: auto;
   .weather-mobile-product .local-forecast header > div:last-child { gap: 8px; align-self: center; }
   /* The day overview stays fixed; only the hourly curve receives spare height.
      Optional charts reclaim that height without moving the overview. */
-  .weather-mobile-product .local-forecast [data-forecast-day-track] { height: 158px; min-height: 158px; row-gap: 1px; grid-template-rows: 18px 14px 40px minmax(0, 1fr) 14px; }
-  .weather-mobile-product .local-forecast [aria-label="Prognosetag"] button { padding: 6px; row-gap: 1px; }
+  .weather-mobile-product .local-forecast [data-forecast-day-track] { --forecast-day-rows: 18px 14px 40px minmax(0, 1fr) 14px; height: 158px; min-height: 158px; padding-block: 6px; row-gap: 1px; }
+  .weather-mobile-product .local-forecast [data-forecast-day-column] { padding-inline: 6px; }
   .weather-mobile-product .local-forecast [data-day-band="weekday"] { font-size: 14px; line-height: 18px; }
   .weather-mobile-product .local-forecast [data-day-band="date"],
   .weather-mobile-product .local-forecast [data-day-band="precipitation"] { font-size: 11px; line-height: 14px; }
@@ -691,7 +699,7 @@ html.home-return::view-transition-new(product-card) { width: 100%; height: auto;
   .weather-mobile-product .local-forecast [data-local-hours] > div:last-child { gap: 2px 8px; padding-block: 2px; font-size: 10px; }
   /* Short phones: tighter bands so everything still fits without page scrolling. */
   @media (max-height: 705px) {
-    .weather-mobile-product .local-forecast [data-forecast-day-track] { height: 146px; min-height: 146px; grid-template-rows: 18px 14px 34px minmax(0, 1fr) 14px; }
+    .weather-mobile-product .local-forecast [data-forecast-day-track] { --forecast-day-rows: 18px 14px 34px minmax(0, 1fr) 14px; height: 146px; min-height: 146px; }
     .weather-mobile-product .local-forecast { --curve-label-gap: 5px; }
     .weather-mobile-product .local-forecast [data-forecast-day-curves] [data-curve-plot] { inset: 18px 0; }
     .weather-mobile-product .local-forecast [data-forecast-day-curves] [data-curve-label] { font-size: 12px; }

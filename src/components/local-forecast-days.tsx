@@ -51,13 +51,15 @@ export function LocalForecastDays({ forecast, days, selectedIdx, onSelect }: {
             const probLabel = prob === 0 ? "0 %" : prob < 5 ? "<5 %" : `${prob} %`;
             const precipitation = d.precipitation_sum[di];
             return (
-              <Button key={day.iso} type="button" variant="ghost" data-forecast-day
+              <div key={day.iso} data-forecast-day-column style={{ gridColumn: i + 1 }}>
+              <Button type="button" variant="ghost" data-forecast-day
                 ref={(el) => { if (el) dayRefs.current.set(i, el); else dayRefs.current.delete(i); }}
                 aria-pressed={i === selectedIdx}
                 aria-label={i === 0 ? "Heute" : i === 1 ? "Morgen" : weekdayLong(day.date)}
                 onClick={() => onSelect(i)}
-                style={{ gridColumn: i + 1 }}
-                className="h-auto w-full min-w-0 snap-start rounded-none border-0 px-2 py-2.5 text-foreground [&_svg]:size-auto">
+                className="h-auto w-full min-w-0 snap-start rounded-none border-0 text-foreground"
+                aria-describedby={`forecast-day-${day.iso}`} />
+                <span id={`forecast-day-${day.iso}`} className="sr-only">{weatherLabel(d.weathercode[di])}, Tiefst {degrees(lows[i]) ?? "unbekannt"}, Höchst {degrees(highs[i]) ?? "unbekannt"}, {typeof precipitation === "number" && Number.isFinite(precipitation) ? `${precipitation.toFixed(1)} mm` : "unbekannter Niederschlag"} · {probLabel}</span>
                 <span data-day-band="weekday" className="text-sm font-bold">{i === 0 ? "Heute" : i === 1 ? "Morgen" : weekdayLong(day.date).slice(0, 2)}</span>
                 <span data-day-band="date" className="text-[11px] font-normal text-muted-foreground">{formatDateShort(day.date)}</span>
                 <span data-day-band="symbol" className="flex h-11 items-center justify-center" title={weatherLabel(d.weathercode[di])}>
@@ -66,7 +68,7 @@ export function LocalForecastDays({ forecast, days, selectedIdx, onSelect }: {
                 {/* The curve overlay draws the values in this band; screen readers get them as text. */}
                 <span data-day-band="temperature"><span className="sr-only">Tiefst {degrees(lows[i]) ?? "unbekannt"}, Höchst {degrees(highs[i]) ?? "unbekannt"}</span></span>
                 <span data-day-band="precipitation" className="text-[11px] font-normal tabular-nums text-muted-foreground">{typeof precipitation === "number" && Number.isFinite(precipitation) ? `${precipitation.toFixed(1)} mm` : "– mm"} · {probLabel}</span>
-              </Button>
+              </div>
             );
           })}
           <DayTemperatureCurves highs={highs} lows={lows} />
