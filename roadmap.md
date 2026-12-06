@@ -1,5 +1,8 @@
 # Offene Aufgaben
 
+## Lokalprognose – Abstand und verfügbare Höhe
+- [x] Abstand zwischen Stundensymbol und Temperatur vergrössert (mindestens 10 px), Tagesindikator entfernt; freie Handyhöhe abhängig von Sonne/Schnee verteilt. Alle Schalterkombinationen und Tageswechsel auf fünf Bildschirmgrössen mit echten Daten geprüft; 19 Regressionstests bestanden. 402×725 und 390×844 passen vollständig, sehr kleine Displays bleiben scrollbar statt Werte abzuschneiden; nicht veröffentlicht.
+
 ## Lokalprognose – kompakte Legende
 - [x] App-Legende auf eine kompakte Zeile reduziert (mobil 29 px), ausführliche Niederschlags-/Unsicherheitsangaben beim Antippen; Tagessymbole rund 12 % grösser. Alle sieben Tageswechsel, Stundensynchronisation, linke Stundenwerte und Zusatzgrafiken auf 320/402/1280 px mit echten Daten geprüft; 21 Regressionstests bestanden. Wetterdaten, Skalierung und Postseite unverändert; nicht veröffentlicht.
 

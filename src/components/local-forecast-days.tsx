@@ -44,7 +44,7 @@ export function LocalForecastDays({ forecast, days, selectedIdx, onSelect }: {
     <section data-forecast-days className="min-w-0 overflow-hidden rounded-md border border-border bg-card">
       <div ref={scrollerRef} role="group" aria-label="Prognosetag"
         className="no-scrollbar overflow-x-auto overscroll-x-contain snap-x snap-proximity">
-        <div data-forecast-day-track style={{ "--day-count": Math.max(1, days.length), "--selected-day": selectedIdx } as CSSProperties}>
+        <div data-forecast-day-track style={{ "--day-count": Math.max(1, days.length) } as CSSProperties}>
           {days.map((day, i) => {
             const di = day.idx;
             const prob = d.precipitation_probability_max?.[di] ?? 0;
@@ -70,7 +70,6 @@ export function LocalForecastDays({ forecast, days, selectedIdx, onSelect }: {
             );
           })}
           <DayTemperatureCurves highs={highs} lows={lows} />
-          <div data-forecast-day-indicator aria-hidden="true" />
         </div>
       </div>
     </section>
