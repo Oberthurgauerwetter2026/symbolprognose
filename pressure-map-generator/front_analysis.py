@@ -55,6 +55,9 @@ DEFAULTS = {
     "core_t": -1.1e-10,     # K m-2, mean TFP a front must reach over core_km somewhere
     "core_km": 400.0,
     "core_keep": 0.75,      # share of core_t that is enough for a front that had a core before
+    "rescue_km": 2000.0,    # fewer km of fronts than this inside the map: the sharpest lines without core are drawn
+    "rescue_core": 0.55,    # share of core_t such a line needs at least ...
+    "rescue_share": 0.75,   # ... and share of the sharpest such line's core
     "min_part_km": 400.0,   # shortest stretch of one type within a front
     "edge_cells": None,     # rim without usable derivatives; None: nsmooth + 2 as in the reference
     "hook_km": 150.0,       # an end piece this long that bends away by more than hook_deg is cut
@@ -77,7 +80,7 @@ DEFAULTS = {
 
 # Raised with every change of the method; the hash covers the parameters, so a
 # changed threshold is a new version in the archive even when this is forgotten.
-VERSION = "2.0"
+VERSION = "2.1"
 
 
 def version_id(opts=None) -> str:
@@ -411,6 +414,8 @@ def classify(front, opts, moved=None):
             "gradient": round(float(np.nanmean(front["maggrad"][i:j + 1]) * 1e5), 2),
             "length_km": round(float(cum[to] - cum[i])),
         }
+        if front.get("weak"):
+            part["weak"] = True     # stands in for a missing sharp front (rescue_weak)
         for key in ("support925", "support700", "occlusion"):
             if key in front:
                 part[key] = round(float(np.mean(front[key][i:j + 1])), 2)
@@ -452,6 +457,34 @@ def select_cores(fronts, opts, earlier=None, low=None):
         shallow = bool(sharp_low) and persistent_share(f, sharp_low, opts["support_km"][925]) >= opts["shallow_share"]
         (kept if core >= need or stays or shallow else weak).append(f)
     return kept, weak
+
+
+def inside_km(front, box):
+    """Length of a front inside box = (west, east, south, north)."""
+    x, y = np.asarray(front["x"], float), np.asarray(front["y"], float)
+    if len(x) < 2:
+        return 0.0
+    seg = gcd_km(x[:-1], y[:-1], x[1:], y[1:])
+    mx, my = (x[:-1] + x[1:]) / 2, (y[:-1] + y[1:]) / 2
+    return float(np.sum(seg[(mx >= box[0]) & (mx <= box[1]) & (my >= box[2]) & (my <= box[3])]))
+
+
+def rescue_weak(kept, weak, opts, box):
+    """Weak-gradient situations: no line reaches a sharp core although analysts
+    still draw fronts. Then the sharpest lines without core stand in, marked weak.
+    Returns (rescued, still weak); nothing is rescued while the map has fronts."""
+    if opts["rescue_km"] is None or sum(inside_km(f, box) for f in kept) >= opts["rescue_km"]:
+        return [], weak
+    need = -opts["core_t"]
+    inside = [f for f in weak if inside_km(f, box) >= opts["minlength"]]
+    if not inside:
+        return [], weak
+    floor = max(opts["rescue_core"] * need,
+                opts["rescue_share"] * max(core_strength(f, opts["core_km"]) for f in inside))
+    rescued = [f for f in inside if core_strength(f, opts["core_km"]) >= floor]
+    for f in rescued:
+        f["weak"] = True
+    return rescued, [f for f in weak if not any(f is r for r in rescued)]
 
 
 def tongue_share(front, tw_fields, opts):
@@ -526,15 +559,23 @@ def analyse(stack, options=None):
         tongues.append(sampler(lon, lat, others[700]["fields"]["thetaw"]))
     low = others[925]["fronts"] if 925 in others and opts["shallow_share"] is not None else None
     fronts, weak = select_cores(now["fronts"], opts, earlier, low)
-    rejected += [{"x": f["x"], "y": f["y"], "reason": "ohne Kern"} for f in weak]
-    if earlier is not None:
+
+    def persistent(cands):
+        if earlier is None:
+            return cands
         kept = []
-        for f in fronts:
+        for f in cands:
             if persistent_share(f, earlier, opts["persist_km"]) >= opts["persist_share"]:
                 kept.append(f)
             else:
                 rejected.append({"x": f["x"], "y": f["y"], "reason": "nicht beständig"})
-        fronts = kept
+        return kept
+
+    fronts = persistent(fronts)
+    e = now["edge"]
+    rescued, weak = rescue_weak(fronts, weak, opts, (lon[e], lon[-e - 1], lat[e], lat[-e - 1]))
+    fronts += persistent(rescued)
+    rejected += [{"x": f["x"], "y": f["y"], "reason": "ohne Kern"} for f in weak]
     fronts, doubles = drop_duplicates(fronts, opts)
     rejected += [{"x": f["x"], "y": f["y"], "reason": "doppelt"} for f in doubles]
 

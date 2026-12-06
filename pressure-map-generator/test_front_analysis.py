@@ -107,7 +107,7 @@ class Cores(unittest.TestCase):
     def test_broad_contrast_passes_the_masking_but_is_not_drawn(self):
         st = stack(**self.broad)
         self.assertEqual(len(fa.level_candidates(LON, LAT, st["now"][850], fa.DEFAULTS)["fronts"]), 1)
-        self.assertEqual(fronts(st), [])
+        self.assertEqual(fronts(st, rescue_km=None), [])
 
     def test_sharp_line_on_925_hpa_keeps_a_shallow_front(self):
         now = {850: level(**self.broad), 925: level(), 700: level(**self.broad)}
@@ -115,16 +115,46 @@ class Cores(unittest.TestCase):
 
     def test_sharp_line_on_925_hpa_far_away_does_not(self):
         now = {850: level(**self.broad), 925: level(at=-10.0), 700: level(**self.broad)}
-        self.assertEqual(fronts(stack(now=now)), [])
+        self.assertEqual(fronts(stack(now=now), rescue_km=None), [])
 
     def test_front_with_a_core_three_hours_ago_may_weaken_a_little(self):
         st = stack(**self.broad)
         core = fa.core_strength(fa.level_candidates(LON, LAT, st["now"][850], fa.DEFAULTS)["fronts"][0], 400.0)
         sharp = {lev: level() for lev in (925, 850, 700)}
-        barely = dict(core_t=-core / 0.8, shallow_share=None)      # now at 80 % of the core threshold
+        barely = dict(core_t=-core / 0.8, shallow_share=None, rescue_km=None)      # now at 80 % of the core threshold
         self.assertEqual(kinds(stack(earlier=sharp, before=sharp, **self.broad), **barely), ["cold"])
         self.assertEqual(fronts(st, **barely), [])
-        self.assertEqual(fronts(stack(earlier=sharp, before=sharp, **self.broad), core_t=-core / 0.5, shallow_share=None), [])
+        self.assertEqual(fronts(stack(earlier=sharp, before=sharp, **self.broad), core_t=-core / 0.5, shallow_share=None, rescue_km=None), [])
+
+
+class Rescue(unittest.TestCase):
+    """A map without any sharp front shows its sharpest lines instead of staying empty."""
+    broad = dict(amplitude=7.0, width=7.0)
+
+    def test_map_without_a_sharp_front_draws_the_broad_line_marked_weak(self):
+        got = fronts(stack(**self.broad))
+        self.assertEqual([f["properties"]["type"] for f in got], ["cold"])
+        self.assertTrue(got[0]["properties"]["weak"])
+
+    def test_sharp_front_on_the_map_keeps_the_broad_line_away(self):
+        tw = 285.0 + 7.0 * np.tanh((LON + 8.0) / 4.0) + 7.0 * np.tanh((LON - 26.0) / 7.0)
+        tw = np.tile(tw, (len(LAT), 1))
+        lev = {"thetaw": tw, "u": np.full(tw.shape, 12.0), "v": np.zeros(tw.shape)}
+        st = stack(now={k: lev for k in (925, 850, 700)})
+        self.assertEqual(len(fa.level_candidates(LON, LAT, lev, fa.DEFAULTS)["fronts"]), 2)
+        got = fronts(st, shallow_share=None)
+        self.assertEqual(len(got), 1)
+        self.assertLess(mean_lon(got[0]), 0.0)
+        self.assertNotIn("weak", got[0]["properties"])
+
+    def test_line_far_below_the_core_threshold_is_not_rescued(self):
+        st = stack(**self.broad)
+        core = fa.core_strength(fa.level_candidates(LON, LAT, st["now"][850], fa.DEFAULTS)["fronts"][0], 400.0)
+        self.assertEqual(fronts(st, core_t=-core / 0.5, shallow_share=None), [])     # at 50 %, floor is 55 %
+
+    def test_rescued_line_still_has_to_exist_three_hours_earlier(self):
+        far = {lev: level(at=-15.0, **self.broad) for lev in (925, 850, 700)}
+        self.assertEqual(fronts(stack(earlier=far, before=far, **self.broad)), [])
 
 
 class Time(unittest.TestCase):

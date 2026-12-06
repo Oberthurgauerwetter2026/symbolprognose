@@ -148,6 +148,8 @@ function analyseFronts(targetUtcIso) {
     if (geo?.properties?.valid?.slice(0, 13) !== targetUtcIso.slice(0, 13)) throw new Error("Gültigkeitszeit der Fronten weicht ab");
     frontRun = { ok: true, version: geo.properties.version ?? null, run: geo.properties.run ?? null, stepH: geo.properties.step_h ?? null,
       temporal: geo.properties.temporal ?? [], count: geo.features.length,
+      // Stand-ins of a weak-gradient situation (no line with a sharp core on the map).
+      weak: geo.features.filter((f) => f.properties.weak).length,
       types: geo.features.reduce((acc, f) => ({ ...acc, [f.properties.type]: (acc[f.properties.type] ?? 0) + 1 }), {}) };
     // Isobars, 850 hPa temperature and precipitation of the same ICON run as the fronts.
     if (existsSync(gridFile)) iconGrids = JSON.parse(readFileSync(gridFile, "utf8"), (_, v) => (v === null ? NaN : v));

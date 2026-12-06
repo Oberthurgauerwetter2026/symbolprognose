@@ -51,3 +51,10 @@ Keine Selbstüberschneidung in den vier Terminen. Auffällige Haken ohne Übersc
 ### Für die Auswertung vorgemerkt (ohne Änderung jetzt)
 Parallele Doppellinien an einer Luftmassengrenze; Zerfall langer Fronten in Typabschnitte an der Geschwindigkeitsschwelle;
 kurze Fronten an Gebirgen und Küsten im Südosten; Haken an Abschnittsenden nach der Glättung.
+
+## 6. Dezember 2026 – leere Karte, Version 2.1
+00 UTC ein Abschnitt am Kartenrand, 06 und 12 UTC keine Front (57 Linien unter der Maskierungsschwelle, 19 zu kurz,
+11 ohne Kern; schärfste Linie bei 83 % der Kernschwelle), DWD mit durchgehender Kalt- und Warmfront. Auf Wunsch des
+Betreibers wurde die Ersatzregel für kontrastarme Lagen eingeführt (FRONTS.md, Abweichungen). Ab hier läuft die Prüfung
+mit Version 2.1; Termine mit Fronten rechnen identisch zu 2.0, Ersatzabschnitte sind im GeoJSON mit `weak` markiert und
+getrennt auswertbar.
