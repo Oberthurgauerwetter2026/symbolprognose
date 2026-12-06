@@ -16,7 +16,7 @@ import "leaflet/dist/leaflet.css";
 import { LAKE, LAKE_FULL, SWITZERLAND, THURGAU, OUTSIDE_MASK, OUTSIDE_CH_MASK, REGION_OUTLINE } from "./radar-base-geo";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { History, ChartNoAxesCombined, MapPin, Snowflake } from "lucide-react";
+import { History, ChartNoAxesCombined, MapPin, Snowflake, Plus, Minus } from "lucide-react";
 
 
 // Gleiche Karte wie Radar, aber näher auf den Oberthurgau gezoomt.
@@ -129,6 +129,29 @@ function RegionalPreviewFraming() {
   return null;
 }
 
+/** Resizing the app frame must not reset the visitor's chosen map area. */
+function AccumMapResize() {
+  const map = useMap();
+  useEffect(() => {
+    const observer = new ResizeObserver(() => map.invalidateSize({ animate: false, pan: false }));
+    observer.observe(map.getContainer());
+    return () => observer.disconnect();
+  }, [map]);
+  return null;
+}
+
+function AccumZoomControl() {
+  const map = useMap();
+  return <div data-map-controls className="sums-zoom-control" ref={(el) => {
+    if (!el) return;
+    L.DomEvent.disableClickPropagation(el);
+    L.DomEvent.disableScrollPropagation(el);
+  }}>
+    <Button variant="ghost" size="icon" aria-label="Hineinzoomen" title="Hineinzoomen" onClick={() => map.zoomIn()}><Plus /></Button>
+    <Button variant="ghost" size="icon" aria-label="Herauszoomen" title="Herauszoomen" onClick={() => map.zoomOut()}><Minus /></Button>
+  </div>;
+}
+
 function HoverProbe({ values, gridLat, gridLon, onHover }: { values: number[]; gridLat: number[]; gridLon: number[]; onHover: (h: Hover) => void }) {
   const update = (e: L.LeafletMouseEvent) => {
     const v = valueAt(values, gridLat, gridLon, e.latlng.lat, e.latlng.lng);
@@ -197,7 +220,7 @@ function PrecipAccumMapInner({ values, gridLat, gridLon, mode, hours, sourceLabe
   const cardRef = useRef<HTMLDivElement>(null);
 
   return (
-    <Card ref={cardRef} className="overflow-hidden border-border shadow-sm bg-card">
+    <Card ref={cardRef} data-sums-map className="overflow-hidden border-border shadow-sm bg-card">
       {!clean && <div data-sums-summary className={`flex items-center justify-between gap-3 flex-wrap px-4 py-3 border-b border-border/60 ${forecast ? "sums-model-header" : "bg-card"}`}>
         <div className="flex items-center gap-3">
           <span className="inline-flex items-center gap-1.5 rounded-md bg-accent px-2.5 py-1 text-xs font-semibold text-accent-foreground tabular-nums shadow-sm">
@@ -220,7 +243,7 @@ function PrecipAccumMapInner({ values, gridLat, gridLon, mode, hours, sourceLabe
         </div>
       )}
       <CardContent className="p-0">
-        <div className="map-attrib-compact relative h-[clamp(380px,60vh,620px)] w-full">
+        <div data-sums-map-frame className="map-attrib-compact relative h-[clamp(380px,60vh,620px)] w-full">
           <style>{`
             .leaflet-tooltip.city-label {
               background: rgba(255,255,255,0.85);
@@ -255,6 +278,7 @@ function PrecipAccumMapInner({ values, gridLat, gridLon, mode, hours, sourceLabe
           >
             <RadarPageGradient />
             <ForeignReliefLayers />
+            {!clean && <AccumMapResize />}
             {clean && <RegionalPreviewFraming />}
             <TileLayer
               url="https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.leichte-basiskarte_reliefschattierung/default/current/3857/{z}/{x}/{y}.png"
@@ -312,7 +336,7 @@ function PrecipAccumMapInner({ values, gridLat, gridLon, mode, hours, sourceLabe
               </Marker>
             ))}
             {!clean && <HoverProbe values={accum.values} gridLat={gridLat} gridLon={gridLon} onHover={setHover} />}
-            {!clean && <DockZoomControl />}
+            {!clean && <><div className="sums-default-zoom"><DockZoomControl /></div><AccumZoomControl /></>}
           </MapContainer>
 
           {hover && (() => {
@@ -336,6 +360,7 @@ function PrecipAccumMapInner({ values, gridLat, gridLon, mode, hours, sourceLabe
               size="sm"
               onClick={() => setShowStations((v) => !v)}
               aria-pressed={showStations}
+              data-sums-stations
               className={`absolute left-3 top-3 z-[500] rounded-md px-3 text-xs font-semibold shadow-sm ring-1 ring-border backdrop-blur-md transition-colors ${
                 showStations ? "bg-accent text-accent-foreground hover:bg-accent/90" : "bg-card/90 text-foreground hover:bg-card"
               }`}
@@ -345,7 +370,7 @@ function PrecipAccumMapInner({ values, gridLat, gridLon, mode, hours, sourceLabe
           )}
 
           {/* Schlanker Legenden-Streifen (Radar-Stil) */}
-          <div data-map-legend className="pointer-events-none absolute bottom-2 left-1/2 z-[500] flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-2 rounded-2xl bg-white/90 px-3 py-1.5 shadow-md ring-1 ring-black/5 backdrop-blur-md">
+          <div data-map-legend className="sums-legend pointer-events-none absolute bottom-2 left-1/2 z-[500] flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-2 rounded-2xl bg-white/90 px-3 py-1.5 shadow-md ring-1 ring-black/5 backdrop-blur-md">
             <div className="w-52 sm:w-64">
               <div
                 className="h-2 rounded-full"

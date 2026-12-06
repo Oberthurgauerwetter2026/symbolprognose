@@ -92,7 +92,7 @@ export function PastSumsView({ embed = false }: { embed?: boolean }) {
     );
 
   return (
-    <div data-sums-view className="space-y-3">
+    <div data-sums-view className={cn("space-y-3", !embed && !clean && "sums-optimized")}>
       {!clean && <>
       <div data-sums-controls className="space-y-4 pb-1">
         <div className="grid w-full max-w-sm grid-cols-2 gap-1 rounded-lg bg-card p-1 ring-1 ring-border/50" role="group" aria-label="Zeitrichtung">
@@ -104,7 +104,7 @@ export function PastSumsView({ embed = false }: { embed?: boolean }) {
           <Button variant="ghost" aria-pressed={mode === "snow"} className={btn(mode === "snow")} onClick={() => setMode("snow")}><Snowflake />Neuschnee <span className="text-xs opacity-75">cm</span></Button>
         </div>
       </div>
-      <div className="flex items-end justify-between gap-3 border-t border-border/60 pt-3">
+      <div data-sums-period className="flex items-end justify-between gap-3 border-t border-border/60 pt-3">
         <div className="min-w-0 space-y-2">
           <div className="text-xs font-medium text-muted-foreground"> {period === "future" ? "Nächste Stunden" : "Letzte Stunden"}</div>
           <div className="grid grid-cols-4 gap-1 rounded-lg bg-card p-1 ring-1 ring-border/50" role="group" aria-label="Zeitraum">

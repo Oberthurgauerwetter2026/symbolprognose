@@ -1,5 +1,8 @@
 # Offene Aufgaben
 
+## Niederschlagssummen – kompakte Kartenansicht
+- [x] Nur unterhalb des unveränderten Headers: vollbreite 44-px-Auswahl, kompakte Information und Quellen, grössere dynamische Karte, 44-px-Kartenbuttons und Radar-Glaslegende. Alle 32 Kombinationen aus Gefallen/Prognose, Regen/Neuschnee und 12–72 h mit echten Daten auf 320/375/390/402/430/768/1280 px geprüft; Stationen und Zoom bedienbar, keine Überbreite oder Seitenfehler. Nicht veröffentlicht.
+
 ## Lokalprognose – proportionale Bildschirmhöhe
 - [x] Freien Handyplatz auf Tagesleiste (35 %) und mehrere Stundenbänder (65 %) verteilt; Sonne/Schnee lassen beide Bereiche kompakter werden. Alle Schalterkombinationen und sieben Tageswechsel mit echten Daten in Chromium/WebKit auf vier Bildschirmgrössen geprüft; Tagesauswahl folgt bereits korrekt dem Stundenwischen. 402×725 und 390×844 vollständig sichtbar; kleine Displays bleiben scrollbar, Computer und Einbettungen unverändert. 26 bestehende Tests bestanden; nicht veröffentlicht.
 
