@@ -1,5 +1,8 @@
 # Offene Aufgaben
 
+## Lokalprognose – proportionale Bildschirmhöhe
+- [x] Freien Handyplatz auf Tagesleiste (35 %) und mehrere Stundenbänder (65 %) verteilt; Sonne/Schnee lassen beide Bereiche kompakter werden. Alle Schalterkombinationen und sieben Tageswechsel mit echten Daten in Chromium/WebKit auf vier Bildschirmgrössen geprüft; Tagesauswahl folgt bereits korrekt dem Stundenwischen. 402×725 und 390×844 vollständig sichtbar; kleine Displays bleiben scrollbar, Computer und Einbettungen unverändert. 26 bestehende Tests bestanden; nicht veröffentlicht.
+
 ## Stundenprognose – harmonische Abstände
 - [x] Automatische Leerraumvergrösserung entfernt, Temperaturband auf Handy kompakt und stabil; Tagesübersicht und Computer unverändert. Alle sieben Tage und Sonne/Schnee-Kombinationen mit echten Daten in Chromium/WebKit auf vier Bildschirmgrössen geprüft; 17 Temperaturtests bestanden. Nicht veröffentlicht.
 
