@@ -67,7 +67,6 @@ export function HourCurveCell({ cell, inset = 0, label }: { cell: HourCurveCell 
         <svg viewBox={`${cell.x0 + inset} 0 ${cell.width - inset} 100`} preserveAspectRatio="none" aria-hidden="true">
           {cell.path && <path data-curve-line="high" d={cell.path} />}
         </svg>
-        {cell.y != null && <span data-curve-dot="high" aria-hidden="true" style={{ top: `${cell.y * 100}%` }} />}
         <span data-curve-label="high" style={{ top: `${(cell.y ?? 0.5) * 100}%` }}>{label}</span>
       </div>
     </div>

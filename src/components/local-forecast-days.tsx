@@ -96,7 +96,6 @@ function DayTemperatureCurves({ highs, lows }: { highs: readonly (number | undef
     const at = { left: `${((i + 0.5) / count) * 100}%`, top: `${curveY(value as number, domain) * 100}%` };
     return (
       <span key={`${kind}-${i}`}>
-        <span data-curve-dot={kind} style={at} />
         <span data-curve-label={kind} style={at}>{label}</span>
       </span>
     );
