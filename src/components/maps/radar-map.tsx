@@ -1854,8 +1854,8 @@ const LEGEND_PHASES: { label: string; light: [number, number, number]; strong: [
 
 function LegendColumn({ label, children, className }: { label: string; children: React.ReactNode; className?: string }) {
   return (
-    <div className={cn("flex min-w-0 flex-col gap-[3px]", className)}>
-      <span className="truncate text-[10px] font-semibold leading-none tracking-[-0.01em] text-neutral-900">
+    <div className={cn("radar-legend-column", className)}>
+      <span className="radar-legend-title">
         {label}
       </span>
       {children}
@@ -1866,11 +1866,11 @@ function LegendColumn({ label, children, className }: { label: string; children:
 function TwoStepBar({ light, strong }: { light: [number, number, number]; strong: [number, number, number] }) {
   return (
     <>
-      <div className="flex h-[6px] overflow-hidden rounded-[2px] ring-1 ring-inset ring-black/5">
+      <div className="radar-legend-bar flex">
         <span className="flex-1" style={{ backgroundColor: `rgb(${light.join(",")})` }} />
         <span className="flex-1" style={{ backgroundColor: `rgb(${strong.join(",")})` }} />
       </div>
-      <div className="flex justify-between text-[9px] font-medium leading-none text-neutral-700">
+      <div className="radar-legend-labels flex justify-between">
         <span>leicht</span>
         <span>stark</span>
       </div>
@@ -1878,7 +1878,17 @@ function TwoStepBar({ light, strong }: { light: [number, number, number]; strong
   );
 }
 
-function RadarLegendStrip({ bare }: { bare?: boolean }) {
+function RadarLegendStrip({ bare, open, onHeight }: { bare: boolean; open: boolean; onHeight: (height: number) => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+    const measure = () => onHeight(element.getBoundingClientRect().height);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [onHeight]);
   const displayScale = useContext(RadarPaletteContext);
   const rainGradientStops = displayScale.map((s, i) => {
     const a = (i * 100) / displayScale.length;
@@ -1888,23 +1898,30 @@ function RadarLegendStrip({ bare }: { bare?: boolean }) {
   const short: Record<string, string> = { "Gefrierender Regen": "Glatteis" };
   return (
     <div
+      ref={ref}
+      data-map-legend
+      data-open={open}
+      aria-label="Niederschlagslegende"
+      aria-hidden={!open}
+      inert={!open}
       className={cn(
-        "pointer-events-auto absolute inset-x-3 z-[460] mx-auto max-w-3xl rounded-xl bg-white px-3 py-[7px] shadow-[0_1px_8px_rgba(0,0,0,0.08)] ring-1 ring-black/5 backdrop-blur-md",
-        bare ? "bottom-[4.5rem]" : "bottom-2",
+        "radar-legend absolute inset-x-3 z-[460] mx-auto",
+        bare ? "bottom-[4.5rem]" : "bottom-3",
       )}
     >
-      <div className="flex items-start gap-2 sm:gap-4">
-        <LegendColumn label="Regen · mm/h" className="flex-[1.7] sm:flex-[2.2]">
+      <div className="radar-legend-grid">
+        <LegendColumn label="Regen" className="radar-legend-rain">
+          <span className="radar-legend-unit">mm/h</span>
           <div
-            className="h-[6px] rounded-[2px] ring-1 ring-inset ring-black/5"
+            className="radar-legend-bar"
             style={{ backgroundImage: `linear-gradient(to right, ${rainGradientStops.join(", ")})` }}
           />
-          <div className="relative h-[8px]">
+          <div className="radar-legend-labels relative">
             {LEGEND_TICKS.map((tk) => (
               <span
                 key={tk.label}
                 className={cn(
-                  "absolute top-0 text-[9px] font-medium leading-none tabular-nums text-neutral-700",
+                  "absolute top-0 tabular-nums",
                   tk.align === "l" && "left-0",
                   tk.align === "m" && "-translate-x-1/2",
                   tk.align === "r" && "right-0",
@@ -1917,24 +1934,23 @@ function RadarLegendStrip({ bare }: { bare?: boolean }) {
           </div>
         </LegendColumn>
         {LEGEND_PHASES.map((p) => (
-          <LegendColumn key={p.label} label={short[p.label] ?? p.label} className="flex-1">
+          <LegendColumn key={p.label} label={short[p.label] ?? p.label} className={p.label === "Schnee" ? "radar-legend-snow" : p.label === "Gefrierender Regen" ? "radar-legend-ice" : "radar-legend-sleet"}>
             <TwoStepBar light={p.light} strong={p.strong} />
           </LegendColumn>
         ))}
-        <LegendColumn label="Hagel" className="shrink-0">
+        <LegendColumn label="Hagel" className="radar-legend-hail">
           <div
-            className="h-[6px] w-6 rounded-[2px] bg-white ring-1 ring-inset ring-neutral-300"
+            className="radar-legend-bar radar-legend-hail-bar"
             title="Hagelwahrscheinlichkeit (POH)"
-            style={{ backgroundImage: "radial-gradient(circle, #000 35%, transparent 36%)", backgroundSize: "3px 3px" }}
           />
           {LIGHTNING_ENABLED ? (
             <span
-              className="inline-flex h-[8px] items-center"
+              className="radar-legend-labels inline-flex items-center"
               title="Blitze"
               dangerouslySetInnerHTML={{ __html: boltSvg(8, 1, false, 0, BOLT_RADAR, 1.5) }}
             />
           ) : (
-            <span className="h-[8px]" />
+            <span className="radar-legend-labels" />
           )}
         </LegendColumn>
       </div>
@@ -1988,6 +2004,7 @@ function RadarMapInner({
   const [speed, setSpeed] = useState(2); // Default 2× beim Play
   const [showHail, setShowHail] = useState(true);
   const [legendOpen, setLegendOpen] = useState(false);
+  const [legendHeight, setLegendHeight] = useState(0);
   const [lightningPref, setLightningPref] = useState<boolean>(() => {
     if (typeof window === "undefined") return true;
     return window.localStorage.getItem("radar.lightning") !== "0";
@@ -2519,14 +2536,17 @@ function RadarMapInner({
             title="Zu meinem Standort"
             className={cn(
               "absolute right-3 z-[450] flex h-9 w-9 items-center justify-center rounded-full bg-white/85 text-[#4285F4] shadow-sm ring-1 ring-black/[0.06] backdrop-blur-md transition-colors hover:bg-white",
-              legendOpen ? "bottom-20" : bare ? "bottom-[4.5rem]" : "bottom-3",
+              "transition-[bottom] duration-200 motion-reduce:transition-none",
+              legendOpen && "radar-location-legend-open",
+              bare ? "bottom-[4.5rem]" : "bottom-3",
             )}
+            style={legendOpen ? { bottom: legendHeight + (bare ? 72 : 12) + 12 } : undefined}
           >
             <LocateFixed className="h-[18px] w-[18px]" />
           </button>
         )}
 
-        {legendOpen && <RadarLegendStrip bare={bare} />}
+        <RadarLegendStrip bare={bare} open={legendOpen} onHeight={setLegendHeight} />
 
         {/* Widget: Messzeit als kleine Pille im Bild */}
         {snapshot && frames.length > 0 && (
