@@ -1,5 +1,8 @@
 # Offene Aufgaben
 
+## Nahtlose Tagesprognose
+- [x] Nur App-Lokalprognose: gemeinsamer dunkelblauer Rahmen, lückenlose Tages-Spalten, sanfte Auswahl und goldgelber Indikator; gemeinsame Koordinatenfläche für spätere Kurven. Alle sieben Tage auf vier Bildschirmgrössen mit echten Daten, Stunden-Synchronisierung, korrektem Indikator und reduzierter Animation geprüft; neun bestehende Tests bestanden. Postseite und Einbettungen unverändert; nicht veröffentlicht.
+
 ## Ranglisten – aktuelle Karte
 - [x] Oberthurgauer Stationskarte oberhalb der internen Ranglisten mit Temperatur, aktuellem Niederschlag und Wind ergänzt; nach Redaktionslogin auf Handy und Computer alle drei Ansichten mit neun echten Stationen geprüft, keine Seitenfehler oder Überbreite; 18 Stationstests bestanden.
 

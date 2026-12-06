@@ -432,6 +432,21 @@ html.admin-dark .weather-surface, html.admin-dark .leaflet-container { color-sch
 .local-forecast [data-local-hour-temp] { font-size: 16px; }
 .local-forecast [data-local-hours] > div:last-child { font-weight: 500; padding: 8px 12px; }
 .local-forecast [data-source-footer] { background: transparent; }
+/* App daily forecast: a single grid track, no individual card surfaces or seams.
+   Band markers and this shared track provide coordinates for a future continuous curve. */
+[data-forecast-days] { --forecast-day-selected: color-mix(in srgb, var(--foreground) 6%, var(--card)); }
+[data-forecast-days] [aria-label="Prognosetag"] { scroll-behavior: smooth; }
+[data-forecast-day-track] { position: relative; display: grid; min-width: calc(var(--day-count) * 116px); grid-template-columns: repeat(var(--day-count), minmax(116px, 1fr)); }
+[data-forecast-day-track] [data-forecast-day] { display: grid; grid-template-columns: minmax(0, 1fr); align-content: space-evenly; justify-items: center; gap: 4px; margin: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; white-space: normal; transition: background-color 240ms ease; }
+[data-forecast-day-track] [data-forecast-day]:hover,
+[data-forecast-day-track] [data-forecast-day][aria-pressed="true"] { background: var(--forecast-day-selected); color: var(--foreground); }
+[data-forecast-day-track] [data-forecast-day]:focus-visible { outline: 2px solid var(--ring); outline-offset: -3px; }
+[data-forecast-day-indicator] { position: absolute; pointer-events: none; bottom: 0; left: 0; width: calc(100% / var(--day-count)); height: 3px; transform: translateX(calc(var(--selected-day) * 100%)); transition: transform 240ms ease; }
+[data-forecast-day-indicator]::after { content: ""; display: block; margin-inline: auto; width: 20px; height: 100%; background: var(--color-brand-gold); }
+@media (prefers-reduced-motion: reduce) {
+  [data-forecast-days] [aria-label="Prognosetag"] { scroll-behavior: auto; }
+  [data-forecast-day-track] [data-forecast-day], [data-forecast-day-indicator] { transition: none; }
+}
 /* Ticker in Nachtblau statt Akzentblau, damit er sich vom blauen Seitengrund abhebt. */
 .ticker-night { --accent: var(--tile-dark); --accent-strong: color-mix(in srgb, #ffffff 16%, var(--tile-dark)); }
 /* Dunkle Kacheln der Startseite: Nachtblau wie der Ticker, weisse Schrift, weicher Schatten. */
@@ -605,7 +620,7 @@ html.home-return::view-transition-new(product-card) { width: 100%; height: auto;
   .weather-mobile-product .local-forecast [aria-label="Prognosetag"] button {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    width: 108px;
+    width: 100%;
     min-height: 96px;
     padding: 6px;
     gap: 0 4px;
