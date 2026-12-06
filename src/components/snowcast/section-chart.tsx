@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { analyseColumn, interpAt, wetBulb, type ColumnAnalysis } from "@/lib/snowcast";
+import { forecastTemperature } from "@/lib/forecast-temperature";
 import type { SectionHour } from "@/lib/snowcast-data";
 
 export type Layers = { rh: boolean; iso: boolean; wind: boolean; precip: boolean; freezing: boolean; wbz: boolean; snow: boolean };
@@ -197,7 +198,7 @@ export function SectionChart({ hour, opts, marks }: { hour: SectionHour; opts: C
     const ci = hour.columns.reduce((best, c, i) => Math.abs(c.sample.km - km) < Math.abs(hour.columns[best]!.sample.km - km) ? i : best, 0);
     const a = an[ci];
     const text = [`${km.toFixed(1)} km · ${Math.round(z)} m`];
-    if (Number.isNaN(t)) text.push("Gelände"); else text.push(`${t.toFixed(1)} °C · rF ${Math.round(rh)} % · Tw ${wetBulb(t, rh).toFixed(1)} °C`);
+    if (Number.isNaN(t)) text.push("Gelände"); else text.push(`${forecastTemperature(t)}C · rF ${Math.round(rh)} % · Tw ${forecastTemperature(wetBulb(t, rh))}C`);
     if (a) text.push(`Schneefallgrenze ≈ ${Math.round(a.snowLine ?? 0)} m (${Math.round(a.snowLow ?? 0)}–${Math.round(a.snowHigh ?? 0)})`);
     setHover({ x, y, text });
   };

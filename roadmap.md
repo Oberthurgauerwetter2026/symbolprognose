@@ -1,5 +1,8 @@
 # Offene Aufgaben
 
+## Lokalprognose – minimalistischer Feinschliff
+- [x] Kurven und Übersicht gestrafft, Symbol-/Schriftgrössen sowie Niederschlagsgrafik bewahrt; Prognosen nur sichtbar ganzzahlig gerundet. Alle sieben Tageswechsel, Stundensynchronisation und Zusatzgrafiken auf fünf Bildschirmgrössen mit echten Daten geprüft; 30 Tests bestanden. Keine echte iOS-/Android-/PWA-Geräteprüfung möglich; nicht veröffentlicht. Höhe zugunsten der Lesbarkeit nur moderat reduziert (402×725: rund 9 %), kein Wiederauffüllen durch automatische Leerraumverteilung.
+
 ## Nahtlose Tagesprognose
 - [x] Nur App-Lokalprognose: gemeinsamer dunkelblauer Rahmen, lückenlose Tages-Spalten, sanfte Auswahl und goldgelber Indikator; gemeinsame Koordinatenfläche für spätere Kurven. Alle sieben Tage auf vier Bildschirmgrössen mit echten Daten, Stunden-Synchronisierung, korrektem Indikator und reduzierter Animation geprüft; neun bestehende Tests bestanden. Postseite und Einbettungen unverändert; nicht veröffentlicht.
 

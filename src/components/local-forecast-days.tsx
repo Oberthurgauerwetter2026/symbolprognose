@@ -2,14 +2,16 @@ import { useEffect, useMemo, useRef, type CSSProperties } from "react";
 import { Button } from "@/components/ui/button";
 import { WeatherIcon } from "@/components/weather-icons";
 import { formatDateShort, weatherLabel, weekdayLong, type ForecastResponse } from "@/lib/weather";
-import { curveDomain, curveRuns, curveY, monotoneSegments, segmentsPath, zeroLineY, type CurveDomain } from "@/lib/temp-curve";
+import { curveDomain, curveRuns, curveY, monotoneSegments, segmentsPath, type CurveDomain } from "@/lib/temp-curve";
+
+import { forecastTemperature } from "@/lib/forecast-temperature";
 
 type ForecastDay = { iso: string; date: Date; idx: number };
 
 /** Daily highs and lows span at least this many degrees, so calm weeks stay calm on screen. */
 const DAY_MIN_SPAN = 12;
 
-const degrees = (v: number | undefined) => (typeof v === "number" && Number.isFinite(v) ? `${Math.round(v)}°` : null);
+const degrees = (v: number | undefined) => (typeof v === "number" && Number.isFinite(v) ? forecastTemperature(v) : null);
 
 /** One shared coordinate space: the day columns and the curves use the same grid track. */
 export function LocalForecastDays({ forecast, days, selectedIdx, onSelect }: {
@@ -82,27 +84,11 @@ function linePaths(values: readonly (number | undefined)[], domain: CurveDomain)
     .join("");
 }
 
-/** Band between both curves, only across days where high and low are both known. */
-function bandPaths(highs: readonly (number | undefined)[], lows: readonly (number | undefined)[], domain: CurveDomain): string {
-  const both = highs.map((high, i) => (typeof high === "number" && Number.isFinite(high) && Number.isFinite(lows[i]) ? i : null));
-  return curveRuns(both).map((run) => {
-    if (run.values.length < 2) return "";
-    const point = (series: readonly (number | undefined)[]) => (i: number) => ({ x: i + 0.5, y: curveY(series[i] as number, domain) * 100 });
-    const top = monotoneSegments(run.values.map(point(highs)));
-    // Mirrored in x so the return path is monotone too, then mapped back.
-    const back = monotoneSegments([...run.values].reverse().map((i) => ({ x: -(i + 0.5), y: curveY(lows[i] as number, domain) * 100 })))
-      .map((g) => ({ from: { ...g.from, x: -g.from.x }, c1: { ...g.c1, x: -g.c1.x }, c2: { ...g.c2, x: -g.c2.x }, to: { ...g.to, x: -g.to.x } }));
-    const corner = back[0]?.from;
-    return corner ? `${segmentsPath(top)}L${corner.x} ${corner.y.toFixed(2)}${segmentsPath(back, false)}Z` : "";
-  }).join("");
-}
-
 function DayTemperatureCurves({ highs, lows }: { highs: readonly (number | undefined)[]; lows: readonly (number | undefined)[] }) {
   const count = Math.max(1, highs.length);
   const domain = useMemo(() => curveDomain([highs, lows], DAY_MIN_SPAN), [highs, lows]);
-  const paths = useMemo(() => (domain ? { high: linePaths(highs, domain), low: linePaths(lows, domain), band: bandPaths(highs, lows, domain) } : null), [highs, lows, domain]);
+  const paths = useMemo(() => (domain ? { high: linePaths(highs, domain), low: linePaths(lows, domain) } : null), [highs, lows, domain]);
   if (!domain || !paths) return <div data-forecast-day-curves aria-hidden="true" />;
-  const zero = zeroLineY(domain);
   const marks = (values: readonly (number | undefined)[], kind: "high" | "low") => values.map((value, i) => {
     const label = degrees(value);
     if (label == null) return null;
@@ -118,18 +104,9 @@ function DayTemperatureCurves({ highs, lows }: { highs: readonly (number | undef
     <div data-forecast-day-curves aria-hidden="true">
       <div data-curve-plot>
         <svg viewBox={`0 0 ${count} 100`} preserveAspectRatio="none">
-          <defs>
-            <linearGradient id="forecast-day-band" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor="var(--curve-high)" stopOpacity="0.2" />
-              <stop offset="1" stopColor="var(--curve-low)" stopOpacity="0.14" />
-            </linearGradient>
-          </defs>
-          {paths.band && <path d={paths.band} fill="url(#forecast-day-band)" />}
-          {zero != null && <line data-curve-zero x1="0" x2={count} y1={zero * 100} y2={zero * 100} />}
           <path data-curve-line="low" d={paths.low} />
           <path data-curve-line="high" d={paths.high} />
         </svg>
-        {zero != null && <span data-curve-zero-label style={{ top: `${zero * 100}%` }}>0°</span>}
         {marks(lows, "low")}
         {marks(highs, "high")}
       </div>
