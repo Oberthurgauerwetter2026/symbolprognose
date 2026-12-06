@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router';
+import { Plus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { WeatherIcon } from '@/components/weather-icons';
@@ -30,7 +31,12 @@ export function OverviewHourlyForecast({ location, onOpen, morph }: {
   if (!location) return null;
   return <Button asChild variant="ghost" className={`weather-dark mt-4 block h-auto w-full overflow-hidden rounded-md border border-border bg-card p-0 text-left text-foreground hover:bg-card hover:text-foreground${morph ? ' morph-card' : ''}`}>
     <Link to="/karten/lokal" search={{ lat: location.lat, lon: location.lon, name: location.name }} viewTransition onClick={onOpen} aria-label={`Ausführliche Lokalprognose für ${location.name} öffnen`}>
-      <span className="flex items-center justify-between border-b border-border px-3 py-2 text-sm font-semibold">Nächste Stunden</span>
+      <span className="flex items-center justify-between gap-3 border-b border-border px-3 py-2 text-sm font-semibold">
+        Nächste Stunden
+        <span className="flex size-6 shrink-0 items-center justify-center rounded-full border border-border text-muted-foreground" title="Lokalprognose öffnen" aria-hidden="true">
+          <Plus className="size-4" strokeWidth={1.75} />
+        </span>
+      </span>
       {data && slots.length ? <span className="flex touch-auto overflow-x-auto overscroll-x-contain">
         {slots.map(index => {
           const time = data.hourly.time[index];
