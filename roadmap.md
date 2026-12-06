@@ -1,5 +1,8 @@
 # Offene Aufgaben
 
+## Stundenprognose – harmonische Abstände
+- [x] Automatische Leerraumvergrösserung entfernt, Temperaturband auf Handy kompakt und stabil; Tagesübersicht und Computer unverändert. Alle sieben Tage und Sonne/Schnee-Kombinationen mit echten Daten in Chromium/WebKit auf vier Bildschirmgrössen geprüft; 17 Temperaturtests bestanden. Nicht veröffentlicht.
+
 ## Tagesprognose – versetzte Symbole
 - [x] Gemeinsame feste Zeilen statt Safari-anfälligem Subgrid; Symbole bleiben oberhalb der Temperaturkurve. Alle sieben Tageswechsel mit echten Daten in Chromium und WebKit auf vier Bildschirmgrössen geprüft; Übersicht bei Sonne/Schnee stabil, 17 Temperaturtests bestanden. Nicht veröffentlicht.
 

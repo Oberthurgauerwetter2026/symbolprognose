@@ -47,7 +47,7 @@ function KartenLokalPage() {
     <DashboardLayout title="Lokalprognose" subtitle="5-Tage-Prognose · MeteoSchweiz local_forecast (OGD) · DWD-MOSMIX">
       <div className="mx-auto w-full max-w-6xl px-4 py-6">
         <MapTabs active="lokal" />
-        <div data-mobile-fit-grow className="local-forecast min-w-0">
+        <div className="local-forecast min-w-0">
           <WeatherWidget
             appView
             initialDayIdx={day}

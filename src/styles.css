@@ -667,8 +667,7 @@ html.home-return::view-transition-new(product-card) { width: 100%; height: auto;
   }
   .weather-mobile-product .local-forecast header > div:first-child { width: auto; flex: 1; }
   .weather-mobile-product .local-forecast header > div:last-child { gap: 8px; align-self: center; }
-  /* The day overview stays fixed; only the hourly curve receives spare height.
-     Optional charts reclaim that height without moving the overview. */
+  /* Both overview and hourly bands stay compact instead of filling spare screen height. */
   .weather-mobile-product .local-forecast [data-forecast-day-track] { --forecast-day-rows: 18px 14px 40px minmax(0, 1fr) 14px; height: 158px; min-height: 158px; padding-block: 6px; row-gap: 1px; }
   .weather-mobile-product .local-forecast [data-forecast-day-column] { padding-inline: 6px; }
   .weather-mobile-product .local-forecast [data-day-band="weekday"] { font-size: 14px; line-height: 18px; }
@@ -687,7 +686,7 @@ html.home-return::view-transition-new(product-card) { width: 100%; height: auto;
   .weather-mobile-product .local-forecast [data-local-hour-wind] { margin-top: 2px; }
   .weather-mobile-product .local-forecast [data-local-hour-wind] { min-height: 26px; white-space: nowrap; }
   .weather-mobile-product .local-forecast [data-local-hour-wind] > div { font-size: 13px; gap: 3px; }
-  .weather-mobile-product .local-forecast [data-local-hour-curve] { height: calc(42px + var(--mobile-fit-spare, 0px)); }
+  .weather-mobile-product .local-forecast [data-local-hour-curve] { height: 54px; }
   .weather-mobile-product .local-forecast [data-local-hour-curve] [data-curve-plot] { inset: 24px 0 6px; }
   .weather-mobile-product .local-forecast [data-local-hour-curve] [data-curve-label] { font-size: 15px; }
   .weather-mobile-product .local-forecast [data-local-hour-icon] svg { width: 46px; height: 46px; }
@@ -708,7 +707,7 @@ html.home-return::view-transition-new(product-card) { width: 100%; height: auto;
     .weather-mobile-product .local-forecast [aria-label="Prognosetag"] svg:not([data-curve-plot] svg) { width: 34px; height: 34px; }
     .weather-mobile-product .local-forecast [data-local-hour-icon] { height: 40px; }
     .weather-mobile-product .local-forecast [data-local-hour-icon] svg { width: 40px; height: 40px; }
-    .weather-mobile-product .local-forecast [data-local-hour-curve] { height: calc(46px + var(--mobile-fit-spare, 0px)); }
+    .weather-mobile-product .local-forecast [data-local-hour-curve] { height: 46px; }
     .weather-mobile-product .local-forecast [data-local-hour-curve] [data-curve-plot] { inset: 24px 0 5px; }
     .weather-mobile-product .local-forecast [data-local-hours] [class*="h-[48px]"] { height: 28px; }
   }
@@ -718,7 +717,7 @@ html.home-return::view-transition-new(product-card) { width: 100%; height: auto;
     .weather-mobile-product .local-forecast [aria-label="Prognosetag"] button { padding-block: 4px; }
     .weather-mobile-product .local-forecast [data-forecast-day-track] { height: 136px; min-height: 136px; grid-template-rows: 18px 14px 34px minmax(0, 1fr) 14px; }
     .weather-mobile-product .local-forecast [data-local-day-summary] { height: 100px; padding-block: 4px; }
-    .weather-mobile-product .local-forecast [data-local-hour-curve] { height: calc(42px + var(--mobile-fit-spare, 0px)); }
+    .weather-mobile-product .local-forecast [data-local-hour-curve] { height: 42px; }
     .weather-mobile-product .local-forecast [data-local-hour-curve] [data-curve-plot] { inset: 24px 0 4px; }
     .weather-mobile-product .local-forecast [data-local-hours] > div:first-child { padding-block: 2px; }
     .weather-mobile-product .local-forecast [data-local-hour] { padding-block: 0px; }
