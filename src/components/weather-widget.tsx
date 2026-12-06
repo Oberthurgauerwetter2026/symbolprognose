@@ -19,6 +19,7 @@ import {
 import { getAggregatedForecast } from "@/lib/forecast-aggregated.functions";
 import { LocationSearch } from "@/components/location-search";
 import { LocalForecastDays } from "@/components/local-forecast-days";
+import { buildHourCurve, HourCurveCell, LocalDaySummary } from "@/components/local-forecast-parts";
 import { useFavoritePlaces } from "@/lib/favorites";
 import { SITE_URL } from "@/lib/site-url";
 import { getPrecisePosition } from "@/lib/precise-geolocation";
@@ -527,10 +528,22 @@ function WeatherWidgetInner({
               </>
             ) : (
               <>
-                <DaySummaryBar
-                  forecast={forecast.data}
-                  selectedDayIdx={days[selectedDayIdx]?.idx ?? 0}
-                />
+                {appView ? (
+                  <LocalDaySummary
+                    forecast={forecast.data}
+                    dayIdx={days[selectedDayIdx]?.idx ?? 0}
+                    now={now}
+                    windArrow={<>
+                      <WindArrow deg={forecast.data.daily.winddirection_10m_dominant?.[days[selectedDayIdx]?.idx ?? 0] ?? 0} size="md" />
+                      <span className="font-normal text-muted-foreground">{windDirectionLabel(forecast.data.daily.winddirection_10m_dominant?.[days[selectedDayIdx]?.idx ?? 0] ?? 0)}</span>
+                    </>}
+                  />
+                ) : (
+                  <DaySummaryBar
+                    forecast={forecast.data}
+                    selectedDayIdx={days[selectedDayIdx]?.idx ?? 0}
+                  />
+                )}
 
                 <DetailPanel
                   appView={appView}
@@ -1310,6 +1323,18 @@ function DetailPanel({
     };
   }, [hourlyIndices, h.time, days, selectedDayIdx, onVisibleDayChange, appView]);
 
+  // App view: one temperature curve across all hour columns, from the same values the columns show.
+  const slotTemperature = (idx: number) => {
+    return measured.get(idx)?.temp ?? h.temperature_2m[idx];
+  };
+  const hourCurve = useMemo(
+    () => (appView
+      ? buildHourCurve(hourlyIndices.map((s) => slotTemperature(s.idx)), hourlyIndices.map((s) => (s.cadence === "1h" ? 72 : 120)))
+      : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [appView, hourlyIndices, measured, h.temperature_2m],
+  );
+
   if (!selectedDay) return null;
   const nowMs = now.getTime();
   const slotWidthClass = (cadence: "1h" | "3h") =>
@@ -1321,7 +1346,9 @@ function DetailPanel({
     <section data-local-hours data-mobile-fit-grow style={{ "--local-chart-rows": 1 + (extended ? 1 : 0) + (snow ? 1 : 0) } as React.CSSProperties} className="bg-[var(--accent-soft)] rounded-md border border-accent/20 overflow-hidden">
       <div className="px-4 py-3 bg-[color-mix(in_oklab,var(--accent)_18%,white)] border-b border-accent/20 flex items-center justify-between gap-3 flex-wrap">
         <span className="text-base font-bold text-zinc-900 font-[family-name:var(--font-display)]">
-          {selectedDayIdx === 0
+          {appView
+            ? "Stundenverlauf"
+            : selectedDayIdx === 0
             ? "Heute"
             : selectedDayIdx === 1
               ? "Morgen"
@@ -1435,7 +1462,7 @@ function DetailPanel({
                 const { idx, cadence } = s;
                 const liveHour = cadence === "1h" ? live.get(idx) : undefined;
                 const fit = liveHour ? undefined : measured.get(idx);
-                const temperature = (fit ?? measured.get(idx))?.temp ?? h.temperature_2m[idx];
+                const temperature = slotTemperature(idx);
                 const shownCode = liveHour?.code ?? h.weathercode?.[idx] ?? 0;
                 const margin = freezingMarginAt(forecast, idx);
                 // Herkunft einer Nebel-/Hochnebelstunde: Messung von jetzt, MeteoSchweiz-Symbol oder aus Modellfeldern abgeleitet.
@@ -1514,11 +1541,20 @@ function DetailPanel({
                         {...(margin !== undefined ? { freezingMargin: margin } : {})}
                       />
                     </div>
+                    {hourCurve ? (
+                      <HourCurveCell
+                        cell={hourCurve.cells[i]}
+                        zero={hourCurve.zero}
+                        inset={isCadenceBreak ? 2 : isDayStart ? 1 : 0}
+                        label={typeof temperature === "number" && Number.isFinite(temperature) ? `${temperature.toFixed(1)}°` : "–"}
+                      />
+                    ) : (
                     <div data-local-hour-temp className="flex h-6 items-center justify-center text-lg font-bold tabular-nums text-zinc-900">
                       {typeof temperature === "number" && Number.isFinite(temperature)
                         ? `${temperature.toFixed(1)}°`
                         : "–"}
                     </div>
+                    )}
                     <div data-local-hour-wind className="flex min-h-[2rem] items-center justify-center">
                       <div className="flex items-center gap-1.5 text-xs">
                         <WindArrow deg={h.winddirection_10m?.[idx] ?? 0} size="lg" />

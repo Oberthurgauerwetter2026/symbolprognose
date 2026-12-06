@@ -123,3 +123,4 @@
 ## Standorterkennung (4. Dez.)
 - [x] Genaues GPS statt grober/alter Position, amtliche swisstopo-Ortsnamen, kein Springen zwischen Nachbarorten; in der Vorschau mit Klarsreuti/Heimenhofen geprüft. Nicht veröffentlicht.
 - [ ] Vorübergehende Prüfanzeige (fünfmal auf den Ortsnamen tippen) wieder entfernen, sobald der Nutzer die Erkennung unterwegs bestätigt hat.
+- [x] Lokalprognose Etappe 2: Temperaturkurven (Tage, Stunden), Übersichtsbalken mit Sonnenbogen, «Stundenverlauf»
