@@ -43,6 +43,7 @@ export function WarningSignupTile({ regionId, className = '' }: { regionId: stri
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ text: string; error: boolean } | null>(null);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [adjust, setAdjust] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -94,7 +95,7 @@ export function WarningSignupTile({ regionId, className = '' }: { regionId: stri
     setHidden(true);
     try { window.localStorage.setItem(HIDDEN_KEY, '1'); } catch { /* gilt dann nur für diesen Besuch */ }
   };
-  const shell = (intro: ReactNode, body: ReactNode, closable: boolean) => <section aria-label="Deine lokalen Wetterwarnungen" data-testid="warning-signup" className={`weather-dark rounded-md border border-border bg-card p-3 text-foreground ${className}`}>
+  const shell = (intro: ReactNode, body: ReactNode, closable: boolean) => <section aria-label="Deine lokalen Wetterwarnungen" data-testid="warning-signup" className={`weather-dark rounded-lg border border-border bg-card px-4 py-3 text-foreground shadow-lg ${className}`}>
     <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-3">
       <span className="grid size-9 place-items-center rounded-full bg-foreground/[0.08] text-accent"><BellRing aria-hidden className="size-5" /></span>
       <div className="min-w-0">
@@ -263,12 +264,18 @@ export function WarningSignupTile({ regionId, className = '' }: { regionId: stri
     </>, false);
   }
 
+  // Flache Grundansicht: Auswahl in einer Zeile, das Formular klappt erst auf Wunsch auf (oder wenn noch keine Gemeinde feststeht).
+  const open = adjust || noRegion || noHazard;
   return shell(<>
-    <p className="mt-1 text-xs leading-relaxed text-muted-foreground">Rechtzeitig informiert, wenn in deiner Gemeinde Wettergefahren drohen.</p>
+    <p className="mt-0.5 text-xs leading-snug text-muted-foreground">Rechtzeitig informiert, wenn in deiner Gemeinde Wettergefahren drohen.</p>
   </>, <>
     {status === 'broken' && <p className="mt-2 text-xs leading-relaxed">Dieses Gerät erhält momentan keine Warnungen – bitte neu aktivieren.</p>}
-    {form}
-    <div className="mt-3 flex">
+    {!open && <button type="button" aria-expanded={false} data-testid="warning-signup-adjust" onClick={() => setAdjust(true)} className="mt-2 grid min-h-9 w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-2 text-left text-xs">
+      <span className="min-w-0 truncate font-medium">{prefsSummary(names(draft.regionIds), draft.minLevel, draft.hazards)}</span>
+      <span className="flex shrink-0 items-center gap-1 text-muted-foreground">Anpassen<ChevronDown aria-hidden className="size-4" /></span>
+    </button>}
+    {open ? form : msg && <p role={msg.error ? 'alert' : 'status'} className={`mt-1 text-xs leading-relaxed ${msg.error ? 'text-destructive' : ''}`}>{msg.text}</p>}
+    <div className={`flex ${open ? 'mt-3' : 'mt-1'}`}>
       <button type="button" disabled={busy || noRegion || noHazard} onClick={() => void activate()} className={primary}>{busy ? <Loader2 aria-hidden className="size-4 animate-spin" /> : <BellRing aria-hidden className="size-4" />}Warnungen aktivieren</button>
     </div>
   </>, true);

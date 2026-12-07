@@ -371,7 +371,10 @@ function WeatherOverview() {
   const moreRows = MORE_ROWS.filter(row => row.id === null || layout.tabs.mehr.includes(row.id));
   const rowIds = new Set<TileId | null>(MORE_ROWS.map(row => row.id));
   const mobileTiles = tabTiles(layout.mobile, tab, layout.tabs, layout.tabWidths).filter(item => tab !== 'mehr' || !rowIds.has(item.id));
-  const grid = (mode: LayoutMode) => (mode === 'mobile' ? mobileTiles : layout.desktop).filter(item => item.visible).map(item => <Fragment key={item.id}>{renderTile(item, mode)}</Fragment>);
+  // Warn-Abo-Kachel: genau einmal je Gerät (sie führt Abo-Zustand), auf dem Handy direkt unter dem Wetterbericht des Home-Reiters, sonst vor den Kacheln.
+  const signup = (className: string) => <WarningSignupTile regionId={homeRegionId} className={className} />;
+  const signupInGrid = !desktop && tab === 'home' && mobileTiles.some(item => item.visible && item.id === 'bericht');
+  const grid = (mode: LayoutMode) => (mode === 'mobile' ? mobileTiles : layout.desktop).filter(item => item.visible).map(item => <Fragment key={item.id}>{renderTile(item, mode)}{mode === 'mobile' && signupInGrid && item.id === 'bericht' && signup('col-span-2')}</Fragment>);
   return <DashboardLayout title="Oberthurgauer Wetter" subtitle="Dein Wetter. Ganz nah." onRefresh={returnToDeviceLocation} headerAction={<>{tab === 'home' && <Button size="icon" variant="ghost" className="size-11 lg:hidden [&_svg]:size-7" title="Weiteren Ort suchen" aria-label="Weiteren Ort suchen" aria-expanded={searchOpen} onClick={() => setSearchOpen(open => !open)}><Search /></Button>}{homeWarning && <Link to="/karten/warnungen" viewTransition onClick={() => openCard('/karten/warnungen')} title="Aktive Warnung – Warnkarte öffnen" aria-label={`${homeWarningText} – Warnkarte öffnen`} className="hidden h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold shadow-md ring-2 ring-white/70 lg:inline-flex" style={{ backgroundColor: LEVELS[3].color, color: LEVELS[3].textOnColor }}><TriangleAlert className="size-5 shrink-0" aria-hidden />Aktuelle Warnungen</Link>}</>}>
     <div ref={rootRef} onClickCapture={event => rememberHomeAnchor(describeHomeClick(event.currentTarget, event.target))} className="mx-auto max-w-6xl px-4 pb-28 pt-5 sm:px-8 sm:pt-8 lg:max-w-7xl lg:pb-8">
      <div className="lg:grid lg:grid-cols-[minmax(0,1.75fr)_minmax(320px,1fr)] lg:items-stretch lg:gap-6">
@@ -401,8 +404,7 @@ function WeatherOverview() {
         </div>
         {searchOpen && <div className="weather-surface relative z-30 mt-3 rounded-md bg-card p-3"><LocationSearch preventMobileZoom onSelect={place => chooseLocation({ name: place.name, lat: place.latitude, lon: place.longitude })} /><div className="mt-3 flex flex-wrap gap-1.5">{SPOTS.map(spot => <Button key={spot.id} size="sm" variant="outline" className="h-7 rounded-full border-border bg-card px-2.5 text-xs text-foreground" onClick={() => chooseLocation({ name: spot.name, lat: spot.lat, lon: spot.lon })}>{spot.name}</Button>)}</div></div>}
         <OverviewHourlyForecast location={location} onOpen={() => openCard('/karten/lokal')} morph={morph === '/karten/lokal'} />
-        {/* Eine einzige Kachel je Gerät: sie führt Abo-Zustand und darf nicht doppelt laufen. */}
-        {!desktop && <WarningSignupTile regionId={homeRegionId} className="mt-4" />}
+        {!desktop && !signupInGrid && signup('mt-4')}
         {christmas?.active && <WhiteChristmasTile content={christmas} className="mt-4" />}
       </section>
 
@@ -413,6 +415,7 @@ function WeatherOverview() {
       <aside aria-label="Aktuell" className="hidden min-w-0 flex-col gap-4 pb-6 lg:flex">
         {radarTile(' flex flex-1 flex-col [&_.weather-product-image]:aspect-auto! [&_.weather-product-image]:min-h-44 [&_.weather-product-image]:flex-1')}
         <WeatherReportTile {...report} morph={morph === '/wetterbericht'} onOpen={() => openCard('/wetterbericht')} />
+        {desktop && signup('')}
       </aside>
      </div>
 
@@ -422,7 +425,6 @@ function WeatherOverview() {
           <Button variant="ghost" disabled={sharing} onClick={() => void shareSite(true)} className="h-auto min-h-14 w-full justify-start gap-3 rounded-none px-4 py-3 text-left text-base font-semibold [&>svg]:size-5 [&>svg]:text-accent"><Smartphone aria-hidden /><span className="min-w-0 whitespace-normal">App weiterempfehlen</span></Button>
           {moreRows.map(row => <Link key={row.to} to={row.to} viewTransition onClick={() => openCard(row.to)} className="flex min-h-14 items-center gap-3 px-4 py-3 [&>svg]:size-5 [&>svg]:shrink-0 [&>svg]:text-accent">{row.icon}<span className="min-w-0"><span className="block font-semibold">{row.name}</span><span className="block text-xs text-muted-foreground">{row.hint}</span></span></Link>)}
         </nav>}
-      {desktop && <WarningSignupTile regionId={homeRegionId} className="mb-6 max-w-xl" />}
       {christmas?.active && <div className="hidden pb-6 lg:block"><WhiteChristmasTile content={christmas} className="max-w-xl" /></div>}
       <section aria-label="Weitere Wetterprodukte" className="hidden pb-6 lg:block"><h2 className="mb-4 text-lg font-semibold">Weitere Wetterprodukte</h2><div className="grid grid-cols-4 gap-4">{grid('desktop')}</div></section>
       {/* Handy: Fusszeile nur im Reiter «Mehr», Stationspartner dort und auf Wunsch der Redaktion auch auf Home; Desktop: Rubriken stehen in der Kopfzeile, die Fusszeile trägt nur noch Partner und Quellen. */}
