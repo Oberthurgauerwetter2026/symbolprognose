@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 /** Schneewahrscheinlichkeit für Weihnachten auf der Startseite: site_content-Schlüssel. */
 export const WHITE_CHRISTMAS_KEY = 'weihnachten';
+export const WHITE_CHRISTMAS_DEFINITION = 'Mindestens 1 cm Schnee an mindestens einem der drei Weihnachtstage (24.–26. Dezember).';
 
 const percent = z.number().int().min(0).max(100);
 export const whiteChristmasSchema = z.object({

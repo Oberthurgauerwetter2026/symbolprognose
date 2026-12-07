@@ -8,7 +8,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { WhiteChristmasTile } from '@/components/site/white-christmas-tile';
-import { whiteChristmasSchema, type WhiteChristmas } from '@/lib/white-christmas';
+import { WHITE_CHRISTMAS_DEFINITION, whiteChristmasSchema, type WhiteChristmas } from '@/lib/white-christmas';
 import { saveWhiteChristmas, whiteChristmasQuery } from '@/lib/site-content.functions';
 
 const clamp = (value: string) => Math.min(100, Math.max(0, Math.round(Number(value) || 0)));
@@ -37,6 +37,7 @@ export default function WhiteChristmasEditor({ password }: { password: string })
   return <section className="space-y-5 rounded-lg border border-border bg-card p-4 sm:p-5">
     <div><h2 className="text-base font-semibold">Weisse Weihnachten</h2><p className="mt-1 text-sm text-muted-foreground">Kachel mit der Schneewahrscheinlichkeit auf der Startseite. Nach den Festtagen einfach ausschalten; die Werte bleiben gespeichert.</p></div>
     <div className="flex items-center gap-3"><Switch id="xmas-active" checked={content.active} onCheckedChange={active => change({ active })} /><Label htmlFor="xmas-active">Kachel auf der Startseite anzeigen</Label></div>
+    <p className="text-sm leading-relaxed text-muted-foreground"><span className="font-medium">Weisse Weihnachten: </span>{WHITE_CHRISTMAS_DEFINITION}</p>
     <div className="grid grid-cols-2 gap-4">
       <div className="space-y-1.5"><Label htmlFor="xmas-lake">Am See (%)</Label><Input id="xmas-lake" type="number" inputMode="numeric" min={0} max={100} step={5} value={content.lake} onChange={e => change({ lake: clamp(e.target.value) })} /></div>
       <div className="space-y-1.5"><Label htmlFor="xmas-hills">Auf den Anhöhen (%)</Label><Input id="xmas-hills" type="number" inputMode="numeric" min={0} max={100} step={5} value={content.hills} onChange={e => change({ hills: clamp(e.target.value) })} /></div>

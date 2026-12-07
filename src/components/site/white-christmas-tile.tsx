@@ -1,6 +1,6 @@
 import { Mountain, Snowflake, Waves } from 'lucide-react';
 import { logoMotif } from '@/lib/brand-logo-assets';
-import { whiteChristmasStand, type WhiteChristmas } from '@/lib/white-christmas';
+import { WHITE_CHRISTMAS_DEFINITION, whiteChristmasStand, type WhiteChristmas } from '@/lib/white-christmas';
 
 /** Stille Flocken im Hintergrund: feste Plätze, damit Server und Browser dasselbe zeichnen. */
 const FLAKES = [
@@ -36,5 +36,6 @@ export function WhiteChristmasTile({ content, className = '' }: { content: White
       </div>)}
     </dl>
     {content.text && <p className="mt-3 whitespace-pre-line break-words px-1 text-sm leading-relaxed">{content.text}</p>}
+    <p className="mt-3 px-1 text-[11px] leading-relaxed text-muted-foreground">{WHITE_CHRISTMAS_DEFINITION}</p>
   </section>;
 }
