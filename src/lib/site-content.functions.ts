@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { partnersSchema } from './partners';
 import { logoSettingsSchema } from './brand-logo';
 import { ANNOUNCEMENT_KEY, announcementSchema } from './announcement';
+import { WHITE_CHRISTMAS_KEY, whiteChristmasSchema } from './white-christmas';
 import { LAYOUT_KEY, layoutSchema, normalizeLayout } from './tile-layout';
 import { ARTICLE_KINDS, articleSchema, CONTACT_BURST, CONTENT_BUCKET, contactSchema, galleryMetaSchema, GUESTBOOK_BURST, guestbookSchema, LIKES_SEEN_KEY, PAGE_KEYS, pageTextSchema, TWINT_KEY, twintLinkSchema, videoSource, webcamsSchema, type AdminInbox, type Article, type ContactMessage, type GalleryItem, type GuestbookAdminEntry, type PageKey } from './site-content';
 
@@ -31,6 +32,12 @@ export const getAnnouncement = createServerFn({ method: 'GET' }).handler(async (
   return readAnnouncement();
 });
 export const announcementQuery = () => queryOptions({ queryKey: ['site', 'mitteilung'], queryFn: () => getAnnouncement(), staleTime: 60_000 });
+
+export const getWhiteChristmas = createServerFn({ method: 'GET' }).handler(async () => {
+  const { readWhiteChristmas } = await import('./site-content.server');
+  return readWhiteChristmas();
+});
+export const whiteChristmasQuery = () => queryOptions({ queryKey: ['site', 'weihnachten'], queryFn: () => getWhiteChristmas(), staleTime: 60_000 });
 
 export const getGallery = createServerFn({ method: 'GET' }).handler(async () => {
   const { readGallery } = await import('./site-content.server');
@@ -185,6 +192,18 @@ export const saveAnnouncement = createServerFn({ method: 'POST' })
     const { error } = await sb.from('site_content').upsert({ key: ANNOUNCEMENT_KEY, content: data.content, updated_at: new Date().toISOString() });
     if (error) throw new Error('Die Mitteilung konnte nicht gespeichert werden.');
     return { ok: true };
+  });
+
+/** Der Stand der Einschätzung ist immer der Zeitpunkt des Speicherns. */
+export const saveWhiteChristmas = createServerFn({ method: 'POST' })
+  .inputValidator((input: unknown) => adminOnly.extend({ content: whiteChristmasSchema }).parse(input))
+  .handler(async ({ data }) => {
+    const sb = await admin(data.password);
+    const now = new Date().toISOString();
+    const content = { ...data.content, updated: now };
+    const { error } = await sb.from('site_content').upsert({ key: WHITE_CHRISTMAS_KEY, content, updated_at: now });
+    if (error) throw new Error('Die Kachel konnte nicht gespeichert werden.');
+    return { ok: true, content };
   });
 
 export const savePartners = createServerFn({ method: 'POST' })

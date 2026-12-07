@@ -11,7 +11,8 @@ import { DashboardLayout } from '@/components/dashboard-layout';
 import { PartnersFooter } from '@/components/site/partners-footer';
 import { AnnouncementPopup } from '@/components/site/announcement-popup';
 import { WebcamTile } from '@/components/webcam-tile';
-import { homeLayoutQuery, partnersQuery } from '@/lib/site-content.functions';
+import { homeLayoutQuery, partnersQuery, whiteChristmasQuery } from '@/lib/site-content.functions';
+import { WhiteChristmasTile } from '@/components/site/white-christmas-tile';
 import { normalizeLayout, tileSpan, type LayoutMode, type Tile, type TileId } from '@/lib/tile-layout';
 import { HOME_TABS, HOME_TAB_NAMES, parseHomeTab, tabTiles, type HomeTab } from '@/lib/home-tabs';
 import galleryPhoto from '@/assets/region-galerie-1.jpg.asset.json';
@@ -64,17 +65,19 @@ export const Route = createFileRoute('/')({
       preloadRegionMap();
       void context.queryClient.prefetchQuery(regionForecastQuery());
     }
-    const [ticker, layout, partners] = await Promise.all([
+    const [ticker, layout, partners, christmas] = await Promise.all([
       // Ticker reist als Loader-Daten mit, damit er schon in der ersten Auslieferung steht; ein Ausfall blockiert die Startseite nicht.
       context.queryClient.ensureQueryData(tickerQuery()).catch(() => null),
       // Veröffentlichte Kachel-Anordnung; fällt sie aus, gilt die Standardanordnung.
       context.queryClient.ensureQueryData(homeLayoutQuery()).catch(() => null),
       context.queryClient.ensureQueryData(partnersQuery()).catch(() => null),
+      // Weihnachtskachel der Redaktion; fällt sie aus, fehlt nur die Kachel.
+      context.queryClient.ensureQueryData(whiteChristmasQuery()).catch(() => null),
       context.queryClient.ensureQueryData(stationsQuery()),
       context.queryClient.ensureQueryData(warningsQuery()),
       context.queryClient.ensureQueryData(weatherReportQuery()),
     ]);
-    return { ticker, layout, partners };
+    return { ticker, layout, partners, christmas };
   },
   head: () => ({ meta: [
     ogUrl('/'),
@@ -309,6 +312,7 @@ function WeatherOverview() {
   }, [desktop, queryClient]);
   const loaded = Route.useLoaderData();
   const partners = useQuery({ ...partnersQuery(), ...(loaded.partners ? { initialData: loaded.partners } : {}) });
+  const christmas = useQuery({ ...whiteChristmasQuery(), ...(loaded.christmas ? { initialData: loaded.christmas } : {}) }).data;
   const ticker = useQuery({ ...tickerQuery(), ...(loaded.ticker ? { initialData: loaded.ticker } : {}) });
   const tile = (path: string, extra = '') => `weather-product group${extra}${morph === path ? ' morph-card' : ''}`;
   const title = (text: string, hint: string) => <div className="p-3 sm:p-4"><h2 className="flex items-center justify-between gap-1 font-semibold">{text}</h2><p className="mt-1 text-xs text-muted-foreground">{hint}</p></div>;
@@ -395,6 +399,7 @@ function WeatherOverview() {
         </div>
         {searchOpen && <div className="weather-surface relative z-30 mt-3 rounded-md bg-card p-3"><LocationSearch preventMobileZoom onSelect={place => chooseLocation({ name: place.name, lat: place.latitude, lon: place.longitude })} /><div className="mt-3 flex flex-wrap gap-1.5">{SPOTS.map(spot => <Button key={spot.id} size="sm" variant="outline" className="h-7 rounded-full border-border bg-card px-2.5 text-xs text-foreground" onClick={() => chooseLocation({ name: spot.name, lat: spot.lat, lon: spot.lon })}>{spot.name}</Button>)}</div></div>}
         <OverviewHourlyForecast location={location} onOpen={() => openCard('/karten/lokal')} morph={morph === '/karten/lokal'} />
+        {christmas?.active && <WhiteChristmasTile content={christmas} className="mt-4" />}
       </section>
 
       <section aria-label="Symbolprognose der Region" className="weather-surface weather-map-open hidden flex-1 lg:block">
@@ -413,6 +418,7 @@ function WeatherOverview() {
           <Button variant="ghost" disabled={sharing} onClick={() => void shareSite(true)} className="h-auto min-h-14 w-full justify-start gap-3 rounded-none px-4 py-3 text-left text-base font-semibold [&>svg]:size-5 [&>svg]:text-accent"><Smartphone aria-hidden /><span className="min-w-0 whitespace-normal">App weiterempfehlen</span></Button>
           {moreRows.map(row => <Link key={row.to} to={row.to} viewTransition onClick={() => openCard(row.to)} className="flex min-h-14 items-center gap-3 px-4 py-3 [&>svg]:size-5 [&>svg]:shrink-0 [&>svg]:text-accent">{row.icon}<span className="min-w-0"><span className="block font-semibold">{row.name}</span><span className="block text-xs text-muted-foreground">{row.hint}</span></span></Link>)}
         </nav>}
+      {christmas?.active && <div className="hidden pb-6 lg:block"><WhiteChristmasTile content={christmas} className="max-w-xl" /></div>}
       <section aria-label="Weitere Wetterprodukte" className="hidden pb-6 lg:block"><h2 className="mb-4 text-lg font-semibold">Weitere Wetterprodukte</h2><div className="grid grid-cols-4 gap-4">{grid('desktop')}</div></section>
       {/* Handy: Fusszeile nur im Reiter «Mehr», Stationspartner dort und auf Wunsch der Redaktion auch auf Home; Desktop: Rubriken stehen in der Kopfzeile, die Fusszeile trägt nur noch Partner und Quellen. */}
       {tab === 'home' && layout.partnersOnHome && <div className="lg:hidden"><PartnersFooter content={partners.data} /></div>}
