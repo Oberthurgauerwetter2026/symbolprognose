@@ -30,6 +30,8 @@ import {
 } from "@/lib/warnings-config";
 import { type WarningDTO } from "@/lib/warnings.functions";
 import { warningsQuery } from "@/lib/map-queries";
+import { WarningSubscriptionPanel } from "@/components/warnings/warning-subscription-panel";
+import { Button } from "@/components/ui/button";
 import { PushOptIn } from "@/components/warnings/push-opt-in";
 import { useShowTestWarnings, useWarningsRealtime } from "@/hooks/use-warnings";
 
@@ -933,6 +935,7 @@ function WarnMapInner({ bare = false, snapshot = false, tall = false, mobileShee
                   // Nicht an die Karte weiterreichen: deren Klick schliesst das Handy-Pop-Fenster.
                   L.DomEvent.stopPropagation(e);
                   setSubscribeOpen(false);
+                  setSubscribeTarget(null);
                   setSelected((cur) => (cur === id ? null : id));
                 });
                 layer.on("mouseover", enter);
@@ -1032,7 +1035,7 @@ function WarnMapInner({ bare = false, snapshot = false, tall = false, mobileShee
             </button>
           )}
           {subscribeCta && !legendOpen && (
-            <button
+            <Button variant="ghost" size="icon"
               type="button"
               data-warn-subscribe
               onClick={() => {
@@ -1043,11 +1046,12 @@ function WarnMapInner({ bare = false, snapshot = false, tall = false, mobileShee
                   showSubscribeBox(null);
                 }
               }}
-              className="warn-subscribe-control"
+              aria-label="Warnungen abonnieren"
+              title="Warnungen abonnieren"
+              className="absolute bottom-3 left-14 z-[900] flex size-8 items-center justify-center rounded-full bg-card/50 p-0 text-foreground/70 shadow-md transition hover:bg-card hover:text-foreground"
             >
               <BellRing className="h-4 w-4 shrink-0" />
-              Warnungen abonnieren
-            </button>
+            </Button>
           )}
           {sheetMode && !sheetOpen && warnings.length > 0 && (
             <p className="pointer-events-none absolute left-1/2 top-2 z-[900] -translate-x-1/2 whitespace-nowrap rounded-full bg-card/85 px-3 py-1 text-xs font-medium text-foreground shadow-md">
@@ -1224,7 +1228,7 @@ function WarnMapInner({ bare = false, snapshot = false, tall = false, mobileShee
               <h3 className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
                 <BellRing className="h-3.5 w-3.5" /> Warnungen abonnieren
               </h3>
-              <PushOptIn key={subscribeTarget ?? "alle"} defaultRegionId={selected} preselectRegionId={subscribeTarget} />
+              {bare ? <PushOptIn key={subscribeTarget ?? "alle"} defaultRegionId={selected} preselectRegionId={subscribeTarget} /> : <WarningSubscriptionPanel key={subscribeTarget ?? selected ?? "alle"} regionId={subscribeTarget ?? selected} />}
             </div>
           )}
 
@@ -1270,25 +1274,9 @@ function WarnMapInner({ bare = false, snapshot = false, tall = false, mobileShee
             </div>
           </div>
           {/* Der Text endet über einem festen Streifen, nie direkt am Bildschirmrand. */}
-          {selected && !subscribeOpen && (
-            <div className="shrink-0 px-3 pb-2">
-              <button
-                type="button"
-                data-warn-subscribe-region
-                onClick={() => setSubscribeOpen(true)}
-                className="inline-flex min-h-8 max-w-full items-center gap-1.5 rounded-full bg-accent px-3 py-1 text-left text-xs font-semibold text-accent-foreground"
-              >
-                <BellRing className="h-3.5 w-3.5 shrink-0" />
-                <span className="min-w-0 truncate">Warnungen für {regionName(selected)} abonnieren</span>
-              </button>
-            </div>
-          )}
           <div data-warn-sheet-scroll className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-1">
-            {selected && !subscribeOpen ? (
-              sheetBody
-            ) : (
-              <PushOptIn key={selected ?? "alle"} defaultRegionId={null} preselectRegionId={selected} />
-            )}
+            <WarningSubscriptionPanel key={selected ?? "alle"} regionId={selected} />
+            {selected && !subscribeOpen && <div className="mt-2 border-t border-border pt-2">{sheetBody}</div>}
           </div>
         </div>
         </div>,

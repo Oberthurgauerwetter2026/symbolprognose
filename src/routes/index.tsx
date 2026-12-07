@@ -13,7 +13,6 @@ import { AnnouncementPopup } from '@/components/site/announcement-popup';
 import { WebcamTile } from '@/components/webcam-tile';
 import { homeLayoutQuery, partnersQuery, whiteChristmasQuery } from '@/lib/site-content.functions';
 import { WhiteChristmasTile } from '@/components/site/white-christmas-tile';
-import { WarningSignupTile } from '@/components/warnings/warning-signup-tile';
 import { normalizeLayout, tileSpan, type LayoutMode, type Tile, type TileId } from '@/lib/tile-layout';
 import { HOME_TABS, HOME_TAB_NAMES, parseHomeTab, tabTiles, type HomeTab } from '@/lib/home-tabs';
 import galleryPhoto from '@/assets/region-galerie-1.jpg.asset.json';
@@ -371,10 +370,7 @@ function WeatherOverview() {
   const moreRows = MORE_ROWS.filter(row => row.id === null || layout.tabs.mehr.includes(row.id));
   const rowIds = new Set<TileId | null>(MORE_ROWS.map(row => row.id));
   const mobileTiles = tabTiles(layout.mobile, tab, layout.tabs, layout.tabWidths).filter(item => tab !== 'mehr' || !rowIds.has(item.id));
-  // Warn-Abo-Kachel: genau einmal je Gerät (sie führt Abo-Zustand), auf dem Handy direkt unter dem Wetterbericht des Home-Reiters, sonst vor den Kacheln.
-  const signup = (className: string) => <WarningSignupTile regionId={homeRegionId} className={className} />;
-  const signupInGrid = !desktop && tab === 'home' && mobileTiles.some(item => item.visible && item.id === 'bericht');
-  const grid = (mode: LayoutMode) => (mode === 'mobile' ? mobileTiles : layout.desktop).filter(item => item.visible).map(item => <Fragment key={item.id}>{renderTile(item, mode)}{mode === 'mobile' && signupInGrid && item.id === 'bericht' && signup('col-span-2')}</Fragment>);
+  const grid = (mode: LayoutMode) => (mode === 'mobile' ? mobileTiles : layout.desktop).filter(item => item.visible).map(item => <Fragment key={item.id}>{renderTile(item, mode)}</Fragment>);
   return <DashboardLayout title="Oberthurgauer Wetter" subtitle="Dein Wetter. Ganz nah." onRefresh={returnToDeviceLocation} headerAction={<>{tab === 'home' && <Button size="icon" variant="ghost" className="size-11 lg:hidden [&_svg]:size-7" title="Weiteren Ort suchen" aria-label="Weiteren Ort suchen" aria-expanded={searchOpen} onClick={() => setSearchOpen(open => !open)}><Search /></Button>}{homeWarning && <Link to="/karten/warnungen" viewTransition onClick={() => openCard('/karten/warnungen')} title="Aktive Warnung – Warnkarte öffnen" aria-label={`${homeWarningText} – Warnkarte öffnen`} className="hidden h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold shadow-md ring-2 ring-white/70 lg:inline-flex" style={{ backgroundColor: LEVELS[3].color, color: LEVELS[3].textOnColor }}><TriangleAlert className="size-5 shrink-0" aria-hidden />Aktuelle Warnungen</Link>}</>}>
     <div ref={rootRef} onClickCapture={event => rememberHomeAnchor(describeHomeClick(event.currentTarget, event.target))} className="mx-auto max-w-6xl px-4 pb-28 pt-5 sm:px-8 sm:pt-8 lg:max-w-7xl lg:pb-8">
      <div className="lg:grid lg:grid-cols-[minmax(0,1.75fr)_minmax(320px,1fr)] lg:items-stretch lg:gap-6">
@@ -404,7 +400,6 @@ function WeatherOverview() {
         </div>
         {searchOpen && <div className="weather-surface relative z-30 mt-3 rounded-md bg-card p-3"><LocationSearch preventMobileZoom onSelect={place => chooseLocation({ name: place.name, lat: place.latitude, lon: place.longitude })} /><div className="mt-3 flex flex-wrap gap-1.5">{SPOTS.map(spot => <Button key={spot.id} size="sm" variant="outline" className="h-7 rounded-full border-border bg-card px-2.5 text-xs text-foreground" onClick={() => chooseLocation({ name: spot.name, lat: spot.lat, lon: spot.lon })}>{spot.name}</Button>)}</div></div>}
         <OverviewHourlyForecast location={location} onOpen={() => openCard('/karten/lokal')} morph={morph === '/karten/lokal'} />
-        {!desktop && !signupInGrid && signup('mt-4')}
         {christmas?.active && <WhiteChristmasTile content={christmas} className="mt-4" />}
       </section>
 
@@ -415,7 +410,6 @@ function WeatherOverview() {
       <aside aria-label="Aktuell" className="hidden min-w-0 flex-col gap-4 pb-6 lg:flex">
         {radarTile(' flex flex-1 flex-col [&_.weather-product-image]:aspect-auto! [&_.weather-product-image]:min-h-44 [&_.weather-product-image]:flex-1')}
         <WeatherReportTile {...report} morph={morph === '/wetterbericht'} onOpen={() => openCard('/wetterbericht')} />
-        {desktop && signup('')}
       </aside>
      </div>
 

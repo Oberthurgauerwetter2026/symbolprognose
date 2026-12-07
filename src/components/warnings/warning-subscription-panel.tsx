@@ -1,31 +1,30 @@
 /**
- * Startseiten-Kachel «Deine lokalen Wetterwarnungen»: kurzer Einstieg in das bestehende Warn-Abo
+ * Kompakte Anmeldung in der Warnkarte: kurzer Einstieg in das bestehende Warn-Abo
  * (gleicher Service Worker, gleiche Abo-Tabelle wie die Warnkarte). Fragt nie von selbst nach Berechtigungen.
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import { useServerFn } from '@tanstack/react-start';
-import { BellRing, Check, ChevronDown, Loader2, X } from 'lucide-react';
+import { BellRing, Check, ChevronDown, Loader2 } from 'lucide-react';
 import { HAZARDS, LEVELS, REGIONS, type HazardId, type WarnLevel } from '@/lib/warnings-config';
 import { bufToB64, detectPushEnv, urlBase64ToUint8Array, type PushEnv } from '@/components/warnings/push-opt-in';
 import { getPushPublicKey, getPushSubscription, removePushSubscription, savePushSubscription } from '@/lib/warnings.functions';
-import { readHomeLocation } from '@/lib/home-location';
-import { regionIdForPoint } from '@/lib/warnings-lookup';
+import { Button } from '@/components/ui/button';
+import { preselectRegions } from '@/lib/push-preselect';
 import { DEFAULT_MIN_LEVEL, HAZARD_IDS, hazardsLabel, normalizeHazards, prefsSummary, regionsLabel } from '@/lib/push-prefs';
 
-const HIDDEN_KEY = 'owt-warn-signup-hidden';
 const REGION_IDS = REGIONS.map(r => r.id);
 const SW = '/push-sw.js';
 const WARN_LEVELS: WarnLevel[] = [1, 2, 3];
 
 type Prefs = { regionIds: string[]; minLevel: WarnLevel; hazards: HazardId[] };
-/** unknown: Abo vorhanden, aber nicht prüfbar – dann lieber nichts zeigen als Einstellungen überschreiben. */
+/** unknown: Abo vorhanden, aber nicht prüfbar – Hinweis statt Überschreiben der Einstellungen. */
 type Status = 'loading' | 'unknown' | 'off' | 'active' | 'broken';
 type Panel = 'region' | 'level' | 'hazards';
 
 const names = (ids: readonly string[]) => REGIONS.filter(r => ids.includes(r.id)).map(r => r.name);
 const levelDot = (level: WarnLevel) => <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ background: LEVELS[level].color }} />;
 
-export function WarningSignupTile({ regionId, className = '' }: { regionId: string | null; className?: string }) {
+export function WarningSubscriptionPanel({ regionId }: { regionId: string | null }) {
   const savePush = useServerFn(savePushSubscription);
   const readPush = useServerFn(getPushSubscription);
   const removePush = useServerFn(removePushSubscription);
@@ -34,7 +33,6 @@ export function WarningSignupTile({ regionId, className = '' }: { regionId: stri
   const [supported, setSupported] = useState(false);
   const [framed, setFramed] = useState(false);
   const [status, setStatus] = useState<Status>('loading');
-  const [hidden, setHidden] = useState(false);
   const [saved, setSaved] = useState<Prefs | null>(null);
   const [draft, setDraft] = useState<Prefs>({ regionIds: [], minLevel: DEFAULT_MIN_LEVEL, hazards: HAZARD_IDS });
   const [regionTouched, setRegionTouched] = useState(false);
@@ -50,7 +48,6 @@ export function WarningSignupTile({ regionId, className = '' }: { regionId: stri
     const ok = 'serviceWorker' in navigator && 'PushManager' in window && typeof Notification !== 'undefined';
     setSupported(ok);
     try { setFramed(window.top !== window.self); } catch { setFramed(true); }
-    try { setHidden(window.localStorage.getItem(HIDDEN_KEY) === '1'); } catch { /* ohne Speicher bleibt die Kachel sichtbar */ }
     setEnv(detectPushEnv());
     if (!ok) { setStatus('off'); return; }
     void (async () => {
@@ -63,7 +60,12 @@ export function WarningSignupTile({ regionId, className = '' }: { regionId: stri
         if (info.found) {
           const prefs: Prefs = { regionIds: info.regionIds.filter(id => REGION_IDS.includes(id)), minLevel: info.minLevel, hazards: normalizeHazards(info.hazards) ?? HAZARD_IDS };
           setSaved(prefs);
-          setDraft(prefs);
+          const selection = preselectRegions(prefs.regionIds, regionId, REGION_IDS);
+          setDraft({ ...prefs, regionIds: selection.regionIds });
+          if (selection.added) {
+            setEditing(true);
+            setMsg({ text: 'Diese Gemeinde ist zusätzlich vorgewählt – zum Übernehmen speichern.', error: false });
+          }
           setRegionTouched(true);
         }
         // Aktiv nur mit Abo auf dem Server und erlaubten Benachrichtigungen.
@@ -73,37 +75,19 @@ export function WarningSignupTile({ regionId, className = '' }: { regionId: stri
       }
     })();
     return () => { alive = false; };
-  }, [readPush]);
+  }, [readPush, regionId]);
 
-  // Vorauswahl folgt dem Ort der Startseite, bis jemand die Gemeinde selbst wählt; sie löst kein Abo aus.
-  // Ohne Ort der Startseite (Desktop) gilt der zuletzt gespeicherte Ort; eine Standortabfrage löst die Kachel nie aus.
+  // Eine angetippte Gemeinde wird nur vorgewählt, nie automatisch abonniert.
   useEffect(() => {
     if (status !== 'off' || regionTouched) return;
-    let id = regionId;
-    if (!id) {
-      try {
-        const last = readHomeLocation(window.localStorage, Date.now());
-        id = last ? regionIdForPoint(last.lat, last.lon) : null;
-      } catch { id = null; }
-    }
-    setDraft(d => ({ ...d, regionIds: id && REGION_IDS.includes(id) ? [id] : [] }));
+    setDraft(d => ({ ...d, regionIds: preselectRegions([], regionId, REGION_IDS).regionIds }));
   }, [regionId, status, regionTouched]);
 
-  if (!env || status === 'loading' || status === 'unknown') return null;
+  if (!env || status === 'loading') return <p role="status" className="py-2 text-xs text-muted-foreground">Warnungsanmeldung wird geladen …</p>;
+  if (status === 'unknown') return <p role="status" className="py-2 text-xs text-muted-foreground">Dein Abo kann momentan nicht geprüft werden. Bitte die Warnkarte später nochmals öffnen.</p>;
 
-  const dismiss = () => {
-    setHidden(true);
-    try { window.localStorage.setItem(HIDDEN_KEY, '1'); } catch { /* gilt dann nur für diesen Besuch */ }
-  };
-  const shell = (intro: ReactNode, body: ReactNode, closable: boolean) => <section aria-label="Deine lokalen Wetterwarnungen" data-testid="warning-signup" className={`weather-dark rounded-lg border border-border bg-card px-4 py-3 text-foreground shadow-lg ${className}`}>
-    <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-3">
-      <span className="grid size-9 place-items-center rounded-full bg-foreground/[0.08] text-accent"><BellRing aria-hidden className="size-5" /></span>
-      <div className="min-w-0">
-        <h2 className="text-base font-semibold leading-tight">Deine lokalen Wetterwarnungen</h2>
-        {intro}
-      </div>
-      {closable && <button type="button" onClick={dismiss} aria-label="Hinweis ausblenden" className="-m-2 grid size-11 place-items-center rounded-full text-muted-foreground hover:text-foreground"><X aria-hidden className="size-4" /></button>}
-    </div>
+  const shell = (intro: ReactNode, body: ReactNode) => <section aria-label="Deine lokalen Wetterwarnungen" data-testid="warning-signup" className="py-2 text-foreground">
+    {intro}
     {body}
   </section>;
 
@@ -112,20 +96,18 @@ export function WarningSignupTile({ regionId, className = '' }: { regionId: stri
       <p className="mt-1 flex items-center gap-1.5 text-sm font-medium"><Check aria-hidden className="size-4 shrink-0 text-accent" />Warnungen aktiv</p>
       <p data-testid="warning-signup-summary" className="mt-0.5 text-xs text-muted-foreground">{prefsSummary(names(saved.regionIds), saved.minLevel, saved.hazards)}</p>
       {msg && !msg.error && <p role="status" className="mt-1 text-xs">{msg.text}</p>}
-    </>, <button type="button" onClick={() => { setDraft(saved); setEditing(true); setPanel(null); setMsg(null); }} className="mt-3 inline-flex min-h-9 items-center rounded-full border border-border bg-foreground/[0.06] px-3 text-xs font-semibold hover:bg-foreground/[0.12]">Einstellungen</button>, false);
+    </>, <Button variant="ghost" type="button" onClick={() => { setDraft(saved); setEditing(true); setPanel(null); setMsg(null); }} className="mt-3 inline-flex min-h-9 items-center rounded-full border border-border bg-foreground/[0.06] px-3 text-xs font-semibold hover:bg-foreground/[0.12]">Einstellungen</Button>);
   }
-
-  if (hidden && status !== 'active') return null;
 
   // Geräte, auf denen eine Aktivierung hier nicht möglich ist: ein ruhiger Hinweis statt eines Formulars.
   const blocker = env.isIos && !env.standalone ? 'ios' : env.browser === 'inapp' ? 'inapp' : !supported ? (env.isIos ? 'ios' : framed ? 'framed' : 'none') : null;
-  if (blocker === 'none') return null;
+  if (blocker === 'none') return <p className="py-2 text-xs text-muted-foreground">Dieser Browser unterstützt keine Warn-Meldungen. Bitte Chrome, Edge, Firefox oder Safari verwenden.</p>;
   if (blocker) {
     return shell(<>
-      <p className="mt-1 text-xs leading-relaxed text-muted-foreground">Rechtzeitig informiert, wenn in deiner Gemeinde Wettergefahren drohen.</p>
+      <p className="mt-1 text-xs leading-relaxed text-muted-foreground">Lokale Wetterwarnungen auf diesem Gerät.</p>
     </>, <>
       {blocker === 'ios' && <>
-        <button type="button" aria-expanded={helpOpen} onClick={() => setHelpOpen(v => !v)} className="mt-2 flex min-h-9 items-center gap-1.5 text-left text-xs font-semibold">So geht es auf dem iPhone<ChevronDown aria-hidden className={`size-4 shrink-0 transition-transform ${helpOpen ? 'rotate-180' : ''}`} /></button>
+        <Button variant="ghost" type="button" aria-expanded={helpOpen} onClick={() => setHelpOpen(v => !v)} className="mt-2 flex h-auto min-h-9 items-center gap-1.5 text-left text-xs font-semibold">So geht es auf dem iPhone<ChevronDown aria-hidden className={`size-4 shrink-0 transition-transform ${helpOpen ? 'rotate-180' : ''}`} /></Button>
         {helpOpen && <ol className="mt-1 list-decimal space-y-0.5 pl-4 text-xs leading-relaxed text-muted-foreground">
           <li>In Safari auf das Teilen-Symbol tippen.</li>
           <li>«Zum Home-Bildschirm» wählen und hinzufügen.</li>
@@ -134,7 +116,7 @@ export function WarningSignupTile({ regionId, className = '' }: { regionId: stri
       </>}
       {blocker === 'inapp' && <p className="mt-2 text-xs leading-relaxed">Bitte die Seite in Safari, Chrome, Edge oder Firefox öffnen – in App-Browsern sind Warn-Meldungen nicht möglich.</p>}
       {blocker === 'framed' && <p className="mt-2 text-xs leading-relaxed">In dieser Vorschau sind Warn-Meldungen nicht möglich – bitte oberthurgauerwetter.ch direkt öffnen.</p>}
-    </>, true);
+    </>);
   }
 
   const noRegion = draft.regionIds.length === 0;
@@ -219,37 +201,37 @@ export function WarningSignupTile({ regionId, className = '' }: { regionId: stri
   }
 
   const chip = (on: boolean) => `inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors ${on ? 'border-accent bg-accent text-accent-foreground' : 'border-border bg-foreground/[0.05] hover:bg-foreground/[0.1]'}`;
-  const row = (id: Panel, label: string, value: ReactNode, body: ReactNode) => <div className="border-t border-border first:border-t-0">
-    <button type="button" aria-expanded={panel === id} onClick={() => setPanel(p => p === id ? null : id)} className="grid min-h-11 w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-3 text-left text-sm">
+  const row = (id: Panel, label: string, value: ReactNode, body: ReactNode) => <div>
+    <Button variant="ghost" type="button" aria-expanded={panel === id} onClick={() => setPanel(p => p === id ? null : id)} className="grid h-auto min-h-11 w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-0 text-left text-xs">
       <span className="text-muted-foreground">{label}</span>
       <span className="flex min-w-0 items-center justify-end gap-1.5 font-medium"><span className="min-w-0 truncate">{value}</span></span>
       <ChevronDown aria-hidden className={`size-4 shrink-0 text-muted-foreground transition-transform ${panel === id ? 'rotate-180' : ''}`} />
-    </button>
-    {panel === id && <div className="px-3 pb-3">{body}</div>}
+    </Button>
+    {panel === id && <div className="pb-2">{body}</div>}
   </div>;
   const toggleRegion = (id: string) => { setRegionTouched(true); setDraft(d => ({ ...d, regionIds: d.regionIds.includes(id) ? d.regionIds.filter(x => x !== id) : [...d.regionIds, id] })); };
   const toggleHazard = (id: HazardId) => setDraft(d => ({ ...d, hazards: d.hazards.includes(id) ? d.hazards.filter(x => x !== id) : HAZARD_IDS.filter(x => x === id || d.hazards.includes(x)) }));
 
   const form = <>
-    <div className="mt-3 overflow-hidden rounded-xl border border-border bg-foreground/[0.04]">
+    <div className="mt-2 divide-y divide-border">
       {row('region', 'Gemeinde', regionsLabel(names(draft.regionIds)), <div role="group" aria-label="Gemeinden" className="flex max-h-48 flex-wrap gap-1.5 overflow-y-auto">
-        {REGIONS.map(r => { const on = draft.regionIds.includes(r.id); return <button key={r.id} type="button" aria-pressed={on} onClick={() => toggleRegion(r.id)} className={chip(on)}>{on && <Check aria-hidden className="size-3.5" />}{r.name}</button>; })}
+        {REGIONS.map(r => { const on = draft.regionIds.includes(r.id); return <Button variant="ghost" key={r.id} type="button" aria-pressed={on} onClick={() => toggleRegion(r.id)} className={chip(on)}>{on && <Check aria-hidden className="size-3.5" />}{r.name}</Button>; })}
       </div>)}
       {row('level', 'Warnstufe', <span className="flex items-center gap-1.5">{levelDot(draft.minLevel)}Ab Stufe {draft.minLevel}</span>, <div role="radiogroup" aria-label="Warnstufe" className="grid gap-1.5">
-        {WARN_LEVELS.map(level => { const on = draft.minLevel === level; return <button key={level} type="button" role="radio" aria-checked={on} onClick={() => setDraft(d => ({ ...d, minLevel: level }))} className={`flex min-h-11 items-center gap-2 rounded-lg border px-3 text-left text-xs font-medium ${on ? 'border-accent bg-foreground/[0.12]' : 'border-border bg-foreground/[0.05] hover:bg-foreground/[0.1]'}`}>
+        {WARN_LEVELS.map(level => { const on = draft.minLevel === level; return <Button variant="ghost" key={level} type="button" role="radio" aria-checked={on} onClick={() => setDraft(d => ({ ...d, minLevel: level }))} className={`flex min-h-11 items-center gap-2 rounded-lg border px-3 text-left text-xs font-medium ${on ? 'border-accent bg-foreground/[0.12]' : 'border-border bg-foreground/[0.05] hover:bg-foreground/[0.1]'}`}>
           {levelDot(level)}<span className="min-w-0 flex-1">Ab {LEVELS[level].label}</span>{on && <Check aria-hidden className="size-4 shrink-0 text-accent" />}
-        </button>; })}
+        </Button>; })}
         <p className="text-[11px] text-muted-foreground">Gilt für die gewählte Stufe und alle höheren.</p>
       </div>)}
       {row('hazards', 'Gefahren', hazardsLabel(draft.hazards), <div role="group" aria-label="Gefahren" className="flex flex-wrap gap-1.5">
-        {HAZARDS.map(h => { const on = draft.hazards.includes(h.id); const Icon = h.icon; return <button key={h.id} type="button" aria-pressed={on} onClick={() => toggleHazard(h.id)} className={chip(on)}><Icon className="size-4 shrink-0" />{h.label}</button>; })}
+        {HAZARDS.map(h => { const on = draft.hazards.includes(h.id); const Icon = h.icon; return <Button variant="ghost" key={h.id} type="button" aria-pressed={on} onClick={() => toggleHazard(h.id)} className={chip(on)}><Icon className="size-4 shrink-0" />{h.label}</Button>; })}
       </div>)}
     </div>
     {noRegion && <p className="mt-2 text-xs text-muted-foreground">Bitte eine Gemeinde wählen.</p>}
     {noHazard && <p className="mt-2 text-xs text-muted-foreground">Bitte mindestens eine Gefahr wählen.</p>}
     {msg && <p role={msg.error ? 'alert' : 'status'} className={`mt-2 text-xs leading-relaxed ${msg.error ? 'text-destructive' : ''}`}>{msg.text}</p>}
   </>;
-  const primary = 'inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full bg-accent px-4 text-sm font-semibold text-accent-foreground transition-opacity disabled:cursor-not-allowed disabled:opacity-40';
+  const primary = 'h-auto whitespace-normal inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full bg-accent px-4 text-sm font-semibold text-accent-foreground transition-opacity disabled:cursor-not-allowed disabled:opacity-40';
 
   if (editing) {
     return shell(<>
@@ -257,26 +239,24 @@ export function WarningSignupTile({ regionId, className = '' }: { regionId: stri
     </>, <>
       {form}
       <div className="mt-3 flex flex-wrap gap-2">
-        <button type="button" disabled={busy || noRegion || noHazard} onClick={() => void save()} className={primary}>{busy ? <Loader2 aria-hidden className="size-4 animate-spin" /> : <Check aria-hidden className="size-4" />}Speichern</button>
-        <button type="button" disabled={busy} onClick={() => { setEditing(false); setPanel(null); setMsg(null); }} className="inline-flex min-h-11 items-center rounded-full border border-border px-4 text-sm font-semibold hover:bg-foreground/[0.08]">Abbrechen</button>
+        <Button variant="ghost" type="button" disabled={busy || noRegion || noHazard} onClick={() => void save()} className={primary}>{busy ? <Loader2 aria-hidden className="size-4 animate-spin" /> : <Check aria-hidden className="size-4" />}Speichern</Button>
+        <Button variant="ghost" type="button" disabled={busy} onClick={() => { setEditing(false); setPanel(null); setMsg(null); }} className="inline-flex min-h-11 items-center rounded-full border border-border px-4 text-sm font-semibold hover:bg-foreground/[0.08]">Abbrechen</Button>
       </div>
-      <button type="button" disabled={busy} onClick={() => void turnOff()} className="mt-2 min-h-9 text-xs font-medium text-muted-foreground underline underline-offset-2 hover:text-foreground">Warnungen ausschalten</button>
-    </>, false);
+      <Button variant="ghost" type="button" disabled={busy} onClick={() => void turnOff()} className="mt-2 min-h-9 text-xs font-medium text-muted-foreground underline underline-offset-2 hover:text-foreground">Warnungen ausschalten</Button>
+    </>);
   }
 
   // Flache Grundansicht: Auswahl in einer Zeile, das Formular klappt erst auf Wunsch auf (oder wenn noch keine Gemeinde feststeht).
   const open = adjust || noRegion || noHazard;
-  return shell(<>
-    <p className="mt-0.5 text-xs leading-snug text-muted-foreground">Rechtzeitig informiert, wenn in deiner Gemeinde Wettergefahren drohen.</p>
-  </>, <>
+  return shell(null, <>
     {status === 'broken' && <p className="mt-2 text-xs leading-relaxed">Dieses Gerät erhält momentan keine Warnungen – bitte neu aktivieren.</p>}
-    {!open && <button type="button" aria-expanded={false} data-testid="warning-signup-adjust" onClick={() => setAdjust(true)} className="mt-2 grid min-h-9 w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-2 text-left text-xs">
-      <span className="min-w-0 truncate font-medium">{prefsSummary(names(draft.regionIds), draft.minLevel, draft.hazards)}</span>
+    {!open && <Button variant="ghost" type="button" aria-expanded={false} data-testid="warning-signup-adjust" onClick={() => setAdjust(true)} className="grid h-auto min-h-9 w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-2 whitespace-normal px-0 text-left text-xs">
+      <span className="min-w-0 font-medium">{prefsSummary(names(draft.regionIds), draft.minLevel, draft.hazards)}</span>
       <span className="flex shrink-0 items-center gap-1 text-muted-foreground">Anpassen<ChevronDown aria-hidden className="size-4" /></span>
-    </button>}
+    </Button>}
     {open ? form : msg && <p role={msg.error ? 'alert' : 'status'} className={`mt-1 text-xs leading-relaxed ${msg.error ? 'text-destructive' : ''}`}>{msg.text}</p>}
     <div className={`flex ${open ? 'mt-3' : 'mt-1'}`}>
-      <button type="button" disabled={busy || noRegion || noHazard} onClick={() => void activate()} className={primary}>{busy ? <Loader2 aria-hidden className="size-4 animate-spin" /> : <BellRing aria-hidden className="size-4" />}Warnungen aktivieren</button>
+      <Button variant="ghost" type="button" disabled={busy || noRegion || noHazard} onClick={() => void activate()} className={primary}>{busy ? <Loader2 aria-hidden className="size-4 animate-spin" /> : <BellRing aria-hidden className="size-4" />}Warnungen aktivieren</Button>
     </div>
-  </>, true);
+  </>);
 }
