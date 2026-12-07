@@ -311,6 +311,15 @@ function WarnMapInner({ bare = false, snapshot = false, tall = false, mobileShee
   const [selected, setSelected] = useState<string | null>(null);
   const [legendOpen, setLegendOpen] = useState(false);
   const [subscribeOpen, setSubscribeOpen] = useState(false);
+  /** Seitenpanel: Gemeinde, die über «Warnungen für … abonnieren» vorgewählt wurde. */
+  const [subscribeTarget, setSubscribeTarget] = useState<string | null>(null);
+  const subscribeBoxRef = useRef<HTMLDivElement | null>(null);
+  /** Abonnieren-Knöpfe nur auf den eigenen Seiten, nie in Einbettung, Widget oder Redaktion. */
+  const subscribeCta = !bare && !snapshot;
+  const showSubscribeBox = (regionId: string | null) => {
+    setSubscribeTarget(regionId);
+    requestAnimationFrame(() => subscribeBoxRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }));
+  };
   const sheetRef = useRef<HTMLDivElement | null>(null);
   const phone = usePhone();
   /** Handy-App: Karte füllt den Bildschirm, Details erscheinen im Pop-Fenster. */
@@ -1022,18 +1031,22 @@ function WarnMapInner({ bare = false, snapshot = false, tall = false, mobileShee
               <Info className="h-4 w-4" />
             </button>
           )}
-          {sheetMode && !legendOpen && (
+          {subscribeCta && !legendOpen && (
             <button
               type="button"
+              data-warn-subscribe
               onClick={() => {
-                setSelected(null);
-                setSubscribeOpen(true);
+                if (sheetMode) {
+                  setSelected(null);
+                  setSubscribeOpen(true);
+                } else {
+                  showSubscribeBox(null);
+                }
               }}
-              aria-label="Warnungen abonnieren"
-              title="Warnungen abonnieren"
-              className="absolute bottom-3 left-13 z-[900] flex h-8 w-8 items-center justify-center rounded-full bg-card/50 text-foreground/70 shadow-md transition hover:bg-card hover:text-foreground"
+              className="warn-subscribe-control"
             >
-              <BellRing className="h-4 w-4" />
+              <BellRing className="h-4 w-4 shrink-0" />
+              Warnungen abonnieren
             </button>
           )}
           {sheetMode && !sheetOpen && warnings.length > 0 && (
@@ -1083,6 +1096,17 @@ function WarnMapInner({ bare = false, snapshot = false, tall = false, mobileShee
                   <X className="h-5 w-5" />
                 </button>
               </div>
+            )}
+            {selected && subscribeCta && (
+              <button
+                type="button"
+                data-warn-subscribe-region
+                onClick={() => showSubscribeBox(selected)}
+                className="mt-2 inline-flex min-h-9 items-center gap-1.5 self-start rounded-full bg-accent px-3 py-1.5 text-left text-xs font-semibold text-accent-foreground transition hover:opacity-90"
+              >
+                <BellRing className="h-4 w-4 shrink-0" />
+                Warnungen für {regionName(selected)} abonnieren
+              </button>
             )}
             {query.data?.warning && (
               <p className="mt-3 text-base leading-relaxed text-muted-foreground">{query.data.warning}</p>
@@ -1190,11 +1214,17 @@ function WarnMapInner({ bare = false, snapshot = false, tall = false, mobileShee
 
 
           {!snapshot && (
-            <div className="rounded-xl border border-border bg-card p-2 shadow-sm">
+            <div
+              ref={subscribeBoxRef}
+              className={cn(
+                "scroll-mb-4 rounded-xl border border-border bg-card p-2 shadow-sm",
+                subscribeTarget && "ring-2 ring-accent",
+              )}
+            >
               <h3 className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
                 <BellRing className="h-3.5 w-3.5" /> Warnungen abonnieren
               </h3>
-              <PushOptIn defaultRegionId={selected} />
+              <PushOptIn key={subscribeTarget ?? "alle"} defaultRegionId={selected} preselectRegionId={subscribeTarget} />
             </div>
           )}
 
@@ -1210,16 +1240,16 @@ function WarnMapInner({ bare = false, snapshot = false, tall = false, mobileShee
         <div
           ref={sheetRef}
           role="dialog"
-          aria-label={selected ? `Warnungen ${regionName(selected)}` : "Warnungen abonnieren"}
+          aria-label={selected && !subscribeOpen ? `Warnungen ${regionName(selected)}` : "Warnungen abonnieren"}
           data-warn-sheet
           className="fixed inset-x-0 bottom-0 z-[1200] flex max-h-[38svh] flex-col rounded-t-xl bg-card pb-[calc(max(env(safe-area-inset-bottom),1.5rem)_+_1rem)] text-card-foreground shadow-[0_-6px_20px_rgba(0,0,0,0.3)] duration-200 animate-in slide-in-from-bottom"
         >
           <div className="flex shrink-0 items-center justify-between gap-2 py-1 pl-3 pr-1">
             <h2 className="min-w-0 truncate text-[15px] font-semibold text-foreground">
-              {selected ? regionName(selected) : "Warnungen abonnieren"}
+              {selected && !subscribeOpen ? regionName(selected) : "Warnungen abonnieren"}
             </h2>
             <div className="flex shrink-0 items-center">
-              {selected && (
+              {selected && !subscribeOpen && (
                 <button
                   type="button"
                   onClick={shareSelected}
@@ -1240,8 +1270,25 @@ function WarnMapInner({ bare = false, snapshot = false, tall = false, mobileShee
             </div>
           </div>
           {/* Der Text endet über einem festen Streifen, nie direkt am Bildschirmrand. */}
+          {selected && !subscribeOpen && (
+            <div className="shrink-0 px-3 pb-2">
+              <button
+                type="button"
+                data-warn-subscribe-region
+                onClick={() => setSubscribeOpen(true)}
+                className="inline-flex min-h-8 max-w-full items-center gap-1.5 rounded-full bg-accent px-3 py-1 text-left text-xs font-semibold text-accent-foreground"
+              >
+                <BellRing className="h-3.5 w-3.5 shrink-0" />
+                <span className="min-w-0 truncate">Warnungen für {regionName(selected)} abonnieren</span>
+              </button>
+            </div>
+          )}
           <div data-warn-sheet-scroll className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-1">
-            {selected ? sheetBody : <PushOptIn defaultRegionId={null} />}
+            {selected && !subscribeOpen ? (
+              sheetBody
+            ) : (
+              <PushOptIn key={selected ?? "alle"} defaultRegionId={null} preselectRegionId={selected} />
+            )}
           </div>
         </div>
         </div>,

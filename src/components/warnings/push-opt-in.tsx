@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { BellOff, BellRing, Check, ChevronDown, Circle, Info, Loader2 } from "lucide-react";
 import { REGIONS } from "@/lib/warnings-config";
 import { SITE_URL } from "@/lib/site-url";
+import { preselectRegions } from "@/lib/push-preselect";
 import {
   getPushPublicKey,
   savePushSubscription,
@@ -219,7 +220,16 @@ function OpenElsewhere({
   );
 }
 
-export function PushOptIn({ defaultRegionId }: { defaultRegionId?: string | null }) {
+const REGION_IDS = REGIONS.map((r) => r.id);
+
+export function PushOptIn({
+  defaultRegionId,
+  preselectRegionId,
+}: {
+  defaultRegionId?: string | null;
+  /** Nur nach ausdrücklichem «Warnungen für … abonnieren»: diese Gemeinde ist angekreuzt. */
+  preselectRegionId?: string | null;
+}) {
   const [supported, setSupported] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const [subscribed, setSubscribed] = useState(false);
@@ -228,7 +238,9 @@ export function PushOptIn({ defaultRegionId }: { defaultRegionId?: string | null
   const [howOpen, setHowOpen] = useState(false);
   const [hintOpen, setHintOpen] = useState(false);
   const [pickOpen, setPickOpen] = useState(false);
-  const [regionIds, setRegionIds] = useState<string[]>([]);
+  const [regionIds, setRegionIds] = useState<string[]>(
+    () => preselectRegions([], preselectRegionId, REGION_IDS).regionIds,
+  );
   const [savedRegionIds, setSavedRegionIds] = useState<string[]>([]);
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [missing, setMissing] = useState(false);
@@ -261,8 +273,16 @@ export function PushOptIn({ defaultRegionId }: { defaultRegionId?: string | null
         });
         setMissing(!info.found);
         setSavedRegionIds(info.regionIds);
-        setRegionIds(info.regionIds);
+        const pre = preselectRegions(info.regionIds, preselectRegionId, REGION_IDS);
+        setRegionIds(pre.regionIds);
         setSavedAt(info.updatedAt);
+        if (info.found && pre.added) {
+          // Bestehendes Abo: die gewählte Gemeinde ist ergänzt und wartet auf «Speichern».
+          setEditing(true);
+        } else if (info.found && preselectRegionId && info.regionIds.includes(preselectRegionId)) {
+          const name = REGIONS.find((r) => r.id === preselectRegionId)?.name;
+          if (name) note(`${name} ist bereits abonniert.`);
+        }
       } catch {
         /* Abo-Details nicht abrufbar – Anzeige bleibt ohne Gemeindeliste */
       }
@@ -270,7 +290,7 @@ export function PushOptIn({ defaultRegionId }: { defaultRegionId?: string | null
   }, []);
 
 
-  // Bewusst keine Vorauswahl: die Nutzerin wählt ihre Gemeinden selbst.
+  // Ohne ausdrücklichen Wunsch keine Vorauswahl: die Nutzerin wählt ihre Gemeinden selbst.
   void defaultRegionId;
 
   const toggleRegion = (id: string) =>
@@ -553,6 +573,13 @@ export function PushOptIn({ defaultRegionId }: { defaultRegionId?: string | null
               className={"h-4 w-4 shrink-0 transition-transform " + (pickOpen ? "rotate-180" : "")}
             />
           </button>
+          {!pickOpen && regionIds.length > 0 && regionIds.length <= 4 && (
+            <p data-push-chosen className="px-2 pb-1 text-xs leading-snug text-muted-foreground">
+              {REGIONS.filter((r) => regionIds.includes(r.id))
+                .map((r) => r.name)
+                .join(", ")}
+            </p>
+          )}
           {pickOpen && (
             <div className="space-y-1.5 border-t border-border p-1.5">
               <div className="flex justify-end gap-2">
