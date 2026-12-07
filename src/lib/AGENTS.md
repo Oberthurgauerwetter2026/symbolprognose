@@ -39,3 +39,4 @@
 
 - Visible forecast temperatures use forecast-temperature.ts (pure/tested), never rounded source arrays, because presentation rounding must not change curve geometry, frost decisions or measured station values.
 - The white-Christmas tile (site_content `weihnachten`, white-christmas.ts pure/tested) renders on home only while the editor switch is on (phone: under the hourly strip on Home; desktop: above the tile grid) and is outside the tile arrangement; missing/invalid content or a failed read hides it, and the server stamps `updated` on save, because it is a seasonal note that must vanish with one switch.
+- Warning subscriptions carry `min_level` (default 1) and `hazards` (null = all) beside `region_ids`; notifyWarning filters through the pure, tested push-prefs.ts, and savePushSubscription changes them only when the caller sends them, because the warning map's form manages municipalities only and existing subscriptions must keep receiving everything.

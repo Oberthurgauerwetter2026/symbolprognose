@@ -18,6 +18,8 @@ interface SubRow {
   p256dh: string;
   auth: string;
   region_ids?: string[];
+  min_level?: number | null;
+  hazards?: string[] | null;
 }
 
 function vapid() {
@@ -82,7 +84,7 @@ export async function notifyLike(kind: "gallery" | "ticker", entry: { id: string
   return notifyAdminDevices(likePushPayload(kind, entry));
 }
 
-/** Benachrichtigt alle Abos, die mindestens eine betroffene Gemeinde abonniert haben. */
+/** Benachrichtigt alle Abos, die eine betroffene Gemeinde abonniert haben und Stufe wie Gefahr wünschen. */
 export async function notifyWarning(warningId: string): Promise<number> {
   const sb = await adminClient();
   const { data: w } = await sb.from("warnings").select("*").eq("id", warningId).single();
@@ -96,7 +98,7 @@ export async function notifyWarning(warningId: string): Promise<number> {
 
   const { data: subs } = await sb
     .from("push_subscriptions")
-    .select("endpoint, p256dh, auth, region_ids")
+    .select("endpoint, p256dh, auth, region_ids, min_level, hazards")
     .overlaps("region_ids", regionIds);
 
   const { regionName } = await import("@/lib/warnings-config");
@@ -137,8 +139,11 @@ export async function notifyWarning(warningId: string): Promise<number> {
 
   const body = `${warning.description} Betroffene Gemeinden: ${list}. Gültig: ${period}. Details: oberthurgauerwetter.ch`;
 
+  // Persönliche Einstellungen: Mindeststufe und gewählte Gefahren (push-prefs.ts).
+  const { wantsWarning } = await import("@/lib/push-prefs");
   let sent = 0;
   for (const s of (subs ?? []) as SubRow[]) {
+    if (!wantsWarning(s, { level, hazard: hazardId })) continue;
     const ok = await sendPush(s, {
       title,
       body,

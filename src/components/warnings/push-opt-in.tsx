@@ -15,7 +15,7 @@ import {
   getPushSubscription,
 } from "@/lib/warnings.functions";
 
-function urlBase64ToUint8Array(base64: string): Uint8Array {
+export function urlBase64ToUint8Array(base64: string): Uint8Array {
   const padding = "=".repeat((4 - (base64.length % 4)) % 4);
   const b64 = (base64 + padding).replace(/-/g, "+").replace(/_/g, "/");
   const raw = atob(b64);
@@ -27,7 +27,7 @@ function urlBase64ToUint8Array(base64: string): Uint8Array {
 /** Erkennt Gerät und Browser: iOS braucht eine Home-Bildschirm-Web-App. */
 type BrowserId = "safari" | "chrome" | "edge" | "firefox" | "opera" | "samsung" | "inapp" | "other";
 
-type PushEnv = {
+export type PushEnv = {
   isIos: boolean;
   isAndroid: boolean;
   isMacSafari: boolean;
@@ -60,7 +60,7 @@ function detectBrowser(ua: string): BrowserId {
   return "other";
 }
 
-function detectPushEnv(): PushEnv {
+export function detectPushEnv(): PushEnv {
   const ua = navigator.userAgent || "";
   const platform = navigator.platform || "";
   const hasAppleTouch =
@@ -83,7 +83,7 @@ function detectPushEnv(): PushEnv {
 }
 
 
-function bufToB64(buf: ArrayBuffer | null): string {
+export function bufToB64(buf: ArrayBuffer | null): string {
   if (!buf) return "";
   const bytes = new Uint8Array(buf);
   let s = "";

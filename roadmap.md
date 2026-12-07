@@ -151,3 +151,6 @@
 - [ ] Vorübergehende Prüfanzeige (fünfmal auf den Ortsnamen tippen) wieder entfernen, sobald der Nutzer die Erkennung unterwegs bestätigt hat.
 - [x] Lokalprognose Etappe 2: Temperaturkurven (Tage, Stunden), Übersichtsbalken mit Sonnenbogen, «Stundenverlauf»
 - [x] Lokalprognose: Temperaturlinien laufen in Tages- und Stundenübersicht am Anfang und Ende weich ein und aus (bis an den Rand verlängert, ausgeblendet); in Chrome und Safari auf Handygrösse geprüft. Nicht veröffentlicht.
+
+## Warnungskachel auf der Startseite (7. Dez.)
+- [x] Kachel «Deine lokalen Wetterwarnungen» mit Gemeinde (vorgewählt aus dem Ort der Startseite), Warnstufe (Standard ab Stufe 2) und Gefahren; Statusansicht mit «Einstellungen», ausblendbar; bestehendes Abo-System erweitert, bestehende Abos unverändert (alle Stufen und Gefahren). Ablauf mit nachgestelltem Geräte-Abo auf Handy- und Computergrösse geprüft; echte Zustellung auf einem Gerät nicht geprüft. Nicht veröffentlicht.

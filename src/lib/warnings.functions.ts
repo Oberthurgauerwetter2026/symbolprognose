@@ -198,13 +198,16 @@ function validEndpoint(endpoint: unknown, auth: unknown): asserts endpoint is st
 
 export const savePushSubscription = createServerFn({ method: "POST" })
   .inputValidator(
-    (d: { endpoint: string; p256dh: string; auth: string; regionIds: string[] }) => d,
+    (d: { endpoint: string; p256dh: string; auth: string; regionIds: string[]; minLevel?: number; hazards?: string[] | null }) => d,
   )
   .handler(async ({ data }) => {
     validEndpoint(data.endpoint, data.auth);
     if (typeof data.p256dh !== "string" || !Array.isArray(data.regionIds)) {
       throw new Error("Ungültiges Abo");
     }
+    // Stufe und Gefahren ändern sich nur, wenn sie mitgegeben werden (Startseiten-Kachel); die Warnkarte lässt sie stehen.
+    const { subscriptionPrefs } = await import("@/lib/push-prefs");
+    const prefs = subscriptionPrefs(data.minLevel, data.hazards);
     const { adminClient } = await import("@/lib/warnings.server");
     const sb = await adminClient();
     const { data: existing } = await sb
@@ -222,10 +225,10 @@ export const savePushSubscription = createServerFn({ method: "POST" })
     const { error } = existing
       ? await sb
           .from("push_subscriptions")
-          .update({ p256dh: row.p256dh, region_ids: row.region_ids })
+          .update({ p256dh: row.p256dh, region_ids: row.region_ids, ...prefs })
           .eq("endpoint", data.endpoint)
           .eq("auth", data.auth)
-      : await sb.from("push_subscriptions").insert(row);
+      : await sb.from("push_subscriptions").insert({ ...row, ...prefs });
     if (error) throw new Error("Speichern fehlgeschlagen");
     return { ok: true };
   });
@@ -238,16 +241,18 @@ export const getPushSubscription = createServerFn({ method: "POST" })
     const sb = await adminClient();
     const { data: row, error } = await sb
       .from("push_subscriptions")
-      .select("region_ids, updated_at")
+      .select("region_ids, updated_at, min_level, hazards")
       .eq("endpoint", data.endpoint)
       .eq("auth", data.auth)
       .maybeSingle();
     if (error) throw new Error("Abruf fehlgeschlagen");
-    if (!row) return { found: false, regionIds: [] as string[], updatedAt: null as string | null };
+    if (!row) return { found: false, regionIds: [] as string[], updatedAt: null as string | null, minLevel: 1 as 1 | 2 | 3, hazards: null as string[] | null };
     return {
       found: true,
       regionIds: (row.region_ids ?? []) as string[],
       updatedAt: row.updated_at as string | null,
+      minLevel: (row.min_level === 2 || row.min_level === 3 ? row.min_level : 1) as 1 | 2 | 3,
+      hazards: (Array.isArray(row.hazards) ? row.hazards : null) as string[] | null,
     };
   });
 

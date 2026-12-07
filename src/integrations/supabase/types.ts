@@ -313,7 +313,9 @@ export type Database = {
           auth: string
           created_at: string
           endpoint: string
+          hazards: string[] | null
           id: string
+          min_level: number
           p256dh: string
           region_ids: string[]
           updated_at: string
@@ -323,7 +325,9 @@ export type Database = {
           auth: string
           created_at?: string
           endpoint: string
+          hazards?: string[] | null
           id?: string
+          min_level?: number
           p256dh: string
           region_ids?: string[]
           updated_at?: string
@@ -332,7 +336,9 @@ export type Database = {
           auth?: string
           created_at?: string
           endpoint?: string
+          hazards?: string[] | null
           id?: string
+          min_level?: number
           p256dh?: string
           region_ids?: string[]
           updated_at?: string

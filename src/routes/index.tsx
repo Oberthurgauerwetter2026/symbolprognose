@@ -13,6 +13,7 @@ import { AnnouncementPopup } from '@/components/site/announcement-popup';
 import { WebcamTile } from '@/components/webcam-tile';
 import { homeLayoutQuery, partnersQuery, whiteChristmasQuery } from '@/lib/site-content.functions';
 import { WhiteChristmasTile } from '@/components/site/white-christmas-tile';
+import { WarningSignupTile } from '@/components/warnings/warning-signup-tile';
 import { normalizeLayout, tileSpan, type LayoutMode, type Tile, type TileId } from '@/lib/tile-layout';
 import { HOME_TABS, HOME_TAB_NAMES, parseHomeTab, tabTiles, type HomeTab } from '@/lib/home-tabs';
 import galleryPhoto from '@/assets/region-galerie-1.jpg.asset.json';
@@ -298,7 +299,8 @@ function WeatherOverview() {
   }, []);
   const warningCount = warnings.warnings.length;
   // Warnhinweis im Standortblock: Warnung am Ort zuerst, sonst die wichtigste der Region.
-  const homeWarning = pickHomeWarning(warnings.warnings, location ? regionIdForPoint(location.lat, location.lon) : null);
+  const homeRegionId = useMemo(() => location ? regionIdForPoint(location.lat, location.lon) : null, [location]);
+  const homeWarning = pickHomeWarning(warnings.warnings, homeRegionId);
   const homeWarningLevel = homeWarning ? LEVELS[Math.max(1, Math.min(3, Math.round(homeWarning.warning.level))) as WarnLevel] : null;
   const homeWarningText = homeWarning && homeWarningLevel ? `${homeWarning.warning.advisory ? `Vorinformation ${getHazard(homeWarning.warning.hazard as HazardId).label}` : getHazard(homeWarning.warning.hazard as HazardId).title} · ${homeWarningLevel.short}${homeWarning.local ? '' : ' · in der Region'}` : '';
   const desktop = useIsDesktop();
@@ -399,6 +401,8 @@ function WeatherOverview() {
         </div>
         {searchOpen && <div className="weather-surface relative z-30 mt-3 rounded-md bg-card p-3"><LocationSearch preventMobileZoom onSelect={place => chooseLocation({ name: place.name, lat: place.latitude, lon: place.longitude })} /><div className="mt-3 flex flex-wrap gap-1.5">{SPOTS.map(spot => <Button key={spot.id} size="sm" variant="outline" className="h-7 rounded-full border-border bg-card px-2.5 text-xs text-foreground" onClick={() => chooseLocation({ name: spot.name, lat: spot.lat, lon: spot.lon })}>{spot.name}</Button>)}</div></div>}
         <OverviewHourlyForecast location={location} onOpen={() => openCard('/karten/lokal')} morph={morph === '/karten/lokal'} />
+        {/* Eine einzige Kachel je Gerät: sie führt Abo-Zustand und darf nicht doppelt laufen. */}
+        {!desktop && <WarningSignupTile regionId={homeRegionId} className="mt-4" />}
         {christmas?.active && <WhiteChristmasTile content={christmas} className="mt-4" />}
       </section>
 
@@ -418,6 +422,7 @@ function WeatherOverview() {
           <Button variant="ghost" disabled={sharing} onClick={() => void shareSite(true)} className="h-auto min-h-14 w-full justify-start gap-3 rounded-none px-4 py-3 text-left text-base font-semibold [&>svg]:size-5 [&>svg]:text-accent"><Smartphone aria-hidden /><span className="min-w-0 whitespace-normal">App weiterempfehlen</span></Button>
           {moreRows.map(row => <Link key={row.to} to={row.to} viewTransition onClick={() => openCard(row.to)} className="flex min-h-14 items-center gap-3 px-4 py-3 [&>svg]:size-5 [&>svg]:shrink-0 [&>svg]:text-accent">{row.icon}<span className="min-w-0"><span className="block font-semibold">{row.name}</span><span className="block text-xs text-muted-foreground">{row.hint}</span></span></Link>)}
         </nav>}
+      {desktop && <WarningSignupTile regionId={homeRegionId} className="mb-6 max-w-xl" />}
       {christmas?.active && <div className="hidden pb-6 lg:block"><WhiteChristmasTile content={christmas} className="max-w-xl" /></div>}
       <section aria-label="Weitere Wetterprodukte" className="hidden pb-6 lg:block"><h2 className="mb-4 text-lg font-semibold">Weitere Wetterprodukte</h2><div className="grid grid-cols-4 gap-4">{grid('desktop')}</div></section>
       {/* Handy: Fusszeile nur im Reiter «Mehr», Stationspartner dort und auf Wunsch der Redaktion auch auf Home; Desktop: Rubriken stehen in der Kopfzeile, die Fusszeile trägt nur noch Partner und Quellen. */}
