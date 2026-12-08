@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import { strict as assert } from "node:assert";
-import { advancePlayback, buildTimelineSteps, nextModelHour, playbackDuration, playbackSample, advanceFluid, createPlayhead, fluidSegment, fluidStepDuration, FLUID_SPEEDS } from "./radar-playback";
+import { advancePlayback, buildTimelineSteps, nextModelHour, playbackDuration, playbackSample, advanceFluid, createPlayhead, fluidSegment, fluidStepDuration, FLUID_SPEEDS, originalStepMs, parseForecastAnimation } from "./radar-playback";
 
 describe("radar playback at the default 2× speed", () => {
   const times = [0, 300_000, 1_200_000, 4_800_000];
@@ -149,5 +149,26 @@ describe("fliessende Wiedergabe im App-Radar", () => {
     off(); p.set(7);
     assert.equal(calls, 2);
     assert.equal(p.get(), 7);
+  });
+});
+
+describe("Prognoseanimation: Original-Modellstunden", () => {
+  const H = 3_600_000;
+  const steps = [0, H, 2 * H, 3 * H];
+  test("the original mode never yields a time between two model hours", () => {
+    for (let ms = 0; ms <= 3 * H; ms += 7 * 60_000) {
+      const at = originalStepMs(steps, ms);
+      assert.ok(steps.includes(at));
+      assert.equal(fluidSegment(steps, at).progress, 0);
+      assert.ok(at <= ms && ms - at < H);
+    }
+    assert.equal(originalStepMs(steps, H + 59 * 60_000), H);
+    assert.equal(originalStepMs(steps, 5 * H), 3 * H);
+  });
+  test("fluid stays the default unless original was stored", () => {
+    assert.equal(parseForecastAnimation(null), "fluid");
+    assert.equal(parseForecastAnimation("x"), "fluid");
+    assert.equal(parseForecastAnimation("fluid"), "fluid");
+    assert.equal(parseForecastAnimation("original"), "original");
   });
 });

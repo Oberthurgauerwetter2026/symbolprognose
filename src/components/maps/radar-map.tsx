@@ -36,6 +36,7 @@ import { FilmstripTimeline } from "./filmstrip-timeline";
 import {
   advancePlayback, playbackSample, buildTimelineSteps, nextModelHour, type PlaybackPosition,
   advanceFluid, createPlayhead, fluidSegment, FLUID_SPEEDS, type FluidState,
+  FORECAST_ANIMATION_KEY, FORECAST_ANIMATION_OPTIONS, originalStepMs, parseForecastAnimation, type ForecastAnimationMode,
 } from "./radar-playback";
 import { RadarFluidLayer, fluidRenderingSupported, type FluidGate, type FluidStep } from "./radar-fluid-layer";
 import { CityMarkers } from "./city-markers";
@@ -2060,6 +2061,14 @@ function RadarMapInner({
   const playhead = useMemo(() => createPlayhead(), []);
   const fluidGate = useRef<FluidGate | null>(null);
   const scrubMsRef = useRef<number | null>(null);
+  // Prognoseanimation: «Fliessend» (Standard) oder nur die unveränderten Modellraster, je Gerät gespeichert.
+  const [animMode, setAnimMode] = useState<ForecastAnimationMode>("fluid");
+  const originalRef = useRef(false);
+  originalRef.current = animatedPrecip && animMode === "original";
+  useEffect(() => {
+    if (!animatedPrecip) return;
+    setAnimMode(parseForecastAnimation(window.localStorage.getItem(FORECAST_ANIMATION_KEY)));
+  }, [animatedPrecip]);
   const displayScale = useContext(RadarPaletteContext);
   const [speed, setSpeed] = useState(fluid ? 1 : 2);
   const [showHail, setShowHail] = useState(true);
@@ -2237,9 +2246,11 @@ function RadarMapInner({
     let lastTick = performance.now();
     let shown = -1;
     const publish = () => {
-      playhead.set(state.ms);
-      renderMsRef.current = state.ms;
       const { index } = fluidSegment(timelineSteps, state.ms);
+      // Original-Modus: Karte und Zeitleiste stehen genau auf dem laufenden Zeitschritt.
+      const shownMs = originalRef.current ? timelineSteps[index] ?? state.ms : state.ms;
+      playhead.set(shownMs);
+      renderMsRef.current = shownMs;
       if (index === shown) return;
       shown = index;
       const stepMs = timelineSteps[index] ?? state.ms;
@@ -2317,6 +2328,21 @@ function RadarMapInner({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fluid, playing, speed, timelineSteps, frames]);
+
+  const chooseAnimMode = (mode: ForecastAnimationMode) => {
+    window.localStorage.setItem(FORECAST_ANIMATION_KEY, mode);
+    originalRef.current = mode === "original";
+    setAnimMode(mode);
+    // Beim Wechsel auf «Original» sofort auf einen echten Zeitschritt stellen.
+    if (mode === "original" && timelineSteps.length > 0) {
+      const at = playhead.get() ?? renderMsRef.current;
+      if (at != null) {
+        const step = originalStepMs(timelineSteps, at);
+        playhead.set(step);
+        if (!playing) setTimelineToMs(step, false);
+      }
+    }
+  };
 
   const fluidSteps = useMemo<FluidStep[]>(() => {
     if (!fluid || !data) return [];
@@ -2544,7 +2570,7 @@ function RadarMapInner({
 
               // Only playback blends, for the final 50 ms at default speed.
               // Manual scrubbing is always an exact real image.
-              const fadeW = playing ? playbackBlendRef.current : 0;
+              const fadeW = playing && !originalRef.current ? playbackBlendRef.current : 0;
 
               return (
                 <PrecipMaskContext.Provider value={maskStore}>
@@ -2798,12 +2824,16 @@ function RadarMapInner({
                       ariaLabel="Radar-Zeit"
                       formatBubble={(d) => fmtBubble(d, d.getTime() <= Date.now())}
                       playhead={fluid ? playhead : undefined}
+                      snapLabel={animatedPrecip && animMode === "original"}
                       onScrubMs={(ms) => {
                         if (fluid) {
                           // Stufenlos: Die Karte folgt dem Finger und bleibt an der gewählten Stelle stehen.
                           if (ms !== null) {
                             scrubMsRef.current = ms;
                             userInteractedRef.current = true;
+                            // Original-Modus: nur echte Zeitschritte, der nächstgelegene zum Finger.
+                            if (originalRef.current) ms = timelineSteps[cursorForMs(ms)] ?? ms;
+                            scrubMsRef.current = ms;
                             playhead.set(ms);
                             const step = timelineSteps[fluidSegment(timelineSteps, ms).index] ?? ms;
                             setScrubVisualMs((prev) => (prev === step ? prev : step));
@@ -2888,6 +2918,34 @@ function RadarMapInner({
                             })}
                           </div>
                         </div>
+                        {animatedPrecip && (
+                          <div role="radiogroup" aria-label="Prognoseanimation">
+                            <p className="mb-1.5 text-[11px] font-semibold text-neutral-600">
+                              Prognoseanimation
+                            </p>
+                            <div className="flex flex-col gap-0.5 rounded-xl border border-neutral-200 bg-white p-0.5">
+                              {FORECAST_ANIMATION_OPTIONS.map((o) => {
+                                const active = animMode === o.value;
+                                return (
+                                  <button
+                                    key={o.value}
+                                    type="button"
+                                    role="radio"
+                                    aria-checked={active}
+                                    onClick={() => chooseAnimMode(o.value)}
+                                    className={cn(
+                                      "rounded-[10px] px-2 py-1 text-left text-[11px] font-semibold transition",
+                                      active ? "text-white shadow-sm" : "text-neutral-600 hover:text-neutral-900",
+                                    )}
+                                    style={active ? { background: BRAND } : undefined}
+                                  >
+                                    {o.label}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
                         <div className="flex items-center justify-between">
                           <div>
                             <p className={cn(

@@ -223,3 +223,23 @@ export function createPlayhead(): Playhead {
     },
   };
 }
+
+/** Prognoseanimation: fliessende Zwischenbilder oder nur die unveränderten Modellraster. */
+export type ForecastAnimationMode = "fluid" | "original";
+export const FORECAST_ANIMATION_KEY = "radar.forecastAnimation";
+export const FORECAST_ANIMATION_OPTIONS: readonly { value: ForecastAnimationMode; label: string }[] = [
+  { value: "fluid", label: "Fliessend" },
+  { value: "original", label: "Original-Modellstunden" },
+];
+/** Gespeicherte Wahl lesen; alles Unbekannte bleibt beim Standard «Fliessend». */
+export function parseForecastAnimation(raw: string | null | undefined): ForecastAnimationMode {
+  return raw === "original" ? "original" : "fluid";
+}
+/**
+ * Original-Modus: Die Zeit liegt immer genau auf einem echten Zeitschritt
+ * (dem laufenden), nie dazwischen – so entsteht kein zeitlich gemischtes Bild.
+ */
+export function originalStepMs(steps: readonly number[], ms: number): number {
+  if (steps.length === 0) return ms;
+  return steps[fluidSegment(steps, ms).index] ?? ms;
+}

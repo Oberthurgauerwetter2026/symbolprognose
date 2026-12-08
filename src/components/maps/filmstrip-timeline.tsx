@@ -35,6 +35,7 @@ export function FilmstripTimeline({
   compressedPxPerHour,
   nowcastEndMs,
   playhead,
+  snapLabel = false,
 }: {
   frames: FilmstripFrame[];
   idx: number;
@@ -55,6 +56,8 @@ export function FilmstripTimeline({
   nowcastEndMs?: number;
   /** Stufenlose Abspielzeit (App-Radar): Streifen und Uhrzeit folgen ihr ohne Einrasten. */
   playhead?: Playhead;
+  /** Beim Ziehen nur echte Zeitschritte als Uhrzeit zeigen (Original-Modellstunden). */
+  snapLabel?: boolean;
 }) {
   const stripRef = useRef<HTMLDivElement | null>(null);
   const bubbleRef = useRef<HTMLSpanElement | null>(null);
@@ -153,7 +156,7 @@ export function FilmstripTimeline({
       : frameMs;
   const translateX = containerW / 2 - msToX(motionMs);
   const nowLeft = Math.max(0, Math.min(totalWidth, msToX(nowMs)));
-  const bubbleLabel = formatBubble(new Date(playhead && playing && !dragging ? Math.round(motionMs / 300_000) * 300_000 : motionMs));
+  const bubbleLabel = formatBubble(new Date(snapLabel && dragging ? frameMs : playhead && playing && !dragging ? Math.round(motionMs / 300_000) * 300_000 : motionMs));
 
   // Beim Abspielen schreibt die Abspielzeit Streifen und Uhrzeit direkt, ohne
   // die Seite neu aufzubauen; die Uhr zählt dabei ruhig in 5-Minuten-Schritten.
