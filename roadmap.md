@@ -161,3 +161,6 @@
 
 ## Zuschaltbare Pop-up-Mitteilung zu Wetterwarnungen
 - [x] Vorbereiteter Android-/iPhone-Hinweis mit Link zur Warnkarte unter «Inhalte → Mitteilung», eigener Schalter standardmässig aus; eigene Mitteilung und Installationszusatz bleiben unverändert. Nach echtem Redaktionslogin auf Handy/Computer Vorschau, Ein-/Ausschalten und ausgeschalteten Zustand nach Neuladen geprüft; 15 Tests und Build OK. Keine öffentlichen Inhalte aktiviert; nicht veröffentlicht.
+
+## Rekorde & Extreme in Messwerte
+- [x] Dritter Reiter mit Regions-/Stationsauswahl, sechs echten Rekorden und stationsgetrennten jährlichen Kenntagen; 29 Tests bestanden. Echte Region-/Amriswil-Messreihen, Auswahl nach Neuladen, Infofenster und bestehende Reiter auf Computer/402/320 px geprüft, keine Seitenfehler oder Überbreite; Luftdruckabruf mit eigenem Index beschleunigt. Nicht veröffentlicht.

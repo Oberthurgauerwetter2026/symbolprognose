@@ -1,0 +1,1 @@
+CREATE INDEX IF NOT EXISTS readings_pressure_records_idx ON public.readings (station_id, pressure, measured_at) WHERE pressure IS NOT NULL;
