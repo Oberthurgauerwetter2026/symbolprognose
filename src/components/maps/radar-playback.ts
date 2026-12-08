@@ -130,3 +130,96 @@ export function buildTimelineSteps(frames: TimelineFrame[], nowMs: number): numb
   if (out.length === 0) out.push(firstMs);
   return out;
 }
+
+// ===================== Fliessende Wiedergabe (App-Radar) =====================
+// Die Zeit läuft stufenlos und innerhalb eines Schritts streng linear: eine
+// Modellstunde dauert 800 ms, kürzere Schritte entsprechend kürzer. Es gibt
+// keine Halte zwischen den Schritten, nur eine kurze Pause vor dem Neustart.
+
+export const FLUID_HOUR_MS = 800;
+export const FLUID_QUARTER_MS = 400;
+export const FLUID_FIVE_MIN_MS = 200;
+export const FLUID_END_HOLD_MS = 1000;
+export const FLUID_SPEEDS = [0.5, 1, 2, 4] as const;
+
+export type FluidState = { ms: number; hold: number };
+
+/** Echtzeit für einen Schritt der Zeitleiste mit der Datenspanne `spanMs`. */
+export function fluidStepDuration(spanMs: number, speed: number): number {
+  const base = spanMs <= 7.5 * 60_000 ? FLUID_FIVE_MIN_MS : spanMs <= 20 * 60_000 ? FLUID_QUARTER_MS : FLUID_HOUR_MS;
+  return base / Math.max(0.25, speed);
+}
+
+/** Abschnitt der Zeitleiste, in dem `ms` liegt, samt linearem Fortschritt 0…1. */
+export function fluidSegment(steps: readonly number[], ms: number): { index: number; progress: number } {
+  const n = steps.length;
+  if (n === 0) return { index: 0, progress: 0 };
+  const first = steps[0] ?? 0;
+  const last = steps[n - 1] ?? first;
+  if (n === 1 || ms <= first) return { index: 0, progress: 0 };
+  if (ms >= last) return { index: n - 1, progress: 0 };
+  let lo = 0;
+  let hi = n - 1;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if ((steps[mid] ?? 0) <= ms) lo = mid;
+    else hi = mid;
+  }
+  const a = steps[lo] ?? 0;
+  const b = steps[lo + 1] ?? a;
+  return { index: lo, progress: b > a ? (ms - a) / (b - a) : 0 };
+}
+
+/** Zeit um `delta` Echtzeit-ms weiterführen; am Ende kurz halten, dann von vorn. */
+export function advanceFluid(state: FluidState, delta: number, steps: readonly number[], speed: number): FluidState {
+  const n = steps.length;
+  if (n < 2) return { ms: steps[0] ?? state.ms, hold: 0 };
+  const first = steps[0] ?? 0;
+  const last = steps[n - 1] ?? first;
+  let ms = Math.max(first, Math.min(last, state.ms));
+  let hold = state.hold;
+  let left = Math.max(0, delta);
+  for (let guard = 0; guard < 4 * n && left > 0; guard++) {
+    if (ms >= last) {
+      const wait = FLUID_END_HOLD_MS - hold;
+      if (left < wait) return { ms: last, hold: hold + left };
+      left -= wait;
+      hold = 0;
+      ms = first;
+      continue;
+    }
+    const { index } = fluidSegment(steps, ms);
+    const a = steps[index] ?? ms;
+    const b = steps[index + 1] ?? last;
+    const rate = (b - a) / fluidStepDuration(b - a, speed);
+    const need = (b - ms) / rate;
+    if (left < need) return { ms: ms + left * rate, hold: 0 };
+    left -= need;
+    ms = b;
+  }
+  return { ms, hold };
+}
+
+/** Geteilte Abspielzeit: Karte und Zeitleiste lesen sie ohne Neuaufbau der Seite. */
+export type Playhead = {
+  get(): number | null;
+  set(ms: number | null): void;
+  subscribe(listener: () => void): () => void;
+};
+
+export function createPlayhead(): Playhead {
+  let value: number | null = null;
+  const listeners = new Set<() => void>();
+  return {
+    get: () => value,
+    set(ms) {
+      if (ms === value) return;
+      value = ms;
+      listeners.forEach((l) => l());
+    },
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+  };
+}

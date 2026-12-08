@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { haptic, hapticsAvailable } from "@/lib/haptics";
+import type { Playhead } from "./radar-playback";
 
 
 /**
@@ -33,6 +34,7 @@ export function FilmstripTimeline({
   compressAfterMs,
   compressedPxPerHour,
   nowcastEndMs,
+  playhead,
 }: {
   frames: FilmstripFrame[];
   idx: number;
@@ -51,7 +53,11 @@ export function FilmstripTimeline({
   compressedPxPerHour?: number;
   /** Ende des Radar-Nowcasts; danach wird das Band als Modellprognose markiert. */
   nowcastEndMs?: number;
+  /** Stufenlose Abspielzeit (App-Radar): Streifen und Uhrzeit folgen ihr ohne Einrasten. */
+  playhead?: Playhead;
 }) {
+  const stripRef = useRef<HTMLDivElement | null>(null);
+  const bubbleRef = useRef<HTMLSpanElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [containerW, setContainerW] = useState(0);
 
@@ -138,7 +144,9 @@ export function FilmstripTimeline({
   const frameMs = times[displayIdx] ?? tMin;
   // Bubble und Strip rasten immer auf echte Frame-Zeiten ein (5-min-Messung,
   // Prognose-Kadenz). Die kontinuierliche Zeit dient nur dem Karten-Morphing.
-  const motionMs = dragging
+  const motionMs = playhead
+    ? Math.max(tMin, Math.min(tMax, dragMs ?? playhead.get() ?? visualMs ?? frameMs))
+    : dragging
     ? frameMs
     : visualMs != null
       ? (times[nearestIndexForMs(visualMs)] ?? frameMs)
@@ -146,6 +154,28 @@ export function FilmstripTimeline({
   const translateX = containerW / 2 - msToX(motionMs);
   const nowLeft = Math.max(0, Math.min(totalWidth, msToX(nowMs)));
   const bubbleLabel = formatBubble(new Date(motionMs));
+
+  // Beim Abspielen schreibt die Abspielzeit Streifen und Uhrzeit direkt, ohne
+  // die Seite neu aufzubauen; die Uhr zählt dabei ruhig in 5-Minuten-Schritten.
+  const liveRef = useRef({ containerW, dragging, playing, msToX, formatBubble, tMin, tMax });
+  liveRef.current = { containerW, dragging, playing, msToX, formatBubble, tMin, tMax };
+  useEffect(() => {
+    if (!playhead) return;
+    return playhead.subscribe(() => {
+      const v = liveRef.current;
+      const raw = playhead.get();
+      if (raw === null || v.dragging) return;
+      const ms = Math.max(v.tMin, Math.min(v.tMax, raw));
+      if (stripRef.current) {
+        stripRef.current.style.transform = `translate3d(${v.containerW / 2 - v.msToX(ms)}px,0,0)`;
+      }
+      if (bubbleRef.current) {
+        const shown = v.playing ? Math.round(ms / 300_000) * 300_000 : ms;
+        const label = v.formatBubble(new Date(shown));
+        if (bubbleRef.current.textContent !== label) bubbleRef.current.textContent = label;
+      }
+    });
+  }, [playhead]);
 
   const measurementColor = bandColors?.measurement ?? DEFAULT_MEASUREMENT_COLOR;
   const forecastColor = bandColors?.forecast ?? DEFAULT_FORECAST_COLOR;
@@ -353,6 +383,7 @@ export function FilmstripTimeline({
       <div className="relative h-9">
         <div className="pointer-events-none absolute bottom-0 left-1/2 flex -translate-x-1/2 flex-col items-center">
           <span
+            ref={bubbleRef}
             className="whitespace-nowrap rounded-md px-3 py-1.5 text-[13px] font-semibold text-white shadow-md"
             style={{ background: color }}
           >
@@ -421,11 +452,12 @@ export function FilmstripTimeline({
 
         {/* Scrollender Strip */}
         <div
+          ref={stripRef}
           className="absolute inset-y-0 left-0 will-change-transform"
           style={{
             width: `${totalWidth}px`,
             transform: `translate3d(${translateX}px,0,0)`,
-            transition: dragging || playing ? "none" : "transform 220ms cubic-bezier(.22,1,.36,1)",
+            transition: dragging || playing || playhead ? "none" : "transform 220ms cubic-bezier(.22,1,.36,1)",
           }}
         >
           {showMeasurementBand && (

@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import { strict as assert } from "node:assert";
-import { advancePlayback, buildTimelineSteps, nextModelHour, playbackDuration, playbackSample } from "./radar-playback";
+import { advancePlayback, buildTimelineSteps, nextModelHour, playbackDuration, playbackSample, advanceFluid, createPlayhead, fluidSegment, fluidStepDuration, FLUID_SPEEDS } from "./radar-playback";
 
 describe("radar playback at the default 2× speed", () => {
   const times = [0, 300_000, 1_200_000, 4_800_000];
@@ -104,5 +104,50 @@ describe("Brücke nach Nowcast", () => {
     ] as never[];
     const out = buildTimelineSteps(frames, Date.parse(iso(9, 55))).map((ms) => new Date(ms).toISOString().slice(11, 16));
     assert.deepEqual(out.slice(-4), ["10:15", "10:30", "10:45", "11:00"]);
+  });
+});
+
+// ===================== Fliessende Wiedergabe =====================
+
+describe("fliessende Wiedergabe im App-Radar", () => {
+  const H = 3_600_000;
+  const steps = [0, 300_000, 600_000, 900_000, 900_000 + H, 900_000 + 2 * H];
+  test("eine Vorhersagestunde geht in 800 ms in die nächste über", () => {
+    assert.equal(fluidStepDuration(H, 1), 800);
+    assert.equal(advanceFluid({ ms: 900_000, hold: 0 }, 800, steps, 1).ms, 900_000 + H);
+  });
+  test("die Geschwindigkeit ist innerhalb der Stunde linear, ohne Abbremsen", () => {
+    for (const part of [0.25, 0.5, 0.75]) {
+      assert.equal(advanceFluid({ ms: 900_000, hold: 0 }, 800 * part, steps, 1).ms, 900_000 + H * part);
+    }
+  });
+  test("zwischen zwei Stunden gibt es keinen Halt", () => {
+    assert.equal(advanceFluid({ ms: 900_000, hold: 0 }, 1200, steps, 1).ms, 900_000 + 1.5 * H);
+  });
+  test("Wiedergabegeschwindigkeiten skalieren die Stunde (1600/800/400/200 ms)", () => {
+    assert.deepEqual(FLUID_SPEEDS.map((s) => fluidStepDuration(H, s)), [1600, 800, 400, 200]);
+  });
+  test("Fünf-Minuten-Messbilder laufen in 200 ms durch", () => {
+    assert.equal(advanceFluid({ ms: 0, hold: 0 }, 300, steps, 1).ms, 450_000);
+  });
+  test("am Ende eine Sekunde halten, dann von vorn", () => {
+    const end = steps[steps.length - 1]!;
+    assert.deepEqual(advanceFluid({ ms: end, hold: 0 }, 999, steps, 1), { ms: end, hold: 999 });
+    assert.deepEqual(advanceFluid({ ms: end, hold: 999 }, 1, steps, 1), { ms: 0, hold: 0 });
+  });
+  test("Zwischenzeit liefert Abschnitt und Fortschritt", () => {
+    assert.deepEqual(fluidSegment(steps, 900_000 + H / 4), { index: 3, progress: 0.25 });
+    assert.deepEqual(fluidSegment(steps, -5), { index: 0, progress: 0 });
+    assert.deepEqual(fluidSegment(steps, 1e12), { index: 5, progress: 0 });
+  });
+  test("die geteilte Abspielzeit meldet nur echte Änderungen", () => {
+    const p = createPlayhead();
+    let calls = 0;
+    const off = p.subscribe(() => calls++);
+    p.set(5); p.set(5); p.set(6);
+    assert.equal(calls, 2);
+    off(); p.set(7);
+    assert.equal(calls, 2);
+    assert.equal(p.get(), 7);
   });
 });

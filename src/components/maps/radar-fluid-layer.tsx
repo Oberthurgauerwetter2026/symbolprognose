@@ -1,0 +1,678 @@
+import { useEffect, useRef } from "react";
+import L from "leaflet";
+import { useMap } from "react-leaflet";
+import { toast } from "sonner";
+import { attachCanvasZoomAnim, detachCanvasZoomAnim } from "./canvas-zoom-anim";
+import { fluidSegment, type Playhead } from "./radar-playback";
+import { SCALE, SNOW_SCALE, SLEET_SCALE, FZRA_SCALE, phaseFromAlpha } from "@/lib/radar-palette";
+import { attenuateRadarBand } from "@/lib/radar-nowcast";
+import {
+  createMask, maskCode, PHASE_FZRA, PHASE_RAIN, PHASE_SLEET, PHASE_SNOW, type PrecipMaskStore,
+} from "@/lib/precip-particles";
+
+/**
+ * Fliessende Niederschlagsebene des App-Radars. Die Radarbilder werden einmal
+ * in Stufenfelder zerlegt und als Texturen auf die Grafikkarte geladen; ein
+ * Shader mischt die Felder zweier Zeitschritte stufenlos, färbt erst danach
+ * ein und zeichnet jedes Bild neu. So wandern die Kanten zwischen den Stunden,
+ * statt dass zwei Bilder übereinander durchscheinen. Grundkarte, Orte und
+ * Grenzen sind eigene Ebenen und bleiben unberührt.
+ */
+
+export type FluidBounds = { minLat: number; maxLat: number; minLon: number; maxLon: number };
+export type FluidStep = {
+  ms: number;
+  url: string | null;
+  bounds: FluidBounds;
+  factor: number;
+  phaseUrl: string | null;
+  phaseBounds: FluidBounds | null;
+};
+/** Auskunft für die Wiedergabe: Sind beide Bilder eines Abschnitts geladen? */
+export type FluidGate = { ready: (index: number) => boolean };
+
+type Display = { mmh: number; rgb: [number, number, number]; a: number }[];
+type Tex = {
+  tex: WebGLTexture;
+  w: number;
+  h: number;
+  forecast: boolean;
+  /** Halb aufgelöste Kopie für das Abbild der Flocken- und Tropfenflächen. */
+  cw: number;
+  ch: number;
+  band: Uint8Array;
+  phase: Uint8Array;
+};
+
+const N = SCALE.length;
+const BAND_UNIT = Math.floor(255 / N);
+const ROWS = 32;
+const MASK_CELL = 6;
+const MAX_SCALE = 2;
+const isForecastUrl = (u: string) => u.includes("/forecast/");
+
+export function fluidRenderingSupported(): boolean {
+  if (typeof document === "undefined") return false;
+  try {
+    const gl = document.createElement("canvas").getContext("webgl");
+    if (!gl) return false;
+    const hp = gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT);
+    const ok = !!hp && hp.precision > 0 && gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS) >= 4;
+    gl.getExtension("WEBGL_lose_context")?.loseContext();
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+const VERT = `
+attribute vec2 aPos;
+attribute vec2 aLL;
+varying vec2 vLL;
+void main() { vLL = aLL; gl_Position = vec4(aPos, 0.0, 1.0); }
+`;
+
+const FRAG = `
+precision highp float;
+#define N ${N}
+varying vec2 vLL;
+uniform sampler2D uA, uB, uPA, uPB;
+uniform vec4 uBA, uBB, uBPA, uBPB;
+uniform vec2 uSA, uSB, uSPA, uSPB;
+uniform float uFA, uFB, uW, uPW, uHasB, uFactor, uK, uStrong;
+uniform float uT[N];
+uniform vec3 uRain[N];
+uniform float uAlpha[N];
+uniform vec3 uSleet[2];
+uniform vec3 uSnow[2];
+uniform vec3 uFz[2];
+
+vec2 pix(vec4 b, vec2 size) {
+  return vec2((vLL.x - b.x) / b.z * (size.x - 1.0), (b.y - vLL.y) / b.w * (size.y - 1.0));
+}
+bool inside(vec2 f, vec2 size) {
+  return f.x >= 0.0 && f.y >= 0.0 && f.x <= size.x - 1.0 && f.y <= size.y - 1.0;
+}
+float tap(sampler2D t, vec2 size, vec2 f) {
+  return texture2D(t, (f + 0.5) / size).r * uK;
+}
+// Entspricht sampleRadarBand: bilinear, Prognosekanten mit ortsfester Körnung.
+float sampleBand(sampler2D t, vec2 size, vec2 f, bool forecast) {
+  float v = tap(t, size, f);
+  if (!forecast || v <= 0.0 || v >= 1.5) return v;
+  vec2 p = floor(f);
+  float m = min(min(tap(t, size, p), tap(t, size, p + vec2(1.0, 0.0))),
+                min(tap(t, size, p + vec2(0.0, 1.0)), tap(t, size, p + vec2(1.0, 1.0))));
+  if (m > 0.0) return v;
+  float dx = 0.38 * sin(f.x * 2.17 + f.y * 1.31) * cos(f.y * 0.73);
+  float dy = 0.38 * sin(f.y * 2.43 - f.x * 1.11) * cos(f.x * 0.67);
+  return tap(t, size, f + vec2(dx, dy));
+}
+// Entspricht attenuateRadarBand.
+float atten(float band) {
+  if (uFactor >= 1.0 || band <= 0.0) return band;
+  if (uFactor <= 0.0) return 0.0;
+  float upper = clamp(ceil(band), 1.0, float(N));
+  float lo = 0.0;
+  float hi = 0.0;
+  for (int i = 0; i < N; i++) {
+    if (float(i) == upper - 2.0) lo = uT[i];
+    if (float(i) == upper - 1.0) hi = uT[i];
+  }
+  float value = (lo + (hi - lo) * (band - upper + 1.0)) * uFactor;
+  if (value < uT[0]) return 0.0;
+  for (int i = 1; i < N; i++) {
+    if (value < uT[i]) return float(i) + (value - uT[i - 1]) / (uT[i] - uT[i - 1]);
+  }
+  return float(N);
+}
+vec2 phaseOf(sampler2D t, vec4 b, vec2 size) {
+  vec2 f = clamp(pix(b, size), vec2(0.0), size - 1.0);
+  return texture2D(t, (f + 0.5) / size).gb;
+}
+void main() {
+  float w = uHasB > 0.5 ? uW : 0.0;
+  float v = 0.0;
+  vec2 fa = pix(uBA, uSA);
+  if (inside(fa, uSA)) v += (1.0 - w) * sampleBand(uA, uSA, fa, uFA > 0.5);
+  if (w > 0.0) {
+    vec2 fb = pix(uBB, uSB);
+    if (inside(fb, uSB)) v += w * sampleBand(uB, uSB, fb, uFB > 0.5);
+  }
+  v = atten(v);
+  if (v < 0.5) discard;
+  float band = clamp(floor(v + 0.5), 1.0, float(N));
+  vec3 rain = uRain[0];
+  float alpha = uAlpha[0];
+  for (int i = 0; i < N; i++) {
+    if (float(i) == band - 1.0) { rain = uRain[i]; alpha = uAlpha[i]; }
+  }
+  vec2 ph = mix(phaseOf(uPA, uBPA, uSPA), phaseOf(uPB, uBPB, uSPB), uPW);
+  float strong = band >= uStrong ? 1.0 : 0.0;
+  vec3 sleet = mix(uSleet[0], uSleet[1], strong);
+  vec3 snow = mix(uSnow[0], uSnow[1], strong);
+  vec3 rgb;
+  float s = ph.x;
+  if (ph.y >= 0.5) rgb = mix(uFz[0], uFz[1], strong);
+  else if (s <= 0.15) rgb = rain;
+  else if (s >= 0.85) rgb = snow;
+  else if (s < 0.5) rgb = mix(rain, sleet, smoothstep(0.15, 0.35, s));
+  else rgb = mix(sleet, snow, smoothstep(0.65, 0.85, s));
+  gl_FragColor = vec4(rgb * alpha, alpha);
+}
+`;
+
+function compile(gl: WebGLRenderingContext, type: number, src: string): WebGLShader | null {
+  const sh = gl.createShader(type);
+  if (!sh) return null;
+  gl.shaderSource(sh, src);
+  gl.compileShader(sh);
+  if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+    console.error("Radar-Shader:", gl.getShaderInfoLog(sh));
+    return null;
+  }
+  return sh;
+}
+
+const rgb01 = (c: readonly [number, number, number]) => [c[0] / 255, c[1] / 255, c[2] / 255];
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+const lerpBounds = (a: FluidBounds, b: FluidBounds, t: number): FluidBounds => ({
+  minLat: lerp(a.minLat, b.minLat, t), maxLat: lerp(a.maxLat, b.maxLat, t),
+  minLon: lerp(a.minLon, b.minLon, t), maxLon: lerp(a.maxLon, b.maxLon, t),
+});
+
+export function RadarFluidLayer({
+  steps, playhead, scale, opacity, maskStore, gate, onFailure,
+}: {
+  steps: FluidStep[];
+  playhead: Playhead;
+  scale: Display;
+  opacity: number;
+  maskStore: PrecipMaskStore | null;
+  gate: { current: FluidGate | null };
+  /** Grafikkarte nicht nutzbar: Die Karte fällt auf die bisherige Darstellung zurück. */
+  onFailure: () => void;
+}) {
+  const map = useMap();
+  const props = useRef({ steps, scale, opacity, maskStore, onFailure });
+  props.current = { steps, scale, opacity, maskStore, onFailure };
+  const api = useRef<{ draw: () => void; stepsChanged: () => void } | null>(null);
+
+  useEffect(() => {
+    const owner = {};
+    const cv = L.DomUtil.create("canvas", "radar-canvas") as HTMLCanvasElement;
+    cv.style.position = "absolute";
+    cv.style.pointerEvents = "none";
+    cv.style.willChange = "transform";
+    cv.style.zIndex = "460";
+    cv.style.filter = "contrast(1.05)";
+    map.getPanes().overlayPane.appendChild(cv);
+
+    let gl: WebGLRenderingContext | null = null;
+    let prog: WebGLProgram | null = null;
+    let buf: WebGLBuffer | null = null;
+    let loc: Record<string, WebGLUniformLocation | null> = {};
+    let disposed = false;
+    let raf = 0;
+    let maskKey = "";
+    const cache = new Map<string, Tex | "failed">();
+    const loading = new Set<string>();
+    const queue: string[] = [];
+    const tries = new Map<string, number>();
+    const timers = new Set<ReturnType<typeof setTimeout>>();
+    const colorBand = new Map<number, number>();
+    const scratch = document.createElement("canvas");
+    const thresholds = SCALE.map((s) => s.mmh);
+    const verts = new Float32Array((ROWS + 1) * 2 * 4);
+
+    const init = (): boolean => {
+      gl = cv.getContext("webgl", { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false });
+      if (!gl) return false;
+      const vs = compile(gl, gl.VERTEX_SHADER, VERT);
+      const fs = compile(gl, gl.FRAGMENT_SHADER, FRAG);
+      prog = gl.createProgram();
+      if (!vs || !fs || !prog) return false;
+      gl.attachShader(prog, vs);
+      gl.attachShader(prog, fs);
+      gl.bindAttribLocation(prog, 0, "aPos");
+      gl.bindAttribLocation(prog, 1, "aLL");
+      gl.linkProgram(prog);
+      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+        console.error("Radar-Shader:", gl.getProgramInfoLog(prog));
+        return false;
+      }
+      gl.useProgram(prog);
+      loc = {};
+      for (const name of ["uA", "uB", "uPA", "uPB", "uBA", "uBB", "uBPA", "uBPB", "uSA", "uSB", "uSPA", "uSPB",
+        "uFA", "uFB", "uW", "uPW", "uHasB", "uFactor", "uK", "uStrong", "uT[0]", "uRain[0]", "uAlpha[0]", "uSleet[0]", "uSnow[0]", "uFz[0]"]) {
+        loc[name] = gl.getUniformLocation(prog, name);
+      }
+      buf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.enableVertexAttribArray(0);
+      gl.enableVertexAttribArray(1);
+      gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 16, 0);
+      gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 16, 8);
+      gl.disable(gl.DEPTH_TEST);
+      gl.disable(gl.BLEND);
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+      gl.clearColor(0, 0, 0, 0);
+      gl.uniform1i(loc["uA"]!, 0);
+      gl.uniform1i(loc["uB"]!, 1);
+      gl.uniform1i(loc["uPA"]!, 2);
+      gl.uniform1i(loc["uPB"]!, 3);
+      gl.uniform1f(loc["uK"]!, 255 / BAND_UNIT);
+      gl.uniform1fv(loc["uT[0]"]!, new Float32Array(thresholds));
+      const strongMmh = SNOW_SCALE[1]?.mmh ?? 2;
+      const strongIdx = SCALE.findIndex((s) => s.mmh >= strongMmh);
+      gl.uniform1f(loc["uStrong"]!, strongIdx < 0 ? N + 1 : strongIdx + 1);
+      const pair = (sc: { rgb: [number, number, number] }[]) =>
+        new Float32Array([...rgb01(sc[0]!.rgb), ...rgb01((sc[1] ?? sc[0]!).rgb)]);
+      gl.uniform3fv(loc["uSleet[0]"]!, pair(SLEET_SCALE));
+      gl.uniform3fv(loc["uSnow[0]"]!, pair(SNOW_SCALE));
+      gl.uniform3fv(loc["uFz[0]"]!, pair(FZRA_SCALE));
+      return true;
+    };
+
+    /** PNG in Stufen-, Schnee- und Glatteisanteil zerlegen und als Textur ablegen. */
+    const upload = (url: string, img: HTMLImageElement): Tex | null => {
+      if (!gl) return null;
+      const w = img.naturalWidth;
+      const h = img.naturalHeight;
+      if (w <= 1 || h <= 1) return null;
+      scratch.width = w;
+      scratch.height = h;
+      const cx = scratch.getContext("2d", { willReadFrequently: true });
+      if (!cx) return null;
+      cx.clearRect(0, 0, w, h);
+      cx.drawImage(img, 0, 0);
+      let data: Uint8ClampedArray;
+      try {
+        data = cx.getImageData(0, 0, w, h).data;
+      } catch {
+        return null;
+      }
+      const n = w * h;
+      const band = new Uint8Array(n);
+      const phase = new Uint8Array(n);
+      for (let i = 0; i < n; i++) {
+        const o = i * 4;
+        const a = data[o + 3]!;
+        if (a < 8) continue;
+        const key = (data[o]! << 16) | (data[o + 1]! << 8) | data[o + 2]!;
+        let b = colorBand.get(key);
+        if (b === undefined) {
+          let best = Infinity;
+          b = 0;
+          for (let si = 0; si < N; si++) {
+            const s = SCALE[si]!.rgb;
+            const dr = data[o]! - s[0], dg = data[o + 1]! - s[1], db = data[o + 2]! - s[2];
+            const d = dr * dr + dg * dg + db * db;
+            if (d < best) { best = d; b = si + 1; }
+          }
+          if (colorBand.size < 4096) colorBand.set(key, b);
+        }
+        band[i] = b;
+        phase[i] = phaseFromAlpha(a);
+      }
+      const forecast = isForecastUrl(url);
+      const out = new Uint8Array(n * 3);
+      const cw = Math.ceil(w / 2);
+      const ch = Math.ceil(h / 2);
+      const lowBand = new Uint8Array(cw * ch);
+      const lowPhase = new Uint8Array(cw * ch);
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const i = y * w + x;
+          let v = band[i]!;
+          // Messbilder: 3×3-Glättung der Stufen wie bisher; Prognosebilder bleiben roh.
+          if (!forecast) {
+            let sum = 0;
+            let cnt = 0;
+            for (let dy = -1; dy <= 1; dy++) {
+              const yy = y + dy;
+              if (yy < 0 || yy >= h) continue;
+              for (let dx = -1; dx <= 1; dx++) {
+                const xx = x + dx;
+                if (xx < 0 || xx >= w) continue;
+                sum += band[yy * w + xx]!;
+                cnt++;
+              }
+            }
+            v = sum / cnt;
+          }
+          const p = phase[i]!;
+          out[i * 3] = Math.round(v * BAND_UNIT);
+          out[i * 3 + 1] = p === 2 ? 255 : p === 1 ? 128 : 0;
+          out[i * 3 + 2] = p === 3 ? 255 : 0;
+          if ((x & 1) === 0 && (y & 1) === 0) {
+            const li = (y >> 1) * cw + (x >> 1);
+            lowBand[li] = Math.round(v);
+            lowPhase[li] = p;
+          }
+        }
+      }
+      const tex = gl.createTexture();
+      if (!tex) return null;
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, w, h, 0, gl.RGB, gl.UNSIGNED_BYTE, out);
+      return { tex, w, h, forecast, cw, ch, band: lowBand, phase: lowPhase };
+    };
+
+    const wanted = () => {
+      const set = new Set<string>();
+      for (const s of props.current.steps) {
+        if (s.url) set.add(s.url);
+        if (s.phaseUrl) set.add(s.phaseUrl);
+      }
+      return set;
+    };
+
+    const pump = () => {
+      while (!disposed && loading.size < 3 && queue.length > 0) {
+        const url = queue.shift()!;
+        if (cache.has(url) || loading.has(url)) continue;
+        loading.add(url);
+        const img = new Image();
+        img.crossOrigin = "anonymous";
+        img.decoding = "async";
+        const done = (entry: Tex | null) => {
+          loading.delete(url);
+          if (disposed) return;
+          if (entry) {
+            cache.set(url, entry);
+            schedule();
+          } else {
+            const t = (tries.get(url) ?? 0) + 1;
+            tries.set(url, t);
+            if (t <= 2) {
+              const timer = setTimeout(() => { timers.delete(timer); want(url, false); }, 3000);
+              timers.add(timer);
+            } else {
+              cache.set(url, "failed");
+              schedule();
+            }
+          }
+          // Zwischen zwei Bildern Luft lassen, damit die Wiedergabe nicht stockt.
+          const next = setTimeout(() => { timers.delete(next); pump(); }, 0);
+          timers.add(next);
+        };
+        img.onload = () => done(upload(url, img));
+        img.onerror = () => done(null);
+        img.src = url;
+      }
+    };
+    const want = (url: string | null, urgent: boolean) => {
+      if (!url || cache.has(url) || loading.has(url)) return;
+      const at = queue.indexOf(url);
+      if (at >= 0) {
+        if (!urgent) return;
+        queue.splice(at, 1);
+      }
+      if (urgent) queue.unshift(url);
+      else queue.push(url);
+      pump();
+    };
+    const loaded = (url: string | null): Tex | null => {
+      if (!url) return null;
+      const e = cache.get(url);
+      return e && e !== "failed" ? e : null;
+    };
+    const settled = (url: string | null) => !url || cache.has(url);
+
+    gate.current = {
+      ready(index) {
+        const s = props.current.steps;
+        const a = s[index];
+        const b = s[index + 1];
+        let ok = true;
+        for (const u of [a?.url, a?.phaseUrl, b?.url, b?.phaseUrl]) {
+          if (!settled(u ?? null)) { ok = false; want(u ?? null, true); }
+        }
+        return ok;
+      },
+    };
+
+    const stepsChanged = () => {
+      const keep = wanted();
+      for (const [url, e] of cache) {
+        if (keep.has(url)) continue;
+        if (e !== "failed") gl?.deleteTexture(e.tex);
+        cache.delete(url);
+      }
+      queue.length = 0;
+      tries.clear();
+      // Alle Bilder vorab laden: ab der gezeigten Zeit vorwärts, dann der Rest.
+      const s = props.current.steps;
+      const start = fluidSegment(s.map((x) => x.ms), playhead.get() ?? 0).index;
+      for (let k = 0; k < s.length; k++) {
+        const st = s[(start + k) % s.length]!;
+        want(st.url, false);
+        want(st.phaseUrl, false);
+      }
+      maskKey = "";
+      draw();
+    };
+
+    const setBounds = (name: string, b: FluidBounds, refLng: number, refLat: number) => {
+      gl!.uniform4f(loc[name]!, b.minLon - refLng, b.maxLat - refLat, b.maxLon - b.minLon, b.maxLat - b.minLat);
+    };
+    const bind = (unit: number, t: Tex, sizeName: string) => {
+      gl!.activeTexture(gl!.TEXTURE0 + unit);
+      gl!.bindTexture(gl!.TEXTURE_2D, t.tex);
+      gl!.uniform2f(loc[sizeName]!, t.w, t.h);
+    };
+
+    const publishMask = (
+      field: Tex, bounds: FluidBounds, pf: Tex, pb: FluidBounds, factor: number, size: L.Point,
+    ) => {
+      const store = props.current.maskStore;
+      if (!store) return;
+      const mask = createMask(size.x, size.y, MASK_CELL);
+      const lonSpan = bounds.maxLon - bounds.minLon;
+      const latSpan = bounds.maxLat - bounds.minLat;
+      for (let my = 0; my < mask.h; my++) {
+        const lat = map.containerPointToLatLng([0, my * MASK_CELL]).lat;
+        if (lat < bounds.minLat || lat > bounds.maxLat) continue;
+        for (let mx = 0; mx < mask.w; mx++) {
+          const lng = map.containerPointToLatLng([mx * MASK_CELL, 0]).lng;
+          if (lng < bounds.minLon || lng > bounds.maxLon) continue;
+          const fx = Math.round(((lng - bounds.minLon) / lonSpan) * (field.w - 1)) >> 1;
+          const fy = Math.round(((bounds.maxLat - lat) / latSpan) * (field.h - 1)) >> 1;
+          const raw = field.band[Math.min(field.ch - 1, fy) * field.cw + Math.min(field.cw - 1, fx)] ?? 0;
+          const v = attenuateRadarBand(raw, factor, thresholds);
+          if (v < 0.5) continue;
+          const px = Math.round(((lng - pb.minLon) / (pb.maxLon - pb.minLon)) * (pf.w - 1)) >> 1;
+          const py = Math.round(((pb.maxLat - lat) / (pb.maxLat - pb.minLat)) * (pf.h - 1)) >> 1;
+          const p = pf.phase[Math.max(0, Math.min(pf.ch - 1, py)) * pf.cw + Math.max(0, Math.min(pf.cw - 1, px))] ?? 0;
+          const mmh = SCALE[Math.min(N, Math.max(1, Math.round(v))) - 1]!.mmh;
+          mask.data[my * mask.w + mx] = maskCode(
+            p === 3 ? PHASE_FZRA : p === 2 ? PHASE_SNOW : p === 1 ? PHASE_SLEET : PHASE_RAIN, mmh,
+          );
+          mask.any = true;
+        }
+      }
+      store.publish(owner, mask);
+    };
+
+    const clear = () => {
+      if (gl) gl.clear(gl.COLOR_BUFFER_BIT);
+      if (maskKey !== "none") {
+        maskKey = "none";
+        props.current.maskStore?.clear(owner);
+      }
+    };
+
+    function draw() {
+      if (disposed || !gl || gl.isContextLost()) return;
+      const { steps: s, scale: display, opacity: op } = props.current;
+      const ms = playhead.get();
+      const size = map.getSize();
+      const ratio = Math.min(window.devicePixelRatio || 1, MAX_SCALE);
+      const pw = Math.max(1, Math.round(size.x * ratio));
+      const phh = Math.max(1, Math.round(size.y * ratio));
+      const resized = cv.width !== pw || cv.height !== phh;
+      const seg = ms === null || s.length === 0 ? null : fluidSegment(s.map((x) => x.ms), ms);
+      const A = seg ? s[seg.index] : undefined;
+      const ta = loaded(A?.url ?? null);
+      if (A?.url && !ta) {
+        // Bild noch nicht da: letzte Darstellung bleibt stehen (nie «trocken» zeigen).
+        want(A.url, true);
+        if (cache.get(A.url) === "failed") {
+          toast.error("Bild für diese Zeit fehlt – letzte verfügbare Darstellung bleibt sichtbar.", { id: "radar-frame-missing" });
+        }
+        if (!resized) return;
+      }
+      if (resized) {
+        cv.width = pw;
+        cv.height = phh;
+        cv.style.width = size.x + "px";
+        cv.style.height = size.y + "px";
+        gl.viewport(0, 0, pw, phh);
+      }
+      L.DomUtil.setPosition(cv, map.containerPointToLayerPoint([0, 0]));
+      cv.style.opacity = String(op);
+      if (!A || !A.url || !ta || !seg) { clear(); return; }
+      toast.dismiss("radar-frame-missing");
+
+      const B = s[seg.index + 1];
+      let w = B ? seg.progress : 0;
+      let boundsA = A.bounds;
+      let tb: Tex | null = null;
+      if (B && w > 0) {
+        if (B.url === A.url) {
+          // Nowcast: dasselbe Bild an verschobener Lage – die Lage gleitet stufenlos.
+          boundsA = lerpBounds(A.bounds, B.bounds, w);
+        } else {
+          tb = loaded(B.url);
+          if (B.url && !tb) want(B.url, true);
+        }
+      }
+      const blend = tb ? w : 0;
+      if (!tb && B?.url !== A.url) w = 0;
+      const boundsB = B && tb ? B.bounds : boundsA;
+      const factor = lerp(A.factor, B ? B.factor : A.factor, B ? w : 0);
+
+      const pfa = loaded(A.phaseUrl);
+      const phaseA = pfa && A.phaseBounds ? { t: pfa, b: A.phaseBounds } : { t: ta, b: boundsA };
+      const pfb = B ? loaded(B.phaseUrl) : null;
+      const phaseB = !B || (!tb && B.url !== A.url)
+        ? phaseA
+        : pfb && B.phaseBounds ? { t: pfb, b: B.phaseBounds } : tb ? { t: tb, b: B.bounds } : phaseA;
+
+      const center = map.getCenter();
+      for (let r = 0; r <= ROWS; r++) {
+        const y = (r / ROWS) * size.y;
+        const lat = map.containerPointToLatLng([0, y]).lat - center.lat;
+        const clipY = 1 - (2 * r) / ROWS;
+        for (let c = 0; c < 2; c++) {
+          const lng = map.containerPointToLatLng([c * size.x, 0]).lng - center.lng;
+          const o = (r * 2 + c) * 4;
+          verts[o] = c * 2 - 1;
+          verts[o + 1] = clipY;
+          verts[o + 2] = lng;
+          verts[o + 3] = lat;
+        }
+      }
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.bufferData(gl.ARRAY_BUFFER, verts, gl.DYNAMIC_DRAW);
+
+      const rain = new Float32Array(N * 3);
+      const alpha = new Float32Array(N);
+      for (let i = 0; i < N; i++) {
+        const d = display[i] ?? display[display.length - 1]!;
+        rain.set(rgb01(d.rgb), i * 3);
+        alpha[i] = Math.round(d.a * 255) / 255;
+      }
+      gl.uniform3fv(loc["uRain[0]"]!, rain);
+      gl.uniform1fv(loc["uAlpha[0]"]!, alpha);
+      bind(0, ta, "uSA");
+      bind(1, tb ?? ta, "uSB");
+      bind(2, phaseA.t, "uSPA");
+      bind(3, phaseB.t, "uSPB");
+      setBounds("uBA", boundsA, center.lng, center.lat);
+      setBounds("uBB", boundsB, center.lng, center.lat);
+      setBounds("uBPA", phaseA.b, center.lng, center.lat);
+      setBounds("uBPB", phaseB.b, center.lng, center.lat);
+      gl.uniform1f(loc["uFA"]!, ta.forecast ? 1 : 0);
+      gl.uniform1f(loc["uFB"]!, (tb ?? ta).forecast ? 1 : 0);
+      gl.uniform1f(loc["uW"]!, blend);
+      gl.uniform1f(loc["uPW"]!, phaseB === phaseA ? 0 : w);
+      gl.uniform1f(loc["uHasB"]!, tb ? 1 : 0);
+      gl.uniform1f(loc["uFactor"]!, factor);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, (ROWS + 1) * 2);
+
+      // Abbild für Flocken und Tropfen: folgt dem überwiegenden Bild, nicht jedem Einzelbild.
+      if (props.current.maskStore) {
+        const second = tb !== null && blend >= 0.5;
+        const field = second ? tb! : ta;
+        const fb = second ? boundsB : boundsA;
+        const ph = second ? phaseB : phaseA;
+        const key = [
+          second ? B!.url : A.url, ph.t === field ? "" : second ? B!.phaseUrl : A.phaseUrl,
+          fb.minLat.toFixed(2), fb.minLon.toFixed(2), factor.toFixed(1),
+          map.getZoom(), size.x, size.y, center.lat.toFixed(4), center.lng.toFixed(4),
+        ].join("|");
+        if (key !== maskKey) {
+          maskKey = key;
+          publishMask(field, fb, ph.t, ph.b, factor, size);
+        }
+      }
+    }
+
+    const schedule = () => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => { raf = 0; draw(); });
+    };
+
+    const onLost = (e: Event) => { e.preventDefault(); };
+    const onRestored = () => {
+      cache.clear();
+      loading.clear();
+      if (init()) stepsChanged();
+      else props.current.onFailure();
+    };
+    cv.addEventListener("webglcontextlost", onLost);
+    cv.addEventListener("webglcontextrestored", onRestored);
+
+    if (!init()) {
+      cv.remove();
+      props.current.onFailure();
+      return;
+    }
+    map.on("moveend resize", schedule);
+    attachCanvasZoomAnim(map, cv, schedule);
+    const off = playhead.subscribe(draw);
+    api.current = { draw, stepsChanged };
+    stepsChanged();
+
+    return () => {
+      disposed = true;
+      off();
+      api.current = null;
+      gate.current = null;
+      if (raf) cancelAnimationFrame(raf);
+      timers.forEach(clearTimeout);
+      map.off("moveend resize", schedule);
+      detachCanvasZoomAnim(cv);
+      cv.removeEventListener("webglcontextlost", onLost);
+      cv.removeEventListener("webglcontextrestored", onRestored);
+      props.current.maskStore?.clear(owner);
+      for (const e of cache.values()) if (e !== "failed") gl?.deleteTexture(e.tex);
+      gl?.getExtension("WEBGL_lose_context")?.loseContext();
+      cv.remove();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [map, playhead]);
+
+  useEffect(() => { api.current?.stepsChanged(); }, [steps]);
+  useEffect(() => { api.current?.draw(); }, [scale, opacity, maskStore]);
+
+  return null;
+}
