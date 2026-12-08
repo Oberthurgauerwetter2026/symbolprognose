@@ -1,7 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_MIN_LEVEL, HAZARD_IDS, normalizeHazards, prefsSummary, subscriptionPrefs, wantsWarning } from "./push-prefs";
+import { DEFAULT_MIN_LEVEL, HAZARD_IDS, normalizeHazards, prefsSummary, showSubscriptionEntry, subscriptionPrefs, wantsWarning } from "./push-prefs";
 
 describe("Warn-Abo: Mindeststufe und Gefahren", () => {
+  it("blendet den Gemeinde-Einstieg bei aktivem Geräte-Abo aus", () => {
+    expect(showSubscriptionEntry('active')).toBe(false);
+  });
+
+  it("bietet ohne aktives Abo den Gemeinde-Einstieg an", () => {
+    expect(showSubscriptionEntry('off')).toBe(true);
+    expect(showSubscriptionEntry('broken')).toBe(true);
+  });
+
+  it("bewirbt während einer ungeklärten Abo-Prüfung keine Neuanmeldung", () => {
+    expect(showSubscriptionEntry('loading')).toBe(false);
+    expect(showSubscriptionEntry('unknown')).toBe(false);
+  });
+
   it("wählt für neue Abos Stufe 2 vor", () => {
     expect(DEFAULT_MIN_LEVEL).toBe(2);
   });

@@ -10,7 +10,7 @@ import { bufToB64, detectPushEnv, urlBase64ToUint8Array, type PushEnv } from '@/
 import { getPushPublicKey, getPushSubscription, removePushSubscription, savePushSubscription } from '@/lib/warnings.functions';
 import { Button } from '@/components/ui/button';
 import { preselectRegions } from '@/lib/push-preselect';
-import { DEFAULT_MIN_LEVEL, HAZARD_IDS, hazardsLabel, normalizeHazards, prefsSummary, regionsLabel } from '@/lib/push-prefs';
+import { DEFAULT_MIN_LEVEL, HAZARD_IDS, hazardsLabel, normalizeHazards, prefsSummary, regionsLabel, showSubscriptionEntry, type SubscriptionStatus } from '@/lib/push-prefs';
 
 const REGION_IDS = REGIONS.map(r => r.id);
 const SW = '/push-sw.js';
@@ -18,13 +18,18 @@ const WARN_LEVELS: WarnLevel[] = [1, 2, 3];
 
 type Prefs = { regionIds: string[]; minLevel: WarnLevel; hazards: HazardId[] };
 /** unknown: Abo vorhanden, aber nicht prüfbar – Hinweis statt Überschreiben der Einstellungen. */
-type Status = 'loading' | 'unknown' | 'off' | 'active' | 'broken';
+type Status = SubscriptionStatus;
 type Panel = 'region' | 'level' | 'hazards';
 
 const names = (ids: readonly string[]) => REGIONS.filter(r => ids.includes(r.id)).map(r => r.name);
 const levelDot = (level: WarnLevel) => <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ background: LEVELS[level].color }} />;
 
-export function WarningSubscriptionPanel({ regionId }: { regionId: string | null }) {
+type SubscriptionPanelProps = { regionId: string | null; onSubscriptionChange?: () => void } & (
+  | { entryOnly: true; onOpen: () => void }
+  | { entryOnly?: false; onOpen?: never }
+);
+
+export function WarningSubscriptionPanel({ regionId, entryOnly = false, onOpen, onSubscriptionChange }: SubscriptionPanelProps) {
   const savePush = useServerFn(savePushSubscription);
   const readPush = useServerFn(getPushSubscription);
   const removePush = useServerFn(removePushSubscription);
@@ -83,6 +88,17 @@ export function WarningSubscriptionPanel({ regionId }: { regionId: string | null
     setDraft(d => ({ ...d, regionIds: preselectRegions([], regionId, REGION_IDS).regionIds }));
   }, [regionId, status, regionTouched]);
 
+  if (entryOnly) {
+    if (!env || !showSubscriptionEntry(status)) return null;
+    const name = REGIONS.find(r => r.id === regionId)?.name;
+    return <Button variant="ghost" type="button" data-warn-subscribe-region onClick={onOpen}
+      aria-label={name ? `Warnungen für ${name} abonnieren` : 'Warnungen abonnieren'}
+      title={name ? `Warnungen für ${name} abonnieren` : 'Warnungen abonnieren'}
+      className="mt-2 min-h-9 gap-1.5 self-start px-0 text-xs font-medium text-muted-foreground hover:bg-transparent hover:text-foreground">
+      <BellRing aria-hidden className="size-3.5 shrink-0" />Abonnieren
+    </Button>;
+  }
+
   if (!env || status === 'loading') return <p role="status" className="py-2 text-xs text-muted-foreground">Warnungsanmeldung wird geladen …</p>;
   if (status === 'unknown') return <p role="status" className="py-2 text-xs text-muted-foreground">Dein Abo kann momentan nicht geprüft werden. Bitte die Warnkarte später nochmals öffnen.</p>;
 
@@ -136,6 +152,7 @@ export function WarningSubscriptionPanel({ regionId }: { regionId: string | null
     setEditing(false);
     setPanel(null);
     setMsg({ text, error: false });
+    onSubscriptionChange?.();
   };
 
   async function activate() {
@@ -193,6 +210,7 @@ export function WarningSubscriptionPanel({ regionId }: { regionId: string | null
       setEditing(false);
       setPanel(null);
       setMsg({ text: 'Warnungen ausgeschaltet.', error: false });
+      onSubscriptionChange?.();
     } catch {
       setMsg({ text: 'Ausschalten fehlgeschlagen.', error: true });
     } finally {

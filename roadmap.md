@@ -156,6 +156,7 @@
 - [x] Kachel «Deine lokalen Wetterwarnungen» mit Gemeinde (vorgewählt aus dem Ort der Startseite), Warnstufe (Standard ab Stufe 2) und Gefahren; Statusansicht mit «Einstellungen», ausblendbar; bestehendes Abo-System erweitert, bestehende Abos unverändert (alle Stufen und Gefahren). Ablauf mit nachgestelltem Geräte-Abo auf Handy- und Computergrösse geprüft; echte Zustellung auf einem Gerät nicht geprüft. Nicht veröffentlicht.
 
 ## Warnungsanmeldung in der Warnkarte
+- [x] Gemeinde-Fenster: Warnungen zuerst, nur kleine Glocke am Ende; bei aktivem Geräte-Abo ausblenden, volle Anmeldung/Einstellungen nur nach Glocken-Tap. 320/402/1280 px und nachgestellte aktive Warnung geprüft; mit nachgestelltem Geräte-Abo aktivieren, andere Gemeinde ohne Glocke, Einstellungen und Ausschalten geprüft. 14 Tests bestanden, keine Seitenfehler; echte Push-Zustellung nicht geprüft, nicht veröffentlicht.
 - [x] Anmeldung von der Startseite entfernt; dezente Glocke und schlanke Anmeldung direkt im Gemeinde-Fenster, am Computer im Seitenbereich. 320/402/1280 px ohne Überbreite oder Seitenfehler geprüft; drei Stufen, sechs Gefahren, Gemeinde-Vorauswahl und echte Berechtigungsablehnung geprüft. Mit nachgestelltem Geräte-Abo: aktivieren, neu laden, zusätzliche Gemeinde ohne Überschreiben speichern und ausschalten; Android/iPhone-Hinweise passend. 11 Tests bestanden; echte Push-Zustellung und echte Mobilgeräte nicht geprüft. Nicht veröffentlicht.
 
 ## Zuschaltbare Pop-up-Mitteilung zu Wetterwarnungen

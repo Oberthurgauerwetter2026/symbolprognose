@@ -10,6 +10,13 @@ export const DEFAULT_MIN_LEVEL: WarnLevel = 2;
 /** Abos ohne Angabe (ältere, Warnkarte) erhalten wie bisher jede Stufe. */
 export const LEGACY_MIN_LEVEL: WarnLevel = 1;
 
+export type SubscriptionStatus = 'loading' | 'unknown' | 'off' | 'active' | 'broken';
+
+/** Gemeinde-Einstieg nur ohne bestätigtes aktives Geräte-Abo; ungeprüfte Abos nicht bewerben. */
+export function showSubscriptionEntry(status: SubscriptionStatus): boolean {
+  return status === 'off' || status === 'broken';
+}
+
 export function toMinLevel(value: unknown): WarnLevel {
   return value === 2 || value === 3 ? value : LEGACY_MIN_LEVEL;
 }
