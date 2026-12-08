@@ -157,3 +157,6 @@
 
 ## Warnungsanmeldung in der Warnkarte
 - [x] Anmeldung von der Startseite entfernt; dezente Glocke und schlanke Anmeldung direkt im Gemeinde-Fenster, am Computer im Seitenbereich. 320/402/1280 px ohne Überbreite oder Seitenfehler geprüft; drei Stufen, sechs Gefahren, Gemeinde-Vorauswahl und echte Berechtigungsablehnung geprüft. Mit nachgestelltem Geräte-Abo: aktivieren, neu laden, zusätzliche Gemeinde ohne Überschreiben speichern und ausschalten; Android/iPhone-Hinweise passend. 11 Tests bestanden; echte Push-Zustellung und echte Mobilgeräte nicht geprüft. Nicht veröffentlicht.
+
+## Zuschaltbare Pop-up-Mitteilung zu Wetterwarnungen
+- [x] Vorbereiteter Android-/iPhone-Hinweis mit Link zur Warnkarte unter «Inhalte → Mitteilung», eigener Schalter standardmässig aus; eigene Mitteilung und Installationszusatz bleiben unverändert. Nach echtem Redaktionslogin auf Handy/Computer Vorschau, Ein-/Ausschalten und ausgeschalteten Zustand nach Neuladen geprüft; 15 Tests und Build OK. Keine öffentlichen Inhalte aktiviert; nicht veröffentlicht.

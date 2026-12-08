@@ -14,14 +14,27 @@ export const announcementSchema = z.object({
   until: instant,
   share: z.boolean(),
   installation: z.boolean().default(false),
-}).refine(a => !a.active || a.title !== '' || a.body !== '' || a.installation, 'Titel oder Text fehlt')
+  warningInfo: z.boolean().default(false),
+}).refine(a => !a.active || a.title !== '' || a.body !== '' || a.installation || a.warningInfo, 'Titel oder Text fehlt')
   .refine(a => !a.from || !a.until || Date.parse(a.until) > Date.parse(a.from), 'Das Ende muss nach dem Beginn liegen');
 export type Announcement = z.infer<typeof announcementSchema>;
 
-export const EMPTY_ANNOUNCEMENT: Announcement = { active: false, title: '', body: '', from: '', until: '', share: true, installation: false };
+export const EMPTY_ANNOUNCEMENT: Announcement = { active: false, title: '', body: '', from: '', until: '', share: true, installation: false, warningInfo: false };
 
 export const INSTALLATION_TITLE = 'App auf dem Smartphone installieren';
 export const INSTALLATION_BODY = 'iPhone (Safari): Auf das Teilen-Symbol (Viereck mit Pfeil) tippen und «Zum Home-Bildschirm» wählen.\n\nAndroid (Chrome): Über die drei Punkte «App installieren» oder «Zum Startbildschirm hinzufügen» wählen.\n\nDanach öffnest du das Wetter direkt über das App-Symbol.';
+
+export const WARNING_INFO_TITLE = 'Wetterwarnungen auf deinem Smartphone';
+export const WARNING_INFO_BODY = 'In der Warnkarte kannst du Wetterwarnungen für deine Gemeinde abonnieren und Warnstufe sowie Gefahren auswählen. Tippe dafür auf die Glocke oder auf deine Gemeinde.\n\nAuf Android kannst du die Warnungen direkt in einem unterstützten Browser aktivieren. Auf dem iPhone oder iPad brauchst du iOS/iPadOS 16.4 oder neuer: Füge die Seite zum Home-Bildschirm hinzu und öffne sie von dort.\n\nDie Warnungsanmeldung erkennt dein Betriebssystem und deinen Browser automatisch und zeigt dir den passenden Hinweis. Benachrichtigungen werden erst mit deiner Zustimmung aktiviert.';
+
+/** Warnungshinweis bleibt unabhängig von eigenem Text und Installationszusatz. */
+export function warningInfoAnnouncement(current: Announcement, warningInfo = true): Announcement {
+  return { ...current, warningInfo };
+}
+
+export function announcementTitle(a: Announcement): string {
+  return a.title || (!a.body && a.installation ? INSTALLATION_TITLE : !a.body && a.warningInfo ? WARNING_INFO_TITLE : 'Mitteilung');
+}
 
 /** Zusatz schalten, ohne die eigene Mitteilung oder ihre Einstellungen zu verändern. */
 export function installationAnnouncement(current: Announcement, installation = true): Announcement {
@@ -36,7 +49,7 @@ export function storedAnnouncement(value: unknown): Announcement {
 
 /** Eingeschaltet, mit Inhalt und innerhalb des Zeitraums (Beginn inklusive, Ende exklusive). */
 export function announcementLive(a: Announcement, now: number): boolean {
-  if (!a.active || (a.title === '' && a.body === '' && !a.installation)) return false;
+  if (!a.active || (a.title === '' && a.body === '' && !a.installation && !a.warningInfo)) return false;
   if (a.from && now < Date.parse(a.from)) return false;
   if (a.until && now >= Date.parse(a.until)) return false;
   return true;
@@ -44,7 +57,7 @@ export function announcementLive(a: Announcement, now: number): boolean {
 
 /** Kennung einer Mitteilung: neuer Titel, Text oder Beginn gilt als neue Mitteilung. */
 export function announcementId(a: Announcement): string {
-  const text = `${a.title}\n${a.body}\n${a.from}${a.installation ? '\ninstallation' : ''}`;
+  const text = `${a.title}\n${a.body}\n${a.from}${a.installation ? '\ninstallation' : ''}${a.warningInfo ? '\nwarning-info' : ''}`;
   let hash = 5381;
   for (let i = 0; i < text.length; i++) hash = ((hash * 33) ^ text.charCodeAt(i)) >>> 0;
   return hash.toString(36);

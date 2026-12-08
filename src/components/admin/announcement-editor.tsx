@@ -8,7 +8,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { AnnouncementBody } from '@/components/site/announcement-popup';
-import { announcementLive, announcementSchema, installationAnnouncement, INSTALLATION_TITLE, type Announcement } from '@/lib/announcement';
+import { announcementLive, announcementSchema, announcementTitle, installationAnnouncement, warningInfoAnnouncement, type Announcement } from '@/lib/announcement';
 import { announcementQuery, saveAnnouncement } from '@/lib/site-content.functions';
 
 /** UTC-Zeitpunkt ⇄ Eingabefeld in der Ortszeit des Geräts. */
@@ -50,6 +50,10 @@ export default function AnnouncementEditor({ password }: { password: string }) {
       <div className="flex items-center gap-3"><Switch id="announcement-installation" checked={content.installation} onCheckedChange={(enabled) => change(installationAnnouncement(content, enabled))} /><Label htmlFor="announcement-installation">App-Installation zusätzlich anzeigen</Label></div>
       <p className="text-sm text-muted-foreground">Der Installationshinweis erscheint unter deiner Mitteilung. Dein Titel und Text bleiben unverändert; veröffentlicht wird erst mit «Speichern».</p>
     </div>
+    <div className="space-y-2">
+      <div className="flex items-center gap-3"><Switch id="announcement-warning-info" checked={content.warningInfo} onCheckedChange={(enabled) => change(warningInfoAnnouncement(content, enabled))} /><Label htmlFor="announcement-warning-info">Hinweis zu Wetterwarnungen zusätzlich anzeigen</Label></div>
+      <p className="text-sm text-muted-foreground">Vorbereitete Mitteilung zur Warnungsanmeldung auf Android und iPhone, mit Link zur Warnkarte. Dein eigener Text bleibt erhalten; der Zusatz erscheint erst nach dem Einschalten und Speichern innerhalb des gewählten Zeitraums.</p>
+    </div>
     <div className="flex items-center gap-3"><Switch id="announcement-active" checked={content.active} onCheckedChange={(active) => change({ active })} /><Label htmlFor="announcement-active">Mitteilung eingeschaltet</Label></div>
     <div className="space-y-1"><Label htmlFor="announcement-title">Titel</Label><Input id="announcement-title" maxLength={120} value={content.title} onChange={(e) => change({ title: e.target.value })} /></div>
     <div className="space-y-1"><Label htmlFor="announcement-body">Text (Leerzeile = neuer Absatz)</Label><Textarea id="announcement-body" rows={7} maxLength={1500} value={content.body} onChange={(e) => change({ body: e.target.value })} /></div>
@@ -62,7 +66,7 @@ export default function AnnouncementEditor({ password }: { password: string }) {
     <section aria-label="Vorschau" className="space-y-2">
       <h3 className="text-sm font-semibold">Vorschau</h3>
       <div className="weather-detail mx-auto grid max-w-lg gap-4 rounded-lg border border-border bg-card p-6 text-card-foreground shadow-lg">
-        <p className="font-display text-xl font-semibold">{content.title.trim() || (content.installation && !content.body.trim() ? INSTALLATION_TITLE : 'Mitteilung')}</p>
+        <p className="font-display text-xl font-semibold">{announcementTitle({ ...content, title: content.title.trim(), body: content.body.trim() })}</p>
         <AnnouncementBody content={{ ...content, body: content.body.trim() }} />
       </div>
     </section>

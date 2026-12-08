@@ -1,10 +1,40 @@
 import { describe, expect, it } from 'vitest';
-import { announcementId, announcementLive, announcementSchema, installationAnnouncement, shouldShowAnnouncement, storedAnnouncement, type Announcement } from './announcement';
+import { announcementId, announcementLive, announcementSchema, installationAnnouncement, warningInfoAnnouncement, shouldShowAnnouncement, storedAnnouncement, type Announcement } from './announcement';
 
-const base: Announcement = { active: true, title: 'Neue Webseite', body: 'Viel Spass!', from: '2026-12-01T06:00:00.000Z', until: '2026-12-08T06:00:00.000Z', share: true, installation: false };
+const base: Announcement = { active: true, title: 'Neue Webseite', body: 'Viel Spass!', from: '2026-12-01T06:00:00.000Z', until: '2026-12-08T06:00:00.000Z', share: true, installation: false, warningInfo: false };
 const at = (iso: string) => Date.parse(iso);
 
 describe('Mitteilung auf der Startseite', () => {
+  it('lässt den Warnungshinweis bei bestehenden Mitteilungen ausgeschaltet', () => {
+    const { warningInfo, ...legacy } = base;
+    expect(storedAnnouncement(legacy).warningInfo).toBe(false);
+    expect(warningInfo).toBe(false);
+  });
+
+  it('schaltet den Warnungshinweis ohne Änderungen am eigenen Inhalt hinzu', () => {
+    const current = { ...base, active: false, installation: true };
+    expect(warningInfoAnnouncement(current)).toEqual({ ...current, warningInfo: true });
+    expect(announcementLive(warningInfoAnnouncement(current), at('2026-12-02T10:00:00Z'))).toBe(false);
+  });
+
+  it('schaltet nur den Warnungszusatz wieder aus', () => {
+    expect(warningInfoAnnouncement(warningInfoAnnouncement(base), false)).toEqual(base);
+  });
+
+  it('kann den Warnungshinweis allein im gewählten Zeitraum anzeigen', () => {
+    const onlyWarning = { ...base, title: '', body: '', warningInfo: true };
+    expect(announcementSchema.safeParse(onlyWarning).success).toBe(true);
+    expect(announcementLive(onlyWarning, at('2026-12-02T10:00:00Z'))).toBe(true);
+    expect(announcementLive(onlyWarning, at('2026-12-08T06:00:00Z'))).toBe(false);
+  });
+
+  it('zeigt einen neu zugeschalteten Warnungszusatz einmal pro Gerät', () => {
+    const next = warningInfoAnnouncement(base);
+    const now = at('2026-12-02T10:00:00Z');
+    expect(shouldShowAnnouncement(next, now, announcementId(base))).toBe(true);
+    expect(shouldShowAnnouncement(next, now, announcementId(next))).toBe(false);
+  });
+
   it('schaltet die Installationsvorlage hinzu ohne die eigene Mitteilung zu ersetzen', () => {
     const current = { ...base, active: false, share: false };
     const result = installationAnnouncement(current);
