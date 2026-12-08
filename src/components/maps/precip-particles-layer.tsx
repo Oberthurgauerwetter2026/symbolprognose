@@ -111,13 +111,13 @@ export function PrecipParticlesLayer({ store }: { store: PrecipMaskStore }) {
         const x2 = d.x - SLANT * d.len;
         const y2 = d.y - d.len;
         // Weiches Wasserblau statt Reinweiss: Tropfen sollen nicht ins Auge stechen.
-        ctx.globalAlpha = d.a * 0.2;
+        ctx.globalAlpha = d.a * 0.34;
         ctx.strokeStyle = "rgb(18,52,104)";
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 2.3;
         ctx.beginPath(); ctx.moveTo(d.x, d.y); ctx.lineTo(x2, y2); ctx.stroke();
-        ctx.globalAlpha = d.a * 0.6;
-        ctx.strokeStyle = "rgb(178,222,246)";
-        ctx.lineWidth = 1.05;
+        ctx.globalAlpha = d.a * 0.78;
+        ctx.strokeStyle = "rgb(190,230,250)";
+        ctx.lineWidth = 1.15;
         ctx.beginPath(); ctx.moveTo(d.x, d.y); ctx.lineTo(x2, y2); ctx.stroke();
       }
 
