@@ -164,3 +164,6 @@
 
 ## Rekorde & Extreme in Messwerte
 - [x] Dritter Reiter mit Regions-/Stationsauswahl, sechs echten Rekorden und stationsgetrennten jährlichen Kenntagen; 29 Tests bestanden. Echte Region-/Amriswil-Messreihen, Auswahl nach Neuladen, Infofenster und bestehende Reiter auf Computer/402/320 px geprüft, keine Seitenfehler oder Überbreite; Luftdruckabruf mit eigenem Index beschleunigt. Nicht veröffentlicht.
+
+## Bewegte Flocken und Tropfen im Radar
+- [x] Im App-Radar (Messung, Nowcast, Prognose) rieselnde Flocken über Schnee, fallende Tropfen über Regen und Glatteisregen, Mischung im Schneeregen; Flocken-Knopf blendet sie aus, «Bewegung reduzieren» zeigt sie still. Mit nachgestelltem Niederschlag auf 402 und 1280 px geprüft (Bewegung, Ausblenden, Standbild, keine Seitenfehler), 6 Tests und Build OK. Bei echtem Niederschlag und auf einem echten Handy nicht geprüft (Karte war trocken). Nicht veröffentlicht.

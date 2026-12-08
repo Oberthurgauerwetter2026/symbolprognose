@@ -39,9 +39,15 @@ import { LiveLocationLayer } from "./live-location";
 import { requestLivePosition, useLivePosition } from "@/lib/live-position";
 import { sampleRadarBand } from "./forecast-edge-sampling";
 import { attenuateRadarBand } from "@/lib/radar-nowcast";
+import { PrecipParticlesLayer } from "./precip-particles-layer";
+import { PHASE_FZRA, PHASE_RAIN, PHASE_SLEET, PHASE_SNOW, createMask, createMaskStore, maskCode, type PrecipMask, type PrecipMaskStore } from "@/lib/precip-particles";
 import { SCALE, DISPLAY_SCALE, EMBED_DISPLAY_SCALE, SNOW_SCALE, SLEET_SCALE, FZRA_SCALE, phaseFromAlpha } from "@/lib/radar-palette";
 
 const RadarPaletteContext = createContext(EMBED_DISPLAY_SCALE);
+// Nur das App-Radar: Ablage für das Abbild der Niederschlagsflächen, über dem
+// die bewegten Flocken und Tropfen erscheinen. Ohne Ablage bleiben die festen Zeichen.
+const PrecipMaskContext = createContext<PrecipMaskStore | null>(null);
+const FRAME_MASKS = new WeakMap<HTMLCanvasElement, PrecipMask>();
 
 
 
@@ -391,6 +397,11 @@ function PrecipOverlay({
   const map = useMap();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const layerRef = useRef<L.Layer | null>(null);
+  const maskStore = useContext(PrecipMaskContext);
+  const maskOwner = useRef({}).current;
+  const opacityRef = useRef(opacity);
+  opacityRef.current = opacity;
+  useEffect(() => () => maskStore?.clear(maskOwner), [maskStore, maskOwner]);
 
   // Advektives Resampling wurde entfernt — pro Framepaar wechselnde Shift-
   // Vektoren liessen die Prognose-Bänder sichtbar wackeln. Jetzt wird nur noch
@@ -505,7 +516,7 @@ function PrecipOverlay({
     const vals = rawVals;
     const snowVals = rawSnow;
 
-    if (!vals || vals.length === 0) return;
+    if (!vals || vals.length === 0) { maskStore?.clear(maskOwner); return; }
 
     // Weicher Übergang zum nächsten Feld: rein gewichtete Mischung der
     // Intensitäten (keine Geometrieverformung, keine geschätzte Bewegung).
@@ -577,6 +588,7 @@ function PrecipOverlay({
     } else {
       lowW = lookup.lowW;
       lowH = lookup.lowH;
+      const mask = maskStore ? createMask(size.x, size.y, 8) : null;
 
       const img = ctx.createImageData(lowW, lowH);
       const data = img.data;
@@ -647,6 +659,10 @@ function PrecipOverlay({
             if (nextSnow) sv = sv * (1 - blendW) + sampleAt(nextSnow, sx, sy) * blendW;
             if (v >= 0.1 && sv >= 0.05) snowFrac = Math.max(0, Math.min(1, sv / 0.7 / v));
           }
+          if (mask && (lx & 3) === 0 && (ly & 3) === 0) {
+            mask.data[(ly >> 2) * mask.w + (lx >> 2)] = maskCode(snowFrac > 0.7 ? PHASE_SNOW : snowFrac > 0.3 ? PHASE_SLEET : PHASE_RAIN, v);
+            mask.any = true;
+          }
 
           const [r, g, b, a] = snowFrac > 0.7
             ? isFlakePixel(lx, ly) ? [...FLAKE_RGB, 0.95] : snowColorFor(v)
@@ -670,6 +686,7 @@ function PrecipOverlay({
       const offCtx = off.getContext("2d");
       if (!offCtx) return;
       offCtx.putImageData(img, 0, 0);
+      if (mask) FRAME_MASKS.set(off, mask);
 
       cacheRef.current.set(cacheKey, off);
       while (cacheRef.current.size > CACHE_MAX) {
@@ -687,6 +704,10 @@ function PrecipOverlay({
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(off, 0, 0, lowW, lowH, 0, 0, size.x, size.y);
     ctx.restore();
+    if (maskStore) {
+      if (opacityRef.current > 0) maskStore.publish(maskOwner, FRAME_MASKS.get(off) ?? null);
+      else maskStore.clear(maskOwner);
+    }
   };
 
 
@@ -721,6 +742,8 @@ function PrecipOverlay({
     if (!offCtx) return null;
     const img = offCtx.createImageData(lowW, lowH);
     const data = img.data;
+    const viewSize = map.getSize();
+    const mask = maskStore ? createMask(viewSize.x, viewSize.y, 8) : null;
     const sampleAt = (arr: number[], fx: number, fy: number) => {
       const x0 = Math.floor(fx);
       const y0 = Math.floor(fy);
@@ -760,6 +783,13 @@ function PrecipOverlay({
           const sv = sampleAt(snowVals, sx, sy);
           if (v >= 0.1 && sv >= 0.05) snowFrac = Math.max(0, Math.min(1, sv / 0.7 / v));
         }
+        if (mask && (lx & 3) === 0 && (ly & 3) === 0) {
+          const mi = (ly >> 2) * mask.w + (lx >> 2);
+          if (mi < mask.data.length) {
+            mask.data[mi] = maskCode(snowFrac > 0.7 ? PHASE_SNOW : snowFrac > 0.3 ? PHASE_SLEET : PHASE_RAIN, v);
+            mask.any = true;
+          }
+        }
         const [r, g, b, a] = snowFrac > 0.7
           ? isFlakePixel(lx, ly) ? [...FLAKE_RGB, 0.95] : snowColorFor(v)
           : snowFrac > 0.3
@@ -776,6 +806,7 @@ function PrecipOverlay({
       }
     }
     offCtx.putImageData(img, 0, 0);
+    if (mask) FRAME_MASKS.set(off, mask);
     cacheRef.current.set(cacheKey, off);
     while (cacheRef.current.size > CACHE_MAX) {
       const firstKey = cacheRef.current.keys().next().value;
@@ -878,6 +909,7 @@ function PrecipOverlay({
   useEffect(() => {
     const cv = canvasRef.current;
     if (cv) cv.style.opacity = String(Math.max(0, Math.min(1, opacity)));
+    if (maskStore) redraw();
   }, [opacity]);
 
   return null;
@@ -916,6 +948,9 @@ function MeasurementCanvasOverlay({
   const map = useMap();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const layerRef = useRef<L.Layer | null>(null);
+  const maskStore = useContext(PrecipMaskContext);
+  const maskOwner = useRef({}).current;
+  useEffect(() => () => maskStore?.clear(maskOwner), [maskStore, maskOwner]);
   // `band` = Index der Farbstufe (0 = kein Niederschlag, 1…SCALE.length).
   // Interpolation/Glättung laufen über den Bandindex, nicht über den
   // quantisierten mm/h-Wert — sonst kippen Pixel innerhalb einer Fläche in
@@ -1305,6 +1340,8 @@ function MeasurementCanvasOverlay({
       if (!offCtx) return;
       const img = offCtx.createImageData(lowW, lowH);
       const dArr = img.data;
+      const MASK_CELL = 6;
+      const mask = maskStore ? createMask(size.x, size.y, MASK_CELL) : null;
       const latSpan = maxLat - minLat;
       const lonSpan = maxLon - minLon;
 
@@ -1425,6 +1462,14 @@ function MeasurementCanvasOverlay({
           }
           const alpha = Math.round(s.a * 255);
           if (alpha === 0) continue;
+          if (mask && lx % MASK_CELL === 0 && ly % MASK_CELL === 0) {
+            const core = ph === 3 ? -1 : phaseCore(score);
+            mask.data[(ly / MASK_CELL) * mask.w + lx / MASK_CELL] = maskCode(
+              ph === 3 ? PHASE_FZRA : core === 2 ? PHASE_SNOW : core === 1 ? PHASE_SLEET : PHASE_RAIN,
+              s.mmh,
+            );
+            mask.any = true;
+          }
           const idx = (ly * lowW + lx) * 4;
           dArr[idx] = r;
           dArr[idx + 1] = g;
@@ -1433,6 +1478,7 @@ function MeasurementCanvasOverlay({
         }
       }
       offCtx.putImageData(img, 0, 0);
+      if (mask) FRAME_MASKS.set(off, mask);
       if (canCache) frameCanvasCacheRef.current.set(cacheKey, off);
       while (frameCanvasCacheRef.current.size > FRAME_CACHE_MAX) {
         const firstKey = frameCanvasCacheRef.current.keys().next().value;
@@ -1453,6 +1499,7 @@ function MeasurementCanvasOverlay({
     ctx.drawImage(off, 0, 0, off.width, off.height, 0, 0, size.x, size.y);
     ctx.restore();
     cv.style.opacity = String(Math.max(0, Math.min(1, opacity)));
+    maskStore?.publish(maskOwner, FRAME_MASKS.get(off) ?? null);
   };
 
   useEffect(() => {
@@ -1963,8 +2010,11 @@ function RadarMapInner({
   snapshot = false,
   initialFrames,
   liveLocation = false,
+  animatedPrecip = false,
 }: {
   bare?: boolean;
+  /** App-Radar: bewegte Flocken und Tropfen statt der festen Zeichen; Vorschau-Ansichten bleiben unverändert. */
+  animatedPrecip?: boolean;
   /** App-Radar: Gerätestandort als Punkt samt Standortknopf; Vorschau-Ansichten bleiben ohne. */
   liveLocation?: boolean;
   /** Widget-Modus: nur aktuelle Messung, ohne Zeitsteuerung/Filmstrip. */
@@ -2012,6 +2062,9 @@ function RadarMapInner({
   // Blitze sind global deaktiviert; die Einstellung bleibt gespeichert.
   const showLightning = LIGHTNING_ENABLED && lightningPref;
   const [flakesOn, setFlakesOn] = useState(true);
+  const maskStore = useMemo(() => (animatedPrecip ? createMaskStore() : null), [animatedPrecip]);
+  // Feste Zeichen im Bild nur ohne bewegte Ebene (gilt vor dem ersten Zeichnen).
+  FLAKES_ON = flakesOn && !animatedPrecip;
   const [mapInst, setMapInst] = useState<L.Map | null>(null);
   const live = useLivePosition(liveLocation);
   const [locationTaps, setLocationTaps] = useState(0);
@@ -2418,7 +2471,7 @@ function RadarMapInner({
               const fadeW = playing ? playbackBlendRef.current : 0;
 
               return (
-                <>
+                <PrecipMaskContext.Provider value={maskStore}>
                   {gridFrame && (
                     <PrecipOverlay
                       key={flakesOn ? "f1" : "f0"}
@@ -2444,11 +2497,10 @@ function RadarMapInner({
                       prefetchUrls={radarUrls}
                     />
                   )}
-
-
-                </>
+                </PrecipMaskContext.Provider>
               );
             })()}
+          {maskStore && flakesOn && <PrecipParticlesLayer store={maskStore} />}
           {data && currentFrame && showHail && currentFrame.hailUrl && (
             <StableImageOverlay
               url={currentFrame.hailUrl}
