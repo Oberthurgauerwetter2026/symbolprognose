@@ -153,7 +153,7 @@ export function FilmstripTimeline({
       : frameMs;
   const translateX = containerW / 2 - msToX(motionMs);
   const nowLeft = Math.max(0, Math.min(totalWidth, msToX(nowMs)));
-  const bubbleLabel = formatBubble(new Date(motionMs));
+  const bubbleLabel = formatBubble(new Date(playhead && playing && !dragging ? Math.round(motionMs / 300_000) * 300_000 : motionMs));
 
   // Beim Abspielen schreibt die Abspielzeit Streifen und Uhrzeit direkt, ohne
   // die Seite neu aufzubauen; die Uhr zählt dabei ruhig in 5-Minuten-Schritten.

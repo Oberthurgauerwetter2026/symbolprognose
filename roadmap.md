@@ -167,3 +167,5 @@
 
 ## Bewegte Flocken und Tropfen im Radar
 - [x] Im App-Radar (Messung, Nowcast, Prognose) rieselnde Flocken über Schnee, fallende Tropfen über Regen und Glatteisregen, Mischung im Schneeregen; Flocken-Knopf blendet sie aus, «Bewegung reduzieren» zeigt sie still. Mit nachgestelltem Niederschlag auf 402 und 1280 px geprüft (Bewegung, Ausblenden, Standbild, keine Seitenfehler), 6 Tests und Build OK. Bei echtem Niederschlag und auf einem echten Handy nicht geprüft (Karte war trocken). Nicht veröffentlicht.
+- [x] App-Radar als durchgehender Wetterfilm: fliessende Zwischenbilder über die Grafikkarte, 800 ms pro Modellstunde linear, stufenloser Zeitregler, Geschwindigkeiten 0.5–4×. Mit nachgestelltem Niederschlag auf 402 und 1280 px geprüft (60 Bilder/s auf Handygrösse, Stundenwechsel 800 ms, Zwischenbilder nachgewiesen). Nicht veröffentlicht.
+- [ ] Fliessende Wiedergabe bei echtem Niederschlag und auf einem echten Handy ansehen (Karte war beim Bau trocken; benötigt Rückmeldung des Nutzers).

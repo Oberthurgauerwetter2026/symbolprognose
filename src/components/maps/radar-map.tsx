@@ -33,7 +33,11 @@ import { getLightningStrikes, type LightningStrike } from "@/lib/lightning.funct
 import { radarFramesQuery } from "@/lib/map-queries";
 import { cn } from "@/lib/utils";
 import { FilmstripTimeline } from "./filmstrip-timeline";
-import { advancePlayback, playbackSample, buildTimelineSteps, nextModelHour, type PlaybackPosition } from "./radar-playback";
+import {
+  advancePlayback, playbackSample, buildTimelineSteps, nextModelHour, type PlaybackPosition,
+  advanceFluid, createPlayhead, fluidSegment, FLUID_SPEEDS, type FluidState,
+} from "./radar-playback";
+import { RadarFluidLayer, fluidRenderingSupported, type FluidGate, type FluidStep } from "./radar-fluid-layer";
 import { CityMarkers } from "./city-markers";
 import { LiveLocationLayer } from "./live-location";
 import { requestLivePosition, useLivePosition } from "@/lib/live-position";
@@ -2051,7 +2055,13 @@ function RadarMapInner({
   const nowIdx = useNowFrameIndex(frames);
   const [idx, setIdx] = useState<number | null>(null);
   const [playing, setPlaying] = useState(false);
-  const [speed, setSpeed] = useState(2); // Default 2× beim Play
+  // App-Radar: fliessende Wiedergabe über die Grafikkarte; ohne sie bleibt die bisherige Darstellung.
+  const [fluid, setFluid] = useState(() => animatedPrecip && !snapshot && fluidRenderingSupported());
+  const playhead = useMemo(() => createPlayhead(), []);
+  const fluidGate = useRef<FluidGate | null>(null);
+  const scrubMsRef = useRef<number | null>(null);
+  const displayScale = useContext(RadarPaletteContext);
+  const [speed, setSpeed] = useState(fluid ? 1 : 2);
   const [showHail, setShowHail] = useState(true);
   const [legendOpen, setLegendOpen] = useState(false);
   const [legendHeight, setLegendHeight] = useState(0);
@@ -2210,7 +2220,58 @@ function RadarMapInner({
 
   // Labels stay on a real frame; only the final micro-transition interpolates.
   const playbackBlendRef = useRef(0);
+  // Stehende Karte: Die Abspielzeit folgt der gewählten Zeit.
   useEffect(() => {
+    if (!fluid || playing || scrubMsRef.current !== null) return;
+    playhead.set(scrubVisualMs ?? renderMs);
+  }, [fluid, playing, scrubVisualMs, renderMs, playhead]);
+  // Fliessende Wiedergabe: Die Zeit läuft stufenlos; die Seite selbst wird nur
+  // beim Wechsel des Zeitschritts aktualisiert, Karte und Zeitleiste lesen die Abspielzeit.
+  useEffect(() => {
+    if (!fluid || !playing || timelineSteps.length < 2 || frames.length === 0) return;
+    const first = timelineSteps[0] ?? 0;
+    const last = timelineSteps[timelineSteps.length - 1] ?? first;
+    const startMs = playhead.get() ?? renderMsRef.current ?? first;
+    let state: FluidState = { ms: startMs >= last || startMs < first ? first : startMs, hold: 0 };
+    let raf = 0;
+    let lastTick = performance.now();
+    let shown = -1;
+    const publish = () => {
+      playhead.set(state.ms);
+      renderMsRef.current = state.ms;
+      const { index } = fluidSegment(timelineSteps, state.ms);
+      if (index === shown) return;
+      shown = index;
+      const stepMs = timelineSteps[index] ?? state.ms;
+      const frameIndex = nearestFrameIndexForMs(frames, stepMs);
+      idxRef.current = frameIndex;
+      setIdx(frameIndex);
+      setPlayVisualMs(stepMs);
+    };
+    setScrubVisualMs(null);
+    publish();
+    const tick = (now: number) => {
+      if (scrubMsRef.current !== null) { lastTick = now; raf = requestAnimationFrame(tick); return; }
+      const next = advanceFluid(state, Math.min(100, now - lastTick), timelineSteps, speed);
+      lastTick = now;
+      const from = fluidSegment(timelineSteps, state.ms).index;
+      const to = fluidSegment(timelineSteps, next.ms).index;
+      // Nie in einen Abschnitt laufen, dessen Bilder noch laden: kurz warten statt aufblitzen.
+      if (!fluidGate.current || fluidGate.current.ready(to)) state = next;
+      else if (to !== from) state = { ms: timelineSteps[to] ?? state.ms, hold: 0 };
+      publish();
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(raf);
+      setPlayVisualMs(null);
+      setRenderMs(renderMsRef.current);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fluid, playing, speed, timelineSteps, frames]);
+  useEffect(() => {
+    if (fluid) return;
     if (!playing || timelineSteps.length < 2 || frames.length === 0) {
       playbackBlendRef.current = 0;
       setPlayVisualMs(null);
@@ -2255,7 +2316,22 @@ function RadarMapInner({
       setPlayVisualMs(null);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playing, speed, timelineSteps, frames]);
+  }, [fluid, playing, speed, timelineSteps, frames]);
+
+  const fluidSteps = useMemo<FluidStep[]>(() => {
+    if (!fluid || !data) return [];
+    return timelineSteps.map((ms) => {
+      const f = frames[nearestFrameIndexForMs(frames, ms)];
+      return {
+        ms,
+        url: f?.precipUrl ?? null,
+        bounds: f?.imageBbox ?? data.imageBbox,
+        factor: f?.intensityFactor ?? 1,
+        phaseUrl: f?.phaseUrl ?? null,
+        phaseBounds: f?.phaseBbox ?? null,
+      };
+    });
+  }, [fluid, data, frames, timelineSteps]);
 
   const currentFrame = idx !== null ? frames[idx] ?? null : null;
   // Der sichtbare Zustand wird unten über `timelineStateForMs` kontinuierlich
@@ -2459,7 +2535,7 @@ function RadarMapInner({
               // Sparse-Grid gerendert (ergibt Rechteckblöcke). Prognoseframes
               // ohne PNG zeigen nichts; der Grid-Pfad bleibt nur für Messframes.
               const isForecastFrame = !!overlayFrame && overlayFrame.source !== "radar";
-              const showPng = !!overlayFrame && hasPng;
+              const showPng = !!overlayFrame && hasPng && !fluid;
               const showGrid = !!overlayFrame && hasGrid && !hasPng && !isForecastFrame;
               const warmGrid =
                 !!overlayFrame && hasPng && !!overlayNext && nextHasGrid && !isForecastFrame;
@@ -2472,6 +2548,17 @@ function RadarMapInner({
 
               return (
                 <PrecipMaskContext.Provider value={maskStore}>
+                  {fluid && (
+                    <RadarFluidLayer
+                      steps={fluidSteps}
+                      playhead={playhead}
+                      scale={displayScale}
+                      opacity={opacityVal}
+                      maskStore={flakesOn ? maskStore : null}
+                      gate={fluidGate}
+                      onFailure={() => setFluid(false)}
+                    />
+                  )}
                   {gridFrame && (
                     <PrecipOverlay
                       key={flakesOn ? "f1" : "f0"}
@@ -2656,7 +2743,7 @@ function RadarMapInner({
                     type="button"
                     onClick={() => {
                       userInteractedRef.current = true;
-                      if (playing) setTimelineToMs(timelineSteps[stripIdx]);
+                      if (playing) setTimelineToMs(fluid ? playhead.get() : timelineSteps[stripIdx]);
                       setPlaying((p) => !p);
                     }}
                     className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border text-white shadow-sm transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 sm:h-7 sm:w-7"
@@ -2710,13 +2797,30 @@ function RadarMapInner({
                       nowcastEndMs={Math.max(0, ...frames.filter((f) => f.source === "nowcast").map((f) => Date.parse(f.t))) || undefined}
                       ariaLabel="Radar-Zeit"
                       formatBubble={(d) => fmtBubble(d, d.getTime() <= Date.now())}
+                      playhead={fluid ? playhead : undefined}
                       onScrubMs={(ms) => {
+                        if (fluid) {
+                          // Stufenlos: Die Karte folgt dem Finger und bleibt an der gewählten Stelle stehen.
+                          if (ms !== null) {
+                            scrubMsRef.current = ms;
+                            userInteractedRef.current = true;
+                            playhead.set(ms);
+                            const step = timelineSteps[fluidSegment(timelineSteps, ms).index] ?? ms;
+                            setScrubVisualMs((prev) => (prev === step ? prev : step));
+                          } else if (scrubMsRef.current !== null) {
+                            const at = scrubMsRef.current;
+                            scrubMsRef.current = null;
+                            setTimelineToMs(at);
+                          }
+                          return;
+                        }
                         const snapped = ms === null ? null : timelineSteps[cursorForMs(ms)];
                         setScrubVisualMs(snapped);
                         if (snapped != null) setRenderMs(snapped);
                       }}
                       onChange={(i: number) => {
-                        setTimelineToMs(timelineSteps[i]);
+                        // Beim stufenlosen Ziehen bestimmt die Fingerposition die Zeit, nicht der Rasterpunkt.
+                        if (!(fluid && scrubMsRef.current !== null)) setTimelineToMs(timelineSteps[i]);
                         setPlaying(false);
                       }}
                     />
@@ -2765,7 +2869,7 @@ function RadarMapInner({
                             Geschwindigkeit
                           </p>
                           <div className="inline-flex w-full items-center rounded-full border border-neutral-200 bg-white p-0.5">
-                            {[1, 2, 5, 10].map((s) => {
+                            {(fluid ? FLUID_SPEEDS : [1, 2, 5, 10]).map((s) => {
                               const active = speed === s;
                               return (
                                 <button
