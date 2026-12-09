@@ -267,10 +267,10 @@ export const FORECAST_ANIMATION_OPTIONS: readonly { value: ForecastAnimationMode
   { value: "original", label: "Original-Modellstunden" },
 ];
 /**
- * Standard, solange die Testvarianten nicht abgeschlossen sind: die unveränderten
- * Modellstunden (Nutzerentscheid). «Fliessend» bleibt wählbar und gespeichert.
+ * Freigegebene Hybridanimation als Standard (Nutzerentscheid).
+ * Eine ausdrücklich gespeicherte Wahl bleibt erhalten.
  */
-export const FORECAST_ANIMATION_DEFAULT: ForecastAnimationMode = "original";
+export const FORECAST_ANIMATION_DEFAULT: ForecastAnimationMode = "hybrid";
 /** Gespeicherte Wahl lesen; alles Unbekannte fällt auf den Standard zurück. */
 export function parseForecastAnimation(raw: string | null | undefined): ForecastAnimationMode {
   return FORECAST_ANIMATION_OPTIONS.find((o) => o.value === raw)?.value ?? FORECAST_ANIMATION_DEFAULT;

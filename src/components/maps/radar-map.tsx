@@ -2086,7 +2086,7 @@ function RadarMapInner({
   const fluidGate = useRef<FluidGate | null>(null);
   const fluidStats = useRef<(() => FluidStats) | null>(null);
   const scrubMsRef = useRef<number | null>(null);
-  // Prognoseanimation: «Original-Modellstunden» (Standard bis zum Abschluss der Tests) oder «Fliessend», je Gerät gespeichert.
+  // Prognoseanimation: Hybrid als Standard, ausdrücklich gewählte Varianten bleiben je Gerät gespeichert.
   const originalRef = useRef(false);
   originalRef.current = animatedPrecip && animMode === "original";
   // Testvariante «Klar»: Modellraster halten, erst am Schrittende kurz wechseln.
