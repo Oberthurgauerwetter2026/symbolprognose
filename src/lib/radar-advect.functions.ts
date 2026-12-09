@@ -29,7 +29,7 @@ function toProxy(raw: string): string {
 }
 
 /**
- * Testbildfolge «Natürlich – Advektion Test»: nur Bilder desselben bestätigten
+ * Testbildfolge der Varianten «Natürlich – Hybrid Test» und «Natürlich – Advektion Test»: nur Bilder desselben bestätigten
  * ICON-CH1-Laufs wie die veröffentlichte Prognose; sonst leer (normale Stundenfolge).
  */
 export const getAdvectFrames = createServerFn({ method: "GET" }).handler(async (): Promise<{ frames: AdvectFrame[] }> => {

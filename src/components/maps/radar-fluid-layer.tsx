@@ -3,7 +3,7 @@ import L from "leaflet";
 import { useMap } from "react-leaflet";
 import { toast } from "sonner";
 import { attachCanvasZoomAnim, detachCanvasZoomAnim } from "./canvas-zoom-anim";
-import { fluidPace, fluidPaced, fluidSegment, holdApplies, holdWeight, naturalWeight, sequenceWeight, type Playhead } from "./radar-playback";
+import { fluidPace, fluidPaced, fluidSegment, holdApplies, holdWeight, hybridWeight, naturalWeight, sequenceWeight, type Playhead } from "./radar-playback";
 import { SCALE, SNOW_SCALE, SLEET_SCALE, FZRA_SCALE, phaseFromAlpha } from "@/lib/radar-palette";
 import { attenuateRadarBand } from "@/lib/radar-nowcast";
 import {
@@ -32,6 +32,8 @@ export type FluidStep = {
   factor: number;
   phaseUrl: string | null;
   phaseBounds: FluidBounds | null;
+  /** Datenquelle des Schritts (radar, nowcast, icon-ch1, icon-ch2) – nur von «Hybrid» gelesen. */
+  source?: string;
 };
 /** Auskunft für die Wiedergabe: Sind beide Bilder eines Abschnitts geladen? */
 export type FluidGate = { ready: (index: number) => boolean };
@@ -251,13 +253,16 @@ const lerpBounds = (a: FluidBounds, b: FluidBounds, t: number): FluidBounds => (
 
 export function RadarFluidLayer({
   steps, playhead, scale, opacity, maskStore, gate, onFailure, original = false, holdMs = null,
-  natural = false, intensityOnly = false, sequence = false,
+  natural = false, intensityOnly = false, sequence = false, hybrid = false,
 }: {
   /** Variante «Natürlich»: Raster halten, dann Niederschlagsmengen mischen
    *  und erst danach einfärben; Phase ungemischt, ohne Weichzeichnung. */
   natural?: boolean;
   /** Variante «Bildsequenz»: Modellstunden als unveränderte Einzelbilder ohne Mischung. */
   sequence?: boolean;
+  /** Testvariante «Natürlich – Hybrid»: Nowcast und berechnete Viertelbilder
+   *  hart, ganze Modellstunden als Mengenmischung in Viertelschritten. */
+  hybrid?: boolean;
   /** Vergleichsansicht: nur die Intensität, ohne Phasenfarben. */
   intensityOnly?: boolean;
   steps: FluidStep[];
@@ -276,8 +281,8 @@ export function RadarFluidLayer({
   holdMs?: number | null;
 }) {
   const map = useMap();
-  const props = useRef({ steps, scale, opacity, maskStore, onFailure, original, holdMs, natural, intensityOnly, sequence });
-  props.current = { steps, scale, opacity, maskStore, onFailure, original, holdMs, natural, intensityOnly, sequence };
+  const props = useRef({ steps, scale, opacity, maskStore, onFailure, original, holdMs, natural, intensityOnly, sequence, hybrid });
+  props.current = { steps, scale, opacity, maskStore, onFailure, original, holdMs, natural, intensityOnly, sequence, hybrid };
   const api = useRef<{ draw: () => void; stepsChanged: () => void } | null>(null);
 
   useEffect(() => {
@@ -633,9 +638,11 @@ export function RadarFluidLayer({
       const natural = props.current.natural;
       const naturalHeld = natural && !!B && B.url !== A.url && holdApplies(B.ms - A.ms);
       const sequence = props.current.sequence;
-      const paced = !held && !natural && !sequence && !!B && B.url !== A.url && fluidPaced(B.ms - A.ms);
+      const hybrid = props.current.hybrid;
+      const paced = !held && !natural && !sequence && !hybrid && !!B && B.url !== A.url && fluidPaced(B.ms - A.ms);
       let w = B && !props.current.original
-        ? sequence ? sequenceWeight(B.ms - A.ms, seg.progress)
+        ? hybrid ? hybridWeight(B.ms - A.ms, seg.progress, A.source, B.source)
+          : sequence ? sequenceWeight(B.ms - A.ms, seg.progress)
           : naturalHeld ? naturalWeight(seg.progress)
           : held ? holdWeight(seg.progress, hold) : paced ? fluidPace(seg.progress) : seg.progress
         : 0;
@@ -701,7 +708,7 @@ export function RadarFluidLayer({
       gl.uniform1f(loc["uW"]!, blend);
       const softOn = paced && tb !== null && ta.forecast && tb.forecast;
       gl.uniform1f(loc["uSoft"]!, softOn ? SOFT_PEAK * Math.sin(Math.PI * blend) : 0);
-      gl.uniform1f(loc["uPhys"]!, natural && tb !== null ? 1 : 0);
+      gl.uniform1f(loc["uPhys"]!, (natural || (hybrid && A.source !== "radar")) && tb !== null ? 1 : 0);
       gl.uniform1f(loc["uNoPhase"]!, props.current.intensityOnly ? 1 : 0);
       gl.uniform1f(loc["uPW"]!, phaseB === phaseA ? 0 : w);
       gl.uniform1f(loc["uHasB"]!, tb ? 1 : 0);
@@ -773,7 +780,7 @@ export function RadarFluidLayer({
   }, [map, playhead]);
 
   useEffect(() => { api.current?.stepsChanged(); }, [steps]);
-  useEffect(() => { api.current?.draw(); }, [scale, opacity, maskStore, original, holdMs, natural, intensityOnly, sequence]);
+  useEffect(() => { api.current?.draw(); }, [scale, opacity, maskStore, original, holdMs, natural, intensityOnly, sequence, hybrid]);
 
   return null;
 }

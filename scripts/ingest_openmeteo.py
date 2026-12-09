@@ -38,7 +38,8 @@ from datetime import datetime, timedelta, timezone
 import requests
 
 import _model_runs as mr
-import _advect_variant as av
+# `_advect_variant` braucht numpy und wird darum erst bei Gebrauch geladen: der
+# Schritt «Resolve model runs» und der Shard-Abruf laufen ohne numpy.
 
 #: Experimentelle Testbildfolge «Natürlich – Advektion Test» (getrennt, soft-fail).
 ADVECT_TEST = os.environ.get("ADVECT_TEST", "") == "1"
@@ -1125,6 +1126,7 @@ def rasterize_forecast_pngs(
         grid = _reality_damp(grid, lats, lons, t_dt, REALITY)
         any_positive = bool((grid > 0.05).any())
         if ADVECT_TEST:
+            import _advect_variant as av
             av.capture(source="icon-ch1", t=t_dt, n_lat=n_lat, n_lon=n_lon, grid=grid.copy(),
                        snow=snow_vals, temp=temp_vals, raw_temp=raw_temp, dew=dew_vals,
                        fzra=fzra_vals, elev=per_pt_elev, measured=measured, min_area_px=14)
@@ -1948,6 +1950,7 @@ def main() -> None:
     # Experimentelle Testbildfolge – getrennt, ganz am Ende, nie blockierend.
     if ADVECT_TEST and forecast_published and r2_public_url:
         try:
+            import _advect_variant as av
             av.publish(
                 s3, bucket, r2_public_url, _bbox(), _render_advect_frame, runs.get("icon-ch1"),
                 lambda params: requests.get(API, params=params, timeout=(15, 40)).json(),

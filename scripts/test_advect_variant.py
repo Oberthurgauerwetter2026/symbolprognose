@@ -69,11 +69,20 @@ class PairTests(unittest.TestCase):
     def test_stationary_rain_is_not_moved(self):
         a, b = frame(0, blob(40, 5)), frame(1, blob(40, 4))
         mids, info = av.pair_frames(a, b, winds(12 * PX_MS), BBOX)
-        self.assertEqual((mids, info["mode"], info["why"]), ([], "fallback", "not-explained"))
+        self.assertEqual((len(mids), info["mode"], info["why"]), (3, "scalar", "not-explained"))
+        # Nur die Menge geht am Ort über: Lage bleibt, Werte liegen zwischen den Stunden.
+        for m, tau in zip(mids, av.TAUS):
+            g = np.asarray(m["grid"], dtype=np.float64).reshape(a["n_lat"], a["n_lon"])
+            want = (1 - tau) * np.asarray(a["grid"], dtype=np.float64) + tau * np.asarray(b["grid"], dtype=np.float64)
+            np.testing.assert_allclose(g, want.reshape(g.shape), atol=1e-5)
 
-    def test_no_wind_means_original_hours_only(self):
-        mids, info = av.pair_frames(frame(0, blob(20)), frame(1, blob(30)), None, BBOX)
-        self.assertEqual((mids, info["why"]), ([], "no-wind"))
+    def test_no_wind_never_moves_rain(self):
+        a, b = frame(0, blob(20)), frame(1, blob(30))
+        mids, info = av.pair_frames(a, b, None, BBOX)
+        self.assertEqual((len(mids), info["mode"], info["why"]), (3, "scalar", "no-wind"))
+        half = np.asarray(mids[1]["grid"], dtype=np.float64).reshape(a["n_lat"], a["n_lon"])
+        np.testing.assert_allclose(half, 0.5 * np.asarray(a["grid"], dtype=np.float64).reshape(half.shape)
+                                   + 0.5 * np.asarray(b["grid"], dtype=np.float64).reshape(half.shape), atol=1e-5)
 
     def test_never_across_a_model_change(self):
         mids, info = av.pair_frames(frame(0, blob(20)), frame(1, blob(30), source="icon-ch2"), winds(10 * PX_MS), BBOX)
@@ -97,10 +106,15 @@ class BuildTests(unittest.TestCase):
     def test_original_hours_plus_computed_quarters(self):
         c = Collect()
         m = av.build(self.frames(), winds(10 * PX_MS), BBOX, c.render, c.put, "https://x/", NOW, RUN)
-        self.assertEqual([h["mode"] for h in m["hours"]], ["advected", "fallback", "advected", "last"])
+        self.assertEqual([h["mode"] for h in m["hours"]], ["advected", "scalar", "advected", "last"])
+        self.assertEqual([f.get("method") for f in m["frames"] if f["t"][11:13] == "07"],
+                         [None, "scalar", "scalar", "scalar"])
+        self.assertEqual({f.get("method") for f in m["frames"] if f["t"][11:13] == "06" and f["kind"] == "computed"},
+                         {"advected"})
         kinds = [(f["t"][11:16], f["kind"]) for f in m["frames"]]
         self.assertEqual(kinds, [("06:00", "original"), ("06:15", "computed"), ("06:30", "computed"),
-                                 ("06:45", "computed"), ("07:00", "original"), ("08:00", "original"),
+                                 ("06:45", "computed"), ("07:00", "original"), ("07:15", "computed"),
+                                 ("07:30", "computed"), ("07:45", "computed"), ("08:00", "original"),
                                  ("08:15", "computed"), ("08:30", "computed"), ("08:45", "computed"),
                                  ("09:00", "original")])
         self.assertTrue(all(f["url"].startswith("https://x/radar/forecast-advect/") for f in m["frames"]))

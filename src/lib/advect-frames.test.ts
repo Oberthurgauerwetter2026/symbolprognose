@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mergeAdvectFrames, usableAdvectFrames, type AdvectFrame } from "./advect-frames";
+import { advectedOnly, mergeAdvectFrames, usableAdvectFrames, type AdvectFrame } from "./advect-frames";
 
 const iso = (h: number, m = 0) => new Date(Date.UTC(2026, 11, 10, h, m)).toISOString().replace(".000Z", "Z");
 const RUN = "2026-12-10T03:00:00Z";
@@ -62,5 +62,21 @@ describe("mergeAdvectFrames", () => {
       .toEqual(["clean-6", "regular-7"]);
     expect(mergeAdvectFrames([hour(6), hour(8)], [original(6), ...quarters(6), original(8)]).map((f) => f.precipUrl))
       .toEqual(["clean-6", "clean-8"]);
+  });
+});
+
+describe("advectedOnly", () => {
+  it("keeps original hours and proven displacement, drops amount-only states", () => {
+    const frames: AdvectFrame[] = [
+      original(6), ...quarters(6).map((f) => ({ ...f, method: "advected" as const })),
+      original(7), ...quarters(7).map((f) => ({ ...f, method: "scalar" as const })),
+      original(8),
+    ];
+    const kept = advectedOnly(frames);
+    expect(kept.filter((f) => f.kind === "computed").map((f) => f.hour)).toEqual([iso(6), iso(6), iso(6)]);
+    expect(kept.filter((f) => f.kind === "original")).toHaveLength(3);
+    // Die Methode übersteht das Einlesen des Manifests.
+    const manifest = { experimental: true, run: RUN, runStatus: "confirmed", generatedAt: new Date(NOW).toISOString(), frames };
+    expect(usableAdvectFrames(manifest, RUN, NOW).filter((f) => f.method === "scalar")).toHaveLength(3);
   });
 });

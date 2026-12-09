@@ -1,16 +1,20 @@
-"""Testvariante «Natürlich – Advektion Test» (EXPERIMENTELL, nicht Standard).
+"""Testbildfolge für «Natürlich – Hybrid Test» und «Natürlich – Advektion Test»
+(EXPERIMENTELL, nicht Standard).
 
 Baut zusätzlich zur unveränderten Prognose eine zweite, getrennte Bildfolge
-für ICON-CH1: jede Originalstunde ohne künstliche Randkörnung sowie – wo der
-Höhenwind die Stundenentwicklung belegt – drei berechnete Zwischenbilder
-(+15/+30/+45 min) aus `_advect_interp`. Eigener Pfad, eigenes Manifest; die
-produktiven Prognosebilder, Messradar und Nowcast werden nie berührt.
+für ICON-CH1: jede Originalstunde ohne künstliche Randkörnung sowie drei
+berechnete Zwischenbilder (+15/+30/+45 min). Wo der Höhenwind die
+Stundenentwicklung belegt, stammen sie aus der beidseitigen Verlagerung
+(`_advect_interp`, Methode «advected»); sonst werden nur die Regenmengen am
+festen Ort zeitlich interpoliert (Methode «scalar») – nie Farben oder
+Deckkraft. Eigener Pfad, eigenes Manifest; die produktiven Prognosebilder,
+Messradar und Nowcast werden nie berührt.
 
 Regeln:
 - Originalstunden bleiben die unveränderten Modellfelder (nur ohne Körnung).
 - Zwischenbilder sind berechnete Zustände, nie originale ICON-Viertelstunden.
-- Keine erzwungene Bewegung: ohne belegte Verlagerung bleibt die Stunde stehen
-  (Rückfall). Kein Optical Flow, keine zeitliche Überblendung.
+- Keine erzwungene Bewegung: ohne belegte Verlagerung ändert sich nur die
+  Menge am Ort. Kein Optical Flow, keine Überblendung fertiger Bilder.
 - Die Phase wird nicht verschoben: Schneeanteil, Temperatur, Taupunkt und
   Glatteis werden am festen Ort zeitlich interpoliert.
 - Nie über einen Modellwechsel hinweg, nur innerhalb eines Modelllaufs.
@@ -27,7 +31,7 @@ import numpy as np
 
 import _advect_interp as ai
 
-VERSION = "advect-test-v1"
+VERSION = "hybrid-test-v1"
 PREFIX = "radar/forecast-advect/"
 MANIFEST_KEY = "radar/forecast-advect.json"
 WINDS_KEY = "radar/forecast-advect-winds.json"
@@ -36,7 +40,7 @@ WIND_ROWS, WIND_COLS = 5, 8
 WINDS_MAX_AGE_S = 3600
 #: Näher als so viele Stunden hängen die Bilder von Messung und Uhrzeit ab.
 REUSE_AFTER_H = 9
-NOTE = "Berechnete Zwischenbilder (Höhenwind ICON-D2), keine originalen ICON-Viertelstundenprognosen"
+NOTE = "Berechnete (interpolierte) Zwischenzustände, keine originalen ICON-Viertelstundenprognosen; Verlagerung nur nach Höhenwind ICON-D2"
 WIND_FIELDS = "wind_speed_850hPa,wind_direction_850hPa,wind_speed_700hPa,wind_direction_700hPa"
 
 #: Vom Prognose-Import gefüllte Originalstunden (nur volle Stunden).
@@ -135,8 +139,18 @@ def mid_frame(a: dict, b: dict, tau: float, p_mid) -> dict:
     return out
 
 
+def scalar_frames(a: dict, b: dict) -> list[dict]:
+    """Zwischenbilder ohne Verlagerung: nur die Menge geht am festen Ort über."""
+    p0, p1 = _grid(a, "grid"), _grid(b, "grid")
+    return [mid_frame(a, b, tau, np.clip((1 - tau) * np.nan_to_num(p0) + tau * np.nan_to_num(p1), 0.0, None))
+            for tau in TAUS]
+
+
 def pair_frames(a: dict, b: dict, winds: dict | None, bbox: dict):
-    """(Zwischenbilder, Stundeninfo) für die Originalstunden a → b."""
+    """(Zwischenbilder, Stundeninfo) für die Originalstunden a → b.
+
+    Stundeninfo `mode`: «advected» (Verlagerung belegt), «scalar» (nur Menge am
+    Ort) oder «fallback» (keine Zwischenbilder: Modellwechsel)."""
     info = {"t": iso(a["t"]), "mode": "fallback"}
     if a["source"] != b["source"] or b["t"] - a["t"] != timedelta(hours=1):
         return [], {**info, "why": "model-change"}
@@ -144,10 +158,10 @@ def pair_frames(a: dict, b: dict, winds: dict | None, bbox: dict):
     p0, p1 = np.flipud(_grid(a, "grid")), np.flipud(_grid(b, "grid"))
     disp = displacement(winds, a["t"], p0.shape, bbox)
     if disp is None:
-        return [], {**info, "why": "no-wind"}
+        return scalar_frames(a, b), {**info, "mode": "scalar", "why": "no-wind"}
     motion = ai.fit_motion(p0, p1, disp[0], disp[1])
     if motion is None:
-        return [], {**info, "why": "not-explained"}
+        return scalar_frames(a, b), {**info, "mode": "scalar", "why": "not-explained"}
     cap = max(float(p0.max()), float(p1.max())) + 1e-6
     frames = []
     for tau in TAUS:
@@ -198,13 +212,16 @@ def build(frames: list[dict], winds: dict | None, bbox: dict, render, put, publi
     hours: list[dict] = []
     rendered = reused = 0
 
-    def emit(frame: dict, kind: str, hour: str) -> None:
+    def emit(frame: dict, kind: str, hour: str, method: str | None = None) -> None:
         nonlocal rendered
         png = render(frame)
         key = png_key(frame["t"], png)
         put(key, png)
         rendered += 1
-        out_frames.append({"t": iso(frame["t"]), "url": f"{base}/{key}", "kind": kind, "hour": hour})
+        entry = {"t": iso(frame["t"]), "url": f"{base}/{key}", "kind": kind, "hour": hour}
+        if method:
+            entry["method"] = method
+        out_frames.append(entry)
 
     for i, a in enumerate(seq):
         hour = iso(a["t"])
@@ -225,7 +242,7 @@ def build(frames: list[dict], winds: dict | None, bbox: dict, render, put, publi
             break
         mids, info = pair_frames(a, seq[i + 1], winds, bbox)
         for m in mids:
-            emit(m, "computed", hour)
+            emit(m, "computed", hour, info["mode"])
         hours.append(info)
     if len(hours) < 2:
         return None
@@ -236,6 +253,7 @@ def build(frames: list[dict], winds: dict | None, bbox: dict, render, put, publi
         "model": "icon-ch1", "windSource": "icon-d2 850/700 hPa" if winds else None,
         "stats": {"rendered": rendered, "reused": reused,
                   "advected": sum(1 for h in hours if h.get("mode") == "advected"),
+                  "scalar": sum(1 for h in hours if h.get("mode") == "scalar"),
                   "fallback": sum(1 for h in hours if h.get("mode") == "fallback")},
         "hours": hours,
         "frames": sorted(out_frames, key=lambda f: f["t"]),

@@ -1,12 +1,19 @@
 /**
- * Testvariante «Natürlich – Advektion Test» (experimentell, nicht Standard).
+ * Testvarianten «Natürlich – Hybrid Test» und «Natürlich – Advektion Test»
+ * (experimentell, nicht Standard).
  * Liest die getrennte Testbildfolge (`radar/forecast-advect.json`,
  * scripts/_advect_variant.py) und fügt sie in die Modellstunden von ICON-CH1
  * ein: Originalstunden ohne Randkörnung, dazwischen berechnete Zwischenbilder.
  * Messung, Nowcast und ICON-CH2 werden nie verändert. Rein und getestet.
  */
 
-export type AdvectFrame = { t: string; url: string; kind: "original" | "computed"; hour: string };
+/** `method`: wie ein Zwischenbild berechnet wurde – Verlagerung nach Höhenwind oder nur Menge am Ort. */
+export type AdvectFrame = { t: string; url: string; kind: "original" | "computed"; hour: string; method?: "advected" | "scalar" };
+
+/** Für «Natürlich – Advektion Test»: nur Zwischenbilder mit belegter Verlagerung. */
+export function advectedOnly(frames: readonly AdvectFrame[]): AdvectFrame[] {
+  return frames.filter((f) => f.kind === "original" || f.method !== "scalar");
+}
 
 /** Älter darf die Testbildfolge gegenüber «jetzt» nicht sein. */
 export const ADVECT_MAX_AGE_MS = 45 * 60_000;
@@ -40,7 +47,8 @@ export function usableAdvectFrames(manifest: unknown, forecastRun: string | null
     if (typeof t !== "string" || typeof url !== "string" || typeof hour !== "string") continue;
     if (kind !== "original" && kind !== "computed") continue;
     if (!Number.isFinite(Date.parse(t)) || !Number.isFinite(Date.parse(hour))) continue;
-    out.push({ t, url, kind, hour });
+    const method = f["method"];
+    out.push(method === "advected" || method === "scalar" ? { t, url, kind, hour, method } : { t, url, kind, hour });
   }
   return out;
 }

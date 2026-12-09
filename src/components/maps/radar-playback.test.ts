@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import { strict as assert } from "node:assert";
-import { advancePlayback, buildTimelineSteps, nextModelHour, playbackDuration, playbackSample, advanceFluid, createPlayhead, fluidSegment, fluidStepDuration, FLUID_SPEEDS, originalStepMs, parseForecastAnimation, fluidPace, fluidPaced, HOLD_HOUR_MS, holdApplies, holdShownMs, holdWeight, parseHoldTransition, NATURAL_HOLD, naturalShownMs, naturalWeight, parseSequenceStep, sequenceShownMs, sequenceWeight, SEQUENCE_STEPS, FORECAST_ANIMATION_OPTIONS, advectQuarterMs, FLUID_QUARTER_MS } from "./radar-playback";
+import { advancePlayback, buildTimelineSteps, nextModelHour, playbackDuration, playbackSample, advanceFluid, createPlayhead, fluidSegment, fluidStepDuration, FLUID_SPEEDS, originalStepMs, parseForecastAnimation, fluidPace, fluidPaced, HOLD_HOUR_MS, holdApplies, holdShownMs, holdWeight, parseHoldTransition, NATURAL_HOLD, naturalShownMs, naturalWeight, parseSequenceStep, sequenceShownMs, sequenceWeight, SEQUENCE_STEPS, FORECAST_ANIMATION_OPTIONS, advectQuarterMs, FLUID_QUARTER_MS, hybridHourMs, hybridNowcastMs, hybridShownMs, hybridWeight, parseHybridQuarter, HYBRID_QUARTER_DEFAULT } from "./radar-playback";
 
 describe("radar playback at the default 2× speed", () => {
   const times = [0, 300_000, 1_200_000, 4_800_000];
@@ -310,5 +310,57 @@ describe("Natürlich – Advektion Test", () => {
   test("never blends computed frames either", () => {
     assert.equal(sequenceWeight(15 * 60_000, 0.5), 0);
     assert.equal(sequenceShownMs([base, base + H / 4, base + H / 2], base + H / 4 + 1000), base + H / 4);
+  });
+});
+
+describe("test variant «Natürlich – Hybrid Test»", () => {
+  const M = 60_000;
+  const base = Date.UTC(2026, 11, 10, 6);
+  test("is selectable and stored while Fliessend stays the default", () => {
+    assert.ok(FORECAST_ANIMATION_OPTIONS.some((o) => o.value === "hybrid" && o.label === "Natürlich – Hybrid Test"));
+    assert.equal(FORECAST_ANIMATION_OPTIONS[0]?.value, "fluid");
+    assert.equal(parseForecastAnimation("hybrid"), "hybrid");
+    assert.equal(parseForecastAnimation("anything"), "fluid");
+    assert.equal(parseHybridQuarter("200"), 200);
+    assert.equal(parseHybridQuarter("17"), HYBRID_QUARTER_DEFAULT);
+  });
+  test("leaves the measured radar fluid", () => {
+    assert.equal(hybridWeight(5 * M, 0.4, "radar", "radar"), 0.4);
+  });
+  test("shows nowcast frames as unblended single frames", () => {
+    assert.equal(hybridWeight(5 * M, 0.9, "nowcast", "nowcast"), 0);
+    assert.equal(hybridWeight(5 * M, 0.9, "radar", "nowcast"), 0);
+  });
+  test("never blends across a change of data source", () => {
+    assert.equal(hybridWeight(5 * M, 0.9, "nowcast", "icon-ch1"), 0);
+    assert.equal(hybridWeight(60 * M, 0.9, "icon-ch1", "icon-ch2"), 0);
+  });
+  test("switches computed quarter frames hard", () => {
+    assert.equal(hybridWeight(15 * M, 0.99, "icon-ch1", "icon-ch1"), 0);
+  });
+  test("steps whole model hours through quarter states of the rain amount", () => {
+    assert.deepEqual([0, 0.2, 0.25, 0.49, 0.5, 0.74, 0.75, 0.999].map((p) => hybridWeight(60 * M, p, "icon-ch2", "icon-ch2")),
+      [0, 0, 0.25, 0.25, 0.5, 0.5, 0.75, 0.75]);
+  });
+  test("the clock names the state actually shown", () => {
+    const steps = [base - 5 * M, base, base + 5 * M, base + 60 * M, base + 120 * M];
+    const src = ["radar", "radar", "nowcast", "icon-ch2", "icon-ch2"];
+    assert.equal(hybridShownMs(steps, base - 2 * M, src), base - 2 * M); // Messung läuft
+    assert.equal(hybridShownMs(steps, base + 3 * M, src), base); // letzte Messung steht bis zum Nowcastbild
+    assert.equal(hybridShownMs(steps, base + 40 * M, src), base + 5 * M); // Nowcast steht bis zur Modellstunde
+    assert.equal(hybridShownMs(steps, base + 60 * M + 40 * M, src), base + 60 * M + 30 * M); // 15-Minuten-Zustand
+  });
+  test("a model hour lasts four quarter frames; nowcast frames get their own pace, measurement stays", () => {
+    assert.equal(hybridHourMs(150), 600);
+    assert.equal(hybridNowcastMs(150), 120);
+    assert.equal(hybridNowcastMs(50), 80);
+    const steps = [base - 5 * M, base, base + 5 * M, base + 10 * M];
+    const pace = { fromMs: base, fiveMs: 120 };
+    // Messschritt: unverändert 200 ms für fünf Minuten.
+    assert.equal(advanceFluid({ ms: base - 5 * M, hold: 0 }, 100, steps, 1, 600, 150, pace).ms, base - 2.5 * M);
+    // Nowcastschritt: 120 ms für fünf Minuten.
+    assert.equal(advanceFluid({ ms: base, hold: 0 }, 60, steps, 1, 600, 150, pace).ms, base + 2.5 * M);
+    // Ohne Angabe (alle anderen Modi) bleibt alles beim Alten.
+    assert.equal(advanceFluid({ ms: base, hold: 0 }, 100, steps, 1).ms, base + 2.5 * M);
   });
 });

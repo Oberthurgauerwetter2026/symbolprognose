@@ -45,7 +45,7 @@ env:
   # Streng: eine lückenhafte Prognose darf nie publiziert werden.
   PHASE1_DENSE_MAX_FAIL_PCT: "1"
   FORECAST_MAX_MISSING_PCT: "1"
-  # Experimentelle Testbildfolge «Natürlich – Advektion Test» (eigener Pfad,
+  # Experimentelle Testbildfolge für «Natürlich – Hybrid Test» und «Advektion Test» (eigener Pfad,
   # soft-fail, nach der normalen Veröffentlichung). "0" schaltet sie ab.
   ADVECT_TEST: "1"
   ADVECT_TEST_BUDGET_S: "150"

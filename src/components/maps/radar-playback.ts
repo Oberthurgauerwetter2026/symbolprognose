@@ -193,7 +193,12 @@ export function fluidSegment(steps: readonly number[], ms: number): { index: num
 }
 
 /** Zeit um `delta` Echtzeit-ms weiterführen; am Ende kurz halten, dann von vorn. */
-export function advanceFluid(state: FluidState, delta: number, steps: readonly number[], speed: number, hourMs: number = FLUID_HOUR_MS, quarterMs: number = FLUID_QUARTER_MS): FluidState {
+export function advanceFluid(
+  state: FluidState, delta: number, steps: readonly number[], speed: number,
+  hourMs: number = FLUID_HOUR_MS, quarterMs: number = FLUID_QUARTER_MS,
+  /** Nur Testvariante «Hybrid»: eigene Dauer der 5-Minuten-Schritte ab `fromMs` (Nowcast); Messung bleibt unberührt. */
+  nowcast: { fromMs: number; fiveMs: number } | null = null,
+): FluidState {
   const n = steps.length;
   if (n < 2) return { ms: steps[0] ?? state.ms, hold: 0 };
   const first = steps[0] ?? 0;
@@ -213,7 +218,10 @@ export function advanceFluid(state: FluidState, delta: number, steps: readonly n
     const { index } = fluidSegment(steps, ms);
     const a = steps[index] ?? ms;
     const b = steps[index + 1] ?? last;
-    const rate = (b - a) / fluidStepDuration(b - a, speed, hourMs, quarterMs);
+    const duration = nowcast && a >= nowcast.fromMs && b - a <= 7.5 * 60_000
+      ? nowcast.fiveMs / Math.max(0.25, speed)
+      : fluidStepDuration(b - a, speed, hourMs, quarterMs);
+    const rate = (b - a) / duration;
     const need = (b - ms) / rate;
     if (left < need) return { ms: ms + left * rate, hold: 0 };
     left -= need;
@@ -247,10 +255,11 @@ export function createPlayhead(): Playhead {
 }
 
 /** Prognoseanimation: fliessende Zwischenbilder oder nur die unveränderten Modellraster. */
-export type ForecastAnimationMode = "fluid" | "sequence" | "advect" | "natural" | "hold" | "original";
+export type ForecastAnimationMode = "fluid" | "hybrid" | "sequence" | "advect" | "natural" | "hold" | "original";
 export const FORECAST_ANIMATION_KEY = "radar.forecastAnimation";
 export const FORECAST_ANIMATION_OPTIONS: readonly { value: ForecastAnimationMode; label: string }[] = [
   { value: "fluid", label: "Fliessend" },
+  { value: "hybrid", label: "Natürlich – Hybrid Test" },
   { value: "sequence", label: "Bildsequenz – Test" },
   { value: "advect", label: "Natürlich – Advektion Test" },
   { value: "natural", label: "Natürlich – Test" },
@@ -259,7 +268,7 @@ export const FORECAST_ANIMATION_OPTIONS: readonly { value: ForecastAnimationMode
 ];
 /** Gespeicherte Wahl lesen; alles Unbekannte bleibt beim Standard «Fliessend». */
 export function parseForecastAnimation(raw: string | null | undefined): ForecastAnimationMode {
-  return raw === "original" ? "original" : raw === "advect" ? "advect" : raw === "sequence" ? "sequence" : raw === "hold" ? "hold" : raw === "natural" ? "natural" : "fluid";
+  return raw === "original" ? "original" : raw === "hybrid" ? "hybrid" : raw === "advect" ? "advect" : raw === "sequence" ? "sequence" : raw === "hold" ? "hold" : raw === "natural" ? "natural" : "fluid";
 }
 /**
  * Original-Modus: Die Zeit liegt immer genau auf einem echten Zeitschritt
@@ -370,4 +379,61 @@ export function sequenceShownMs(steps: readonly number[], ms: number): number {
 /** Dauer eines Viertelstundenbildes, wenn eine Modellstunde `hourMs` dauert. */
 export function advectQuarterMs(hourMs: number): number {
   return hourMs / 4;
+}
+
+// ===================== «Natürlich – Hybrid Test» =====================
+// Experimentelle Testvariante für die ganze Zukunft der Zeitleiste:
+// - Messung: unverändert (fliessend wie im Standard).
+// - Nowcast: die originalen 5-Minuten-Bilder als harte Einzelbilder.
+// - Modell: durchgehend 15-Minuten-Zustände. Wo der Import Zwischenbilder
+//   liefert (Verlagerung oder Mengeninterpolation), werden sie hart geschaltet;
+//   sonst mischt die Grafikkarte nur die Regenmengen der beiden Modellstunden
+//   in Viertelschritten und färbt danach ein – nie Farben oder Deckkraft.
+// - Nie über einen Wechsel der Datenquelle hinweg (Nowcast→Modell, CH1→CH2).
+// Der Rhythmus folgt der Datenzeit: eine Modellstunde dauert vier Viertelbilder.
+
+/** Wählbare Dauer eines 15-Minuten-Zustands (ms bei 1×). */
+export const HYBRID_QUARTERS = [100, 150, 200] as const;
+export const HYBRID_QUARTER_DEFAULT = 150;
+export const HYBRID_QUARTER_KEY = "radar.hybridQuarterMs";
+export function parseHybridQuarter(raw: string | null | undefined): number {
+  const n = Number(raw);
+  return (HYBRID_QUARTERS as readonly number[]).includes(n) ? n : HYBRID_QUARTER_DEFAULT;
+}
+/** Dauer einer Modellstunde: vier Viertelbilder. */
+export function hybridHourMs(quarterMs: number): number {
+  return quarterMs * 4;
+}
+/**
+ * Dauer eines 5-Minuten-Nowcastbildes. Streng proportional wäre ein Drittel
+ * des Viertelbildes – zu kurz, um ein Einzelbild zu erkennen; darum etwas
+ * kürzer als das Viertelbild, aber nie unter 80 ms.
+ */
+export function hybridNowcastMs(quarterMs: number): number {
+  return Math.max(80, Math.round(quarterMs * 0.8));
+}
+const FIVE_MIN_SPAN = 7.5 * 60_000;
+const QUARTER_SPAN = 20 * 60_000;
+/**
+ * Bildgewicht des nächsten Zustands. `from`/`to` sind die Datenquellen der
+ * beiden Schritte. Messung→Messung bleibt fliessend; alles mit Nowcast und
+ * jeder Quellenwechsel ist ein harter Wechsel; berechnete Viertelbilder werden
+ * hart geschaltet; ganze Modellstunden derselben Quelle gehen in Viertelschritten über.
+ */
+export function hybridWeight(spanMs: number, progress: number, from: string | undefined, to: string | undefined): number {
+  if (from !== to) return 0;
+  if (spanMs <= FIVE_MIN_SPAN) return from === "radar" ? progress : 0;
+  if (from === "radar" || from === "nowcast") return 0;
+  if (spanMs <= QUARTER_SPAN) return 0;
+  return Math.min(3, Math.max(0, Math.floor(progress * 4))) / 4;
+}
+/** Zeit des tatsächlich gezeigten Zustands (für die Uhr). */
+export function hybridShownMs(steps: readonly number[], ms: number, sources: readonly (string | undefined)[]): number {
+  const { index, progress } = fluidSegment(steps, ms);
+  const a = steps[index];
+  const b = steps[index + 1];
+  if (a === undefined || b === undefined) return ms;
+  const from = sources[index];
+  if (from === "radar" && sources[index + 1] === "radar") return ms;
+  return a + (b - a) * hybridWeight(b - a, progress, from, sources[index + 1]);
 }

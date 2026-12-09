@@ -31,7 +31,7 @@ import { Switch } from "@/components/ui/switch";
 import { type RadarPayload, type RadarFrame } from "@/lib/radar.functions";
 import { getLightningStrikes, type LightningStrike } from "@/lib/lightning.functions";
 import { advectFramesQuery, radarFramesQuery } from "@/lib/map-queries";
-import { mergeAdvectFrames } from "@/lib/advect-frames";
+import { advectedOnly, mergeAdvectFrames } from "@/lib/advect-frames";
 import { cn } from "@/lib/utils";
 import { FilmstripTimeline } from "./filmstrip-timeline";
 import {
@@ -41,6 +41,7 @@ import {
   FLUID_HOUR_MS, HOLD_HOUR_MS, HOLD_TRANSITIONS, HOLD_TRANSITION_DEFAULT, HOLD_TRANSITION_KEY, holdShownMs, parseHoldTransition, naturalShownMs,
   SEQUENCE_STEPS, SEQUENCE_STEP_DEFAULT, SEQUENCE_STEP_KEY, parseSequenceStep, sequenceShownMs,
   advectQuarterMs, FLUID_QUARTER_MS,
+  HYBRID_QUARTERS, HYBRID_QUARTER_DEFAULT, HYBRID_QUARTER_KEY, hybridHourMs, hybridNowcastMs, hybridShownMs, parseHybridQuarter,
 } from "./radar-playback";
 import { RadarFluidLayer, fluidRenderingSupported, type FluidGate, type FluidStep } from "./radar-fluid-layer";
 import { CityMarkers } from "./city-markers";
@@ -2040,9 +2041,15 @@ function RadarMapInner({
   // Testbildfolge nur laden, wenn die Testvariante im App-Radar gewählt ist.
   const { data: advectData } = useQuery({
     ...advectFramesQuery(),
-    enabled: animatedPrecip && !snapshot && animMode === "advect",
+    enabled: animatedPrecip && !snapshot && (animMode === "advect" || animMode === "hybrid"),
   });
-  const advectFrames = animatedPrecip && !snapshot && animMode === "advect" ? advectData?.frames : undefined;
+  // «Advektion»: nur Zwischenbilder mit belegter Verlagerung; «Hybrid»: alle berechneten Zustände.
+  const advectFrames = useMemo(
+    () => !animatedPrecip || snapshot || !advectData?.frames ? undefined
+      : animMode === "hybrid" ? advectData.frames
+      : animMode === "advect" ? advectedOnly(advectData.frames) : undefined,
+    [animatedPrecip, snapshot, animMode, advectData],
+  );
 
   // Modellprognose bis +48 h: CH1 primär, CH2 nahtloser Fallback.
   // Client-Cap auf +48 h für ältere Cache-Antworten.
@@ -2064,7 +2071,7 @@ function RadarMapInner({
       const meas = kept.filter((f) => f.source === "radar");
       return meas.length > 0 ? meas.slice(-1) : kept.slice(0, 1);
     }
-    // Testvariante «Natürlich – Advektion Test»: nur ICON-CH1-Modellstunden,
+    // Testvarianten «Hybrid» und «Advektion»: nur ICON-CH1-Modellstunden,
     // Messung, Nowcast und ICON-CH2 bleiben unberührt.
     return advectFrames && advectFrames.length > 0 ? mergeAdvectFrames(kept, advectFrames) : kept;
   }, [data, snapshot, animatedPrecip, advectFrames]);
@@ -2091,15 +2098,19 @@ function RadarMapInner({
   const advectOn = animatedPrecip && animMode === "advect";
   const sequenceOn = animatedPrecip && (animMode === "sequence" || animMode === "advect");
   const [sequenceStep, setSequenceStep] = useState<number>(SEQUENCE_STEP_DEFAULT);
+  // Testvariante «Natürlich – Hybrid»: Nowcast als Einzelbilder, Modell in 15-Minuten-Zuständen.
+  const hybridOn = animatedPrecip && animMode === "hybrid";
+  const [hybridQuarter, setHybridQuarter] = useState<number>(HYBRID_QUARTER_DEFAULT);
   const hourMsRef = useRef(FLUID_HOUR_MS);
-  hourMsRef.current = holdOn ? HOLD_HOUR_MS : sequenceOn ? sequenceStep : FLUID_HOUR_MS;
+  hourMsRef.current = hybridOn ? hybridHourMs(hybridQuarter) : holdOn ? HOLD_HOUR_MS : sequenceOn ? sequenceStep : FLUID_HOUR_MS;
   const quarterMsRef = useRef(FLUID_QUARTER_MS);
-  quarterMsRef.current = advectOn ? advectQuarterMs(sequenceStep) : FLUID_QUARTER_MS;
+  quarterMsRef.current = hybridOn ? hybridQuarter : advectOn ? advectQuarterMs(sequenceStep) : FLUID_QUARTER_MS;
   useEffect(() => {
     if (!animatedPrecip) return;
     setAnimMode(parseForecastAnimation(window.localStorage.getItem(FORECAST_ANIMATION_KEY)));
     setHoldTransition(parseHoldTransition(window.localStorage.getItem(HOLD_TRANSITION_KEY)));
     setSequenceStep(parseSequenceStep(window.localStorage.getItem(SEQUENCE_STEP_KEY)));
+    setHybridQuarter(parseHybridQuarter(window.localStorage.getItem(HYBRID_QUARTER_KEY)));
   }, [animatedPrecip]);
   const displayScale = useContext(RadarPaletteContext);
   const [speed, setSpeed] = useState(fluid ? 1 : 2);
@@ -2222,6 +2233,22 @@ function RadarMapInner({
   // gesnappt), Prognose exakt auf den vorhandenen Prognose-Frames (deren
   // Kadenz wird aus den Daten abgeleitet — heute 15 min, künftig ggf. 60 min).
   const timelineSteps = useMemo(() => buildTimelineSteps(frames, Date.now()), [frames]);
+  // Datenquelle je Schritt; «berechnet» = im Import interpolierter Zwischenzustand.
+  const stepInfo = useMemo(
+    () => timelineSteps.map((ms) => {
+      const f = frames[nearestFrameIndexForMs(frames, ms)];
+      return { source: f?.source as string | undefined, computed: !!(f as { computed?: boolean } | undefined)?.computed };
+    }),
+    [frames, timelineSteps],
+  );
+  const stepSources = useMemo(() => stepInfo.map((s) => s.source), [stepInfo]);
+  // «Hybrid»: eigener Takt der Nowcast-Einzelbilder ab der letzten Messung; die Messung bleibt unberührt.
+  const nowcastPaceRef = useRef<{ fromMs: number; fiveMs: number } | null>(null);
+  {
+    const lastRadar = stepSources.lastIndexOf("radar");
+    const fromMs = lastRadar >= 0 ? timelineSteps[lastRadar] : undefined;
+    nowcastPaceRef.current = hybridOn && fromMs !== undefined ? { fromMs, fiveMs: hybridNowcastMs(hybridQuarter) } : null;
+  }
 
 
 
@@ -2295,7 +2322,7 @@ function RadarMapInner({
     publish();
     const tick = (now: number) => {
       if (scrubMsRef.current !== null) { lastTick = now; raf = requestAnimationFrame(tick); return; }
-      const next = advanceFluid(state, Math.min(100, now - lastTick), timelineSteps, speed, hourMsRef.current, quarterMsRef.current);
+      const next = advanceFluid(state, Math.min(100, now - lastTick), timelineSteps, speed, hourMsRef.current, quarterMsRef.current, nowcastPaceRef.current);
       lastTick = now;
       const from = fluidSegment(timelineSteps, state.ms).index;
       const to = fluidSegment(timelineSteps, next.ms).index;
@@ -2387,9 +2414,26 @@ function RadarMapInner({
         factor: f?.intensityFactor ?? 1,
         phaseUrl: f?.phaseUrl ?? null,
         phaseBounds: f?.phaseBbox ?? null,
+        source: f?.source,
       };
     });
   }, [fluid, data, frames, timelineSteps]);
+
+  // «Hybrid»: Die Uhr nennt die Datenquelle und kennzeichnet berechnete Zwischenzustände.
+  const hybridBubble = (d: Date): string => {
+    const ms = d.getTime();
+    const at = timelineSteps.indexOf(ms);
+    const seg = at >= 0 ? at : fluidSegment(timelineSteps, ms).index;
+    const info = stepInfo[seg];
+    const wd = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"][d.getDay()];
+    const time = `${wd}, ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+    const src = info?.source;
+    if (!src || src === "radar") return `Messung: ${time}`;
+    if (src === "nowcast") return `Nowcast: ${time}`;
+    const model = src === "icon-ch2" ? "ICON-CH2" : src === "icon-ch1" ? "ICON-CH1" : "Prognose";
+    // Kein eigenes Originalbild zu dieser Zeit oder im Import berechnet: interpolierter Zustand.
+    return at < 0 || info.computed ? `${model} interpoliert: ${time}` : `${model}: ${time}`;
+  };
 
   const currentFrame = idx !== null ? frames[idx] ?? null : null;
   // Der sichtbare Zustand wird unten über `timelineStateForMs` kontinuierlich
@@ -2620,6 +2664,7 @@ function RadarMapInner({
                       natural={naturalOn}
                       intensityOnly={intensityOnly}
                       sequence={sequenceOn}
+                      hybrid={hybridOn}
                     />
                   )}
                   {gridFrame && (
@@ -2859,10 +2904,10 @@ function RadarMapInner({
                       compressAfterMs={Math.max(nextModelHour(Date.now()), ...frames.filter((f) => f.source === "nowcast").map((f) => Date.parse(f.t) + 1))}
                       nowcastEndMs={Math.max(0, ...frames.filter((f) => f.source === "nowcast").map((f) => Date.parse(f.t))) || undefined}
                       ariaLabel="Radar-Zeit"
-                      formatBubble={(d) => fmtBubble(d, d.getTime() <= Date.now())}
+                      formatBubble={(d) => (hybridOn ? hybridBubble(d) : fmtBubble(d, d.getTime() <= Date.now()))}
                       playhead={fluid ? playhead : undefined}
                       snapLabel={animatedPrecip && animMode === "original"}
-                      labelMs={sequenceOn ? (ms) => sequenceShownMs(timelineSteps, ms) : holdOn ? (ms) => holdShownMs(timelineSteps, ms, holdTransition) : naturalOn ? (ms) => naturalShownMs(timelineSteps, ms) : undefined}
+                      labelMs={hybridOn ? (ms) => hybridShownMs(timelineSteps, ms, stepSources) : sequenceOn ? (ms) => sequenceShownMs(timelineSteps, ms) : holdOn ? (ms) => holdShownMs(timelineSteps, ms, holdTransition) : naturalOn ? (ms) => naturalShownMs(timelineSteps, ms) : undefined}
                       onScrubMs={(ms) => {
                         if (fluid) {
                           // Stufenlos: Die Karte folgt dem Finger und bleibt an der gewählten Stelle stehen.
@@ -2988,6 +3033,41 @@ function RadarMapInner({
                                   ? "Test: Zwischenbilder alle 15 Minuten sind berechnet (Höhenwind), keine Modellwerte. Ohne gesicherte Verlagerung bleibt die Originalstunde stehen."
                                   : "Noch keine Testbilder vorhanden – es läuft die normale Stundenfolge."}
                               </p>
+                            )}
+                            {animMode === "hybrid" && (
+                              <>
+                                <p className="mt-1.5 text-[11px] leading-snug text-neutral-600">
+                                  Test: Nowcast als Einzelbilder, Modell in 15-Minuten-Schritten. Zwischenzustände sind berechnet («interpoliert»), keine Modellwerte: Verlagerung nur bei belegtem Höhenwind, sonst ändert sich nur die Menge am Ort.
+                                  {advectFrames && advectFrames.length > 0 ? "" : " Noch keine Testbilder vorhanden – alle Zwischenzustände entstehen aus der Menge am Ort."}
+                                </p>
+                                <div role="radiogroup" aria-label="Dauer je Viertelstunde" className="mt-1.5 flex items-center gap-1.5">
+                                  <span className="text-[11px] text-neutral-600">Je 15 min</span>
+                                  <div className="flex flex-1 rounded-xl border border-neutral-200 bg-white p-0.5">
+                                    {HYBRID_QUARTERS.map((ms) => {
+                                      const active = hybridQuarter === ms;
+                                      return (
+                                        <button
+                                          key={ms}
+                                          type="button"
+                                          role="radio"
+                                          aria-checked={active}
+                                          onClick={() => {
+                                            window.localStorage.setItem(HYBRID_QUARTER_KEY, String(ms));
+                                            setHybridQuarter(ms);
+                                          }}
+                                          className={cn(
+                                            "flex-1 rounded-[10px] px-1 py-1 text-[11px] font-semibold transition",
+                                            active ? "text-white shadow-sm" : "text-neutral-600 hover:text-neutral-900",
+                                          )}
+                                          style={active ? { background: BRAND } : undefined}
+                                        >
+                                          {ms} ms
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                              </>
                             )}
                             {(animMode === "sequence" || animMode === "advect") && (
                               <div role="radiogroup" aria-label="Dauer je Modellstunde" className="mt-1.5 flex items-center gap-1.5">
