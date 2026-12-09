@@ -49,6 +49,10 @@ env:
   # soft-fail, nach der normalen Veröffentlichung). "0" schaltet sie ab.
   ADVECT_TEST: "1"
   ADVECT_TEST_BUDGET_S: "150"
+  # Höhenwind der Testbildfolge: "native" = aus ICON-CH1 desselben Modelllaufs (MeteoSchweiz,
+  # eine Modellfläche je Teilabruf, je Lauf nur einmal geladen), ersatzweise ICON-D2; "d2" = nur ICON-D2.
+  ADVECT_WIND: "native"
+  ADVECT_WIND_BUDGET_S: "60"
   RETRY_BATCH_SLEEP_S: "25"
   # phaseA (Symbolprognose) läuft nur 4× täglich via openmeteo-symbol.yml
   SKIP_PHASEA: "1"
@@ -124,6 +128,8 @@ jobs:
           python -m pip install --upgrade pip
           # Pillow + numpy für die Prognose-PNG-Rasterung.
           python -m pip install boto3 requests numpy Pillow
+          # eccodes nur für den Originalwind der Testbildfolge; fehlt es, gilt ICON-D2.
+          python -m pip install eccodes || echo "eccodes nicht installierbar – Testbildfolge nutzt ICON-D2-Wind"
 
       - uses: actions/download-artifact@v4
         with:

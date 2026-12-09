@@ -9,6 +9,7 @@ import { attenuateRadarBand } from "@/lib/radar-nowcast";
 import {
   createMask, maskCode, PHASE_FZRA, PHASE_RAIN, PHASE_SLEET, PHASE_SNOW, type PrecipMaskStore,
 } from "@/lib/precip-particles";
+import { frameRate, outsideWindow, textureWindow } from "@/lib/texture-window";
 
 /**
  * Fliessende Niederschlagsebene des App-Radars. Die Radarbilder werden einmal
@@ -37,6 +38,11 @@ export type FluidStep = {
 };
 /** Auskunft für die Wiedergabe: Sind beide Bilder eines Abschnitts geladen? */
 export type FluidGate = { ready: (index: number) => boolean };
+/** Messwerte der Grafik-Ebene (nur zur Anzeige im Zahnrad-Menü der Hybrid-Testvariante). */
+export type FluidStats = {
+  textures: number; peak: number; megabytes: number; fps: number; slow: number;
+  loadMs: number; waits: number; firstMs: number | null; total: number;
+};
 
 type Display = { mmh: number; rgb: [number, number, number]; a: number }[];
 type Tex = {
@@ -44,6 +50,8 @@ type Tex = {
   w: number;
   h: number;
   forecast: boolean;
+  /** Mit weichem Übergangsfeld (braucht nur «Fliessend»). */
+  soft: boolean;
   /** Halb aufgelöste Kopie für das Abbild der Flocken- und Tropfenflächen. */
   cw: number;
   ch: number;
@@ -82,7 +90,8 @@ function softField(src: Uint8Array, w: number, h: number, r: number): Float32Arr
   }
   return a;
 }
-const isForecastUrl = (u: string) => u.includes("/forecast/");
+// Auch die getrennte Testbildfolge sind Prognosebilder: roh, ohne die 3×3-Glättung der Messbilder.
+const isForecastUrl = (u: string) => u.includes("/forecast/") || u.includes("/forecast-advect/");
 
 export function fluidRenderingSupported(): boolean {
   if (typeof document === "undefined") return false;
@@ -253,8 +262,10 @@ const lerpBounds = (a: FluidBounds, b: FluidBounds, t: number): FluidBounds => (
 
 export function RadarFluidLayer({
   steps, playhead, scale, opacity, maskStore, gate, onFailure, original = false, holdMs = null,
-  natural = false, intensityOnly = false, sequence = false, hybrid = false,
+  natural = false, intensityOnly = false, sequence = false, hybrid = false, stats,
 }: {
+  /** Messwerte zum Auslesen (Texturen, Speicher, Bildrate) – verändert die Darstellung nicht. */
+  stats?: { current: (() => FluidStats) | null };
   /** Variante «Natürlich»: Raster halten, dann Niederschlagsmengen mischen
    *  und erst danach einfärben; Phase ungemischt, ohne Weichzeichnung. */
   natural?: boolean;
@@ -283,7 +294,7 @@ export function RadarFluidLayer({
   const map = useMap();
   const props = useRef({ steps, scale, opacity, maskStore, onFailure, original, holdMs, natural, intensityOnly, sequence, hybrid });
   props.current = { steps, scale, opacity, maskStore, onFailure, original, holdMs, natural, intensityOnly, sequence, hybrid };
-  const api = useRef<{ draw: () => void; stepsChanged: () => void } | null>(null);
+  const api = useRef<{ draw: () => void; stepsChanged: () => void; modeChanged: () => void } | null>(null);
 
   useEffect(() => {
     const owner = {};
@@ -307,6 +318,15 @@ export function RadarFluidLayer({
     const queue: string[] = [];
     const tries = new Map<string, number>();
     const timers = new Set<ReturnType<typeof setTimeout>>();
+    // Speicherfenster (nur «Hybrid»): Texturen rund um die gezeigte Zeit, der Rest
+    // wird nur in den Browser-Zwischenspeicher geholt und bei Bedarf aufgebaut.
+    let stepUrls: (string | null)[][] = [];
+    let windowAt = -1;
+    const warm: string[] = [];
+    const warmed = new Set<string>();
+    let warming = 0;
+    const mounted = performance.now();
+    const meter = { peak: 0, waits: 0, wasReady: true, first: null as number | null, loads: [] as number[], draws: [] as number[] };
     const colorBand = new Map<number, number>();
     const scratch = document.createElement("canvas");
     const thresholds = SCALE.map((s) => s.mmh);
@@ -405,7 +425,8 @@ export function RadarFluidLayer({
       const forecast = isForecastUrl(url);
       const out = new Uint8Array(n * 4);
       // Weiches Übergangsfeld nur für Prognosebilder; Messbilder mischen wie bisher.
-      const soft = forecast ? softField(band, w, h, SOFT_RADIUS) : null;
+      // «Hybrid» mischt nie weich und spart sich die Berechnung.
+      const soft = forecast && !props.current.hybrid ? softField(band, w, h, SOFT_RADIUS) : null;
       const cw = Math.ceil(w / 2);
       const ch = Math.ceil(h / 2);
       const lowBand = new Uint8Array(cw * ch);
@@ -451,7 +472,7 @@ export function RadarFluidLayer({
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, out);
-      return { tex, w, h, forecast, cw, ch, band: lowBand, phase: lowPhase };
+      return { tex, w, h, forecast, soft: soft !== null, cw, ch, band: lowBand, phase: lowPhase };
     };
 
     const wanted = () => {
@@ -468,14 +489,29 @@ export function RadarFluidLayer({
         const url = queue.shift()!;
         if (cache.has(url) || loading.has(url)) continue;
         loading.add(url);
+        const began = performance.now();
         const img = new Image();
         img.crossOrigin = "anonymous";
         img.decoding = "async";
         const done = (entry: Tex | null) => {
           loading.delete(url);
           if (disposed) return;
+          // «Hybrid»: Ein Bild, das beim Eintreffen nicht mehr zum Fenster gehört
+          // (Zeit weitergelaufen, Bildfolge gewechselt), belegt keinen Grafikspeicher.
+          if (entry && props.current.hybrid && !textureWindow(stepUrls, Math.max(0, windowAt)).includes(url)) {
+            gl?.deleteTexture(entry.tex);
+            warmed.add(url);
+            const next = setTimeout(() => { timers.delete(next); pump(); }, 0);
+            timers.add(next);
+            return;
+          }
           if (entry) {
             cache.set(url, entry);
+            warmed.add(url);
+            meter.loads.push(performance.now() - began);
+            if (meter.loads.length > 60) meter.loads.shift();
+            if (meter.first === null) meter.first = performance.now() - mounted;
+            meter.peak = Math.max(meter.peak, cache.size);
             schedule();
           } else {
             const t = (tries.get(url) ?? 0) + 1;
@@ -496,6 +532,31 @@ export function RadarFluidLayer({
         img.onerror = () => done(null);
         img.src = url;
       }
+      // Leerlauf: übrige Bilder des Films in den Browser-Zwischenspeicher holen (keine Textur).
+      while (!disposed && queue.length === 0 && loading.size === 0 && warming < 2 && warm.length > 0) {
+        const url = warm.shift()!;
+        if (warmed.has(url) || cache.has(url)) continue;
+        warmed.add(url);
+        warming++;
+        const img = new Image();
+        img.crossOrigin = "anonymous";
+        img.decoding = "async";
+        img.onload = img.onerror = () => { warming--; if (!disposed) pump(); };
+        img.src = url;
+      }
+    };
+    /** Fenster auf den gezeigten Schritt setzen: voraus laden, Entferntes freigeben. */
+    const retarget = (index: number) => {
+      windowAt = index;
+      const win = textureWindow(stepUrls, index);
+      for (const url of outsideWindow(cache.keys(), win)) {
+        const e = cache.get(url);
+        if (e && e !== "failed") gl?.deleteTexture(e.tex);
+        cache.delete(url);
+      }
+      queue.length = 0;
+      for (const url of win) if (!cache.has(url) && !loading.has(url)) queue.push(url);
+      pump();
     };
     const want = (url: string | null, urgent: boolean) => {
       if (!url || cache.has(url) || loading.has(url)) return;
@@ -524,6 +585,8 @@ export function RadarFluidLayer({
         for (const u of [a?.url, a?.phaseUrl, b?.url, b?.phaseUrl]) {
           if (!settled(u ?? null)) { ok = false; want(u ?? null, true); }
         }
+        if (!ok && meter.wasReady) meter.waits++;
+        meter.wasReady = ok;
         return ok;
       },
     };
@@ -537,9 +600,24 @@ export function RadarFluidLayer({
       }
       queue.length = 0;
       tries.clear();
-      // Alle Bilder vorab laden: ab der gezeigten Zeit vorwärts, dann der Rest.
+      warm.length = 0;
       const s = props.current.steps;
       const start = fluidSegment(s.map((x) => x.ms), playhead.get() ?? 0).index;
+      stepUrls = s.map((x) => [x.url, x.phaseUrl]);
+      if (props.current.hybrid) {
+        // «Hybrid»: nur das Fenster als Textur, der Rest wartet im Browser-Zwischenspeicher.
+        for (let k = 0; k < s.length; k++) {
+          const st = s[(start + k) % s.length]!;
+          if (st.url) warm.push(st.url);
+          if (st.phaseUrl) warm.push(st.phaseUrl);
+        }
+        retarget(start);
+        maskKey = "";
+        draw();
+        return;
+      }
+      windowAt = -1;
+      // Alle Bilder vorab laden: ab der gezeigten Zeit vorwärts, dann der Rest.
       for (let k = 0; k < s.length; k++) {
         const st = s[(start + k) % s.length]!;
         want(st.url, false);
@@ -608,6 +686,7 @@ export function RadarFluidLayer({
       const phh = Math.max(1, Math.round(size.y * ratio));
       const resized = cv.width !== pw || cv.height !== phh;
       const seg = ms === null || s.length === 0 ? null : fluidSegment(s.map((x) => x.ms), ms);
+      if (seg && props.current.hybrid && seg.index !== windowAt) retarget(seg.index);
       const A = seg ? s[seg.index] : undefined;
       const ta = loaded(A?.url ?? null);
       if (A?.url && !ta) {
@@ -756,8 +835,38 @@ export function RadarFluidLayer({
     }
     map.on("moveend resize", schedule);
     attachCanvasZoomAnim(map, cv, schedule);
-    const off = playhead.subscribe(draw);
-    api.current = { draw, stepsChanged };
+    const off = playhead.subscribe(() => {
+      meter.draws.push(performance.now());
+      if (meter.draws.length > 180) meter.draws.shift();
+      draw();
+    });
+    // Wechsel der Variante: Texturen passend zur neuen Darstellung neu aufbauen
+    // («Fliessend» braucht das weiche Feld, «Hybrid» das Speicherfenster).
+    const modeChanged = () => {
+      const needSoft = !props.current.hybrid;
+      for (const [url, e] of cache) {
+        if (e === "failed" || !e.forecast || e.soft || !needSoft) continue;
+        gl?.deleteTexture(e.tex);
+        cache.delete(url);
+      }
+      stepsChanged();
+    };
+    api.current = { draw, stepsChanged, modeChanged };
+    if (stats) {
+      stats.current = () => {
+        let bytes = 0;
+        let textures = 0;
+        for (const e of cache.values()) if (e !== "failed") { textures++; bytes += e.w * e.h * 4; }
+        const rate = frameRate(meter.draws);
+        const loads = meter.loads;
+        return {
+          textures, peak: meter.peak, megabytes: Math.round(bytes / 104857.6) / 10, fps: rate.fps, slow: rate.slow,
+          loadMs: loads.length > 0 ? Math.round(loads.reduce((a, b) => a + b, 0) / loads.length) : 0,
+          waits: meter.waits, firstMs: meter.first === null ? null : Math.round(meter.first),
+          total: new Set(stepUrls.flat().filter(Boolean)).size,
+        };
+      };
+    }
     stepsChanged();
 
     return () => {
@@ -765,6 +874,7 @@ export function RadarFluidLayer({
       off();
       api.current = null;
       gate.current = null;
+      if (stats) stats.current = null;
       if (raf) cancelAnimationFrame(raf);
       timers.forEach(clearTimeout);
       map.off("moveend resize", schedule);
@@ -780,7 +890,13 @@ export function RadarFluidLayer({
   }, [map, playhead]);
 
   useEffect(() => { api.current?.stepsChanged(); }, [steps]);
-  useEffect(() => { api.current?.draw(); }, [scale, opacity, maskStore, original, holdMs, natural, intensityOnly, sequence, hybrid]);
+  useEffect(() => { api.current?.draw(); }, [scale, opacity, maskStore, original, holdMs, natural, intensityOnly, sequence]);
+  const wasHybrid = useRef(hybrid);
+  useEffect(() => {
+    if (wasHybrid.current === hybrid) return;
+    wasHybrid.current = hybrid;
+    api.current?.modeChanged();
+  }, [hybrid]);
 
   return null;
 }

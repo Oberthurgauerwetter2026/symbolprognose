@@ -43,7 +43,8 @@ import {
   advectQuarterMs, FLUID_QUARTER_MS,
   HYBRID_QUARTERS, HYBRID_QUARTER_DEFAULT, HYBRID_QUARTER_KEY, hybridHourMs, hybridNowcastMs, hybridShownMs, parseHybridQuarter,
 } from "./radar-playback";
-import { RadarFluidLayer, fluidRenderingSupported, type FluidGate, type FluidStep } from "./radar-fluid-layer";
+import { RadarFluidLayer, fluidRenderingSupported, type FluidGate, type FluidStats, type FluidStep } from "./radar-fluid-layer";
+import { FluidStatsLine } from "./fluid-stats-line";
 import { CityMarkers } from "./city-markers";
 import { LiveLocationLayer } from "./live-location";
 import { requestLivePosition, useLivePosition } from "@/lib/live-position";
@@ -2083,6 +2084,7 @@ function RadarMapInner({
   const [fluid, setFluid] = useState(() => animatedPrecip && !snapshot && fluidRenderingSupported());
   const playhead = useMemo(() => createPlayhead(), []);
   const fluidGate = useRef<FluidGate | null>(null);
+  const fluidStats = useRef<(() => FluidStats) | null>(null);
   const scrubMsRef = useRef<number | null>(null);
   // Prognoseanimation: «Fliessend» (Standard) oder nur die unveränderten Modellraster, je Gerät gespeichert.
   const originalRef = useRef(false);
@@ -2665,6 +2667,7 @@ function RadarMapInner({
                       intensityOnly={intensityOnly}
                       sequence={sequenceOn}
                       hybrid={hybridOn}
+                      stats={fluidStats}
                     />
                   )}
                   {gridFrame && (
@@ -3067,6 +3070,7 @@ function RadarMapInner({
                                     })}
                                   </div>
                                 </div>
+                                <FluidStatsLine read={fluidStats} />
                               </>
                             )}
                             {(animMode === "sequence" || animMode === "advect") && (

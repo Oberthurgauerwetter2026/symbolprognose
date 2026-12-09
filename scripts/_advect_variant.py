@@ -31,7 +31,7 @@ import numpy as np
 
 import _advect_interp as ai
 
-VERSION = "hybrid-test-v1"
+VERSION = "hybrid-test-v2"
 PREFIX = "radar/forecast-advect/"
 MANIFEST_KEY = "radar/forecast-advect.json"
 WINDS_KEY = "radar/forecast-advect-winds.json"
@@ -40,7 +40,9 @@ WIND_ROWS, WIND_COLS = 5, 8
 WINDS_MAX_AGE_S = 3600
 #: Näher als so viele Stunden hängen die Bilder von Messung und Uhrzeit ab.
 REUSE_AFTER_H = 9
-NOTE = "Berechnete (interpolierte) Zwischenzustände, keine originalen ICON-Viertelstundenprognosen; Verlagerung nur nach Höhenwind ICON-D2"
+NOTE = "Berechnete (interpolierte) Zwischenzustände, keine originalen ICON-Viertelstundenprognosen; Verlagerung nur nach Höhenwind (ICON-CH1 desselben Laufs, ersatzweise ICON-D2)"
+#: Namen der Windquellen in der Reihenfolge ihrer Verwendung.
+WIND_NATIVE, WIND_D2 = "icon-ch1", "icon-d2"
 WIND_FIELDS = "wind_speed_850hPa,wind_direction_850hPa,wind_speed_700hPa,wind_direction_700hPa"
 
 #: Vom Prognose-Import gefüllte Originalstunden (nur volle Stunden).
@@ -115,6 +117,24 @@ def displacement(winds: dict | None, t: datetime, shape, bbox: dict):
     return ai.displacement_px(u, v, shape, bbox)
 
 
+def wind_sources(winds) -> list[tuple[str, dict]]:
+    """Windquellen in Rangfolge; ein einzelnes Windfeld gilt als ICON-D2."""
+    if winds is None:
+        return []
+    if isinstance(winds, list):
+        return [(name, w) for name, w in winds if w]
+    return [(WIND_D2, winds)]
+
+
+def displacement_from(winds, t: datetime, shape, bbox: dict):
+    """(Quelle, Verlagerung) der ersten Windquelle, die diese Stunde vollständig abdeckt."""
+    for name, w in wind_sources(winds):
+        d = displacement(w, t, shape, bbox)
+        if d is not None:
+            return name, d
+    return None, None
+
+
 def _grid(frame: dict, name: str):
     return np.asarray(frame[name], dtype=np.float64).reshape(frame["n_lat"], frame["n_lon"])
 
@@ -146,7 +166,7 @@ def scalar_frames(a: dict, b: dict) -> list[dict]:
             for tau in TAUS]
 
 
-def pair_frames(a: dict, b: dict, winds: dict | None, bbox: dict):
+def pair_frames(a: dict, b: dict, winds, bbox: dict):
     """(Zwischenbilder, Stundeninfo) für die Originalstunden a → b.
 
     Stundeninfo `mode`: «advected» (Verlagerung belegt), «scalar» (nur Menge am
@@ -156,19 +176,19 @@ def pair_frames(a: dict, b: dict, winds: dict | None, bbox: dict):
         return [], {**info, "why": "model-change"}
     # Advektion in Bildlage (Zeile 0 = Norden); die Eingaben sind lat-aufsteigend.
     p0, p1 = np.flipud(_grid(a, "grid")), np.flipud(_grid(b, "grid"))
-    disp = displacement(winds, a["t"], p0.shape, bbox)
+    wind, disp = displacement_from(winds, a["t"], p0.shape, bbox)
     if disp is None:
-        return scalar_frames(a, b), {**info, "mode": "scalar", "why": "no-wind"}
+        return scalar_frames(a, b), {**info, "mode": "scalar", "why": "no-wind", "wind": None}
     motion = ai.fit_motion(p0, p1, disp[0], disp[1])
     if motion is None:
-        return scalar_frames(a, b), {**info, "mode": "scalar", "why": "not-explained"}
+        return scalar_frames(a, b), {**info, "mode": "scalar", "why": "not-explained", "wind": wind}
     cap = max(float(p0.max()), float(p1.max())) + 1e-6
     frames = []
     for tau in TAUS:
         p = np.clip(ai.interpolate(p0, p1, disp[0], disp[1], motion, tau), 0.0, cap)
         frames.append(mid_frame(a, b, tau, np.flipud(p)))
     wet = (p0 >= ai.WET_MMH) | (p1 >= ai.WET_MMH)
-    return frames, {"t": iso(a["t"]), "mode": "advected", "alpha": motion["alpha"],
+    return frames, {"t": iso(a["t"]), "mode": "advected", "wind": wind, "alpha": motion["alpha"],
                     "skill": round(motion["skill"], 3),
                     "moving": round(float(motion["weight"][wet].mean()), 3) if wet.any() else 0.0}
 
@@ -190,7 +210,7 @@ def _reusable(prev: dict | None, run: dict | None) -> dict:
     return {k: v for k, v in out.items() if v["info"] is not None}
 
 
-def build(frames: list[dict], winds: dict | None, bbox: dict, render, put, public_url: str,
+def build(frames: list[dict], winds, bbox: dict, render, put, public_url: str,
           now: datetime, run: dict | None = None, prev: dict | None = None,
           budget_s: float = 150.0, clock=time.monotonic) -> dict | None:
     """Rendert die Testbildfolge und gibt das Manifest zurück (None = nichts Brauchbares).
@@ -227,7 +247,10 @@ def build(frames: list[dict], winds: dict | None, bbox: dict, render, put, publi
         hour = iso(a["t"])
         last = i == len(seq) - 1
         old = reuse.get(hour)
-        if old and a["t"] > now + timedelta(hours=REUSE_AFTER_H) and (last or old["info"].get("mode") != "last"):
+        # Übernommen wird nur, was mit der jetzt besten Windquelle berechnet wurde.
+        shape = (a["n_lat"], a["n_lon"])
+        same_wind = bool(old) and (last or old["info"].get("wind") == displacement_from(winds, a["t"], shape, bbox)[0])
+        if old and same_wind and a["t"] > now + timedelta(hours=REUSE_AFTER_H) and (last or old["info"].get("mode") != "last"):
             out_frames.extend(old["frames"])
             hours.append(old["info"])
             reused += len(old["frames"])
@@ -250,9 +273,12 @@ def build(frames: list[dict], winds: dict | None, bbox: dict, render, put, publi
         "version": VERSION, "experimental": True, "note": NOTE,
         "generatedAt": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "run": (run or {}).get("run"), "runStatus": (run or {}).get("runStatus"),
-        "model": "icon-ch1", "windSource": "icon-d2 850/700 hPa" if winds else None,
+        "model": "icon-ch1",
+        "windSource": sorted({h["wind"] for h in hours if h.get("wind")}) or None,
+        "windLevels": {WIND_NATIVE: "Modellflächen 52/62 (~690/790 hPa), gleicher Modelllauf", WIND_D2: "850/700 hPa"},
         "stats": {"rendered": rendered, "reused": reused,
                   "advected": sum(1 for h in hours if h.get("mode") == "advected"),
+                  "nativeWind": sum(1 for h in hours if h.get("wind") == WIND_NATIVE),
                   "scalar": sum(1 for h in hours if h.get("mode") == "scalar"),
                   "fallback": sum(1 for h in hours if h.get("mode") == "fallback")},
         "hours": hours,
@@ -298,8 +324,22 @@ def purge(s3, bucket: str, manifests: list[dict | None], now: datetime) -> int:
     return n
 
 
+def native_winds(s3, bucket: str, bbox: dict, run: dict | None, budget_s: float) -> dict | None:
+    """Höhenwind aus ICON-CH1 selbst – nur vom bestätigten Lauf der erfassten Bilder (soft-fail)."""
+    try:
+        import _ch_winds as cw
+
+        hours = sorted({f["t"] + timedelta(hours=h) for f in CAPTURE if f["source"] == "icon-ch1" for h in (0, 1)})
+        cache = cw.load(s3, bucket, "icon-ch1", run, wind_points(bbox), hours, 33, budget_s)
+        return cw.as_winds(cache, WIND_ROWS, WIND_COLS)
+    except Exception as exc:  # noqa: BLE001 - Originalwind ist optional
+        print(f"advect-test: Originalwind ICON-CH1 nicht verfügbar ({exc!r})")
+        return None
+
+
 def publish(s3, bucket: str, public_url: str, bbox: dict, render, run: dict | None, http_get,
-            budget_s: float = 150.0, now: datetime | None = None) -> dict | None:
+            budget_s: float = 150.0, now: datetime | None = None, wind_mode: str = "native",
+            wind_budget_s: float = 60.0) -> dict | None:
     """Ganzer Ablauf; der Aufrufer fängt jede Ausnahme ab (soft-fail)."""
     now = now or datetime.now(timezone.utc)
     if len(CAPTURE) < 2:
@@ -309,7 +349,15 @@ def publish(s3, bucket: str, public_url: str, bbox: dict, render, run: dict | No
         prev = json.loads(s3.get_object(Bucket=bucket, Key=MANIFEST_KEY)["Body"].read())
     except Exception:
         prev = None
-    winds = load_winds(s3, bucket, bbox, now, http_get)
+    # Rangfolge: Wind desselben ICON-CH1-Laufs, sonst ICON-D2, sonst nur Menge am Ort.
+    winds = []
+    if wind_mode == "native":
+        nat = native_winds(s3, bucket, bbox, run, wind_budget_s)
+        if nat:
+            winds.append((WIND_NATIVE, nat))
+    d2 = load_winds(s3, bucket, bbox, now, http_get)
+    if d2:
+        winds.append((WIND_D2, d2))
 
     def put(key: str, png: bytes) -> None:
         s3.put_object(Bucket=bucket, Key=key, Body=png, ContentType="image/png",

@@ -155,6 +155,30 @@ class BuildTests(unittest.TestCase):
         av.build(far, winds(10 * PX_MS, 20), BBOX, c3.render, c3.put, "https://x", NOW, other, prev=first)
         self.assertEqual(len(c3.rendered), len(first["frames"]))
 
+    def test_native_wind_of_the_same_run_comes_first(self):
+        c = Collect()
+        native = winds(10 * PX_MS, 2)  # deckt nur die erste Stunde ab
+        m = av.build(self.frames(), [(av.WIND_NATIVE, native), (av.WIND_D2, winds(10 * PX_MS))], BBOX,
+                     c.render, c.put, "https://x", NOW, RUN)
+        self.assertEqual([h.get("wind") for h in m["hours"]], ["icon-ch1", "icon-d2", "icon-d2", None])
+        self.assertEqual(m["windSource"], ["icon-ch1", "icon-d2"])
+        self.assertEqual(m["stats"]["nativeWind"], 1)
+
+    def test_without_any_wind_only_the_amount_changes(self):
+        c = Collect()
+        m = av.build(self.frames(), [], BBOX, c.render, c.put, "https://x", NOW, RUN)
+        self.assertEqual([h["mode"] for h in m["hours"]], ["scalar", "scalar", "scalar", "last"])
+        self.assertIsNone(m["windSource"])
+
+    def test_hours_are_recomputed_once_the_native_wind_arrives(self):
+        far = [frame(h + 12, g["grid"]) for h, g in enumerate(self.frames())]
+        d2 = (av.WIND_D2, winds(10 * PX_MS, 20))
+        first = av.build(far, [d2], BBOX, Collect().render, Collect().put, "https://x", NOW, RUN)
+        c = Collect()
+        second = av.build(far, [(av.WIND_NATIVE, winds(10 * PX_MS, 20)), d2], BBOX, c.render, c.put, "https://x", NOW, RUN, prev=first)
+        self.assertEqual({h.get("wind") for h in second["hours"][:-1]}, {"icon-ch1"})
+        self.assertEqual(len(c.rendered), len(first["frames"]) - 1)  # nur die letzte Originalstunde bleibt
+
     def test_winds_parse_roundtrip(self):
         n = av.WIND_ROWS * av.WIND_COLS
         locs = [{"hourly": {"time": ["2026-12-10T06:00", "2026-12-10T07:00"],

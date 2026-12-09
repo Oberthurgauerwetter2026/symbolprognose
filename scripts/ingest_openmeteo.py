@@ -1955,6 +1955,8 @@ def main() -> None:
                 s3, bucket, r2_public_url, _bbox(), _render_advect_frame, runs.get("icon-ch1"),
                 lambda params: requests.get(API, params=params, timeout=(15, 40)).json(),
                 budget_s=envf("ADVECT_TEST_BUDGET_S", 150.0),
+                wind_mode=os.environ.get("ADVECT_WIND", "native"),
+                wind_budget_s=envf("ADVECT_WIND_BUDGET_S", 60.0),
             )
         except Exception as exc:
             print(f"WARN: advect-test übersprungen: {exc!r}")
