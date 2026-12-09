@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import { strict as assert } from "node:assert";
-import { advancePlayback, buildTimelineSteps, nextModelHour, playbackDuration, playbackSample, advanceFluid, createPlayhead, fluidSegment, fluidStepDuration, FLUID_SPEEDS, originalStepMs, parseForecastAnimation, fluidPace, fluidPaced, HOLD_HOUR_MS, holdApplies, holdShownMs, holdWeight, parseHoldTransition, NATURAL_HOLD, naturalShownMs, naturalWeight, parseSequenceStep, sequenceShownMs, sequenceWeight, SEQUENCE_STEPS } from "./radar-playback";
+import { advancePlayback, buildTimelineSteps, nextModelHour, playbackDuration, playbackSample, advanceFluid, createPlayhead, fluidSegment, fluidStepDuration, FLUID_SPEEDS, originalStepMs, parseForecastAnimation, fluidPace, fluidPaced, HOLD_HOUR_MS, holdApplies, holdShownMs, holdWeight, parseHoldTransition, NATURAL_HOLD, naturalShownMs, naturalWeight, parseSequenceStep, sequenceShownMs, sequenceWeight, SEQUENCE_STEPS, FORECAST_ANIMATION_OPTIONS, advectQuarterMs, FLUID_QUARTER_MS } from "./radar-playback";
 
 describe("radar playback at the default 2× speed", () => {
   const times = [0, 300_000, 1_200_000, 4_800_000];
@@ -277,5 +277,38 @@ describe("Testvariante «Bildsequenz»: Modellstunden als unveränderte Einzelbi
   });
   test("die Wahl bleibt lesbar", () => {
     assert.equal(parseForecastAnimation("sequence"), "sequence");
+  });
+});
+
+describe("Natürlich – Advektion Test", () => {
+  const H = 3_600_000;
+  const base = Date.UTC(2026, 11, 10, 6);
+  const at = (ms: number) => new Date(ms).toISOString();
+  test("is a selectable, stored test variant while Fliessend stays the default", () => {
+    assert.ok(FORECAST_ANIMATION_OPTIONS.some((o) => o.value === "advect" && o.label === "Natürlich – Advektion Test"));
+    assert.equal(parseForecastAnimation("advect"), "advect");
+    assert.equal(parseForecastAnimation(null), "fluid");
+  });
+  test("adds computed quarter frames to the timeline only where they exist", () => {
+    const frames = [
+      { t: at(base), source: "icon-ch1" },
+      { t: at(base + H / 4), source: "icon-ch1", computed: true },
+      { t: at(base + H / 2), source: "icon-ch1", computed: true },
+      { t: at(base + (3 * H) / 4), source: "icon-ch1", computed: true },
+      { t: at(base + H), source: "icon-ch1" },
+      { t: at(base + 2 * H), source: "icon-ch1" },
+    ];
+    assert.deepEqual(buildTimelineSteps(frames, base - H).map((ms) => (ms - base) / 60_000), [0, 15, 30, 45, 60, 120]);
+    assert.deepEqual(buildTimelineSteps(frames.filter((f) => !f.computed), base - H).map((ms) => (ms - base) / 60_000), [0, 60, 120]);
+  });
+  test("plays a model hour in the same time with or without in-between frames", () => {
+    const quarter = advectQuarterMs(300);
+    assert.equal(4 * fluidStepDuration(15 * 60_000, 1, 300, quarter), fluidStepDuration(H, 1, 300, quarter));
+    // Ohne Angabe bleibt das bisherige Viertelstundentempo unverändert.
+    assert.equal(fluidStepDuration(15 * 60_000, 1, 300), FLUID_QUARTER_MS);
+  });
+  test("never blends computed frames either", () => {
+    assert.equal(sequenceWeight(15 * 60_000, 0.5), 0);
+    assert.equal(sequenceShownMs([base, base + H / 4, base + H / 2], base + H / 4 + 1000), base + H / 4);
   });
 });

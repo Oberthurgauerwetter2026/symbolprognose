@@ -30,7 +30,8 @@ import { Switch } from "@/components/ui/switch";
 
 import { type RadarPayload, type RadarFrame } from "@/lib/radar.functions";
 import { getLightningStrikes, type LightningStrike } from "@/lib/lightning.functions";
-import { radarFramesQuery } from "@/lib/map-queries";
+import { advectFramesQuery, radarFramesQuery } from "@/lib/map-queries";
+import { mergeAdvectFrames } from "@/lib/advect-frames";
 import { cn } from "@/lib/utils";
 import { FilmstripTimeline } from "./filmstrip-timeline";
 import {
@@ -39,6 +40,7 @@ import {
   FORECAST_ANIMATION_KEY, FORECAST_ANIMATION_OPTIONS, originalStepMs, parseForecastAnimation, type ForecastAnimationMode,
   FLUID_HOUR_MS, HOLD_HOUR_MS, HOLD_TRANSITIONS, HOLD_TRANSITION_DEFAULT, HOLD_TRANSITION_KEY, holdShownMs, parseHoldTransition, naturalShownMs,
   SEQUENCE_STEPS, SEQUENCE_STEP_DEFAULT, SEQUENCE_STEP_KEY, parseSequenceStep, sequenceShownMs,
+  advectQuarterMs, FLUID_QUARTER_MS,
 } from "./radar-playback";
 import { RadarFluidLayer, fluidRenderingSupported, type FluidGate, type FluidStep } from "./radar-fluid-layer";
 import { CityMarkers } from "./city-markers";
@@ -2034,6 +2036,14 @@ function RadarMapInner({
     initialDataUpdatedAt: initialFrames ? Date.now() : undefined,
   });
 
+  const [animMode, setAnimMode] = useState<ForecastAnimationMode>("fluid");
+  // Testbildfolge nur laden, wenn die Testvariante im App-Radar gewählt ist.
+  const { data: advectData } = useQuery({
+    ...advectFramesQuery(),
+    enabled: animatedPrecip && !snapshot && animMode === "advect",
+  });
+  const advectFrames = animatedPrecip && !snapshot && animMode === "advect" ? advectData?.frames : undefined;
+
   // Modellprognose bis +48 h: CH1 primär, CH2 nahtloser Fallback.
   // Client-Cap auf +48 h für ältere Cache-Antworten.
   const frames = useMemo(() => {
@@ -2054,8 +2064,10 @@ function RadarMapInner({
       const meas = kept.filter((f) => f.source === "radar");
       return meas.length > 0 ? meas.slice(-1) : kept.slice(0, 1);
     }
-    return kept;
-  }, [data, snapshot, animatedPrecip]);
+    // Testvariante «Natürlich – Advektion Test»: nur ICON-CH1-Modellstunden,
+    // Messung, Nowcast und ICON-CH2 bleiben unberührt.
+    return advectFrames && advectFrames.length > 0 ? mergeAdvectFrames(kept, advectFrames) : kept;
+  }, [data, snapshot, animatedPrecip, advectFrames]);
 
   const nowIdx = useNowFrameIndex(frames);
   const [idx, setIdx] = useState<number | null>(null);
@@ -2066,7 +2078,6 @@ function RadarMapInner({
   const fluidGate = useRef<FluidGate | null>(null);
   const scrubMsRef = useRef<number | null>(null);
   // Prognoseanimation: «Fliessend» (Standard) oder nur die unveränderten Modellraster, je Gerät gespeichert.
-  const [animMode, setAnimMode] = useState<ForecastAnimationMode>("fluid");
   const originalRef = useRef(false);
   originalRef.current = animatedPrecip && animMode === "original";
   // Testvariante «Klar»: Modellraster halten, erst am Schrittende kurz wechseln.
@@ -2076,10 +2087,14 @@ function RadarMapInner({
   const naturalOn = animatedPrecip && animMode === "natural";
   const [intensityOnly, setIntensityOnly] = useState(false);
   // Testvariante «Bildsequenz»: Modellstunden als harte Einzelbilder (nur Modellteil).
-  const sequenceOn = animatedPrecip && animMode === "sequence";
+  // «Natürlich – Advektion Test» wird wie die Bildsequenz hart geschaltet, mit berechneten Zwischenbildern.
+  const advectOn = animatedPrecip && animMode === "advect";
+  const sequenceOn = animatedPrecip && (animMode === "sequence" || animMode === "advect");
   const [sequenceStep, setSequenceStep] = useState<number>(SEQUENCE_STEP_DEFAULT);
   const hourMsRef = useRef(FLUID_HOUR_MS);
   hourMsRef.current = holdOn ? HOLD_HOUR_MS : sequenceOn ? sequenceStep : FLUID_HOUR_MS;
+  const quarterMsRef = useRef(FLUID_QUARTER_MS);
+  quarterMsRef.current = advectOn ? advectQuarterMs(sequenceStep) : FLUID_QUARTER_MS;
   useEffect(() => {
     if (!animatedPrecip) return;
     setAnimMode(parseForecastAnimation(window.localStorage.getItem(FORECAST_ANIMATION_KEY)));
@@ -2280,7 +2295,7 @@ function RadarMapInner({
     publish();
     const tick = (now: number) => {
       if (scrubMsRef.current !== null) { lastTick = now; raf = requestAnimationFrame(tick); return; }
-      const next = advanceFluid(state, Math.min(100, now - lastTick), timelineSteps, speed, hourMsRef.current);
+      const next = advanceFluid(state, Math.min(100, now - lastTick), timelineSteps, speed, hourMsRef.current, quarterMsRef.current);
       lastTick = now;
       const from = fluidSegment(timelineSteps, state.ms).index;
       const to = fluidSegment(timelineSteps, next.ms).index;
@@ -2967,7 +2982,14 @@ function RadarMapInner({
                                 );
                               })}
                             </div>
-                            {animMode === "sequence" && (
+                            {animMode === "advect" && (
+                              <p className="mt-1.5 text-[11px] leading-snug text-neutral-600">
+                                {advectFrames && advectFrames.length > 0
+                                  ? "Test: Zwischenbilder alle 15 Minuten sind berechnet (Höhenwind), keine Modellwerte. Ohne gesicherte Verlagerung bleibt die Originalstunde stehen."
+                                  : "Noch keine Testbilder vorhanden – es läuft die normale Stundenfolge."}
+                              </p>
+                            )}
+                            {(animMode === "sequence" || animMode === "advect") && (
                               <div role="radiogroup" aria-label="Dauer je Modellstunde" className="mt-1.5 flex items-center gap-1.5">
                                 <span className="text-[11px] text-neutral-600">Je Stunde</span>
                                 <div className="flex flex-1 rounded-xl border border-neutral-200 bg-white p-0.5">

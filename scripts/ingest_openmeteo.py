@@ -38,6 +38,10 @@ from datetime import datetime, timedelta, timezone
 import requests
 
 import _model_runs as mr
+import _advect_variant as av
+
+#: Experimentelle Testbildfolge «Natürlich – Advektion Test» (getrennt, soft-fail).
+ADVECT_TEST = os.environ.get("ADVECT_TEST", "") == "1"
 
 VERSION = "oberthurgau-openmeteo-cache-v6-ch2-native-runs"
 API = "https://api.open-meteo.com/v1/forecast"
@@ -707,6 +711,7 @@ def _render_frame_png(
     frame_time: datetime | None = None,
     raw_temp_row_major: list[float] | None = None,
     dew_row_major: list[float] | None = None,
+    roughen: bool = True,
 ) -> bytes:
     """`mmh_row_major` ist [lat_asc * lon_asc] mit len = n_lat*n_lon.
     Rendert ein RGBA-PNG mit PRECIP_SCALE und feiner Geländephase; Zeile 0 = maxLat.
@@ -730,7 +735,9 @@ def _render_frame_png(
     arr = _upsample_smooth(arr, FORECAST_OUT_H, FORECAST_OUT_W)
     _scale = FORECAST_OUT_W / FORECAST_INTENSITY_W
     # Radar-Körnung ortsfest; Verzerrung ans feinere Raster skaliert.
-    arr = _edge_roughen(arr, warp_px=3.2 * _scale)
+    # `roughen=False` nur für die getrennte Testbildfolge (_advect_variant).
+    if roughen:
+        arr = _edge_roughen(arr, warp_px=3.2 * _scale)
     arr = clean_precip_field(arr, PRECIP_SCALE, min_area_px=int(min(min_area_px, 2) * _scale * _scale), hole_area_px=int(2 * _scale * _scale))
 
     rgba = np.zeros((arr.shape[0], arr.shape[1], 4), dtype=np.uint8)
@@ -819,6 +826,18 @@ def phase_uncertain_share(frac, wet) -> float | None:
         return None
     f = np.asarray(frac, dtype=np.float32)[wet]
     return round(float(((f > 0.15) & (f < 0.85)).mean()), 3)
+
+
+def _render_advect_frame(f: dict) -> bytes:
+    """Bild der Testbildfolge: gleiche Aufbereitung, nur ohne Randkörnung."""
+    import numpy as np
+
+    return _render_frame_png(
+        f["n_lat"], f["n_lon"], np.asarray(f["grid"], dtype=np.float32).reshape(-1).tolist(),
+        min_area_px=f["min_area_px"], snow_cm_row_major=f["snow"], temp_c_row_major=f["temp"],
+        elev_row_major=f["elev"], fzra_row_major=f["fzra"], measured_context=f["measured"],
+        frame_time=f["t"], raw_temp_row_major=f["raw_temp"], dew_row_major=f["dew"], roughen=False,
+    )
 
 
 def forecast_png_key(stamp: str, png: bytes) -> str:
@@ -1105,6 +1124,10 @@ def rasterize_forecast_pngs(
         grid = _fill_missing_values(grid, miss_mask)
         grid = _reality_damp(grid, lats, lons, t_dt, REALITY)
         any_positive = bool((grid > 0.05).any())
+        if ADVECT_TEST:
+            av.capture(source="icon-ch1", t=t_dt, n_lat=n_lat, n_lon=n_lon, grid=grid.copy(),
+                       snow=snow_vals, temp=temp_vals, raw_temp=raw_temp, dew=dew_vals,
+                       fzra=fzra_vals, elev=per_pt_elev, measured=measured, min_area_px=14)
 
         png = _render_frame_png(
             n_lat, n_lon, grid.reshape(-1).tolist(), snow_cm_row_major=snow_vals,
@@ -1922,6 +1945,16 @@ def main() -> None:
         CacheControl="public, max-age=60, s-maxage=120",
     )
     print(f"uploaded {key} ({len(body)} bytes)")
+    # Experimentelle Testbildfolge – getrennt, ganz am Ende, nie blockierend.
+    if ADVECT_TEST and forecast_published and r2_public_url:
+        try:
+            av.publish(
+                s3, bucket, r2_public_url, _bbox(), _render_advect_frame, runs.get("icon-ch1"),
+                lambda params: requests.get(API, params=params, timeout=(15, 40)).json(),
+                budget_s=envf("ADVECT_TEST_BUDGET_S", 150.0),
+            )
+        except Exception as exc:
+            print(f"WARN: advect-test übersprungen: {exc!r}")
     if not only_phaseA and not forecast_published:
         sys.exit("Forecast publication failed; previous images retained")
     print("done")

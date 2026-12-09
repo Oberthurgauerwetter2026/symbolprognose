@@ -45,6 +45,10 @@ env:
   # Streng: eine lückenhafte Prognose darf nie publiziert werden.
   PHASE1_DENSE_MAX_FAIL_PCT: "1"
   FORECAST_MAX_MISSING_PCT: "1"
+  # Experimentelle Testbildfolge «Natürlich – Advektion Test» (eigener Pfad,
+  # soft-fail, nach der normalen Veröffentlichung). "0" schaltet sie ab.
+  ADVECT_TEST: "1"
+  ADVECT_TEST_BUDGET_S: "150"
   RETRY_BATCH_SLEEP_S: "25"
   # phaseA (Symbolprognose) läuft nur 4× täglich via openmeteo-symbol.yml
   SKIP_PHASEA: "1"

@@ -79,6 +79,8 @@ export interface RadarFrame {
   source: "radar" | "nowcast" | "icon-ch1" | "icon-ch2";
   /** Tatsächlicher Zeitstempel des PNG-Bildes (identisch mit `t`, kein Forward-Fill). */
   sourceT?: string;
+  /** Testvariante: berechnetes Zwischenbild, keine originale Modellstunde. */
+  computed?: boolean;
   /** Intensity multiplier for the 60–75 minute nowcast tail; never opacity. */
   intensityFactor?: number;
   /** Niederschlag mm/h pro Grid-Punkt (row-major). Bei reinen `precipUrl`-Frames leer. */

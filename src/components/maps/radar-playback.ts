@@ -34,7 +34,7 @@ export function playbackSample(position: PlaybackPosition, times: number[], nowI
   return { frameMs: current, renderMs: current + (next - current) * progress, blend: progress * progress * (3 - 2 * progress) };
 }
 
-export type TimelineFrame = { t: string; source?: string };
+export type TimelineFrame = { t: string; source?: string; computed?: boolean };
 
 /** Modellübergabe und enger Filmstrip-Massstab beginnen am nächsten :00. */
 export function nextModelHour(nowMs: number): number {
@@ -124,7 +124,12 @@ export function buildTimelineSteps(frames: TimelineFrame[], nowMs: number): numb
   const startFc = Math.ceil((lastQuarterHit + 1) / HOUR) * HOUR;
   for (let h = startFc; h <= lastMs; h += HOUR) {
     const i = pickNearest(h, HOUR_TOL);
-    if (i !== null && times[i] > nowMs) push(times[i]);
+    if (i === null) continue;
+    if (times[i] > nowMs) push(times[i]);
+    // Testvariante: berechnete Zwischenbilder dieser Stunde (sonst gibt es keine).
+    for (let j = i + 1; j < frames.length && times[j] < h + HOUR; j++) {
+      if (frames[j].computed && times[j] > nowMs) push(times[j]);
+    }
   }
 
   if (out.length === 0) out.push(firstMs);
@@ -162,8 +167,8 @@ export const FLUID_SPEEDS = [0.5, 1, 2, 4] as const;
 export type FluidState = { ms: number; hold: number };
 
 /** Echtzeit für einen Schritt der Zeitleiste mit der Datenspanne `spanMs`. */
-export function fluidStepDuration(spanMs: number, speed: number, hourMs: number = FLUID_HOUR_MS): number {
-  const base = spanMs <= 7.5 * 60_000 ? FLUID_FIVE_MIN_MS : spanMs <= 20 * 60_000 ? FLUID_QUARTER_MS : hourMs;
+export function fluidStepDuration(spanMs: number, speed: number, hourMs: number = FLUID_HOUR_MS, quarterMs: number = FLUID_QUARTER_MS): number {
+  const base = spanMs <= 7.5 * 60_000 ? FLUID_FIVE_MIN_MS : spanMs <= 20 * 60_000 ? quarterMs : hourMs;
   return base / Math.max(0.25, speed);
 }
 
@@ -188,7 +193,7 @@ export function fluidSegment(steps: readonly number[], ms: number): { index: num
 }
 
 /** Zeit um `delta` Echtzeit-ms weiterführen; am Ende kurz halten, dann von vorn. */
-export function advanceFluid(state: FluidState, delta: number, steps: readonly number[], speed: number, hourMs: number = FLUID_HOUR_MS): FluidState {
+export function advanceFluid(state: FluidState, delta: number, steps: readonly number[], speed: number, hourMs: number = FLUID_HOUR_MS, quarterMs: number = FLUID_QUARTER_MS): FluidState {
   const n = steps.length;
   if (n < 2) return { ms: steps[0] ?? state.ms, hold: 0 };
   const first = steps[0] ?? 0;
@@ -208,7 +213,7 @@ export function advanceFluid(state: FluidState, delta: number, steps: readonly n
     const { index } = fluidSegment(steps, ms);
     const a = steps[index] ?? ms;
     const b = steps[index + 1] ?? last;
-    const rate = (b - a) / fluidStepDuration(b - a, speed, hourMs);
+    const rate = (b - a) / fluidStepDuration(b - a, speed, hourMs, quarterMs);
     const need = (b - ms) / rate;
     if (left < need) return { ms: ms + left * rate, hold: 0 };
     left -= need;
@@ -242,18 +247,19 @@ export function createPlayhead(): Playhead {
 }
 
 /** Prognoseanimation: fliessende Zwischenbilder oder nur die unveränderten Modellraster. */
-export type ForecastAnimationMode = "fluid" | "sequence" | "natural" | "hold" | "original";
+export type ForecastAnimationMode = "fluid" | "sequence" | "advect" | "natural" | "hold" | "original";
 export const FORECAST_ANIMATION_KEY = "radar.forecastAnimation";
 export const FORECAST_ANIMATION_OPTIONS: readonly { value: ForecastAnimationMode; label: string }[] = [
   { value: "fluid", label: "Fliessend" },
   { value: "sequence", label: "Bildsequenz – Test" },
+  { value: "advect", label: "Natürlich – Advektion Test" },
   { value: "natural", label: "Natürlich – Test" },
   { value: "hold", label: "Klar – Test" },
   { value: "original", label: "Original-Modellstunden" },
 ];
 /** Gespeicherte Wahl lesen; alles Unbekannte bleibt beim Standard «Fliessend». */
 export function parseForecastAnimation(raw: string | null | undefined): ForecastAnimationMode {
-  return raw === "original" ? "original" : raw === "sequence" ? "sequence" : raw === "hold" ? "hold" : raw === "natural" ? "natural" : "fluid";
+  return raw === "original" ? "original" : raw === "advect" ? "advect" : raw === "sequence" ? "sequence" : raw === "hold" ? "hold" : raw === "natural" ? "natural" : "fluid";
 }
 /**
  * Original-Modus: Die Zeit liegt immer genau auf einem echten Zeitschritt
@@ -352,4 +358,16 @@ export function sequenceShownMs(steps: readonly number[], ms: number): number {
   const b = steps[index + 1];
   if (a === undefined || b === undefined || !holdApplies(b - a)) return ms;
   return a;
+}
+
+// ===================== «Natürlich – Advektion Test» =====================
+// Experimentelle Testvariante: wie die Bildsequenz hart geschaltete Einzelbilder,
+// zwischen den unveränderten Originalstunden aber – wo der Höhenwind die
+// Verlagerung belegt – drei im Import berechnete Zwischenbilder (+15/+30/+45 min).
+// Die Stunde dauert gleich lang wie in der Bildsequenz; ein Zwischenbild also
+// ein Viertel davon. Keine Überblendung, keine Bewegungsschätzung im Browser.
+
+/** Dauer eines Viertelstundenbildes, wenn eine Modellstunde `hourMs` dauert. */
+export function advectQuarterMs(hourMs: number): number {
+  return hourMs / 4;
 }

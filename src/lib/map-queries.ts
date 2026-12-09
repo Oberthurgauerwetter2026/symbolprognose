@@ -10,6 +10,7 @@ import { queryOptions } from "@tanstack/react-query";
 import { SPOTS } from "@/data/spots";
 import { getAggregatedForecastBatch } from "@/lib/forecast-aggregated.functions";
 import { getRadarFrames } from "@/lib/radar.functions";
+import { getAdvectFrames } from "@/lib/radar-advect.functions";
 import { getPastPrecipSums, getSumsPreview, type PastSums } from "@/lib/precip-past.functions";
 import type { SumsSurface } from "@/lib/sums-preview";
 import { unpackDeep } from "@/lib/sums-pack";
@@ -77,6 +78,16 @@ export const radarFramesQuery = () =>
     refetchOnMount: "always" as const,
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
+  });
+
+/** Testbildfolge «Natürlich – Advektion Test»; nur geladen, wenn die Testvariante gewählt ist. */
+export const advectFramesQuery = () =>
+  queryOptions({
+    queryKey: ["radar-advect-frames"],
+    queryFn: () => getAdvectFrames(),
+    staleTime: 60_000,
+    gcTime: 30 * 60_000,
+    refetchInterval: 120_000,
   });
 
 /** Radarframes mit erweitertem Horizont für die Niederschlagssummen. */
