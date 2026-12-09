@@ -187,7 +187,7 @@ describe("Prognoseanimation: Original-Modellstunden", () => {
     assert.equal(parseForecastAnimation("x"), "hybrid");
   });
   test("original model hours remain an option and stored choices are kept", () => {
-    assert.equal(parseForecastAnimation("fluid"), "fluid");
+    assert.equal(parseForecastAnimation("fluid"), "hybrid");
     assert.equal(parseForecastAnimation("original"), "original");
     assert.equal(parseForecastAnimation("hybrid"), "hybrid");
   });
@@ -227,7 +227,7 @@ describe("Variante «Klar»: Originalraster halten, dann kurzer Übergang", () =
     assert.equal(parseHoldTransition(null), 180);
     assert.equal(parseHoldTransition("999"), 180);
     assert.equal(parseHoldTransition("250"), 250);
-    assert.equal(parseForecastAnimation("hold"), "hold");
+    assert.equal(parseForecastAnimation("hold"), "hybrid");
   });
 });
 
@@ -251,7 +251,7 @@ describe("Variante «Natürlich»: Raster halten, dann Mengen mischen", () => {
     assert.equal(naturalShownMs(steps, 150_000), 150_000);
   });
   test("die Wahl bleibt lesbar, Unbekanntes fällt auf Hybrid", () => {
-    assert.equal(parseForecastAnimation("natural"), "natural");
+    assert.equal(parseForecastAnimation("natural"), "hybrid");
     assert.equal(parseForecastAnimation("naturally"), "hybrid");
   });
 });
@@ -280,7 +280,7 @@ describe("Testvariante «Bildsequenz»: Modellstunden als unveränderte Einzelbi
     assert.equal(sequenceShownMs(steps, 150_000), 150_000);
   });
   test("die Wahl bleibt lesbar", () => {
-    assert.equal(parseForecastAnimation("sequence"), "sequence");
+    assert.equal(parseForecastAnimation("sequence"), "hybrid");
   });
 });
 
@@ -288,9 +288,9 @@ describe("Natürlich – Advektion Test", () => {
   const H = 3_600_000;
   const base = Date.UTC(2026, 11, 10, 6);
   const at = (ms: number) => new Date(ms).toISOString();
-  test("is a selectable, stored test variant while hybrid is the default", () => {
-    assert.ok(FORECAST_ANIMATION_OPTIONS.some((o) => o.value === "advect" && o.label === "Natürlich – Advektion Test"));
-    assert.equal(parseForecastAnimation("advect"), "advect");
+  test("removed advection preference falls back to hybrid", () => {
+    assert.ok(!FORECAST_ANIMATION_OPTIONS.some((o) => o.value === "advect"));
+    assert.equal(parseForecastAnimation("advect"), "hybrid");
     assert.equal(parseForecastAnimation(null), "hybrid");
   });
   test("adds computed quarter frames to the timeline only where they exist", () => {
@@ -321,8 +321,7 @@ describe("test variant «Natürlich – Hybrid Test»", () => {
   const M = 60_000;
   const base = Date.UTC(2026, 11, 10, 6);
   test("is selectable, stored and the default", () => {
-    assert.ok(FORECAST_ANIMATION_OPTIONS.some((o) => o.value === "hybrid" && o.label === "Natürlich – Hybrid Test"));
-    assert.equal(FORECAST_ANIMATION_OPTIONS[0]?.value, "fluid");
+    assert.deepEqual(FORECAST_ANIMATION_OPTIONS.map((o) => o.value), ["hybrid", "original"]);
     assert.equal(parseForecastAnimation("hybrid"), "hybrid");
     assert.equal(parseForecastAnimation("anything"), "hybrid");
     assert.equal(parseHybridQuarter("200"), 200);

@@ -25,6 +25,7 @@ import { blendPhaseRgb, phaseCore } from "@/lib/phase-blend";
 import { Pause, Play, ChevronLeft, ChevronRight, Settings, Clock, Info, Zap, Snowflake, Plus, Minus, LocateFixed } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Switch } from "@/components/ui/switch";
+import { Button } from "@/components/ui/button";
 
 
 
@@ -2421,7 +2422,7 @@ function RadarMapInner({
     });
   }, [fluid, data, frames, timelineSteps]);
 
-  // «Hybrid»: Die Uhr nennt die Datenquelle und kennzeichnet berechnete Zwischenzustände.
+  // «Hybrid»: Die Uhr nennt nur Datenquelle und Zeitpunkt.
   const hybridBubble = (d: Date): string => {
     const ms = d.getTime();
     const at = timelineSteps.indexOf(ms);
@@ -2433,8 +2434,7 @@ function RadarMapInner({
     if (!src || src === "radar") return `Messung: ${time}`;
     if (src === "nowcast") return `Nowcast: ${time}`;
     const model = src === "icon-ch2" ? "ICON-CH2" : src === "icon-ch1" ? "ICON-CH1" : "Prognose";
-    // Kein eigenes Originalbild zu dieser Zeit oder im Import berechnet: interpolierter Zustand.
-    return at < 0 || info.computed ? `${model} interpoliert: ${time}` : `${model}: ${time}`;
+    return `${model}: ${time}`;
   };
 
   const currentFrame = idx !== null ? frames[idx] ?? null : null;
@@ -2979,6 +2979,23 @@ function RadarMapInner({
                       collisionPadding={12}
                       className="z-[1000] w-60 border-neutral-200 bg-white p-3 text-neutral-900 shadow-xl"
                     >
+                      {animatedPrecip ? (
+                        <div role="radiogroup" aria-label="Prognoseanimation" className="flex flex-col gap-1">
+                          {FORECAST_ANIMATION_OPTIONS.map((option) => (
+                            <Button
+                              key={option.value}
+                              type="button"
+                              role="radio"
+                              aria-checked={animMode === option.value}
+                              variant={animMode === option.value ? "default" : "ghost"}
+                              className="w-full justify-start text-xs"
+                              onClick={() => chooseAnimMode(option.value)}
+                            >
+                              {option.label}
+                            </Button>
+                          ))}
+                        </div>
+                      ) : (
                       <div className="space-y-3">
                         <div>
                           <p className="mb-1.5 text-[11px] font-semibold text-neutral-600">
@@ -3170,6 +3187,7 @@ function RadarMapInner({
                           />
                         </div>
                       </div>
+                      )}
                     </PopoverContent>
                   </Popover>
                 </div>

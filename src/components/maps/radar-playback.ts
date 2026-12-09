@@ -258,12 +258,7 @@ export function createPlayhead(): Playhead {
 export type ForecastAnimationMode = "fluid" | "hybrid" | "sequence" | "advect" | "natural" | "hold" | "original";
 export const FORECAST_ANIMATION_KEY = "radar.forecastAnimation";
 export const FORECAST_ANIMATION_OPTIONS: readonly { value: ForecastAnimationMode; label: string }[] = [
-  { value: "fluid", label: "Fliessend" },
-  { value: "hybrid", label: "Natürlich – Hybrid Test" },
-  { value: "sequence", label: "Bildsequenz – Test" },
-  { value: "advect", label: "Natürlich – Advektion Test" },
-  { value: "natural", label: "Natürlich – Test" },
-  { value: "hold", label: "Klar – Test" },
+  { value: "hybrid", label: "Hybrid" },
   { value: "original", label: "Original-Modellstunden" },
 ];
 /**

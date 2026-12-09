@@ -169,3 +169,7 @@
 - [x] Im App-Radar (Messung, Nowcast, Prognose) rieselnde Flocken über Schnee, fallende Tropfen über Regen und Glatteisregen, Mischung im Schneeregen; Flocken-Knopf blendet sie aus, «Bewegung reduzieren» zeigt sie still. Mit nachgestelltem Niederschlag auf 402 und 1280 px geprüft (Bewegung, Ausblenden, Standbild, keine Seitenfehler), 6 Tests und Build OK. Bei echtem Niederschlag und auf einem echten Handy nicht geprüft (Karte war trocken). Nicht veröffentlicht.
 - [x] App-Radar als durchgehender Wetterfilm: fliessende Zwischenbilder über die Grafikkarte, 800 ms pro Modellstunde linear, stufenloser Zeitregler, Geschwindigkeiten 0.5–4×. Mit nachgestelltem Niederschlag auf 402 und 1280 px geprüft (60 Bilder/s auf Handygrösse, Stundenwechsel 800 ms, Zwischenbilder nachgewiesen). Nicht veröffentlicht.
 - [ ] Fliessende Wiedergabe bei echtem Niederschlag und auf einem echten Handy ansehen (Karte war beim Bau trocken; benötigt Rückmeldung des Nutzers).
+
+## Radar – vereinfachte Bedienung
+- [x] App-Zahnrad auf Hybrid und Original-Modellstunden reduziert; entfernte gespeicherte Varianten fallen auf Hybrid zurück, Vorschauen unverändert.
+- [x] Zusatz «interpoliert» im Filmstreifen entfernt, Datenquelle und Zeit beibehalten; zwei Varianten und manueller Zeitwechsel auf Handy/Computer geprüft, 69 Tests bestanden. Nicht veröffentlicht.
