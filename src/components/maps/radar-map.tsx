@@ -2037,7 +2037,9 @@ function RadarMapInner({
   // Client-Cap auf +48 h für ältere Cache-Antworten.
   const frames = useMemo(() => {
     const all = data?.frames ?? [];
-    const cutoff = Date.now() + 48 * 3600 * 1000;
+    // App-Radar: so weit, wie der geprüfte Datensatz reicht (der Server
+    // schneidet beim letzten gültigen Modellschritt ab). Einbettungen: 48 h.
+    const cutoff = animatedPrecip ? Infinity : Date.now() + 48 * 3600 * 1000;
     const kept = all.filter((f) => {
       if (Date.parse(f.t) > cutoff) return false;
       // DAUERHAFTE VORGABE: Prognoseframes ohne PNG kommen nicht in die
@@ -2052,7 +2054,7 @@ function RadarMapInner({
       return meas.length > 0 ? meas.slice(-1) : kept.slice(0, 1);
     }
     return kept;
-  }, [data, snapshot]);
+  }, [data, snapshot, animatedPrecip]);
 
   const nowIdx = useNowFrameIndex(frames);
   const [idx, setIdx] = useState<number | null>(null);
@@ -2586,6 +2588,7 @@ function RadarMapInner({
                       maskStore={flakesOn ? maskStore : null}
                       gate={fluidGate}
                       onFailure={() => setFluid(false)}
+                      original={animMode === "original"}
                     />
                   )}
                   {gridFrame && (

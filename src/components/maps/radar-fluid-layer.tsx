@@ -182,7 +182,7 @@ const lerpBounds = (a: FluidBounds, b: FluidBounds, t: number): FluidBounds => (
 });
 
 export function RadarFluidLayer({
-  steps, playhead, scale, opacity, maskStore, gate, onFailure,
+  steps, playhead, scale, opacity, maskStore, gate, onFailure, original = false,
 }: {
   steps: FluidStep[];
   playhead: Playhead;
@@ -192,10 +192,13 @@ export function RadarFluidLayer({
   gate: { current: FluidGate | null };
   /** Grafikkarte nicht nutzbar: Die Karte fällt auf die bisherige Darstellung zurück. */
   onFailure: () => void;
+  /** «Original-Modellstunden»: nie zwei Zeitschritte mischen, auch nicht beim
+   *  Ziehen des Zeitreglers — gezeichnet wird allein das Bild des Zeitschritts. */
+  original?: boolean;
 }) {
   const map = useMap();
-  const props = useRef({ steps, scale, opacity, maskStore, onFailure });
-  props.current = { steps, scale, opacity, maskStore, onFailure };
+  const props = useRef({ steps, scale, opacity, maskStore, onFailure, original });
+  props.current = { steps, scale, opacity, maskStore, onFailure, original };
   const api = useRef<{ draw: () => void; stepsChanged: () => void } | null>(null);
 
   useEffect(() => {
@@ -541,7 +544,8 @@ export function RadarFluidLayer({
       toast.dismiss("radar-frame-missing");
 
       const B = s[seg.index + 1];
-      let w = B ? seg.progress : 0;
+      // Original-Modus: Mischgewicht fest 0, egal wo der Zeitregler steht.
+      let w = B && !props.current.original ? seg.progress : 0;
       let boundsA = A.bounds;
       let tb: Tex | null = null;
       if (B && w > 0) {
@@ -672,7 +676,7 @@ export function RadarFluidLayer({
   }, [map, playhead]);
 
   useEffect(() => { api.current?.stepsChanged(); }, [steps]);
-  useEffect(() => { api.current?.draw(); }, [scale, opacity, maskStore]);
+  useEffect(() => { api.current?.draw(); }, [scale, opacity, maskStore, original]);
 
   return null;
 }
