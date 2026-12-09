@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import { strict as assert } from "node:assert";
-import { advancePlayback, buildTimelineSteps, nextModelHour, playbackDuration, playbackSample, advanceFluid, createPlayhead, fluidSegment, fluidStepDuration, FLUID_SPEEDS, originalStepMs, parseForecastAnimation } from "./radar-playback";
+import { advancePlayback, buildTimelineSteps, nextModelHour, playbackDuration, playbackSample, advanceFluid, createPlayhead, fluidSegment, fluidStepDuration, FLUID_SPEEDS, originalStepMs, parseForecastAnimation, fluidPace, fluidPaced } from "./radar-playback";
 
 describe("radar playback at the default 2× speed", () => {
   const times = [0, 300_000, 1_200_000, 4_800_000];
@@ -112,20 +112,36 @@ describe("Brücke nach Nowcast", () => {
 describe("fliessende Wiedergabe im App-Radar", () => {
   const H = 3_600_000;
   const steps = [0, 300_000, 600_000, 900_000, 900_000 + H, 900_000 + 2 * H];
-  test("eine Vorhersagestunde geht in 800 ms in die nächste über", () => {
-    assert.equal(fluidStepDuration(H, 1), 800);
-    assert.equal(advanceFluid({ ms: 900_000, hold: 0 }, 800, steps, 1).ms, 900_000 + H);
+  test("eine Vorhersagestunde geht in 1400 ms in die nächste über", () => {
+    assert.equal(fluidStepDuration(H, 1), 1400);
+    assert.equal(advanceFluid({ ms: 900_000, hold: 0 }, 1400, steps, 1).ms, 900_000 + H);
   });
   test("die Geschwindigkeit ist innerhalb der Stunde linear, ohne Abbremsen", () => {
     for (const part of [0.25, 0.5, 0.75]) {
-      assert.equal(advanceFluid({ ms: 900_000, hold: 0 }, 800 * part, steps, 1).ms, 900_000 + H * part);
+      assert.equal(advanceFluid({ ms: 900_000, hold: 0 }, 1400 * part, steps, 1).ms, 900_000 + H * part);
     }
   });
   test("zwischen zwei Stunden gibt es keinen Halt", () => {
-    assert.equal(advanceFluid({ ms: 900_000, hold: 0 }, 1200, steps, 1).ms, 900_000 + 1.5 * H);
+    assert.equal(advanceFluid({ ms: 900_000, hold: 0 }, 2100, steps, 1).ms, 900_000 + 1.5 * H);
   });
-  test("Wiedergabegeschwindigkeiten skalieren die Stunde (1600/800/400/200 ms)", () => {
-    assert.deepEqual(FLUID_SPEEDS.map((s) => fluidStepDuration(H, s)), [1600, 800, 400, 200]);
+  test("Wiedergabegeschwindigkeiten skalieren die Stunde (2800/1400/700/350 ms)", () => {
+    assert.deepEqual(FLUID_SPEEDS.map((s) => fluidStepDuration(H, s)), [2800, 1400, 700, 350]);
+  });
+  test("das Bild einer Modellstunde ruht 20 %, gleitet weich und kommt 20 % vor dem Ende an", () => {
+    for (const p of [0, 0.1, 0.2]) assert.equal(fluidPace(p), 0);
+    for (const p of [0.8, 0.9, 1]) assert.equal(fluidPace(p), 1);
+    assert.equal(fluidPace(0.5), 0.5);
+    let prev = 0;
+    for (let p = 0; p <= 1.0001; p += 0.02) {
+      const w = fluidPace(p);
+      assert.ok(w >= prev && w - prev < 0.06, "monoton und ohne Sprung");
+      prev = w;
+    }
+  });
+  test("nur Stundenschritte ruhen, Mess- und Nowcast-Schritte laufen linear", () => {
+    assert.equal(fluidPaced(H), true);
+    assert.equal(fluidPaced(15 * 60_000), false);
+    assert.equal(fluidPaced(5 * 60_000), false);
   });
   test("Fünf-Minuten-Messbilder laufen in 200 ms durch", () => {
     assert.equal(advanceFluid({ ms: 0, hold: 0 }, 300, steps, 1).ms, 450_000);

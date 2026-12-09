@@ -3,7 +3,7 @@ import L from "leaflet";
 import { useMap } from "react-leaflet";
 import { toast } from "sonner";
 import { attachCanvasZoomAnim, detachCanvasZoomAnim } from "./canvas-zoom-anim";
-import { fluidSegment, type Playhead } from "./radar-playback";
+import { fluidPace, fluidPaced, fluidSegment, type Playhead } from "./radar-playback";
 import { SCALE, SNOW_SCALE, SLEET_SCALE, FZRA_SCALE, phaseFromAlpha } from "@/lib/radar-palette";
 import { attenuateRadarBand } from "@/lib/radar-nowcast";
 import {
@@ -15,7 +15,12 @@ import {
  * in Stufenfelder zerlegt und als Texturen auf die Grafikkarte geladen; ein
  * Shader mischt die Felder zweier Zeitschritte stufenlos, färbt erst danach
  * ein und zeichnet jedes Bild neu. So wandern die Kanten zwischen den Stunden,
- * statt dass zwei Bilder übereinander durchscheinen. Grundkarte, Orte und
+ * statt dass zwei Bilder übereinander durchscheinen. Zwischen zwei
+ * Modellstunden ruht das Bild kurz auf der echten Stunde; unterwegs mischt
+ * der Shader zusätzlich ein weichgezeichnetes Feld bei, damit Flächen von den
+ * Rändern her wachsen und schrumpfen, statt als Ganzes die Stufe zu wechseln.
+ * Was in beiden Stunden regnet, bleibt dabei mindestens so stark wie die
+ * schwächere der beiden (Kernschutz). Grundkarte, Orte und
  * Grenzen sind eigene Ebenen und bleiben unberührt.
  */
 
@@ -49,6 +54,32 @@ const BAND_UNIT = Math.floor(255 / N);
 const ROWS = 32;
 const MASK_CELL = 6;
 const MAX_SCALE = 2;
+/** Radius (Bildpunkte) des weichen Übergangsfelds der Prognosebilder. */
+const SOFT_RADIUS = 5;
+/** Höchster Anteil des weichen Felds, erreicht in der Mitte des Übergangs. */
+const SOFT_PEAK = 0.7;
+
+/** Zweifacher Kastenfilter (≈ Dreieck) über ein Stufenfeld, Ränder gespiegelt begrenzt. */
+function softField(src: Uint8Array, w: number, h: number, r: number): Float32Array {
+  const a = Float32Array.from(src);
+  const b = new Float32Array(w * h);
+  const pass = (from: Float32Array, to: Float32Array, len: number, lines: number, stride: number, lineStride: number) => {
+    for (let l = 0; l < lines; l++) {
+      const base = l * lineStride;
+      let sum = 0;
+      for (let k = -r; k <= r; k++) sum += from[base + Math.max(0, Math.min(len - 1, k)) * stride]!;
+      for (let i = 0; i < len; i++) {
+        to[base + i * stride] = sum / (2 * r + 1);
+        sum += from[base + Math.min(len - 1, i + r + 1) * stride]! - from[base + Math.max(0, i - r) * stride]!;
+      }
+    }
+  };
+  for (let n = 0; n < 2; n++) {
+    pass(a, b, w, h, 1, w);
+    pass(b, a, h, w, w, 1);
+  }
+  return a;
+}
 const isForecastUrl = (u: string) => u.includes("/forecast/");
 
 export function fluidRenderingSupported(): boolean {
@@ -79,7 +110,7 @@ varying vec2 vLL;
 uniform sampler2D uA, uB, uPA, uPB;
 uniform vec4 uBA, uBB, uBPA, uBPB;
 uniform vec2 uSA, uSB, uSPA, uSPB;
-uniform float uFA, uFB, uW, uPW, uHasB, uFactor, uK, uStrong;
+uniform float uFA, uFB, uW, uPW, uHasB, uFactor, uK, uStrong, uSoft;
 uniform float uT[N];
 uniform vec3 uRain[N];
 uniform float uAlpha[N];
@@ -132,12 +163,28 @@ vec2 phaseOf(sampler2D t, vec4 b, vec2 size) {
 }
 void main() {
   float w = uHasB > 0.5 ? uW : 0.0;
-  float v = 0.0;
+  float a = 0.0;
+  float b = 0.0;
+  float sa = 0.0;
+  float sb = 0.0;
   vec2 fa = pix(uBA, uSA);
-  if (inside(fa, uSA)) v += (1.0 - w) * sampleBand(uA, uSA, fa, uFA > 0.5);
+  if (inside(fa, uSA)) {
+    a = sampleBand(uA, uSA, fa, uFA > 0.5);
+    if (uSoft > 0.0) sa = texture2D(uA, (fa + 0.5) / uSA).a * uK;
+  }
   if (w > 0.0) {
     vec2 fb = pix(uBB, uSB);
-    if (inside(fb, uSB)) v += w * sampleBand(uB, uSB, fb, uFB > 0.5);
+    if (inside(fb, uSB)) {
+      b = sampleBand(uB, uSB, fb, uFB > 0.5);
+      if (uSoft > 0.0) sb = texture2D(uB, (fb + 0.5) / uSB).a * uK;
+    }
+  }
+  float v = (1.0 - w) * a + w * b;
+  if (uSoft > 0.0 && w > 0.0) {
+    // Unterwegs wandern die Kanten des weichen Felds; was in beiden Stunden
+    // fällt, bleibt mindestens so stark wie die schwächere Stunde.
+    float soft = (1.0 - w) * mix(a, sa, uSoft) + w * mix(b, sb, uSoft);
+    v = max(soft, min(a, b));
   }
   v = atten(v);
   if (v < 0.5) discard;
@@ -247,7 +294,7 @@ export function RadarFluidLayer({
       gl.useProgram(prog);
       loc = {};
       for (const name of ["uA", "uB", "uPA", "uPB", "uBA", "uBB", "uBPA", "uBPB", "uSA", "uSB", "uSPA", "uSPB",
-        "uFA", "uFB", "uW", "uPW", "uHasB", "uFactor", "uK", "uStrong", "uT[0]", "uRain[0]", "uAlpha[0]", "uSleet[0]", "uSnow[0]", "uFz[0]"]) {
+        "uFA", "uFB", "uW", "uPW", "uHasB", "uFactor", "uK", "uStrong", "uSoft", "uT[0]", "uRain[0]", "uAlpha[0]", "uSleet[0]", "uSnow[0]", "uFz[0]"]) {
         loc[name] = gl.getUniformLocation(prog, name);
       }
       buf = gl.createBuffer();
@@ -319,7 +366,9 @@ export function RadarFluidLayer({
         phase[i] = phaseFromAlpha(a);
       }
       const forecast = isForecastUrl(url);
-      const out = new Uint8Array(n * 3);
+      const out = new Uint8Array(n * 4);
+      // Weiches Übergangsfeld nur für Prognosebilder; Messbilder mischen wie bisher.
+      const soft = forecast ? softField(band, w, h, SOFT_RADIUS) : null;
       const cw = Math.ceil(w / 2);
       const ch = Math.ceil(h / 2);
       const lowBand = new Uint8Array(cw * ch);
@@ -345,9 +394,10 @@ export function RadarFluidLayer({
             v = sum / cnt;
           }
           const p = phase[i]!;
-          out[i * 3] = Math.round(v * BAND_UNIT);
-          out[i * 3 + 1] = p === 2 ? 255 : p === 1 ? 128 : 0;
-          out[i * 3 + 2] = p === 3 ? 255 : 0;
+          out[i * 4] = Math.round(v * BAND_UNIT);
+          out[i * 4 + 1] = p === 2 ? 255 : p === 1 ? 128 : 0;
+          out[i * 4 + 2] = p === 3 ? 255 : 0;
+          out[i * 4 + 3] = Math.round((soft ? soft[i]! : v) * BAND_UNIT);
           if ((x & 1) === 0 && (y & 1) === 0) {
             const li = (y >> 1) * cw + (x >> 1);
             lowBand[li] = Math.round(v);
@@ -363,7 +413,7 @@ export function RadarFluidLayer({
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, w, h, 0, gl.RGB, gl.UNSIGNED_BYTE, out);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, out);
       return { tex, w, h, forecast, cw, ch, band: lowBand, phase: lowPhase };
     };
 
@@ -545,7 +595,9 @@ export function RadarFluidLayer({
 
       const B = s[seg.index + 1];
       // Original-Modus: Mischgewicht fest 0, egal wo der Zeitregler steht.
-      let w = B && !props.current.original ? seg.progress : 0;
+      // Modellstunden: Bild ruht kurz, gleitet weich und kommt vor dem Schrittende an.
+      const paced = !!B && B.url !== A.url && fluidPaced(B.ms - A.ms);
+      let w = B && !props.current.original ? (paced ? fluidPace(seg.progress) : seg.progress) : 0;
       let boundsA = A.bounds;
       let tb: Tex | null = null;
       if (B && w > 0) {
@@ -606,6 +658,8 @@ export function RadarFluidLayer({
       gl.uniform1f(loc["uFA"]!, ta.forecast ? 1 : 0);
       gl.uniform1f(loc["uFB"]!, (tb ?? ta).forecast ? 1 : 0);
       gl.uniform1f(loc["uW"]!, blend);
+      const softOn = paced && tb !== null && ta.forecast && tb.forecast;
+      gl.uniform1f(loc["uSoft"]!, softOn ? SOFT_PEAK * Math.sin(Math.PI * blend) : 0);
       gl.uniform1f(loc["uPW"]!, phaseB === phaseA ? 0 : w);
       gl.uniform1f(loc["uHasB"]!, tb ? 1 : 0);
       gl.uniform1f(loc["uFactor"]!, factor);

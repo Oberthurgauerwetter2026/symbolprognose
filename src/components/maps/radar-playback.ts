@@ -133,10 +133,27 @@ export function buildTimelineSteps(frames: TimelineFrame[], nowMs: number): numb
 
 // ===================== Fliessende Wiedergabe (App-Radar) =====================
 // Die Zeit läuft stufenlos und innerhalb eines Schritts streng linear: eine
-// Modellstunde dauert 800 ms, kürzere Schritte entsprechend kürzer. Es gibt
-// keine Halte zwischen den Schritten, nur eine kurze Pause vor dem Neustart.
+// Modellstunde dauert 1400 ms, kürzere Schritte entsprechend kürzer. Die Uhr
+// hält zwischen den Schritten nicht an; nur das Bild einer Modellstunde ruht
+// kurz (fluidPace), damit der echte Modellzustand sichtbar ist.
 
-export const FLUID_HOUR_MS = 800;
+export const FLUID_HOUR_MS = 1400;
+/** Anteil eines Stundenschritts, den das Bild am Anfang und am Ende ruht. */
+export const FLUID_DWELL = 0.2;
+
+/**
+ * Bildgewicht eines Stundenübergangs aus dem linearen Zeitfortschritt:
+ * erst ruht die Ausgangsstunde, dann gleitet das Bild weich zur Zielstunde
+ * und kommt dort an, bevor der Schritt endet. Exakt 0 und 1 an den Rändern.
+ */
+export function fluidPace(progress: number): number {
+  const t = Math.max(0, Math.min(1, (progress - FLUID_DWELL) / (1 - 2 * FLUID_DWELL)));
+  return t * t * (3 - 2 * t);
+}
+/** Nur Schritte von Modellstunden-Länge ruhen; kurze Mess- und Nowcast-Schritte laufen linear. */
+export function fluidPaced(spanMs: number): boolean {
+  return spanMs > 20 * 60_000;
+}
 export const FLUID_QUARTER_MS = 400;
 export const FLUID_FIVE_MIN_MS = 200;
 export const FLUID_END_HOLD_MS = 1000;
