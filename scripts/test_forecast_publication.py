@@ -105,6 +105,190 @@ class ForecastPublicationTests(unittest.TestCase):
         self.assertEqual(events, ["fetch", 12.0, "fetch", 12.0, "fetch"])
 
 
+class ModelRunPublicationTests(ForecastPublicationTests):
+    """Horizont, Modellabschnitte und Transparenz-Block des Manifests."""
+
+    def labelled(self, ch1_hours=20):
+        return [{**f, "source": "icon-ch1" if i < ch1_hours else "icon-ch2"}
+                for i, f in enumerate(self.frames)]
+
+    def test_forecast_must_end_at_last_valid_model_step(self):
+        frames = self.labelled()
+        with self.assertRaises(ValueError):
+            ingest.write_forecast_manifest(self.s3, "weather", frames[:-1], end_iso=frames[-1]["t"])
+        self.assertEqual(self.s3.objects["radar/forecast-frames.json"]["Body"], b"old manifest")
+        ingest.write_forecast_manifest(self.s3, "weather", frames, end_iso=frames[-1]["t"])
+        self.assertNotEqual(self.s3.objects["radar/forecast-frames.json"]["Body"], b"old manifest")
+
+    def test_duplicate_time_step_keeps_previous_forecast(self):
+        frames = self.labelled()
+        with self.assertRaises(ValueError):
+            ingest.write_forecast_manifest(self.s3, "weather", frames + [frames[30]])
+        self.assertEqual(self.s3.objects["radar/forecast-frames.json"]["Body"], b"old manifest")
+
+    def test_models_never_interleave_within_the_timeline(self):
+        frames = self.labelled()
+        frames[35] = {**frames[35], "source": "icon-ch1"}
+        with self.assertRaises(ValueError):
+            ingest.write_forecast_manifest(self.s3, "weather", frames)
+        self.assertEqual(self.s3.objects["radar/forecast-frames.json"]["Body"], b"old manifest")
+
+    def test_manifest_names_model_run_status_and_horizon_per_segment(self):
+        frames = self.labelled()
+        now = datetime.now(timezone.utc)
+        runs = {
+            "icon-ch1": {"model": "icon-ch1", "name": "ICON-CH1", "run": "2026-12-09T03:00:00Z",
+                         "runStatus": "confirmed", "lastValid": frames[19]["t"]},
+            "icon-ch2": {"model": "icon-ch2", "name": "ICON-CH2", "run": "2026-12-09T00:00:00Z",
+                         "runStatus": "derived", "lastValid": frames[-1]["t"]},
+        }
+        meta = ingest.forecast_metadata(frames, runs, {"icon-ch2": {"grid": [107, 152], "gridKm": [2.1, 2.07]}},
+                                        {"name": "ICON-D2", "run": None, "runStatus": "unknown", "used": False}, now)
+        ingest.write_forecast_manifest(self.s3, "weather", frames, meta=meta, end_iso=frames[-1]["t"])
+        body = json.loads(self.s3.objects["radar/forecast-frames.json"]["Body"])
+        ch1, ch2 = body["models"]["icon-ch1"], body["models"]["icon-ch2"]
+        self.assertEqual((ch1["run"], ch1["runStatus"], ch1["frames"]), ("2026-12-09T03:00:00Z", "confirmed", 20))
+        self.assertEqual((ch2["run"], ch2["runStatus"], ch2["frames"]), ("2026-12-09T00:00:00Z", "derived", 29))
+        self.assertEqual((ch1["lastFrame"], ch2["firstFrame"]), (frames[19]["t"], frames[20]["t"]))
+        self.assertEqual(ch2["gridKm"], [2.1, 2.07])
+        self.assertEqual(body["models"]["icon-d2"]["runStatus"], "unknown")
+        self.assertEqual(body["horizon"]["end"], ingest.mr.iso(ingest.mr.parse(frames[-1]["t"])))
+        self.assertEqual(body["validation"]["status"], "ok")
+        self.assertEqual(body["validation"]["checks"]["seam"], {"ch1End": frames[19]["t"], "ch2Start": frames[20]["t"]})
+        self.assertEqual([f["source"] for f in body["frames"]], ["icon-ch1"] * 20 + ["icon-ch2"] * 29)
+
+    def test_unknown_run_is_published_as_unknown_not_guessed(self):
+        meta = ingest.forecast_metadata(self.labelled(), {}, {}, None, datetime.now(timezone.utc))
+        self.assertEqual((meta["models"]["icon-ch1"]["run"], meta["models"]["icon-ch1"]["runStatus"]), (None, "unknown"))
+
+
+class HourlySegmentTests(unittest.TestCase):
+    """ICON-CH2-Abschnitt: reicht bis zum letzten gültigen Schritt, schliesst
+    lückenlos an ICON-CH1 an und rendert unveränderte Bilder nicht neu."""
+
+    def setUp(self):
+        self.s3 = FakeS3()
+        self.now = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
+        self.times = [self.now + timedelta(hours=h) for h in range(-2, 30)]
+        self.valid_until = self.now + timedelta(hours=24)
+        t_axis = [t.strftime("%Y-%m-%dT%H:%M") for t in self.times]
+        vals = [1.0 if t <= self.valid_until else None for t in self.times]
+        temp = [5.0 if t <= self.valid_until else None for t in self.times]
+        self.lats, self.lons = [46.6, 47.6, 48.6], [7.4, 9.5, 11.6]
+        self.locs = [{"elevation": 400.0, "hourly": {
+            "time": t_axis, "precipitation": vals, "snowfall": [0.0 if v else None for v in vals],
+            "temperature_2m": temp, "dew_point_2m": temp, "freezing_level_height": [2500.0 if v else None for v in vals],
+        }} for _ in range(9)]
+        self.after = (self.now + timedelta(hours=12)).strftime("%Y-%m-%dT%H:%M:00Z")
+        self.end = self.valid_until.strftime("%Y-%m-%dT%H:%M:00Z")
+
+    def render(self, **kwargs):
+        with patch.object(ingest, "_render_frame_png", side_effect=lambda *a, **k: repr(k["frame_time"]).encode()) as png, \
+             patch("_measured_phase.forecast_context", return_value=None):
+            frames = ingest.rasterize_forecast_hourly_pngs(
+                self.s3, "weather", "https://weather.test", self.lats, self.lons, self.locs,
+                self.after, end_iso=self.end, **kwargs)
+        return frames, png.call_count
+
+    def test_segment_starts_after_ch1_and_ends_at_last_valid_step(self):
+        frames, rendered = self.render()
+        self.assertEqual(frames[0]["t"], (self.now + timedelta(hours=13)).strftime("%Y-%m-%dT%H:%M:00Z"))
+        self.assertEqual(frames[-1]["t"], self.end)
+        self.assertEqual((len(frames), rendered), (12, 12))
+        self.assertEqual({f["source"] for f in frames}, {"icon-ch2"})
+        # Keine Lücke, kein doppelter Zeitschritt.
+        stamps = [ingest.mr.parse(f["t"]) for f in frames]
+        self.assertTrue(all(b - a == timedelta(hours=1) for a, b in zip(stamps, stamps[1:])))
+
+    def test_null_tail_beyond_the_run_is_never_drawn_as_dry(self):
+        frames, _ = self.render()
+        self.assertFalse(any(ingest.mr.parse(f["t"]) > self.valid_until for f in frames))
+
+    def test_unchanged_images_of_the_same_run_are_reused_not_rerendered(self):
+        frames, _ = self.render()
+        again, rendered = self.render(reuse={f["t"]: f for f in frames})
+        self.assertEqual(rendered, 0)
+        self.assertEqual(again, frames)
+
+    def test_reuse_never_covers_the_measurement_corrected_first_hours(self):
+        self.after = self.now.strftime("%Y-%m-%dT%H:%M:00Z")
+        frames, _ = self.render()
+        again, rendered = self.render(reuse={f["t"]: f for f in frames})
+        # Stunden +1 … +9 hängen von Messung und Radarabgleich ab → neu gerendert.
+        self.assertEqual(rendered, 9)
+        self.assertEqual(len(again), 24)
+
+    def test_reused_entry_with_missing_image_is_rendered_again(self):
+        frames, _ = self.render()
+        gone = frames[5]["precipUrl"].split("weather.test/")[1]
+        del self.s3.objects[gone]
+        again, rendered = self.render(reuse={f["t"]: f for f in frames})
+        self.assertEqual(rendered, 1)
+        self.assertIn(gone, self.s3.objects)
+
+
+class Ch1SegmentTests(unittest.TestCase):
+    def test_hole_inside_the_run_is_not_published_as_early_end(self):
+        now = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
+        times = [now + timedelta(minutes=15 * i) for i in range(0, 40)]
+        hole = times[20]
+        vals = [None if t >= hole and t < hole + timedelta(hours=1) else 0.25 for t in times]
+        loc = {"elevation": 400.0, "minutely_15": {
+            "time": [t.strftime("%Y-%m-%dT%H:%M") for t in times], "precipitation": vals,
+            "snowfall": [0.0] * 40, "temperature_2m": [5.0] * 40, "dew_point_2m": [5.0] * 40,
+            "freezing_level_height": [2500.0] * 40}}
+        s3 = FakeS3()
+        args = (s3, "weather", "https://weather.test", [46.6, 47.6, 48.6], [7.4, 9.5, 11.6], [loc] * 9)
+        with patch.object(ingest, "_render_frame_png", side_effect=lambda *a, **k: repr(k["frame_time"]).encode()), \
+             patch("_measured_phase.forecast_context", return_value=None):
+            with self.assertRaisesRegex(ValueError, "letzten gültigen Schritt"):
+                ingest.rasterize_forecast_pngs(*args, end_iso=times[-1].strftime("%Y-%m-%dT%H:%M:00Z"))
+            self.assertEqual(s3.objects, {})
+            # Endet die Bildfolge genau am letzten gültigen Schritt, wird sie übernommen.
+            frames = ingest.rasterize_forecast_pngs(*args, end_iso=times[19].strftime("%Y-%m-%dT%H:%M:00Z"))
+        self.assertEqual(frames[-1]["t"], times[19].strftime("%Y-%m-%dT%H:%M:00Z"))
+
+
+class ShardCacheTests(unittest.TestCase):
+    """Ein gespeicherter Shard gilt genau so lange wie sein Modelllauf."""
+
+    META = {"init": "2026-12-09T00:00:00Z"}
+
+    def setUp(self):
+        self.pts = [(46.6 + i * 0.1, 7.4 + j * 0.1) for i in range(4) for j in range(5)]
+        start, end = ingest.shard_bounds(len(self.pts), 1, 2)
+        self.payload = json.loads(json.dumps(ingest.shard_payload(
+            1, 2, self.pts, [{"hourly": {}} for _ in range(end - start)],
+            segment="icon-ch2", meta={"before": self.META, "after": self.META})))
+
+    def usable(self, meta_now=META, payload=None, **kw):
+        return ingest.cached_shard_usable(payload or self.payload, self.pts, 1, 2, "icon-ch2", meta_now, **kw)
+
+    def test_same_run_is_reused(self):
+        self.assertTrue(self.usable())
+
+    def test_new_model_run_forces_a_fresh_fetch(self):
+        self.assertFalse(self.usable({"init": "2026-12-09T06:00:00Z"}))
+
+    def test_other_model_grid_or_shard_is_rejected(self):
+        self.assertFalse(ingest.cached_shard_usable(self.payload, self.pts, 1, 2, "icon-ch1", self.META))
+        self.assertFalse(ingest.cached_shard_usable(self.payload, self.pts, 0, 2, "icon-ch2", self.META))
+        self.assertFalse(ingest.cached_shard_usable(self.payload, self.pts[:-1], 1, 2, "icon-ch2", self.META))
+
+    def test_shard_fetched_across_a_run_change_is_never_cached_data(self):
+        mixed = {**self.payload, "meta": {"before": self.META, "after": {"init": "2026-12-09T06:00:00Z"}}}
+        self.assertFalse(self.usable(payload=mixed))
+
+    def test_incomplete_shard_is_rejected(self):
+        gaps = {**self.payload, "data": [{ingest.MISSING_KEY: True}] + self.payload["data"][1:]}
+        self.assertFalse(self.usable(payload=gaps))
+
+    def test_without_run_metadata_cache_holds_at_most_one_run_interval(self):
+        fetched = ingest.mr.parse(self.payload["fetchedAt"])
+        self.assertTrue(self.usable(None, now=fetched + timedelta(hours=5)))
+        self.assertFalse(self.usable(None, now=fetched + timedelta(hours=7)))
+
+
 class ShardTests(unittest.TestCase):
     def setUp(self):
         # 66×96-Gitter wie im Workflow, 3 Shards.

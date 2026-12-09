@@ -1,5 +1,6 @@
 """Measured ground/column -> fine radar/forecast PNG regression tests."""
 import io
+import pytest
 import zipfile
 from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
@@ -98,9 +99,65 @@ def test_upper_layer_uses_own_model_delta_not_ground_cooling():
               'geopotential_height_925hPa': [800., 800.], 'temperature_925hPa': [2., 3.],
               'geopotential_height_850hPa': [1450., 1450.], 'temperature_850hPa': [1., 1.]}
     profiles = [{'latitude': 47.37, 'longitude': 8.94, 'hourly': hourly}]
-    assert project_aloft(obs, NOW, NOW+timedelta(hours=8), profiles)[0][3] == 3.
+    # 1133 m liegt zwischen 925 hPa (800 m, +1 K) und 850 hPa (1450 m, ±0 K):
+    # die Änderung wird nach Höhe interpoliert, nicht von einer Fläche übernommen.
+    share = (1133. - 800.) / (1450. - 800.)
+    assert project_aloft(obs, NOW, NOW+timedelta(hours=8), profiles)[0][3] == pytest.approx(3. + (1. - share))
     hourly['temperature_850hPa'] = [1., -3.]
-    assert project_aloft(obs, NOW, NOW+timedelta(hours=8), profiles)[0][3] == -1.
+    assert project_aloft(obs, NOW, NOW+timedelta(hours=8), profiles)[0][3] == pytest.approx(3. + (1. - share) - 4. * share)
+
+
+def _column(levels, elevation=None, lat=47.37, lon=8.94):
+    hourly = {'time': [NOW.isoformat(), (NOW+timedelta(hours=8)).isoformat()]}
+    for p, (height, change) in levels.items():
+        hourly[f'geopotential_height_{p}hPa'] = [height, height]
+        hourly[f'temperature_{p}hPa'] = [0., change]
+    doc = {'latitude': lat, 'longitude': lon, 'hourly': hourly}
+    if elevation is not None:
+        doc['elevation'] = elevation
+    return doc
+
+
+def test_pressure_level_below_ground_is_discarded():
+    # Säule mit Boden auf 1000 m: 925 hPa (780 m) liegt im Berg und meldet
+    # eine erfundene Erwärmung; gültig sind nur 850 und 700 hPa.
+    obs = [(47.37, 8.94, 1500., 0., None)]
+    doc = _column({925: (780., 8.), 850: (1450., -2.), 700: (3000., -2.)}, elevation=1000.)
+    assert project_aloft(obs, NOW, NOW+timedelta(hours=8), [doc])[0][3] == pytest.approx(-2.)
+    # Ohne den Geländeschutz würde die unterirdische Fläche nichts ändern,
+    # solange die Station zwischen gültigen Flächen liegt — unter der tiefsten
+    # gültigen Fläche aber schon: dort darf sie nie einfliessen.
+    low = [(47.37, 8.94, 1200., 0., None)]
+    assert project_aloft(low, NOW, NOW+timedelta(hours=8), [doc])[0][3] == pytest.approx(-2.)
+
+
+def test_no_extrapolation_beyond_valid_levels():
+    doc = _column({850: (1450., -3.), 700: (3000., -5.)}, elevation=400.)
+    # 250 m unter der tiefsten Fläche: deren Änderung wird gehalten, kein Gradient.
+    near = [(47.37, 8.94, 1200., 0., None)]
+    assert project_aloft(near, NOW, NOW+timedelta(hours=8), [doc])[0][3] == pytest.approx(-3.)
+    # 650 m darunter: keine Aussage, Messung bleibt unverändert.
+    far = [(47.37, 8.94, 800., 0., None)]
+    assert project_aloft(far, NOW, NOW+timedelta(hours=8), [doc])[0][3] == 0.
+
+
+def test_summit_between_850_and_700_is_interpolated_not_dropped():
+    # 2200 m: bisher über 600 m von beiden Flächen entfernt und ohne Trend.
+    obs = [(47.249, 9.343, 2200., -4., None)]
+    doc = _column({850: (1500., -1.), 700: (3000., -4.)}, elevation=900., lat=47.25, lon=9.34)
+    expected = -4. + (-1. + (-3.) * (2200. - 1500.) / 1500.)
+    assert project_aloft(obs, NOW, NOW+timedelta(hours=8), [doc])[0][3] == pytest.approx(expected)
+
+
+def test_nearby_column_outweighs_distant_one():
+    obs = [(47.249, 9.343, 2000., 0., None)]
+    near = _column({850: (1500., -6.), 700: (3000., -6.)}, elevation=800., lat=47.25, lon=9.34)
+    distant = _column({850: (1500., 2.), 700: (3000., 2.)}, elevation=400., lat=47.25, lon=10.0)
+    value = project_aloft(obs, NOW, NOW+timedelta(hours=8), [distant, near])[0][3]
+    assert -6. <= value < -5.5
+    # Jenseits von 60 km zählt eine Säule nur, wenn es keine nähere gibt.
+    remote = _column({850: (1500., 2.), 700: (3000., 2.)}, elevation=400., lat=47.25, lon=11.0)
+    assert project_aloft(obs, NOW, NOW+timedelta(hours=8), [remote, near])[0][3] == pytest.approx(-6.)
 
 
 def test_missing_upper_forecast_keeps_measurement():

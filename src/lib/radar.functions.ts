@@ -7,6 +7,7 @@ import {
 } from "./openmeteo-cache.server";
 import { isUsableMotion, nowcastSteps, tendencyFrame, nowcastPlacement, nowcastIntensityFactor } from "./radar-nowcast";
 import { fetchR2, r2ObjectUrlCandidates } from "./r2-url.server";
+import { forecastCutoffMs, parseForecastInfo, type ForecastInfo } from "./forecast-info";
 
 /**
  * Radar-Frames für die Region Oberthurgau.
@@ -111,6 +112,8 @@ export interface RadarPayload {
   hasRealRadar: boolean;
   hasHail: boolean;
   warning?: string;
+  /** Modelle, Modellläufe und Datenstand der Prognose; fehlt bei älteren Datensätzen. */
+  forecastInfo?: ForecastInfo;
 }
 
 type OpenMeteoCache = OpenMeteoCachePayload;
@@ -152,7 +155,8 @@ type Manifest = {
 type ForecastManifestFrame = {
   t: string;
   precipUrl: string;
-  source?: "icon-ch1" | "icon-ch2";
+  /** Ältere Datensätze nannten die ICON-CH2-Bilder noch «icon-seamless». */
+  source?: "icon-ch1" | "icon-ch2" | "icon-seamless";
   hasPrecip?: boolean;
 };
 type ForecastManifest = {
@@ -338,11 +342,15 @@ export const getRadarFrames = createServerFn({ method: "GET" })
   }
 
   const now = Date.now();
-  // Modellprognose immer bis +48 h. `extended` bleibt aus Back-Compat
-  // erhalten, hat aber keine Auswirkung mehr auf den Horizont.
+  // `extended` bleibt aus Back-Compat erhalten, hat aber keine Auswirkung mehr.
   void input.extended;
+  // Zahlenwerte je Gitterpunkt (Sparse-Grid) wie bisher bis +48 h.
   const forecastHorizonH = 48;
   const forecastCutoff = now + forecastHorizonH * 3600 * 1000;
+  // Prognosebilder bis zum letzten geprüften Zeitschritt des Datensatzes
+  // (ICON-CH2 bis +120 h); ältere Datensätze ohne Angabe bleiben bei +48 h.
+  const forecastInfo = parseForecastInfo(forecastManifest);
+  const pngCutoff = forecastCutoffMs(forecastInfo, now);
   const pastCutoff = now - 6 * 3600 * 1000;
   const frames: RadarFrame[] = [];
   // Modellprognose nur im echten Stundentakt: ICON liefert Niederschlag als
@@ -498,7 +506,7 @@ export const getRadarFrames = createServerFn({ method: "GET" })
       const isBridge = entry === bridge;
       const tMs = entry.tMs;
       if (!isBridge && tMs <= now) continue;
-      if (tMs > forecastCutoff) continue;
+      if (tMs > pngCutoff) continue;
       if (!isBridge && !isModelSlot(tMs)) continue;
 
       let values: number[] = [];
@@ -523,7 +531,7 @@ export const getRadarFrames = createServerFn({ method: "GET" })
 
       frames.push({
         t: isBridge ? new Date(tMs).toISOString() : mf.t,
-        source: mf.source ?? "icon-ch1",
+        source: mf.source === undefined || mf.source === "icon-ch1" ? "icon-ch1" : "icon-ch2",
         sourceT: mf.t,
         values,
         snowValues,
@@ -586,7 +594,7 @@ export const getRadarFrames = createServerFn({ method: "GET" })
             if (!(tMs > endMs && tMs < gapEnd) || !mf.precipUrl || isModelSlot(tMs)) continue;
             frames.push({
               t: mf.t,
-              source: mf.source ?? "icon-ch1",
+              source: mf.source === undefined || mf.source === "icon-ch1" ? "icon-ch1" : "icon-ch2",
               sourceT: mf.t,
               values: [],
               precipUrl: mf.precipUrl,
@@ -819,6 +827,7 @@ export const getRadarFrames = createServerFn({ method: "GET" })
     hasHail: hasHail && frames.some((f) => f.source === "radar"),
 
     warning: warnings.length > 0 ? warnings.join("; ") : undefined,
+    ...(forecastInfo ? { forecastInfo } : {}),
   };
   return payload;
 

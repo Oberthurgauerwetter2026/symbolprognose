@@ -6,8 +6,10 @@ Open-Meteo -> Cloudflare R2 Cache (Oberthurgau / Symbolprognose).
 
   phase1 / phaseB  ICON-CH1 minutely_15 precipitation, -12h … +33h
                    (Radar / Nowcast — bestehender Frame-Erzeuger)
-  phase2           ICON-CH2 hourly precipitation, +0 … +6 d
-                   (Radar Phase-2 Forecast — Single-Modell)
+  phase2           ICON-CH2 hourly precipitation, +0 … +5 d (Sparse-Grid:
+                   Wind, Zahlenwerte). Die Prognose-PNGs nach dem CH1-Ende
+                   kommen aus dem eigenen CH2-Gitter in nativer Auflösung
+                   (build_grid_ch2), je Modelllauf nur einmal abgerufen.
   phaseA           Multi-Modell hourly+daily, +0 … +7 d
                    (Symbolprognose, Wochenforecast)
   phaseC           Bias-Lookback hourly, -7 d … +1 d, best_match
@@ -35,7 +37,9 @@ from datetime import datetime, timedelta, timezone
 
 import requests
 
-VERSION = "oberthurgau-openmeteo-cache-v5-ch1-native-pngs"
+import _model_runs as mr
+
+VERSION = "oberthurgau-openmeteo-cache-v6-ch2-native-runs"
 API = "https://api.open-meteo.com/v1/forecast"
 
 # Farbskala (mm/h → RGBA) — MUSS mit
@@ -107,6 +111,20 @@ def build_grid_dense():
     bb = _bbox()
     n_lat = envi("GRID_LAT_DENSE", 140)
     n_lon = envi("GRID_LON_DENSE", 180)
+    lats = [bb["min_lat"] + (bb["max_lat"] - bb["min_lat"]) * i / (n_lat - 1) for i in range(n_lat)]
+    lons = [bb["min_lon"] + (bb["max_lon"] - bb["min_lon"]) * j / (n_lon - 1) for j in range(n_lon)]
+    pts = [(la, lo) for la in lats for lo in lons]
+    return lats, lons, pts
+
+
+def build_grid_ch2():
+    """Eigenes Abfragegitter für die ICON-CH2-Prognose-PNGs. Standard ist die
+    native Modellauflösung (~2.1 km), aus der echten Ausdehnung berechnet:
+    ein Längengrad ist hier nur ~75 km breit, ein Breitengrad ~111 km."""
+    bb = _bbox()
+    native = mr.native_grid_shape(bb, mr.MODELS["icon-ch2"]["native_km"])
+    n_lat = envi("GRID_LAT_CH2", native[0])
+    n_lon = envi("GRID_LON_CH2", native[1])
     lats = [bb["min_lat"] + (bb["max_lat"] - bb["min_lat"]) * i / (n_lat - 1) for i in range(n_lat)]
     lons = [bb["min_lon"] + (bb["max_lon"] - bb["min_lon"]) * j / (n_lon - 1) for j in range(n_lon)]
     pts = [(la, lo) for la in lats for lo in lons]
@@ -337,11 +355,22 @@ def shard_bounds(total: int, index: int, count: int) -> tuple[int, int]:
     return start, end
 
 
-def shard_payload(index: int, count: int, pts: list, data: list) -> dict:
+def shard_payload(
+    index: int, count: int, pts: list, data: list,
+    segment: str | None = None, meta: dict | None = None,
+) -> dict:
+    """`segment` (Modell) und `meta` (Lauf-Metadaten vor/nach dem Abruf) machen
+    den Shard einem Modelllauf zuordenbar; ohne sie gilt der Lauf als unbekannt."""
     start, end = shard_bounds(len(pts), index, count)
     if len(data) != end - start:
         raise ValueError(f"shard {index}: {len(data)} results for {end - start} points")
+    extra: dict = {}
+    if segment:
+        extra["segment"] = segment
+        extra["meta"] = meta or {}
+        extra["fetchedAt"] = mr.iso(datetime.now(timezone.utc))
     return {
+        **extra,
         "version": VERSION,
         "shard": index,
         "count": count,
@@ -387,11 +416,109 @@ def merge_shards(shards: list[dict], pts: list) -> list:
     return out
 
 
-def load_shards_dir(directory: str) -> list[dict]:
+#: Dateipräfix und Zeitblock je Modellsegment der Prognose-PNGs.
+SEGMENTS: dict[str, dict] = {
+    "icon-ch1": {"prefix": "phase1_shard_", "block": "minutely_15"},
+    "icon-ch2": {"prefix": "phase2_shard_", "block": "hourly"},
+}
+
+
+def cached_shard_usable(
+    payload: dict | None, pts: list, index: int, count: int, model_id: str,
+    meta_now: dict | None, now: datetime | None = None,
+) -> bool:
+    """Ein gespeicherter Shard darf nur wiederverwendet werden, wenn er
+    vollständig ist und nachweislich zum aktuell gültigen Modelllauf gehört.
+    Sind die Lauf-Metadaten gerade nicht abrufbar, gilt er höchstens einen
+    Laufabstand lang weiter — nie unbegrenzt."""
+    if not isinstance(payload, dict):
+        return False
+    try:
+        start, end = shard_bounds(len(pts), index, count)
+    except ValueError:
+        return False
+    if (payload.get("version") != VERSION or payload.get("segment") != model_id
+            or payload.get("shard") != index or payload.get("count") != count
+            or payload.get("total") != len(pts) or payload.get("start") != start):
+        return False
+    data = payload.get("data") or []
+    if len(data) != end - start or any(is_missing_loc(d) for d in data):
+        return False
+    if payload.get("points") != [[round(p[0], 4), round(p[1], 4)] for p in pts[start:end]]:
+        return False
+    meta = payload.get("meta") or {}
+    before, after = meta.get("before") or {}, meta.get("after") or {}
+    if not before.get("init") or before.get("init") != after.get("init"):
+        return False
+    if meta_now:
+        return meta_now.get("init") == before["init"]
+    fetched = mr.parse(payload.get("fetchedAt"))
+    now = now or datetime.now(timezone.utc)
+    return fetched is not None and now - fetched <= timedelta(hours=mr.MODELS[model_id]["cycle_h"])
+
+
+def fetch_shard_segment(
+    model_id: str, params: dict, pts: list, index: int, count: int, chunk: int,
+    max_fail_pct: float, cache_dir: str, out_dir: str,
+) -> dict:
+    """Holt einen Shard eines Modellsegments — oder übernimmt ihn unverändert
+    aus dem Zwischenspeicher, solange derselbe Modelllauf gilt. Ein Modelllauf
+    ändert sich nur alle paar Stunden; ihn alle fünf Minuten neu abzurufen
+    belastet die Datenquelle und öffnet die Tür für gemischte Läufe."""
+    seg = SEGMENTS[model_id]
+    name = f"{seg['prefix']}{index}.json"
+    start, end = shard_bounds(len(pts), index, count)
+    before = mr.fetch_meta(model_id)
+    payload = None
+    cache_path = os.path.join(cache_dir, name) if cache_dir else ""
+    if cache_path and os.path.exists(cache_path):
+        try:
+            with open(cache_path, "r", encoding="utf-8") as fh:
+                cached = json.load(fh)
+        except (OSError, ValueError) as exc:
+            print(f"{model_id}: Zwischenspeicher unlesbar ({exc!r}) — Neuabruf")
+            cached = None
+        if cached_shard_usable(cached, pts, index, count, model_id, before):
+            payload = cached
+            print(f"{model_id}: Shard {index} aus Zwischenspeicher "
+                  f"(Lauf {(cached.get('meta') or {}).get('before', {}).get('init')}, geholt {cached.get('fetchedAt')})")
+    if payload is None:
+        print(f"{model_id}: Shard {index + 1}/{count}, Punkte {start}…{end - 1} "
+              f"({end - start}) in Blöcken zu {chunk} — Lauf laut Metadaten: {(before or {}).get('init')}")
+        data = chunk_fetch(
+            f"{model_id}", mr.with_window(params, model_id, before), pts[start:end], chunk,
+            optional=True, max_fail_pct=max_fail_pct,
+        )
+        if data is None:
+            sys.exit(f"shard {index}: {model_id} fetch failed — nothing written")
+        after = mr.fetch_meta(model_id)
+        payload = shard_payload(index, count, pts, data, segment=model_id,
+                                meta={"before": before, "after": after})
+        try:
+            run = mr.combine_shards(model_id, [payload], seg["block"])
+        except ValueError as exc:
+            sys.exit(f"shard {index}: {exc} — nothing written, previous forecast retained")
+        print(f"{model_id}: Shard {index} Lauf {run.get('run')} ({run.get('runStatus')}), "
+              f"letzter gültiger Schritt {run.get('lastValid')}")
+        complete = not any(is_missing_loc(d) for d in data)
+        if cache_path and complete and run.get("runStatus") == mr.CONFIRMED:
+            os.makedirs(cache_dir, exist_ok=True)
+            with open(cache_path, "w", encoding="utf-8") as fh:
+                json.dump(payload, fh, separators=(",", ":"))
+            print(f"{model_id}: Shard {index} für diesen Lauf zwischengespeichert")
+    os.makedirs(out_dir, exist_ok=True)
+    path = os.path.join(out_dir, name)
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump(payload, fh, separators=(",", ":"))
+    print(f"wrote {path} ({os.path.getsize(path)} bytes)")
+    return payload
+
+
+def load_shards_dir(directory: str, prefix: str = "phase1_shard_") -> list[dict]:
     shards: list[dict] = []
     for root, _dirs, files in os.walk(directory):
         for name in sorted(files):
-            if name.startswith("phase1_shard_") and name.endswith(".json"):
+            if name.startswith(prefix) and name.endswith(".json"):
                 with open(os.path.join(root, name), "r", encoding="utf-8") as fh:
                     shards.append(json.load(fh))
     return shards
@@ -608,6 +735,7 @@ def _render_frame_png(
 
     rgba = np.zeros((arr.shape[0], arr.shape[1], 4), dtype=np.uint8)
     t_up = None
+    LAST_RENDER_DIAG.clear()
     for thresh, color in PRECIP_SCALE:
         mask = np.isfinite(arr) & (arr >= thresh)
         rgba[mask] = color
@@ -655,6 +783,7 @@ def _render_frame_png(
                                 terrain_temp(rt, e_up, dem), terrain_temp(rd, e_up, dem),
                                 p_up, e_up, dem, _upsample_smooth)
             if frac.shape == rgba.shape[:2]:
+                LAST_RENDER_DIAG["phaseUncertain"] = phase_uncertain_share(frac, rgba[..., 3] > 0)
                 rgba = apply_phase_alpha(rgba, frac)
     # Gefrierender Regen (0/1 pro Modellpunkt) glatt hochgerechnet, überschreibt.
     if fzra_row_major is not None and len(fzra_row_major) == n_lat * n_lon:
@@ -672,6 +801,24 @@ def _render_frame_png(
     img.save(buf, format="PNG", optimize=True)
     return buf.getvalue()
 
+
+
+#: Interne Diagnose des zuletzt gerenderten Bildes (nie angezeigt): Anteil der
+#: nassen Fläche, deren Phase im Übergangsbereich liegt und darum unsicher ist.
+LAST_RENDER_DIAG: dict = {}
+
+
+def phase_uncertain_share(frac, wet) -> float | None:
+    """Anteil nasser Pixel mit Schneeanteil klar zwischen Regen und Schnee
+    (0.15–0.85): dort kippt die Phase schon bei gut einem Grad Abweichung."""
+    import numpy as np
+
+    wet = np.asarray(wet, dtype=bool)
+    n = int(wet.sum())
+    if n == 0:
+        return None
+    f = np.asarray(frac, dtype=np.float32)[wet]
+    return round(float(((f > 0.15) & (f < 0.85)).mean()), 3)
 
 
 def forecast_png_key(stamp: str, png: bytes) -> str:
@@ -817,6 +964,11 @@ def _reality_damp(grid, lats, lons, t_dt, ctx: dict):
     return grid * f
 
 
+def _phase_diag_entry() -> dict:
+    v = LAST_RENDER_DIAG.get("phaseUncertain")
+    return {"phaseUncertain": v} if isinstance(v, float) else {}
+
+
 def rasterize_forecast_pngs(
     s3,
     bucket: str,
@@ -824,10 +976,14 @@ def rasterize_forecast_pngs(
     lats: list[float],
     lons: list[float],
     phase1_dense: list | None,
+    end_iso: str | None = None,
 ) -> list[dict]:
     """Baut aus `phase1_dense` (ICON-CH1 minutely_15) für jeden 15-min-Slot
-    ab jetzt bis +48 h ein PNG und lädt es nach `radar/forecast/<ISO>.png`.
-    Gibt eine Liste von Manifest-Einträgen zurück."""
+    ab jetzt bis zum Ende des Modelllaufs ein PNG und lädt es nach
+    `radar/forecast/<ISO>.png`. Gibt eine Liste von Manifest-Einträgen zurück.
+
+    `end_iso` ist der letzte gültige Zeitschritt des Laufs: endet die
+    Bildfolge früher, hat der Lauf ein Loch und nichts wird veröffentlicht."""
     if not phase1_dense or not lats or not lons:
         print("forecast-pngs: no phase1_dense data — skipping")
         return []
@@ -967,12 +1123,21 @@ def rasterize_forecast_pngs(
                 "precipUrl": f"{public_url.rstrip('/')}/{key}",
                 "source": "icon-ch1",
                 "hasPrecip": any_positive,
+                **_phase_diag_entry(),
             },
         ))
 
     if not rendered:
         print("forecast-pngs: keine Frames gerendert — alte Prognose bleibt bestehen")
         return []
+    end_dt = mr.parse(end_iso)
+    if end_dt is not None and end_dt <= horizon:
+        last_t = rendered[-1][2]["t"]
+        if mr.parse(last_t) != end_dt:
+            raise ValueError(
+                f"ICON-CH1 endet bei {last_t} statt beim letzten gültigen Schritt {end_iso}; "
+                "retaining previous manifest"
+            )
 
     manifest_entries: list[dict] = []
     for key, png, entry in rendered:
@@ -1023,13 +1188,19 @@ def rasterize_forecast_hourly_pngs(
     lons: list[float],
     phase2: list | None,
     after_iso: str | None,
+    end_iso: str | None = None,
+    reuse: dict | None = None,
 ) -> list[dict]:
     """Verlängert die Prognose-PNGs mit ICON-CH2-Stundenfeldern.
 
-    Ohne diese PNGs würde der Client die Stundenprognose aus dem groben
-    Sparse-Grid rendern — das ergibt sichtbare Rechteckblöcke. Deshalb werden
-    auch die Stundenslots (nach dem letzten CH1-Slot bis +48 h) im gleichen
-    240 × 144-Raster, mit gleicher Farbskala und gleicher Glättung gerastert."""
+    Die Stundenslots nach dem letzten CH1-Slot werden bis zum letzten gültigen
+    Zeitschritt des CH2-Laufs (`end_iso`, sonst +48 h) mit gleicher Farbskala
+    und gleicher Glättung gerastert — aus dem CH2-Gitter in Modellauflösung,
+    nie aus dem groben Sparse-Grid.
+
+    `reuse` (Zeit → Manifest-Eintrag desselben bestätigten Laufs) erspart das
+    erneute Rendern unveränderter Bilder: ausserhalb der ersten neun Stunden
+    hängt ein CH2-Bild nur vom Modelllauf ab, nicht von Messung oder Uhrzeit."""
     if not phase2:
         print("forecast-hourly-pngs: SKIP — phase2 leer (keine Stundendaten)")
         return []
@@ -1100,8 +1271,9 @@ def rasterize_forecast_hourly_pngs(
     ]
 
     now = datetime.now(tz=timezone.utc)
-    horizon = now + timedelta(hours=48)
+    horizon = mr.parse(end_iso) or now + timedelta(hours=48)
     start = now
+    reused = 0
     if after_iso:
         try:
             after_dt = datetime.fromisoformat(after_iso.replace("Z", "+00:00"))
@@ -1132,6 +1304,18 @@ def rasterize_forecast_hourly_pngs(
             continue
         if t_dt < start or t_dt > horizon:
             continue
+
+        t_key = t_dt.strftime("%Y-%m-%dT%H:%M:00Z")
+        old = (reuse or {}).get(t_key)
+        if old and t_dt > now + timedelta(hours=9):
+            try:
+                old_key = "radar/forecast/" + old["precipUrl"].split("/radar/forecast/", 1)[1]
+                if s3.head_object(Bucket=bucket, Key=old_key).get("ContentLength", 0) > 0:
+                    manifest_entries.append({**old, "t": t_key, "source": "icon-ch2"})
+                    reused += 1
+                    continue
+            except Exception:
+                pass  # Bild fehlt → neu rendern
 
         frame_vals: list[float] = [0.0] * n_pts
         snow_vals: list[float] = [0.0] * n_pts
@@ -1202,14 +1386,15 @@ def rasterize_forecast_hourly_pngs(
         manifest_entries.append({
             "t": t_dt.strftime("%Y-%m-%dT%H:%M:00Z"),
             "precipUrl": f"{public_url.rstrip('/')}/{key}",
-            "source": "icon-seamless",
+            "source": "icon-ch2",
             "hasPrecip": any_positive,
+            **_phase_diag_entry(),
         })
     print(
-        f"forecast-hourly-pngs: uploaded {uploaded} frames, {failed} failed"
+        f"forecast-hourly-pngs: uploaded {uploaded} frames, {reused} unverändert übernommen, {failed} failed"
         + (f", bis {manifest_entries[-1]['t']}" if manifest_entries else ""),
     )
-    if uploaded == 0:
+    if uploaded + reused == 0:
         print("forecast-hourly-pngs: WARN — keine Stundenframes erzeugt (Prognose endet früher)")
     if failed:
         raise RuntimeError(f"{failed} hourly PNG uploads failed; retaining previous manifest")
@@ -1220,7 +1405,58 @@ def rasterize_forecast_hourly_pngs(
 
 
 
-def write_forecast_manifest(s3, bucket: str, frames: list[dict]) -> None:
+def forecast_metadata(frames: list[dict], runs: dict, grids: dict, d2: dict | None, now: datetime) -> dict:
+    """Transparenz-Block des Manifests: welches Modell welchen Zeitraum liefert,
+    aus welchem Lauf (mit ehrlichem Status), bis wohin die Prognose reicht und
+    was vor der Veröffentlichung geprüft wurde. Rein, getestet."""
+    ordered = sorted(frames, key=lambda f: f["t"])
+    models: dict = {}
+    for model_id in ("icon-ch1", "icon-ch2"):
+        own = [f for f in ordered if f.get("source") == model_id]
+        run = dict(runs.get(model_id) or mr.resolve_run(model_id, None, None, None))
+        run.pop("model", None)
+        models[model_id] = {
+            **run,
+            "frames": len(own),
+            "firstFrame": own[0]["t"] if own else None,
+            "lastFrame": own[-1]["t"] if own else None,
+            "stepMinutes": 15 if model_id == "icon-ch1" else 60,
+            **(grids.get(model_id) or {}),
+        }
+    if d2 is not None:
+        models["icon-d2"] = d2
+    ch1, ch2 = models["icon-ch1"], models["icon-ch2"]
+    end = mr.parse(ordered[-1]["t"]) if ordered else None
+    uncertain = [f["phaseUncertain"] for f in ordered if isinstance(f.get("phaseUncertain"), float)]
+    return {
+        "dataUpdatedAt": mr.iso(now),
+        "models": models,
+        "horizon": {
+            "end": mr.iso(end) if end else None,
+            "hours": round((end - now).total_seconds() / 3600, 1) if end else None,
+        },
+        "validation": {
+            "status": "ok",
+            "checkedAt": mr.iso(now),
+            "checks": {
+                "ch1Coverage": FORECAST_STATS.get("coverage"),
+                "ch2Coverage": FORECAST_STATS.get("hourlyCoverage"),
+                "runsUnmixed": True,
+                "timelineGapFree": True,
+                "imagesPresent": True,
+                "seam": {"ch1End": ch1["lastFrame"], "ch2Start": ch2["firstFrame"]},
+            },
+        },
+        "phase": {
+            "uncertainShareMean": round(sum(uncertain) / len(uncertain), 3) if uncertain else None,
+            "uncertainShareMax": max(uncertain) if uncertain else None,
+        },
+    }
+
+
+def write_forecast_manifest(
+    s3, bucket: str, frames: list[dict], meta: dict | None = None, end_iso: str | None = None,
+) -> None:
     # Refuse shortened or gapped forecasts before touching the active manifest.
     times = sorted(datetime.fromisoformat(f["t"].replace("Z", "+00:00")) for f in frames)
     now = datetime.now(timezone.utc)
@@ -1228,6 +1464,18 @@ def write_forecast_manifest(s3, bucket: str, frames: list[dict]) -> None:
         raise ValueError("Incomplete forecast horizon; retaining previous manifest")
     if any(b - a > timedelta(hours=1) for a, b in zip(times, times[1:])):
         raise ValueError("Gap in forecast timeline; retaining previous manifest")
+    if any(b == a for a, b in zip(times, times[1:])):
+        raise ValueError("Duplicate time step in forecast timeline; retaining previous manifest")
+    end_dt = mr.parse(end_iso)
+    if end_dt is not None and times[-1] != end_dt:
+        raise ValueError(
+            f"Forecast ends at {times[-1].isoformat()} instead of the last valid model step "
+            f"{end_iso}; retaining previous manifest"
+        )
+    # Ein Modell je Abschnitt: nach dem ersten ICON-CH2-Bild folgt nie wieder ICON-CH1.
+    order = [f.get("source") for f in sorted(frames, key=lambda f: f["t"])]
+    if "icon-ch2" in order and "icon-ch1" in order[order.index("icon-ch2"):]:
+        raise ValueError("Model segments interleave; retaining previous manifest")
     for frame in frames:
         key = "radar/forecast/" + frame["precipUrl"].split("/radar/forecast/", 1)[1]
         if s3.head_object(Bucket=bucket, Key=key).get("ContentLength", 0) <= 0:
@@ -1244,6 +1492,7 @@ def write_forecast_manifest(s3, bucket: str, frames: list[dict]) -> None:
         "version": VERSION,
         "coverage": FORECAST_STATS.get("coverage"),
         "hourlyCoverage": FORECAST_STATS.get("hourlyCoverage"),
+        **(meta or {}),
         "frames": sorted(frames, key=lambda f: f["t"]),
     }
     s3.put_object(
@@ -1289,7 +1538,23 @@ def downsample_phase1(
 
 
 
+def print_runs() -> None:
+    """Für den Workflow: aktuelle Modellläufe als Schlüssel des Shard-
+    Zwischenspeichers. Ohne Metadaten ein einmaliger Wert (kein Treffer)."""
+    for name, model_id in (("ch1", "icon-ch1"), ("ch2", "icon-ch2")):
+        key = mr.run_key(mr.fetch_meta(model_id))
+        print(f"{name}={key or 'none-' + str(int(time.time()))}")
+
+
+def ch2_grid_info(n_lat: int, n_lon: int) -> dict:
+    lat_km, lon_km = mr.grid_spacing_km(_bbox(), n_lat, n_lon)
+    return {"grid": [n_lat, n_lon], "gridKm": [lat_km, lon_km]}
+
+
 def main() -> None:
+    if "--print-runs" in sys.argv[1:]:
+        print_runs()
+        return
     skip_phaseA = _envflag("SKIP_PHASEA")
     only_phaseA = _envflag("ONLY_PHASEA")
     if skip_phaseA and only_phaseA:
@@ -1299,9 +1564,15 @@ def main() -> None:
     print(f"OPENMETEO INGEST START version={VERSION} mode={mode}")
     pts = build_grid()
     dense_lats, dense_lons, dense_pts = build_grid_dense()
+    ch2_lats, ch2_lons, ch2_pts = build_grid_ch2()
+    grids = {
+        "icon-ch1": ch2_grid_info(len(dense_lats), len(dense_lons)),
+        "icon-ch2": ch2_grid_info(len(ch2_lats), len(ch2_lons)),
+    }
     print(
-        f"grid points: sparse={len(pts)} dense={len(dense_pts)} "
-        f"({len(dense_lats)}×{len(dense_lons)} ≈ native ICON-CH1)"
+        f"grid points: sparse={len(pts)} "
+        f"ICON-CH1={len(dense_pts)} ({len(dense_lats)}×{len(dense_lons)}, {grids['icon-ch1']['gridKm']} km) "
+        f"ICON-CH2={len(ch2_pts)} ({len(ch2_lats)}×{len(ch2_lons)}, {grids['icon-ch2']['gridKm']} km)"
     )
 
     # phase1: ICON-CH1 — minutely_15 für Radar/Nowcast (15-min-Schiene gibt es
@@ -1323,6 +1594,15 @@ def main() -> None:
     # kommt (kein Übergang nach ICON-EU/global im Sichtfenster).
     p2 = {
         "hourly": "precipitation,snowfall,temperature_2m,dew_point_2m,freezing_level_height,wind_speed_10m,wind_direction_10m,wind_gusts_10m,wind_speed_700hPa,wind_direction_700hPa",
+        "past_hours": 12,
+        "forecast_hours": 120,
+        "timezone": "UTC",
+        "models": "meteoswiss_icon_ch2",
+    }
+    # ICON-CH2 für die Prognose-PNGs: eigenes Gitter in Modellauflösung, nur
+    # die Felder für Niederschlag und Phase (Wind bleibt beim Sparse-Grid).
+    p2_png = {
+        "hourly": "precipitation,snowfall,temperature_2m,dew_point_2m,freezing_level_height",
         "past_hours": 12,
         "forecast_hours": 120,
         "timezone": "UTC",
@@ -1392,33 +1672,37 @@ def main() -> None:
         shard_index = int(shard_index_env)
         shard_count = envi("SHARD_COUNT", 3)
         out_dir = os.environ.get("SHARD_OUT_DIR", "shards")
-        start, end = shard_bounds(len(dense_pts), shard_index, shard_count)
-        print(
-            f"SHARD {shard_index + 1}/{shard_count}: phase1 dense points {start}…{end - 1} "
-            f"({end - start} pts) in chunks of {chunk_p1} …"
-        )
-        data = chunk_fetch(
-            "phase1", p1, dense_pts[start:end], chunk_p1,
-            optional=True, max_fail_pct=max_fail_pct,
-        )
-        if data is None:
-            sys.exit(f"shard {shard_index}: phase1 fetch failed — nothing written")
-        os.makedirs(out_dir, exist_ok=True)
-        path = os.path.join(out_dir, f"phase1_shard_{shard_index}.json")
-        with open(path, "w", encoding="utf-8") as fh:
-            json.dump(shard_payload(shard_index, shard_count, dense_pts, data), fh,
-                      separators=(",", ":"))
-        print(f"wrote {path} ({os.path.getsize(path)} bytes)")
+        cache_dir = os.environ.get("SHARD_CACHE_DIR", "")
+        for model_id, params, grid_pts, chunk in (
+            ("icon-ch1", p1, dense_pts, chunk_p1),
+            ("icon-ch2", p2_png, ch2_pts, chunk_p2),
+        ):
+            fetch_shard_segment(
+                model_id, params, grid_pts, shard_index, shard_count, chunk, max_fail_pct,
+                os.path.join(cache_dir, model_id) if cache_dir else "", out_dir,
+            )
         return
 
     merge_dir = os.environ.get("MERGE_SHARDS_DIR") or ""
     merged_dense: list | None = None
+    phase2_png: list | None = None
+    # Modellläufe der beiden Bildsegmente: bestätigt, abgeleitet oder unbekannt.
+    runs: dict = {}
     if merge_dir and not only_phaseA:
         try:
-            merged_dense = merge_shards(load_shards_dir(merge_dir), dense_pts)
+            ch1_shards = load_shards_dir(merge_dir, SEGMENTS["icon-ch1"]["prefix"])
+            merged_dense = merge_shards(ch1_shards, dense_pts)
+            runs["icon-ch1"] = mr.combine_shards("icon-ch1", ch1_shards, "minutely_15")
+            ch2_shards = load_shards_dir(merge_dir, SEGMENTS["icon-ch2"]["prefix"])
+            phase2_png = merge_shards(ch2_shards, ch2_pts)
+            runs["icon-ch2"] = mr.combine_shards("icon-ch2", ch2_shards, "hourly")
+            del ch1_shards, ch2_shards
         except (ValueError, OSError, json.JSONDecodeError) as exc:
             sys.exit(f"shard merge failed ({exc}) — nothing published, previous forecast retained")
-        print(f"merged {len(merged_dense)} dense locations from shards in {merge_dir}")
+        print(
+            f"merged {len(merged_dense)} ICON-CH1 and {len(phase2_png)} ICON-CH2 locations "
+            f"from shards in {merge_dir}"
+        )
 
     key = os.environ.get("OPENMETEO_OUT_KEY", "openmeteo/forecast.json")
     s3 = make_s3()
@@ -1442,9 +1726,20 @@ def main() -> None:
                 f"fetch phase1 dense (ICON-CH1 minutely_15, {len(dense_pts)} pts) "
                 f"in chunks of {chunk_p1} …"
             )
+            meta1 = mr.fetch_meta("icon-ch1")
             phase1_dense = chunk_fetch(
-                "phase1", p1, dense_pts, chunk_p1, optional=True, max_fail_pct=max_fail_pct,
+                "phase1", mr.with_window(p1, "icon-ch1", meta1), dense_pts, chunk_p1,
+                optional=True, max_fail_pct=max_fail_pct,
             )
+            if phase1_dense is not None:
+                try:
+                    runs["icon-ch1"] = mr.combine_shards("icon-ch1", [{
+                        "shard": 0, "data": phase1_dense,
+                        "meta": {"before": meta1, "after": mr.fetch_meta("icon-ch1")},
+                    }], "minutely_15")
+                except ValueError as exc:
+                    print(f"WARN: ICON-CH1 nicht einem Lauf zuordenbar ({exc}) — nichts wird veröffentlicht")
+                    phase1_dense = None
 
         if phase1_dense is None:
             print("phase1 dense failed — versuche Fallback auf bestehenden R2-Cache …")
@@ -1475,12 +1770,15 @@ def main() -> None:
 
     forecast_frames: list[dict] = []
     forecast_published = False
-    forecast_failed = False
+    # Ohne zuordenbaren ICON-CH1-Lauf (z. B. nur alter Sparse-Cache) wird die
+    # Prognose nicht neu veröffentlicht: der letzte geprüfte Stand bleibt.
+    forecast_failed = not only_phaseA and "icon-ch1" not in runs
     REALITY.update(load_reality(s3, bucket))
-    if raster_phase1 and r2_public_url:
+    if raster_phase1 and r2_public_url and not forecast_failed:
         try:
             forecast_frames = rasterize_forecast_pngs(
-                s3, bucket, r2_public_url, raster_lats, raster_lons, raster_phase1
+                s3, bucket, r2_public_url, raster_lats, raster_lons, raster_phase1,
+                end_iso=runs["icon-ch1"].get("lastValid"),
             )
         except Exception as exc:
             forecast_failed = True
@@ -1513,13 +1811,37 @@ def main() -> None:
     # ---- Stunden-Prognose als PNGs anhängen + Manifest schreiben ----
     # Wichtig: Ohne diese PNGs rendert der Client den Stundenbereich aus dem
     # groben Sparse-Grid und die Niederschlagsflächen erscheinen als Blöcke.
-    if r2_public_url:
+    if r2_public_url and not only_phaseA and not forecast_failed:
         try:
+            if phase2_png is None and not merge_dir:
+                print(f"fetch ICON-CH2 für Prognose-PNGs ({len(ch2_pts)} pts) in chunks of {chunk_p2} …")
+                meta2 = mr.fetch_meta("icon-ch2")
+                phase2_png = chunk_fetch(
+                    "icon-ch2", mr.with_window(p2_png, "icon-ch2", meta2), ch2_pts, chunk_p2,
+                    optional=True, max_fail_pct=max_fail_pct,
+                )
+                if phase2_png is not None:
+                    runs["icon-ch2"] = mr.combine_shards("icon-ch2", [{
+                        "shard": 0, "data": phase2_png,
+                        "meta": {"before": meta2, "after": mr.fetch_meta("icon-ch2")},
+                    }], "hourly")
+            if phase2_png is None or "icon-ch2" not in runs:
+                raise ValueError("ICON-CH2 fehlt oder ist keinem Lauf zuordenbar")
+            run2 = runs["icon-ch2"]
+            # Unveränderte Bilder desselben bestätigten Laufs übernehmen.
+            reuse: dict = {}
+            prev_manifest = read_existing_payload(s3, bucket, "radar/forecast-frames.json") or {}
+            prev_run2 = (prev_manifest.get("models") or {}).get("icon-ch2") or {}
+            if (run2.get("runStatus") == mr.CONFIRMED and prev_manifest.get("version") == VERSION
+                    and prev_run2.get("runStatus") == mr.CONFIRMED and prev_run2.get("run") == run2.get("run")
+                    and prev_run2.get("grid") == grids["icon-ch2"]["grid"]):
+                reuse = {f["t"]: f for f in prev_manifest.get("frames") or [] if f.get("source") == "icon-ch2"}
             last_ch1_t = forecast_frames[-1]["t"] if forecast_frames else None
-            hourly_lats, hourly_lons = grid_axes_from_points(pts)
             forecast_frames = forecast_frames + rasterize_forecast_hourly_pngs(
-                s3, bucket, r2_public_url, hourly_lats, hourly_lons, phase2, last_ch1_t
+                s3, bucket, r2_public_url, ch2_lats, ch2_lons, phase2_png, last_ch1_t,
+                end_iso=run2.get("lastValid"), reuse=reuse,
             )
+            phase2_png = None  # Speicher freigeben
         except Exception as exc:
             import traceback
 
@@ -1534,7 +1856,14 @@ def main() -> None:
             )
         elif forecast_frames and not forecast_failed:
             try:
-                write_forecast_manifest(s3, bucket, forecast_frames)
+                from _column_trend import profile_info
+
+                write_forecast_manifest(
+                    s3, bucket, forecast_frames,
+                    meta=forecast_metadata(forecast_frames, runs, grids, profile_info(),
+                                           datetime.now(timezone.utc)),
+                    end_iso=runs["icon-ch2"].get("lastValid"),
+                )
                 forecast_published = True
             except Exception as exc:
                 print(f"WARN: forecast manifest write failed: {exc!r}")
@@ -1574,6 +1903,7 @@ def main() -> None:
         .isoformat(timespec="seconds")
         .replace("+00:00", "Z"),
         "grid": {"points": [{"lat": la, "lon": lo} for la, lo in pts]},
+        "runs": runs or prev.get("runs") or {},
         # Backwards-Compat für src/lib/radar.functions.ts
         "phase1": phase1,
         "phase2": phase2,

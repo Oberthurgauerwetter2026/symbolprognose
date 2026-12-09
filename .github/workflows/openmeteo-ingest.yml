@@ -27,11 +27,20 @@ env:
   # Sparse-Grid (Wind, Bias, phase2/phaseC) — bleibt bewusst grob.
   GRID_LAT: "22"
   GRID_LON: "36"
-  # Dense-Grid für die Prognose-PNGs (66×96 = 6336 Punkte). Zu viel für das
-  # Open-Meteo-Stundenlimit einer IP (5000) — darum auf SHARD_COUNT Runner
-  # verteilt (~1060 Punkte je Runner, kurze Laufzeit).
+  # ICON-CH1-Gitter für die Prognose-PNGs (66×96 = 6336 Punkte, ~3.4 km).
   GRID_LAT_DENSE: "66"
   GRID_LON_DENSE: "96"
+  # ICON-CH2-Gitter für die Prognose-PNGs in nativer Modellauflösung
+  # (~2.1 km): 107×152 = 16264 Punkte, aus der echten Ausdehnung berechnet
+  # (scripts/_model_runs.py::native_grid_shape; ein Längengrad ist hier nur
+  # ~75 km breit).
+  GRID_LAT_CH2: "107"
+  GRID_LON_CH2: "152"
+  # Beide Gitter zusammen sind zu viel für das Open-Meteo-Stundenlimit einer
+  # IP (5000) — darum auf SHARD_COUNT Runner verteilt: je Runner ~1060
+  # CH1- und ~2710 CH2-Punkte. Abgerufen wird nur, wenn ein neuer Modelllauf
+  # vorliegt (CH1 alle 3 h, CH2 alle 6 h); dazwischen liefert der
+  # Zwischenspeicher (actions/cache) denselben, geprüften Lauf.
   SHARD_COUNT: "6"
   # Streng: eine lückenhafte Prognose darf nie publiziert werden.
   PHASE1_DENSE_MAX_FAIL_PCT: "1"
@@ -58,16 +67,38 @@ jobs:
       - name: Install deps
         run: python -m pip install requests boto3
 
-      - name: Fetch phase1 shard ${{ matrix.shard }}
+      # Aktuelle Modellläufe als Schlüssel des Zwischenspeichers. Ohne
+      # Lauf-Metadaten entsteht ein einmaliger Schlüssel (kein Treffer); das
+      # Skript prüft jede gespeicherte Datei selbst nochmals gegen den Lauf.
+      - name: Resolve model runs
+        id: runs
+        run: python -u scripts/ingest_openmeteo.py --print-runs | grep -E '^(ch1|ch2)=' >> "$GITHUB_OUTPUT"
+
+      - name: ICON-CH1 shard cache
+        uses: actions/cache@v4
+        with:
+          path: shardcache/icon-ch1
+          key: om-v6-ch1-${{ env.GRID_LAT_DENSE }}x${{ env.GRID_LON_DENSE }}-${{ env.SHARD_COUNT }}-${{ matrix.shard }}-${{ steps.runs.outputs.ch1 }}
+
+      - name: ICON-CH2 shard cache
+        uses: actions/cache@v4
+        with:
+          path: shardcache/icon-ch2
+          key: om-v6-ch2-${{ env.GRID_LAT_CH2 }}x${{ env.GRID_LON_CH2 }}-${{ env.SHARD_COUNT }}-${{ matrix.shard }}-${{ steps.runs.outputs.ch2 }}
+
+      - name: Fetch ICON-CH1 and ICON-CH2 shard ${{ matrix.shard }}
         env:
           SHARD_INDEX: ${{ matrix.shard }}
           SHARD_OUT_DIR: shards
+          SHARD_CACHE_DIR: shardcache
         run: python -u scripts/ingest_openmeteo.py
 
       - uses: actions/upload-artifact@v4
         with:
           name: phase1-shard-${{ matrix.shard }}
-          path: shards/phase1_shard_${{ matrix.shard }}.json
+          path: |
+            shards/phase1_shard_${{ matrix.shard }}.json
+            shards/phase2_shard_${{ matrix.shard }}.json
           retention-days: 1
           if-no-files-found: error
 
@@ -94,6 +125,9 @@ jobs:
         with:
           pattern: phase1-shard-*
           path: shards
+      # Jeder Shard bringt ICON-CH1 (phase1_shard_N.json) und ICON-CH2
+      # (phase2_shard_N.json) mit; fehlt eines oder passen die Modellläufe
+      # der Shards nicht zusammen, bricht der Merge ab und nichts erscheint.
 
       - name: Merge shards, render and publish
         env:
