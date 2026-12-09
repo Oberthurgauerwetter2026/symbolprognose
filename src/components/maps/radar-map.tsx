@@ -37,7 +37,7 @@ import { FilmstripTimeline } from "./filmstrip-timeline";
 import {
   advancePlayback, playbackSample, buildTimelineSteps, nextModelHour, type PlaybackPosition,
   advanceFluid, createPlayhead, fluidSegment, FLUID_SPEEDS, type FluidState,
-  FORECAST_ANIMATION_KEY, FORECAST_ANIMATION_OPTIONS, originalStepMs, parseForecastAnimation, type ForecastAnimationMode,
+  FORECAST_ANIMATION_DEFAULT, FORECAST_ANIMATION_KEY, FORECAST_ANIMATION_OPTIONS, originalStepMs, parseForecastAnimation, type ForecastAnimationMode,
   FLUID_HOUR_MS, HOLD_HOUR_MS, HOLD_TRANSITIONS, HOLD_TRANSITION_DEFAULT, HOLD_TRANSITION_KEY, holdShownMs, parseHoldTransition, naturalShownMs,
   SEQUENCE_STEPS, SEQUENCE_STEP_DEFAULT, SEQUENCE_STEP_KEY, parseSequenceStep, sequenceShownMs,
   advectQuarterMs, FLUID_QUARTER_MS,
@@ -2038,7 +2038,7 @@ function RadarMapInner({
     initialDataUpdatedAt: initialFrames ? Date.now() : undefined,
   });
 
-  const [animMode, setAnimMode] = useState<ForecastAnimationMode>("fluid");
+  const [animMode, setAnimMode] = useState<ForecastAnimationMode>(FORECAST_ANIMATION_DEFAULT);
   // Testbildfolge nur laden, wenn die Testvariante im App-Radar gewählt ist.
   const { data: advectData } = useQuery({
     ...advectFramesQuery(),
@@ -2086,7 +2086,7 @@ function RadarMapInner({
   const fluidGate = useRef<FluidGate | null>(null);
   const fluidStats = useRef<(() => FluidStats) | null>(null);
   const scrubMsRef = useRef<number | null>(null);
-  // Prognoseanimation: «Fliessend» (Standard) oder nur die unveränderten Modellraster, je Gerät gespeichert.
+  // Prognoseanimation: «Original-Modellstunden» (Standard bis zum Abschluss der Tests) oder «Fliessend», je Gerät gespeichert.
   const originalRef = useRef(false);
   originalRef.current = animatedPrecip && animMode === "original";
   // Testvariante «Klar»: Modellraster halten, erst am Schrittende kurz wechseln.

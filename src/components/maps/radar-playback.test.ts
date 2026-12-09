@@ -181,9 +181,9 @@ describe("Prognoseanimation: Original-Modellstunden", () => {
     assert.equal(originalStepMs(steps, H + 59 * 60_000), H);
     assert.equal(originalStepMs(steps, 5 * H), 3 * H);
   });
-  test("fluid stays the default unless original was stored", () => {
-    assert.equal(parseForecastAnimation(null), "fluid");
-    assert.equal(parseForecastAnimation("x"), "fluid");
+  test("original model hours are the default; a stored fluid choice is kept", () => {
+    assert.equal(parseForecastAnimation(null), "original");
+    assert.equal(parseForecastAnimation("x"), "original");
     assert.equal(parseForecastAnimation("fluid"), "fluid");
     assert.equal(parseForecastAnimation("original"), "original");
   });
@@ -248,7 +248,7 @@ describe("Variante «Natürlich»: Raster halten, dann Mengen mischen", () => {
   });
   test("die Wahl bleibt lesbar, Unbekanntes fällt auf «Fliessend»", () => {
     assert.equal(parseForecastAnimation("natural"), "natural");
-    assert.equal(parseForecastAnimation("naturally"), "fluid");
+    assert.equal(parseForecastAnimation("naturally"), "original");
   });
 });
 
@@ -287,7 +287,7 @@ describe("Natürlich – Advektion Test", () => {
   test("is a selectable, stored test variant while Fliessend stays the default", () => {
     assert.ok(FORECAST_ANIMATION_OPTIONS.some((o) => o.value === "advect" && o.label === "Natürlich – Advektion Test"));
     assert.equal(parseForecastAnimation("advect"), "advect");
-    assert.equal(parseForecastAnimation(null), "fluid");
+    assert.equal(parseForecastAnimation(null), "original");
   });
   test("adds computed quarter frames to the timeline only where they exist", () => {
     const frames = [
@@ -320,7 +320,7 @@ describe("test variant «Natürlich – Hybrid Test»", () => {
     assert.ok(FORECAST_ANIMATION_OPTIONS.some((o) => o.value === "hybrid" && o.label === "Natürlich – Hybrid Test"));
     assert.equal(FORECAST_ANIMATION_OPTIONS[0]?.value, "fluid");
     assert.equal(parseForecastAnimation("hybrid"), "hybrid");
-    assert.equal(parseForecastAnimation("anything"), "fluid");
+    assert.equal(parseForecastAnimation("anything"), "original");
     assert.equal(parseHybridQuarter("200"), 200);
     assert.equal(parseHybridQuarter("17"), HYBRID_QUARTER_DEFAULT);
   });

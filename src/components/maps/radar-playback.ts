@@ -266,9 +266,14 @@ export const FORECAST_ANIMATION_OPTIONS: readonly { value: ForecastAnimationMode
   { value: "hold", label: "Klar – Test" },
   { value: "original", label: "Original-Modellstunden" },
 ];
-/** Gespeicherte Wahl lesen; alles Unbekannte bleibt beim Standard «Fliessend». */
+/**
+ * Standard, solange die Testvarianten nicht abgeschlossen sind: die unveränderten
+ * Modellstunden (Nutzerentscheid). «Fliessend» bleibt wählbar und gespeichert.
+ */
+export const FORECAST_ANIMATION_DEFAULT: ForecastAnimationMode = "original";
+/** Gespeicherte Wahl lesen; alles Unbekannte fällt auf den Standard zurück. */
 export function parseForecastAnimation(raw: string | null | undefined): ForecastAnimationMode {
-  return raw === "original" ? "original" : raw === "hybrid" ? "hybrid" : raw === "advect" ? "advect" : raw === "sequence" ? "sequence" : raw === "hold" ? "hold" : raw === "natural" ? "natural" : "fluid";
+  return FORECAST_ANIMATION_OPTIONS.find((o) => o.value === raw)?.value ?? FORECAST_ANIMATION_DEFAULT;
 }
 /**
  * Original-Modus: Die Zeit liegt immer genau auf einem echten Zeitschritt
