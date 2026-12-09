@@ -3,7 +3,7 @@ import L from "leaflet";
 import { useMap } from "react-leaflet";
 import { toast } from "sonner";
 import { attachCanvasZoomAnim, detachCanvasZoomAnim } from "./canvas-zoom-anim";
-import { fluidPace, fluidPaced, fluidSegment, holdApplies, holdWeight, type Playhead } from "./radar-playback";
+import { fluidPace, fluidPaced, fluidSegment, holdApplies, holdWeight, naturalWeight, type Playhead } from "./radar-playback";
 import { SCALE, SNOW_SCALE, SLEET_SCALE, FZRA_SCALE, phaseFromAlpha } from "@/lib/radar-palette";
 import { attenuateRadarBand } from "@/lib/radar-nowcast";
 import {
@@ -110,7 +110,7 @@ varying vec2 vLL;
 uniform sampler2D uA, uB, uPA, uPB;
 uniform vec4 uBA, uBB, uBPA, uBPB;
 uniform vec2 uSA, uSB, uSPA, uSPB;
-uniform float uFA, uFB, uW, uPW, uHasB, uFactor, uK, uStrong, uSoft;
+uniform float uFA, uFB, uW, uPW, uHasB, uFactor, uK, uStrong, uSoft, uPhys, uNoPhase;
 uniform float uT[N];
 uniform vec3 uRain[N];
 uniform float uAlpha[N];
@@ -149,6 +149,26 @@ float atten(float band) {
   }
   return float(N);
 }
+// Stufenwert (stetig) in Niederschlagsmenge mm/h und zurück, stückweise linear
+// zwischen den Stufengrenzen – dieselbe Zuordnung wie in atten.
+float toMm(float band) {
+  if (band <= 0.0) return 0.0;
+  float upper = clamp(ceil(band), 1.0, float(N));
+  float lo = 0.0;
+  float hi = 0.0;
+  for (int i = 0; i < N; i++) {
+    if (float(i) == upper - 2.0) lo = uT[i];
+    if (float(i) == upper - 1.0) hi = uT[i];
+  }
+  return lo + (hi - lo) * (min(band, float(N)) - upper + 1.0);
+}
+float toBand(float v) {
+  if (v < uT[0]) return v / uT[0];
+  for (int i = 1; i < N; i++) {
+    if (v < uT[i]) return float(i) + (v - uT[i - 1]) / (uT[i] - uT[i - 1]);
+  }
+  return float(N);
+}
 vec2 phaseOf(sampler2D t, vec4 b, vec2 size) {
   vec2 f = clamp(pix(b, size), vec2(0.0), size - 1.0);
   return texture2D(t, (f + 0.5) / size).gb;
@@ -172,7 +192,15 @@ void main() {
     }
   }
   float v = (1.0 - w) * a + w * b;
-  if (uSoft > 0.0 && w > 0.0) {
+  float pw = uPW;
+  if (uPhys > 0.5 && w > 0.0) {
+    // «Natürlich»: Mengen (mm/h) mischen, erst danach einfärben. Die Phase
+    // kommt ungemischt von der Stunde, die an diesem Ort mehr beiträgt.
+    float ma = (1.0 - w) * toMm(a);
+    float mb = w * toMm(b);
+    v = toBand(ma + mb);
+    pw = mb > ma ? 1.0 : 0.0;
+  } else if (uSoft > 0.0 && w > 0.0) {
     // Unterwegs wandern die Kanten des weichen Felds; was in beiden Stunden
     // fällt, bleibt mindestens so stark wie die schwächere Stunde.
     float soft = (1.0 - w) * mix(a, sa, uSoft) + w * mix(b, sb, uSoft);
@@ -186,13 +214,14 @@ void main() {
   for (int i = 0; i < N; i++) {
     if (float(i) == band - 1.0) { rain = uRain[i]; alpha = uAlpha[i]; }
   }
-  vec2 ph = mix(phaseOf(uPA, uBPA, uSPA), phaseOf(uPB, uBPB, uSPB), uPW);
+  vec2 ph = mix(phaseOf(uPA, uBPA, uSPA), phaseOf(uPB, uBPB, uSPB), pw);
   float strong = band >= uStrong ? 1.0 : 0.0;
   vec3 sleet = mix(uSleet[0], uSleet[1], strong);
   vec3 snow = mix(uSnow[0], uSnow[1], strong);
   vec3 rgb;
   float s = ph.x;
-  if (ph.y >= 0.5) rgb = mix(uFz[0], uFz[1], strong);
+  if (uNoPhase > 0.5) rgb = rain;
+  else if (ph.y >= 0.5) rgb = mix(uFz[0], uFz[1], strong);
   else if (s <= 0.15) rgb = rain;
   else if (s >= 0.85) rgb = snow;
   else if (s < 0.5) rgb = mix(rain, sleet, smoothstep(0.15, 0.35, s));
@@ -222,7 +251,13 @@ const lerpBounds = (a: FluidBounds, b: FluidBounds, t: number): FluidBounds => (
 
 export function RadarFluidLayer({
   steps, playhead, scale, opacity, maskStore, gate, onFailure, original = false, holdMs = null,
+  natural = false, intensityOnly = false,
 }: {
+  /** Variante «Natürlich»: Raster halten, dann Niederschlagsmengen mischen
+   *  und erst danach einfärben; Phase ungemischt, ohne Weichzeichnung. */
+  natural?: boolean;
+  /** Vergleichsansicht: nur die Intensität, ohne Phasenfarben. */
+  intensityOnly?: boolean;
   steps: FluidStep[];
   playhead: Playhead;
   scale: Display;
@@ -239,8 +274,8 @@ export function RadarFluidLayer({
   holdMs?: number | null;
 }) {
   const map = useMap();
-  const props = useRef({ steps, scale, opacity, maskStore, onFailure, original, holdMs });
-  props.current = { steps, scale, opacity, maskStore, onFailure, original, holdMs };
+  const props = useRef({ steps, scale, opacity, maskStore, onFailure, original, holdMs, natural, intensityOnly });
+  props.current = { steps, scale, opacity, maskStore, onFailure, original, holdMs, natural, intensityOnly };
   const api = useRef<{ draw: () => void; stepsChanged: () => void } | null>(null);
 
   useEffect(() => {
@@ -289,7 +324,7 @@ export function RadarFluidLayer({
       gl.useProgram(prog);
       loc = {};
       for (const name of ["uA", "uB", "uPA", "uPB", "uBA", "uBB", "uBPA", "uBPB", "uSA", "uSB", "uSPA", "uSPB",
-        "uFA", "uFB", "uW", "uPW", "uHasB", "uFactor", "uK", "uStrong", "uSoft", "uT[0]", "uRain[0]", "uAlpha[0]", "uSleet[0]", "uSnow[0]", "uFz[0]"]) {
+        "uFA", "uFB", "uW", "uPW", "uHasB", "uFactor", "uK", "uStrong", "uSoft", "uPhys", "uNoPhase", "uT[0]", "uRain[0]", "uAlpha[0]", "uSleet[0]", "uSnow[0]", "uFz[0]"]) {
         loc[name] = gl.getUniformLocation(prog, name);
       }
       buf = gl.createBuffer();
@@ -593,9 +628,12 @@ export function RadarFluidLayer({
       // Modellstunden: Bild ruht kurz, gleitet weich und kommt vor dem Schrittende an.
       const hold = props.current.holdMs;
       const held = hold != null && !!B && B.url !== A.url && holdApplies(B.ms - A.ms);
-      const paced = !held && !!B && B.url !== A.url && fluidPaced(B.ms - A.ms);
+      const natural = props.current.natural;
+      const naturalHeld = natural && !!B && B.url !== A.url && holdApplies(B.ms - A.ms);
+      const paced = !held && !natural && !!B && B.url !== A.url && fluidPaced(B.ms - A.ms);
       let w = B && !props.current.original
-        ? held ? holdWeight(seg.progress, hold) : paced ? fluidPace(seg.progress) : seg.progress
+        ? naturalHeld ? naturalWeight(seg.progress)
+          : held ? holdWeight(seg.progress, hold) : paced ? fluidPace(seg.progress) : seg.progress
         : 0;
       let boundsA = A.bounds;
       let tb: Tex | null = null;
@@ -659,6 +697,8 @@ export function RadarFluidLayer({
       gl.uniform1f(loc["uW"]!, blend);
       const softOn = paced && tb !== null && ta.forecast && tb.forecast;
       gl.uniform1f(loc["uSoft"]!, softOn ? SOFT_PEAK * Math.sin(Math.PI * blend) : 0);
+      gl.uniform1f(loc["uPhys"]!, natural && tb !== null ? 1 : 0);
+      gl.uniform1f(loc["uNoPhase"]!, props.current.intensityOnly ? 1 : 0);
       gl.uniform1f(loc["uPW"]!, phaseB === phaseA ? 0 : w);
       gl.uniform1f(loc["uHasB"]!, tb ? 1 : 0);
       gl.uniform1f(loc["uFactor"]!, factor);
@@ -729,7 +769,7 @@ export function RadarFluidLayer({
   }, [map, playhead]);
 
   useEffect(() => { api.current?.stepsChanged(); }, [steps]);
-  useEffect(() => { api.current?.draw(); }, [scale, opacity, maskStore, original, holdMs]);
+  useEffect(() => { api.current?.draw(); }, [scale, opacity, maskStore, original, holdMs, natural, intensityOnly]);
 
   return null;
 }

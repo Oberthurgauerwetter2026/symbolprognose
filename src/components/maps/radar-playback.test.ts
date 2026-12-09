@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import { strict as assert } from "node:assert";
-import { advancePlayback, buildTimelineSteps, nextModelHour, playbackDuration, playbackSample, advanceFluid, createPlayhead, fluidSegment, fluidStepDuration, FLUID_SPEEDS, originalStepMs, parseForecastAnimation, fluidPace, fluidPaced, HOLD_HOUR_MS, holdApplies, holdShownMs, holdWeight, parseHoldTransition } from "./radar-playback";
+import { advancePlayback, buildTimelineSteps, nextModelHour, playbackDuration, playbackSample, advanceFluid, createPlayhead, fluidSegment, fluidStepDuration, FLUID_SPEEDS, originalStepMs, parseForecastAnimation, fluidPace, fluidPaced, HOLD_HOUR_MS, holdApplies, holdShownMs, holdWeight, parseHoldTransition, NATURAL_HOLD, naturalShownMs, naturalWeight } from "./radar-playback";
 
 describe("radar playback at the default 2× speed", () => {
   const times = [0, 300_000, 1_200_000, 4_800_000];
@@ -224,5 +224,30 @@ describe("Variante «Klar»: Originalraster halten, dann kurzer Übergang", () =
     assert.equal(parseHoldTransition("999"), 180);
     assert.equal(parseHoldTransition("250"), 250);
     assert.equal(parseForecastAnimation("hold"), "hold");
+  });
+});
+
+describe("Variante «Natürlich»: Raster halten, dann Mengen mischen", () => {
+  const H = 3_600_000;
+  const steps = [0, 300_000, 600_000, 600_000 + H, 600_000 + 2 * H];
+  test("die erste Hälfte des Schritts steht das unveränderte Raster", () => {
+    assert.equal(NATURAL_HOLD, 0.5);
+    for (const p of [0, 0.2, 0.5]) assert.equal(naturalWeight(p), 0);
+    assert.ok(naturalWeight(0.51) > 0);
+    assert.ok(Math.abs(naturalWeight(0.75) - 0.5) < 1e-9);
+    assert.equal(naturalWeight(1), 1);
+  });
+  test("gleiche Abspielgeschwindigkeit wie «Fliessend»", () => {
+    assert.equal(advanceFluid({ ms: 600_000, hold: 0 }, 1400, steps, 1).ms, 600_000 + H);
+  });
+  test("die angezeigte Zeit ist die des überwiegend gezeigten Modellzustands", () => {
+    const a = 600_000;
+    assert.equal(naturalShownMs(steps, a + H * 0.7), a);
+    assert.equal(naturalShownMs(steps, a + H * 0.8), a + H);
+    assert.equal(naturalShownMs(steps, 150_000), 150_000);
+  });
+  test("die Wahl bleibt lesbar, Unbekanntes fällt auf «Fliessend»", () => {
+    assert.equal(parseForecastAnimation("natural"), "natural");
+    assert.equal(parseForecastAnimation("naturally"), "fluid");
   });
 });

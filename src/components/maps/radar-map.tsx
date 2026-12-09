@@ -37,7 +37,7 @@ import {
   advancePlayback, playbackSample, buildTimelineSteps, nextModelHour, type PlaybackPosition,
   advanceFluid, createPlayhead, fluidSegment, FLUID_SPEEDS, type FluidState,
   FORECAST_ANIMATION_KEY, FORECAST_ANIMATION_OPTIONS, originalStepMs, parseForecastAnimation, type ForecastAnimationMode,
-  FLUID_HOUR_MS, HOLD_HOUR_MS, HOLD_TRANSITIONS, HOLD_TRANSITION_DEFAULT, HOLD_TRANSITION_KEY, holdShownMs, parseHoldTransition,
+  FLUID_HOUR_MS, HOLD_HOUR_MS, HOLD_TRANSITIONS, HOLD_TRANSITION_DEFAULT, HOLD_TRANSITION_KEY, holdShownMs, parseHoldTransition, naturalShownMs,
 } from "./radar-playback";
 import { RadarFluidLayer, fluidRenderingSupported, type FluidGate, type FluidStep } from "./radar-fluid-layer";
 import { CityMarkers } from "./city-markers";
@@ -2071,6 +2071,9 @@ function RadarMapInner({
   // Testvariante «Klar»: Modellraster halten, erst am Schrittende kurz wechseln.
   const [holdTransition, setHoldTransition] = useState<number>(HOLD_TRANSITION_DEFAULT);
   const holdOn = animatedPrecip && animMode === "hold";
+  // Testvariante «Natürlich» und Vergleichsansicht ohne Phasenfarben (nicht gespeichert).
+  const naturalOn = animatedPrecip && animMode === "natural";
+  const [intensityOnly, setIntensityOnly] = useState(false);
   const hourMsRef = useRef(FLUID_HOUR_MS);
   hourMsRef.current = holdOn ? HOLD_HOUR_MS : FLUID_HOUR_MS;
   useEffect(() => {
@@ -2594,6 +2597,8 @@ function RadarMapInner({
                       onFailure={() => setFluid(false)}
                       original={animMode === "original"}
                       holdMs={holdOn ? holdTransition : null}
+                      natural={naturalOn}
+                      intensityOnly={intensityOnly}
                     />
                   )}
                   {gridFrame && (
@@ -2836,7 +2841,7 @@ function RadarMapInner({
                       formatBubble={(d) => fmtBubble(d, d.getTime() <= Date.now())}
                       playhead={fluid ? playhead : undefined}
                       snapLabel={animatedPrecip && animMode === "original"}
-                      labelMs={holdOn ? (ms) => holdShownMs(timelineSteps, ms, holdTransition) : undefined}
+                      labelMs={holdOn ? (ms) => holdShownMs(timelineSteps, ms, holdTransition) : naturalOn ? (ms) => naturalShownMs(timelineSteps, ms) : undefined}
                       onScrubMs={(ms) => {
                         if (fluid) {
                           // Stufenlos: Die Karte folgt dem Finger und bleibt an der gewählten Stelle stehen.
@@ -2984,6 +2989,23 @@ function RadarMapInner({
                                   })}
                                 </div>
                               </div>
+                            )}
+                            {fluid && (
+                              <button
+                                type="button"
+                                role="switch"
+                                aria-checked={intensityOnly}
+                                onClick={() => setIntensityOnly((v) => !v)}
+                                className="mt-1.5 flex w-full items-center justify-between gap-2 text-left"
+                              >
+                                <span className="text-[11px] text-neutral-600">Vergleich: nur Intensität, ohne Phasenfarben</span>
+                                <span
+                                  className="relative h-4 w-7 shrink-0 rounded-full transition"
+                                  style={{ background: intensityOnly ? BRAND : "#d4d4d4" }}
+                                >
+                                  <span className={cn("absolute top-0.5 h-3 w-3 rounded-full bg-white transition-all", intensityOnly ? "left-3.5" : "left-0.5")} />
+                                </span>
+                              </button>
                             )}
                           </div>
                         )}

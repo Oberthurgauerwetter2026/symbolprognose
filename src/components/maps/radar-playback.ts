@@ -242,16 +242,17 @@ export function createPlayhead(): Playhead {
 }
 
 /** Prognoseanimation: fliessende Zwischenbilder oder nur die unveränderten Modellraster. */
-export type ForecastAnimationMode = "fluid" | "hold" | "original";
+export type ForecastAnimationMode = "fluid" | "natural" | "hold" | "original";
 export const FORECAST_ANIMATION_KEY = "radar.forecastAnimation";
 export const FORECAST_ANIMATION_OPTIONS: readonly { value: ForecastAnimationMode; label: string }[] = [
   { value: "fluid", label: "Fliessend" },
+  { value: "natural", label: "Natürlich – Test" },
   { value: "hold", label: "Klar – Test" },
   { value: "original", label: "Original-Modellstunden" },
 ];
 /** Gespeicherte Wahl lesen; alles Unbekannte bleibt beim Standard «Fliessend». */
 export function parseForecastAnimation(raw: string | null | undefined): ForecastAnimationMode {
-  return raw === "original" ? "original" : raw === "hold" ? "hold" : "fluid";
+  return raw === "original" ? "original" : raw === "hold" ? "hold" : raw === "natural" ? "natural" : "fluid";
 }
 /**
  * Original-Modus: Die Zeit liegt immer genau auf einem echten Zeitschritt
@@ -300,4 +301,27 @@ export function holdShownMs(steps: readonly number[], ms: number, transitionMs: 
   const b = steps[index + 1];
   if (a === undefined || b === undefined || !holdApplies(b - a)) return ms;
   return holdWeight(progress, transitionMs) >= 0.5 ? b : a;
+}
+
+// ===================== «Natürlich»: Menge mischen, Phase eindeutig =====================
+// Testvariante nach dem Vorbild von Wetterring: Das Modellraster steht die
+// erste Hälfte des Schritts unverändert, danach gehen die Niederschlagsmengen
+// (mm/h) der beiden Raster ineinander über und werden erst dann eingefärbt.
+// Der Übergang ist ein fester Anteil des Schritts und folgt damit dem echten
+// Zeitabstand der Bilder. Keine Weichzeichnung, keine Bewegungsvektoren.
+
+/** Anteil des Schritts, den das unveränderte Raster am Anfang steht. */
+export const NATURAL_HOLD = 0.5;
+/** Bildgewicht des nächsten Rasters: 0 während des Haltens, dann weich auf 1. */
+export function naturalWeight(progress: number): number {
+  const t = Math.max(0, Math.min(1, (progress - NATURAL_HOLD) / (1 - NATURAL_HOLD)));
+  return t * t * (3 - 2 * t);
+}
+/** Zeit des überwiegend gezeigten Modellzustands; 5-Minuten-Schritte behalten ihre Zeit. */
+export function naturalShownMs(steps: readonly number[], ms: number): number {
+  const { index, progress } = fluidSegment(steps, ms);
+  const a = steps[index];
+  const b = steps[index + 1];
+  if (a === undefined || b === undefined || !holdApplies(b - a)) return ms;
+  return naturalWeight(progress) >= 0.5 ? b : a;
 }
