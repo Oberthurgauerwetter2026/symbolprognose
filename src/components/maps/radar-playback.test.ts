@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import { strict as assert } from "node:assert";
-import { advancePlayback, buildTimelineSteps, nextModelHour, playbackDuration, playbackSample, advanceFluid, createPlayhead, fluidSegment, fluidStepDuration, FLUID_SPEEDS, originalStepMs, parseForecastAnimation, fluidPace, fluidPaced, HOLD_HOUR_MS, holdApplies, holdShownMs, holdWeight, parseHoldTransition, NATURAL_HOLD, naturalShownMs, naturalWeight } from "./radar-playback";
+import { advancePlayback, buildTimelineSteps, nextModelHour, playbackDuration, playbackSample, advanceFluid, createPlayhead, fluidSegment, fluidStepDuration, FLUID_SPEEDS, originalStepMs, parseForecastAnimation, fluidPace, fluidPaced, HOLD_HOUR_MS, holdApplies, holdShownMs, holdWeight, parseHoldTransition, NATURAL_HOLD, naturalShownMs, naturalWeight, parseSequenceStep, sequenceShownMs, sequenceWeight, SEQUENCE_STEPS } from "./radar-playback";
 
 describe("radar playback at the default 2× speed", () => {
   const times = [0, 300_000, 1_200_000, 4_800_000];
@@ -249,5 +249,33 @@ describe("Variante «Natürlich»: Raster halten, dann Mengen mischen", () => {
   test("die Wahl bleibt lesbar, Unbekanntes fällt auf «Fliessend»", () => {
     assert.equal(parseForecastAnimation("natural"), "natural");
     assert.equal(parseForecastAnimation("naturally"), "fluid");
+  });
+});
+
+describe("Testvariante «Bildsequenz»: Modellstunden als unveränderte Einzelbilder", () => {
+  const H = 3_600_000;
+  // 5-Minuten-Schritte (Messung/Nowcast), danach Modellstunden.
+  const steps = [0, 300_000, 600_000, 600_000 + H, 600_000 + 2 * H];
+  test("Modellstunden werden nie gemischt", () => {
+    for (const p of [0, 0.25, 0.5, 0.99]) assert.equal(sequenceWeight(H, p), 0);
+  });
+  test("Messung und Nowcast (5-Minuten-Schritte) laufen unverändert linear", () => {
+    for (const p of [0, 0.25, 0.5, 0.99]) assert.equal(sequenceWeight(300_000, p), p);
+    assert.equal(advanceFluid({ ms: 0, hold: 0 }, 200, steps, 1, 300).ms, 300_000);
+  });
+  test("wählbar sind 250, 300 und 350 ms je Modellstunde", () => {
+    assert.deepEqual([...SEQUENCE_STEPS], [250, 300, 350]);
+    for (const ms of SEQUENCE_STEPS) assert.equal(advanceFluid({ ms: 600_000, hold: 0 }, ms, steps, 1, ms).ms, 600_000 + H);
+    assert.equal(parseSequenceStep("350"), 350);
+    assert.equal(parseSequenceStep("400"), 300);
+    assert.equal(parseSequenceStep(null), 300);
+  });
+  test("die Uhr zeigt die stehende Modellstunde, im Messteil die laufende Zeit", () => {
+    assert.equal(sequenceShownMs(steps, 600_000 + H * 0.9), 600_000);
+    assert.equal(sequenceShownMs(steps, 600_000 + H), 600_000 + H);
+    assert.equal(sequenceShownMs(steps, 150_000), 150_000);
+  });
+  test("die Wahl bleibt lesbar", () => {
+    assert.equal(parseForecastAnimation("sequence"), "sequence");
   });
 });

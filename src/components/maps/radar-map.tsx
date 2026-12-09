@@ -38,6 +38,7 @@ import {
   advanceFluid, createPlayhead, fluidSegment, FLUID_SPEEDS, type FluidState,
   FORECAST_ANIMATION_KEY, FORECAST_ANIMATION_OPTIONS, originalStepMs, parseForecastAnimation, type ForecastAnimationMode,
   FLUID_HOUR_MS, HOLD_HOUR_MS, HOLD_TRANSITIONS, HOLD_TRANSITION_DEFAULT, HOLD_TRANSITION_KEY, holdShownMs, parseHoldTransition, naturalShownMs,
+  SEQUENCE_STEPS, SEQUENCE_STEP_DEFAULT, SEQUENCE_STEP_KEY, parseSequenceStep, sequenceShownMs,
 } from "./radar-playback";
 import { RadarFluidLayer, fluidRenderingSupported, type FluidGate, type FluidStep } from "./radar-fluid-layer";
 import { CityMarkers } from "./city-markers";
@@ -2074,12 +2075,16 @@ function RadarMapInner({
   // Testvariante «Natürlich» und Vergleichsansicht ohne Phasenfarben (nicht gespeichert).
   const naturalOn = animatedPrecip && animMode === "natural";
   const [intensityOnly, setIntensityOnly] = useState(false);
+  // Testvariante «Bildsequenz»: Modellstunden als harte Einzelbilder (nur Modellteil).
+  const sequenceOn = animatedPrecip && animMode === "sequence";
+  const [sequenceStep, setSequenceStep] = useState<number>(SEQUENCE_STEP_DEFAULT);
   const hourMsRef = useRef(FLUID_HOUR_MS);
-  hourMsRef.current = holdOn ? HOLD_HOUR_MS : FLUID_HOUR_MS;
+  hourMsRef.current = holdOn ? HOLD_HOUR_MS : sequenceOn ? sequenceStep : FLUID_HOUR_MS;
   useEffect(() => {
     if (!animatedPrecip) return;
     setAnimMode(parseForecastAnimation(window.localStorage.getItem(FORECAST_ANIMATION_KEY)));
     setHoldTransition(parseHoldTransition(window.localStorage.getItem(HOLD_TRANSITION_KEY)));
+    setSequenceStep(parseSequenceStep(window.localStorage.getItem(SEQUENCE_STEP_KEY)));
   }, [animatedPrecip]);
   const displayScale = useContext(RadarPaletteContext);
   const [speed, setSpeed] = useState(fluid ? 1 : 2);
@@ -2599,6 +2604,7 @@ function RadarMapInner({
                       holdMs={holdOn ? holdTransition : null}
                       natural={naturalOn}
                       intensityOnly={intensityOnly}
+                      sequence={sequenceOn}
                     />
                   )}
                   {gridFrame && (
@@ -2841,7 +2847,7 @@ function RadarMapInner({
                       formatBubble={(d) => fmtBubble(d, d.getTime() <= Date.now())}
                       playhead={fluid ? playhead : undefined}
                       snapLabel={animatedPrecip && animMode === "original"}
-                      labelMs={holdOn ? (ms) => holdShownMs(timelineSteps, ms, holdTransition) : naturalOn ? (ms) => naturalShownMs(timelineSteps, ms) : undefined}
+                      labelMs={sequenceOn ? (ms) => sequenceShownMs(timelineSteps, ms) : holdOn ? (ms) => holdShownMs(timelineSteps, ms, holdTransition) : naturalOn ? (ms) => naturalShownMs(timelineSteps, ms) : undefined}
                       onScrubMs={(ms) => {
                         if (fluid) {
                           // Stufenlos: Die Karte folgt dem Finger und bleibt an der gewählten Stelle stehen.
@@ -2961,6 +2967,35 @@ function RadarMapInner({
                                 );
                               })}
                             </div>
+                            {animMode === "sequence" && (
+                              <div role="radiogroup" aria-label="Dauer je Modellstunde" className="mt-1.5 flex items-center gap-1.5">
+                                <span className="text-[11px] text-neutral-600">Je Stunde</span>
+                                <div className="flex flex-1 rounded-xl border border-neutral-200 bg-white p-0.5">
+                                  {SEQUENCE_STEPS.map((ms) => {
+                                    const active = sequenceStep === ms;
+                                    return (
+                                      <button
+                                        key={ms}
+                                        type="button"
+                                        role="radio"
+                                        aria-checked={active}
+                                        onClick={() => {
+                                          window.localStorage.setItem(SEQUENCE_STEP_KEY, String(ms));
+                                          setSequenceStep(ms);
+                                        }}
+                                        className={cn(
+                                          "flex-1 rounded-[10px] px-1 py-1 text-[11px] font-semibold transition",
+                                          active ? "text-white shadow-sm" : "text-neutral-600 hover:text-neutral-900",
+                                        )}
+                                        style={active ? { background: BRAND } : undefined}
+                                      >
+                                        {ms} ms
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            )}
                             {animMode === "hold" && (
                               <div role="radiogroup" aria-label="Übergangsdauer" className="mt-1.5 flex items-center gap-1.5">
                                 <span className="text-[11px] text-neutral-600">Übergang</span>

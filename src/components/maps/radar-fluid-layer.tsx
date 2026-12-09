@@ -3,7 +3,7 @@ import L from "leaflet";
 import { useMap } from "react-leaflet";
 import { toast } from "sonner";
 import { attachCanvasZoomAnim, detachCanvasZoomAnim } from "./canvas-zoom-anim";
-import { fluidPace, fluidPaced, fluidSegment, holdApplies, holdWeight, naturalWeight, type Playhead } from "./radar-playback";
+import { fluidPace, fluidPaced, fluidSegment, holdApplies, holdWeight, naturalWeight, sequenceWeight, type Playhead } from "./radar-playback";
 import { SCALE, SNOW_SCALE, SLEET_SCALE, FZRA_SCALE, phaseFromAlpha } from "@/lib/radar-palette";
 import { attenuateRadarBand } from "@/lib/radar-nowcast";
 import {
@@ -251,11 +251,13 @@ const lerpBounds = (a: FluidBounds, b: FluidBounds, t: number): FluidBounds => (
 
 export function RadarFluidLayer({
   steps, playhead, scale, opacity, maskStore, gate, onFailure, original = false, holdMs = null,
-  natural = false, intensityOnly = false,
+  natural = false, intensityOnly = false, sequence = false,
 }: {
   /** Variante «Natürlich»: Raster halten, dann Niederschlagsmengen mischen
    *  und erst danach einfärben; Phase ungemischt, ohne Weichzeichnung. */
   natural?: boolean;
+  /** Variante «Bildsequenz»: Modellstunden als unveränderte Einzelbilder ohne Mischung. */
+  sequence?: boolean;
   /** Vergleichsansicht: nur die Intensität, ohne Phasenfarben. */
   intensityOnly?: boolean;
   steps: FluidStep[];
@@ -274,8 +276,8 @@ export function RadarFluidLayer({
   holdMs?: number | null;
 }) {
   const map = useMap();
-  const props = useRef({ steps, scale, opacity, maskStore, onFailure, original, holdMs, natural, intensityOnly });
-  props.current = { steps, scale, opacity, maskStore, onFailure, original, holdMs, natural, intensityOnly };
+  const props = useRef({ steps, scale, opacity, maskStore, onFailure, original, holdMs, natural, intensityOnly, sequence });
+  props.current = { steps, scale, opacity, maskStore, onFailure, original, holdMs, natural, intensityOnly, sequence };
   const api = useRef<{ draw: () => void; stepsChanged: () => void } | null>(null);
 
   useEffect(() => {
@@ -630,9 +632,11 @@ export function RadarFluidLayer({
       const held = hold != null && !!B && B.url !== A.url && holdApplies(B.ms - A.ms);
       const natural = props.current.natural;
       const naturalHeld = natural && !!B && B.url !== A.url && holdApplies(B.ms - A.ms);
-      const paced = !held && !natural && !!B && B.url !== A.url && fluidPaced(B.ms - A.ms);
+      const sequence = props.current.sequence;
+      const paced = !held && !natural && !sequence && !!B && B.url !== A.url && fluidPaced(B.ms - A.ms);
       let w = B && !props.current.original
-        ? naturalHeld ? naturalWeight(seg.progress)
+        ? sequence ? sequenceWeight(B.ms - A.ms, seg.progress)
+          : naturalHeld ? naturalWeight(seg.progress)
           : held ? holdWeight(seg.progress, hold) : paced ? fluidPace(seg.progress) : seg.progress
         : 0;
       let boundsA = A.bounds;
@@ -769,7 +773,7 @@ export function RadarFluidLayer({
   }, [map, playhead]);
 
   useEffect(() => { api.current?.stepsChanged(); }, [steps]);
-  useEffect(() => { api.current?.draw(); }, [scale, opacity, maskStore, original, holdMs, natural, intensityOnly]);
+  useEffect(() => { api.current?.draw(); }, [scale, opacity, maskStore, original, holdMs, natural, intensityOnly, sequence]);
 
   return null;
 }

@@ -242,17 +242,18 @@ export function createPlayhead(): Playhead {
 }
 
 /** Prognoseanimation: fliessende Zwischenbilder oder nur die unveränderten Modellraster. */
-export type ForecastAnimationMode = "fluid" | "natural" | "hold" | "original";
+export type ForecastAnimationMode = "fluid" | "sequence" | "natural" | "hold" | "original";
 export const FORECAST_ANIMATION_KEY = "radar.forecastAnimation";
 export const FORECAST_ANIMATION_OPTIONS: readonly { value: ForecastAnimationMode; label: string }[] = [
   { value: "fluid", label: "Fliessend" },
+  { value: "sequence", label: "Bildsequenz – Test" },
   { value: "natural", label: "Natürlich – Test" },
   { value: "hold", label: "Klar – Test" },
   { value: "original", label: "Original-Modellstunden" },
 ];
 /** Gespeicherte Wahl lesen; alles Unbekannte bleibt beim Standard «Fliessend». */
 export function parseForecastAnimation(raw: string | null | undefined): ForecastAnimationMode {
-  return raw === "original" ? "original" : raw === "hold" ? "hold" : raw === "natural" ? "natural" : "fluid";
+  return raw === "original" ? "original" : raw === "sequence" ? "sequence" : raw === "hold" ? "hold" : raw === "natural" ? "natural" : "fluid";
 }
 /**
  * Original-Modus: Die Zeit liegt immer genau auf einem echten Zeitschritt
@@ -324,4 +325,31 @@ export function naturalShownMs(steps: readonly number[], ms: number): number {
   const b = steps[index + 1];
   if (a === undefined || b === undefined || !holdApplies(b - a)) return ms;
   return naturalWeight(progress) >= 0.5 ? b : a;
+}
+
+// ===================== «Bildsequenz»: Modellstunden als Einzelbilder =====================
+// Testvariante nach dem Vorbild von SRF Meteo: Jede Modellstunde steht als
+// unverändertes Originalraster und wechselt hart zur nächsten – keinerlei
+// zeitliche Mischung. Gilt nur für Modellschritte; Messung und Nowcast
+// (5-Minuten-Schritte) laufen unverändert wie im Modus «Fliessend».
+
+/** Wählbare Dauer einer Modellstunde (ms bei 1×). */
+export const SEQUENCE_STEPS = [250, 300, 350] as const;
+export const SEQUENCE_STEP_DEFAULT = 300;
+export const SEQUENCE_STEP_KEY = "radar.sequenceStepMs";
+export function parseSequenceStep(raw: string | null | undefined): number {
+  const n = Number(raw);
+  return (SEQUENCE_STEPS as readonly number[]).includes(n) ? n : SEQUENCE_STEP_DEFAULT;
+}
+/** Bildgewicht des nächsten Rasters: Modellschritte nie gemischt, kurze Schritte unverändert linear. */
+export function sequenceWeight(spanMs: number, progress: number): number {
+  return holdApplies(spanMs) ? 0 : progress;
+}
+/** Gezeigter Zustand: in Modellschritten das stehende Raster, sonst die laufende Zeit. */
+export function sequenceShownMs(steps: readonly number[], ms: number): number {
+  const { index } = fluidSegment(steps, ms);
+  const a = steps[index];
+  const b = steps[index + 1];
+  if (a === undefined || b === undefined || !holdApplies(b - a)) return ms;
+  return a;
 }
