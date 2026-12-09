@@ -1,6 +1,6 @@
 import { withErrorBoundary } from "@/components/app-error-boundary";
 import { SourceFooter } from "@/components/source-footer";
-import { forecastInfoLine, shownSourceLabel } from "@/lib/forecast-info";
+import { forecastInfoLine } from "@/lib/forecast-info";
 import { ForeignReliefLayers } from "./foreign-relief-layers";
 import { RadarPageGradient } from "./radar-page-gradient";
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
@@ -3009,7 +3009,6 @@ function RadarMapInner({
           {animatedPrecip && forecastInfo && (
             <span className="block" data-forecast-info>
               {forecastInfoLine(forecastInfo)}
-              {shownSourceLabel(currentFrame?.source) ? <> · Gezeigt: {shownSourceLabel(currentFrame?.source)}</> : null}
             </span>
           )}
         </SourceFooter>

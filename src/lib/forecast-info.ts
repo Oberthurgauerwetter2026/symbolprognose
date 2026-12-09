@@ -109,18 +109,11 @@ export function untilLabel(iso: string): string {
   return `${p.weekday} ${p.hour}${p.minute === "00" ? "" : `:${p.minute}`} Uhr`;
 }
 
-/** Eine dezente Zeile für den Informationsbereich unter der Karte. */
+/** Eine knappe Zeile unter der Karte: nur Modell und Modelllauf (Nutzerwunsch). */
 export function forecastInfoLine(info: ForecastInfo): string {
-  const parts: string[] = [];
-  for (const m of info.models) {
-    if (m.id === "icon-d2") {
-      parts.push(`Niederschlagsart der ersten 8 h mit ${m.name} (${runLabel(m)})`);
-    } else {
-      parts.push(`${m.name} (${runLabel(m)})${m.to ? ` bis ${untilLabel(m.to)}` : ""}`);
-    }
-  }
-  const p = localParts(info.updatedAt);
-  parts.push(`Datenstand ${p.hour}:${p.minute} Uhr${info.validated ? ", geprüft" : ""}`);
+  const parts = info.models
+    .filter((m) => m.id !== "icon-d2")
+    .map((m) => `${m.name} (${runLabel(m)})`);
   return `Prognose: ${parts.join(" · ")}`;
 }
 

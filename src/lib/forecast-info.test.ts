@@ -57,8 +57,7 @@ describe("Herkunft der Prognose", () => {
   it("schreibt Zeiten in Schweizer Zeit und die Läufe in UTC", () => {
     expect(untilLabel("2026-12-10T09:00:00Z")).toBe("Do 10 Uhr");
     expect(forecastInfoLine(parseForecastInfo(manifest)!)).toBe(
-      "Prognose: ICON-CH1 (Lauf 9.12. 00 UTC) bis Do 10 Uhr · ICON-CH2 (Lauf 9.12. 00 UTC, abgeleitet) bis Mo 01 Uhr · " +
-        "Niederschlagsart der ersten 8 h mit ICON-D2 (Lauf 9.12. 00 UTC) · Datenstand 05:32 Uhr, geprüft",
+      "Prognose: ICON-CH1 (Lauf 9.12. 00 UTC) · ICON-CH2 (Lauf 9.12. 00 UTC, abgeleitet)",
     );
   });
 });
