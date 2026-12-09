@@ -1,6 +1,5 @@
 import { withErrorBoundary } from "@/components/app-error-boundary";
 import { SourceFooter } from "@/components/source-footer";
-import { forecastInfoLine } from "@/lib/forecast-info";
 import { ForeignReliefLayers } from "./foreign-relief-layers";
 import { RadarPageGradient } from "./radar-page-gradient";
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
@@ -2363,8 +2362,6 @@ function RadarMapInner({
   }, [fluid, data, frames, timelineSteps]);
 
   const currentFrame = idx !== null ? frames[idx] ?? null : null;
-  // Modelle, Modellläufe und Datenstand der Prognose (ältere Datensätze: keine Angabe).
-  const forecastInfo = data && "forecastInfo" in data ? data.forecastInfo : undefined;
   // Der sichtbare Zustand wird unten über `timelineStateForMs` kontinuierlich
   // zwischen den benachbarten Frames gerendert.
 
@@ -3005,11 +3002,6 @@ function RadarMapInner({
               </a>{" "}
               (Blitze)
             </>
-          )}
-          {animatedPrecip && forecastInfo && (
-            <span className="block" data-forecast-info>
-              {forecastInfoLine(forecastInfo)}
-            </span>
           )}
         </SourceFooter>
 
