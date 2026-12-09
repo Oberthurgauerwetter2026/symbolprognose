@@ -127,17 +127,9 @@ bool inside(vec2 f, vec2 size) {
 float tap(sampler2D t, vec2 size, vec2 f) {
   return texture2D(t, (f + 0.5) / size).r * uK;
 }
-// Entspricht sampleRadarBand: bilinear, Prognosekanten mit ortsfester Körnung.
+// Rein bilinear: Prognosekanten ohne zusätzliche Körnung (Nutzerwunsch).
 float sampleBand(sampler2D t, vec2 size, vec2 f, bool forecast) {
-  float v = tap(t, size, f);
-  if (!forecast || v <= 0.0 || v >= 1.5) return v;
-  vec2 p = floor(f);
-  float m = min(min(tap(t, size, p), tap(t, size, p + vec2(1.0, 0.0))),
-                min(tap(t, size, p + vec2(0.0, 1.0)), tap(t, size, p + vec2(1.0, 1.0))));
-  if (m > 0.0) return v;
-  float dx = 0.38 * sin(f.x * 2.17 + f.y * 1.31) * cos(f.y * 0.73);
-  float dy = 0.38 * sin(f.y * 2.43 - f.x * 1.11) * cos(f.x * 0.67);
-  return tap(t, size, f + vec2(dx, dy));
+  return tap(t, size, f);
 }
 // Entspricht attenuateRadarBand.
 float atten(float band) {
