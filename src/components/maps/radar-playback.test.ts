@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import { strict as assert } from "node:assert";
-import { advancePlayback, buildTimelineSteps, nextModelHour, playbackDuration, playbackSample, advanceFluid, createPlayhead, fluidSegment, fluidStepDuration, FLUID_SPEEDS, originalStepMs, parseForecastAnimation, fluidPace, fluidPaced } from "./radar-playback";
+import { advancePlayback, buildTimelineSteps, nextModelHour, playbackDuration, playbackSample, advanceFluid, createPlayhead, fluidSegment, fluidStepDuration, FLUID_SPEEDS, originalStepMs, parseForecastAnimation, fluidPace, fluidPaced, HOLD_HOUR_MS, holdApplies, holdShownMs, holdWeight, parseHoldTransition } from "./radar-playback";
 
 describe("radar playback at the default 2× speed", () => {
   const times = [0, 300_000, 1_200_000, 4_800_000];
@@ -186,5 +186,43 @@ describe("Prognoseanimation: Original-Modellstunden", () => {
     assert.equal(parseForecastAnimation("x"), "fluid");
     assert.equal(parseForecastAnimation("fluid"), "fluid");
     assert.equal(parseForecastAnimation("original"), "original");
+  });
+});
+
+describe("Variante «Klar»: Originalraster halten, dann kurzer Übergang", () => {
+  const H = 3_600_000;
+  const steps = [0, 300_000, 600_000, 600_000 + H, 600_000 + 2 * H];
+  test("ein Stundenschritt dauert 800 ms", () => {
+    assert.equal(HOLD_HOUR_MS, 800);
+    assert.equal(advanceFluid({ ms: 600_000, hold: 0 }, 800, steps, 1, HOLD_HOUR_MS).ms, 600_000 + H);
+  });
+  test("620 ms unverändertes Originalraster, dann 180 ms Übergang", () => {
+    for (const ms of [0, 200, 400, 620]) assert.equal(holdWeight(ms / 800, 180), 0);
+    assert.ok(holdWeight(621 / 800, 180) > 0);
+    assert.ok(Math.abs(holdWeight(710 / 800, 180) - 0.5) < 1e-9);
+    assert.equal(holdWeight(1, 180), 1);
+  });
+  test("Übergangsdauern 100 und 250 ms halten 700 bzw. 550 ms", () => {
+    assert.equal(holdWeight(700 / 800, 100), 0);
+    assert.ok(holdWeight(701 / 800, 100) > 0);
+    assert.equal(holdWeight(550 / 800, 250), 0);
+    assert.ok(holdWeight(551 / 800, 250) > 0);
+  });
+  test("die angezeigte Zeit ist die des gezeigten Modellzustands", () => {
+    const a = 600_000;
+    assert.equal(holdShownMs(steps, a + H * 0.5, 180), a);
+    assert.equal(holdShownMs(steps, a + H * (700 / 800), 180), a);
+    assert.equal(holdShownMs(steps, a + H * (720 / 800), 180), a + H);
+  });
+  test("Mess- und Nowcast-Schritte im 5-Minuten-Raster bleiben stufenlos", () => {
+    assert.equal(holdApplies(5 * 60_000), false);
+    assert.equal(holdApplies(15 * 60_000), true);
+    assert.equal(holdShownMs(steps, 150_000, 180), 150_000);
+  });
+  test("unbekannte Übergangsdauer fällt auf 180 ms zurück", () => {
+    assert.equal(parseHoldTransition(null), 180);
+    assert.equal(parseHoldTransition("999"), 180);
+    assert.equal(parseHoldTransition("250"), 250);
+    assert.equal(parseForecastAnimation("hold"), "hold");
   });
 });

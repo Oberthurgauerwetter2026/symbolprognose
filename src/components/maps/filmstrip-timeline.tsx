@@ -36,6 +36,7 @@ export function FilmstripTimeline({
   nowcastEndMs,
   playhead,
   snapLabel = false,
+  labelMs,
 }: {
   frames: FilmstripFrame[];
   idx: number;
@@ -58,6 +59,8 @@ export function FilmstripTimeline({
   playhead?: Playhead;
   /** Beim Ziehen nur echte Zeitschritte als Uhrzeit zeigen (Original-Modellstunden). */
   snapLabel?: boolean;
+  /** Uhrzeit des tatsächlich gezeigten Zustands zur Abspielzeit (Variante «Klar»). */
+  labelMs?: (ms: number) => number;
 }) {
   const stripRef = useRef<HTMLDivElement | null>(null);
   const bubbleRef = useRef<HTMLSpanElement | null>(null);
@@ -156,12 +159,12 @@ export function FilmstripTimeline({
       : frameMs;
   const translateX = containerW / 2 - msToX(motionMs);
   const nowLeft = Math.max(0, Math.min(totalWidth, msToX(nowMs)));
-  const bubbleLabel = formatBubble(new Date(snapLabel && dragging ? frameMs : playhead && playing && !dragging ? Math.round(motionMs / 300_000) * 300_000 : motionMs));
+  const bubbleLabel = formatBubble(new Date(snapLabel && dragging ? frameMs : playhead && labelMs && labelMs(motionMs) !== motionMs ? labelMs(motionMs) : playhead && playing && !dragging ? Math.round(motionMs / 300_000) * 300_000 : motionMs));
 
   // Beim Abspielen schreibt die Abspielzeit Streifen und Uhrzeit direkt, ohne
   // die Seite neu aufzubauen; die Uhr zählt dabei ruhig in 5-Minuten-Schritten.
-  const liveRef = useRef({ containerW, dragging, playing, msToX, formatBubble, tMin, tMax });
-  liveRef.current = { containerW, dragging, playing, msToX, formatBubble, tMin, tMax };
+  const liveRef = useRef({ containerW, dragging, playing, msToX, formatBubble, tMin, tMax, labelMs });
+  liveRef.current = { containerW, dragging, playing, msToX, formatBubble, tMin, tMax, labelMs };
   useEffect(() => {
     if (!playhead) return;
     return playhead.subscribe(() => {
@@ -173,7 +176,9 @@ export function FilmstripTimeline({
         stripRef.current.style.transform = `translate3d(${v.containerW / 2 - v.msToX(ms)}px,0,0)`;
       }
       if (bubbleRef.current) {
-        const shown = v.playing ? Math.round(ms / 300_000) * 300_000 : ms;
+        const mapped = v.labelMs ? v.labelMs(ms) : ms;
+        // Gehaltene Modellraster zeigen ihre eigene Zeit, alles andere zählt ruhig in 5-Minuten-Schritten.
+        const shown = mapped !== ms ? mapped : v.playing ? Math.round(ms / 300_000) * 300_000 : ms;
         const label = v.formatBubble(new Date(shown));
         if (bubbleRef.current.textContent !== label) bubbleRef.current.textContent = label;
       }

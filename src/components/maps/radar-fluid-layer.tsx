@@ -3,7 +3,7 @@ import L from "leaflet";
 import { useMap } from "react-leaflet";
 import { toast } from "sonner";
 import { attachCanvasZoomAnim, detachCanvasZoomAnim } from "./canvas-zoom-anim";
-import { fluidPace, fluidPaced, fluidSegment, type Playhead } from "./radar-playback";
+import { fluidPace, fluidPaced, fluidSegment, holdApplies, holdWeight, type Playhead } from "./radar-playback";
 import { SCALE, SNOW_SCALE, SLEET_SCALE, FZRA_SCALE, phaseFromAlpha } from "@/lib/radar-palette";
 import { attenuateRadarBand } from "@/lib/radar-nowcast";
 import {
@@ -221,7 +221,7 @@ const lerpBounds = (a: FluidBounds, b: FluidBounds, t: number): FluidBounds => (
 });
 
 export function RadarFluidLayer({
-  steps, playhead, scale, opacity, maskStore, gate, onFailure, original = false,
+  steps, playhead, scale, opacity, maskStore, gate, onFailure, original = false, holdMs = null,
 }: {
   steps: FluidStep[];
   playhead: Playhead;
@@ -234,10 +234,13 @@ export function RadarFluidLayer({
   /** «Original-Modellstunden»: nie zwei Zeitschritte mischen, auch nicht beim
    *  Ziehen des Zeitreglers — gezeichnet wird allein das Bild des Zeitschritts. */
   original?: boolean;
+  /** Variante «Klar»: Modellraster halten und erst in den letzten `holdMs`
+   *  (von 800 ms) zum nächsten wechseln; ohne Weichzeichnung. */
+  holdMs?: number | null;
 }) {
   const map = useMap();
-  const props = useRef({ steps, scale, opacity, maskStore, onFailure, original });
-  props.current = { steps, scale, opacity, maskStore, onFailure, original };
+  const props = useRef({ steps, scale, opacity, maskStore, onFailure, original, holdMs });
+  props.current = { steps, scale, opacity, maskStore, onFailure, original, holdMs };
   const api = useRef<{ draw: () => void; stepsChanged: () => void } | null>(null);
 
   useEffect(() => {
@@ -588,8 +591,12 @@ export function RadarFluidLayer({
       const B = s[seg.index + 1];
       // Original-Modus: Mischgewicht fest 0, egal wo der Zeitregler steht.
       // Modellstunden: Bild ruht kurz, gleitet weich und kommt vor dem Schrittende an.
-      const paced = !!B && B.url !== A.url && fluidPaced(B.ms - A.ms);
-      let w = B && !props.current.original ? (paced ? fluidPace(seg.progress) : seg.progress) : 0;
+      const hold = props.current.holdMs;
+      const held = hold != null && !!B && B.url !== A.url && holdApplies(B.ms - A.ms);
+      const paced = !held && !!B && B.url !== A.url && fluidPaced(B.ms - A.ms);
+      let w = B && !props.current.original
+        ? held ? holdWeight(seg.progress, hold) : paced ? fluidPace(seg.progress) : seg.progress
+        : 0;
       let boundsA = A.bounds;
       let tb: Tex | null = null;
       if (B && w > 0) {
@@ -722,7 +729,7 @@ export function RadarFluidLayer({
   }, [map, playhead]);
 
   useEffect(() => { api.current?.stepsChanged(); }, [steps]);
-  useEffect(() => { api.current?.draw(); }, [scale, opacity, maskStore, original]);
+  useEffect(() => { api.current?.draw(); }, [scale, opacity, maskStore, original, holdMs]);
 
   return null;
 }

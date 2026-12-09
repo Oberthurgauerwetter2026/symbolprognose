@@ -162,8 +162,8 @@ export const FLUID_SPEEDS = [0.5, 1, 2, 4] as const;
 export type FluidState = { ms: number; hold: number };
 
 /** Echtzeit für einen Schritt der Zeitleiste mit der Datenspanne `spanMs`. */
-export function fluidStepDuration(spanMs: number, speed: number): number {
-  const base = spanMs <= 7.5 * 60_000 ? FLUID_FIVE_MIN_MS : spanMs <= 20 * 60_000 ? FLUID_QUARTER_MS : FLUID_HOUR_MS;
+export function fluidStepDuration(spanMs: number, speed: number, hourMs: number = FLUID_HOUR_MS): number {
+  const base = spanMs <= 7.5 * 60_000 ? FLUID_FIVE_MIN_MS : spanMs <= 20 * 60_000 ? FLUID_QUARTER_MS : hourMs;
   return base / Math.max(0.25, speed);
 }
 
@@ -188,7 +188,7 @@ export function fluidSegment(steps: readonly number[], ms: number): { index: num
 }
 
 /** Zeit um `delta` Echtzeit-ms weiterführen; am Ende kurz halten, dann von vorn. */
-export function advanceFluid(state: FluidState, delta: number, steps: readonly number[], speed: number): FluidState {
+export function advanceFluid(state: FluidState, delta: number, steps: readonly number[], speed: number, hourMs: number = FLUID_HOUR_MS): FluidState {
   const n = steps.length;
   if (n < 2) return { ms: steps[0] ?? state.ms, hold: 0 };
   const first = steps[0] ?? 0;
@@ -208,7 +208,7 @@ export function advanceFluid(state: FluidState, delta: number, steps: readonly n
     const { index } = fluidSegment(steps, ms);
     const a = steps[index] ?? ms;
     const b = steps[index + 1] ?? last;
-    const rate = (b - a) / fluidStepDuration(b - a, speed);
+    const rate = (b - a) / fluidStepDuration(b - a, speed, hourMs);
     const need = (b - ms) / rate;
     if (left < need) return { ms: ms + left * rate, hold: 0 };
     left -= need;
@@ -242,15 +242,16 @@ export function createPlayhead(): Playhead {
 }
 
 /** Prognoseanimation: fliessende Zwischenbilder oder nur die unveränderten Modellraster. */
-export type ForecastAnimationMode = "fluid" | "original";
+export type ForecastAnimationMode = "fluid" | "hold" | "original";
 export const FORECAST_ANIMATION_KEY = "radar.forecastAnimation";
 export const FORECAST_ANIMATION_OPTIONS: readonly { value: ForecastAnimationMode; label: string }[] = [
   { value: "fluid", label: "Fliessend" },
+  { value: "hold", label: "Klar – Test" },
   { value: "original", label: "Original-Modellstunden" },
 ];
 /** Gespeicherte Wahl lesen; alles Unbekannte bleibt beim Standard «Fliessend». */
 export function parseForecastAnimation(raw: string | null | undefined): ForecastAnimationMode {
-  return raw === "original" ? "original" : "fluid";
+  return raw === "original" ? "original" : raw === "hold" ? "hold" : "fluid";
 }
 /**
  * Original-Modus: Die Zeit liegt immer genau auf einem echten Zeitschritt
@@ -259,4 +260,44 @@ export function parseForecastAnimation(raw: string | null | undefined): Forecast
 export function originalStepMs(steps: readonly number[], ms: number): number {
   if (steps.length === 0) return ms;
   return steps[fluidSegment(steps, ms).index] ?? ms;
+}
+
+// ===================== «Klar»: Modellbild halten, dann kurz wechseln =====================
+// Testvariante: Das unveränderte Modellraster steht den grössten Teil des
+// Schritts, erst am Ende blendet es kurz zum nächsten. Keine Dauermischung,
+// keine Weichzeichnung, keine Bewegungsvektoren.
+
+/** Dauer eines Stundenschritts in der Variante «Klar» bei 1×. */
+export const HOLD_HOUR_MS = 800;
+/** Wählbare Übergangsdauern (ms bei 1×) am Ende des Stundenschritts. */
+export const HOLD_TRANSITIONS = [100, 180, 250] as const;
+export const HOLD_TRANSITION_DEFAULT = 180;
+export const HOLD_TRANSITION_KEY = "radar.holdTransitionMs";
+export function parseHoldTransition(raw: string | null | undefined): number {
+  const n = Number(raw);
+  return (HOLD_TRANSITIONS as readonly number[]).includes(n) ? n : HOLD_TRANSITION_DEFAULT;
+}
+/** Nur Modellschritte (länger als das 5-Minuten-Raster von Messung und Nowcast) werden gehalten. */
+export function holdApplies(spanMs: number): boolean {
+  return spanMs > 7.5 * 60_000;
+}
+/**
+ * Bildgewicht des nächsten Rasters: 0 (reines Originalraster), bis nur noch
+ * der Übergangsanteil des Schritts bleibt, dann weich auf 1.
+ */
+export function holdWeight(progress: number, transitionMs: number): number {
+  const f = Math.max(0.01, Math.min(1, transitionMs / HOLD_HOUR_MS));
+  const t = Math.max(0, Math.min(1, (progress - (1 - f)) / f));
+  return t * t * (3 - 2 * t);
+}
+/**
+ * Zeit des tatsächlich gezeigten Modellzustands: das gehaltene Raster, ab der
+ * Mitte des kurzen Übergangs das nächste. Kurze Schritte behalten ihre Zeit.
+ */
+export function holdShownMs(steps: readonly number[], ms: number, transitionMs: number): number {
+  const { index, progress } = fluidSegment(steps, ms);
+  const a = steps[index];
+  const b = steps[index + 1];
+  if (a === undefined || b === undefined || !holdApplies(b - a)) return ms;
+  return holdWeight(progress, transitionMs) >= 0.5 ? b : a;
 }
