@@ -250,10 +250,15 @@ export function FilmstripTimeline({
   const onDown = (e: React.PointerEvent) => {
     stopMomentum();
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    dragStartRef.current = { x: e.clientX, ms: motionMs };
+    // Die Abspielzeit kann seit dem letzten Seitenaufbau weitergerückt sein
+    // (Tasten, Wiedergabe): immer von der tatsächlich gezeigten Zeit aus ziehen,
+    // sonst springt die Karte beim Anfassen um einen Zeitschritt zurück.
+    const live = playhead?.get();
+    const startMs = typeof live === "number" ? Math.max(tMin, Math.min(tMax, live)) : motionMs;
+    dragStartRef.current = { x: e.clientX, ms: startMs };
     velRef.current = 0;
     lastMoveRef.current = { x: e.clientX, t: performance.now() };
-    setDragMs(motionMs);
+    setDragMs(startMs);
     if (isCoarsePointer()) haptic(6);
   };
 
