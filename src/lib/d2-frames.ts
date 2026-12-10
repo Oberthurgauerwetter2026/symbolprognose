@@ -134,7 +134,8 @@ export function mergeTestNowcast<T extends NowcastLike>(frames: readonly T[], te
 
 /** Klartext der Nowcast-Methode für die Diagnose. */
 export function nowcastMethodText(test: NowcastTest | null, applied: boolean): string {
-  if (!test || !applied) return "Nowcast: Standard (Radarzug, 5 Minuten) – Testbilder passen nicht zur letzten Messung";
+  if (!test) return "Nowcast: Standard (Radarzug, 5 Minuten) – noch keine Testbilder vorhanden";
+  if (!applied) return "Nowcast: Standard (Radarzug, 5 Minuten) – Testbilder passen nicht zur letzten Messung";
   if (test.factor === 1) return "Nowcast: Radarzug mit vollem Vektor (Rückblick bestätigt), 5 Minuten";
   if (test.factor === 0) return "Nowcast: Niederschlag ortsfest (Rückblick: kein Zug), 5 Minuten";
   return `Nowcast: Radarzug mit ${Math.round(test.factor * 100)} % der Geschwindigkeit (Rückblick), 5 Minuten`;
