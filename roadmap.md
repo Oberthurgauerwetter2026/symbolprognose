@@ -178,3 +178,8 @@
 - [x] Bestehende Modellabhängigkeiten untersucht; 98 Dezember-Startzeiten gegen Radar für D2-/CH1-Tendenzen und 52 weitere Radar-Startzeiten geprüft. Isolierter Baustein, Tests und diagnostische Videos; Zwischenbericht mit Grenzen.
 - [ ] Abschliessende Bewertung der rückblickgewählten Dezember-Variante (lange Zusatzrechnung beendet, kein vollständiges Ergebnis; noch kein Freigabebeleg).
 - [ ] Original-DWD-Daten über vollständige Reichweite, historische Stations-/Phasenvalidierung, Modellübergang bis CH2 und tatsächliche App-Videos; nicht implementiert, keine produktive Änderung.
+
+## Neue Radarprognose als Testvariante (10. Dez.)
+- [x] «ICON-D2 – 15 Minuten (Test)»: eigener Import der DWD-Originaldaten (15-Minuten-Felder, ~2.1 km, ungerundet), eigene Bildfolge, im Zahnrad wählbar, Rückfall auf Hybrid. Probelauf mit dem 18-UTC-Lauf (191 Bilder) und Kartenansicht auf 402 px geprüft; 17 neue Tests. Im echten Import und veröffentlicht noch nicht gelaufen.
+- [ ] Rest der Anweisung ab «4. Niederschlagsphasen» fehlt (Datei brach ab) – wartet auf den Nutzer.
+- [ ] Optimierter Nowcast als Testvariante (lageabhängig ziehend/ortsfest, vorsichtige Modelltendenz) samt abschliessender Validierung; bisher nur Offline-Baustein und Zwischenbericht.

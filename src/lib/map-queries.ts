@@ -10,7 +10,7 @@ import { queryOptions } from "@tanstack/react-query";
 import { SPOTS } from "@/data/spots";
 import { getAggregatedForecastBatch } from "@/lib/forecast-aggregated.functions";
 import { getRadarFrames } from "@/lib/radar.functions";
-import { getAdvectFrames } from "@/lib/radar-advect.functions";
+import { getAdvectFrames, getD2Frames } from "@/lib/radar-advect.functions";
 import { getPastPrecipSums, getSumsPreview, type PastSums } from "@/lib/precip-past.functions";
 import type { SumsSurface } from "@/lib/sums-preview";
 import { unpackDeep } from "@/lib/sums-pack";
@@ -85,6 +85,16 @@ export const advectFramesQuery = (variant: "standard" | "local" = "standard") =>
   queryOptions({
     queryKey: ["radar-advect-frames", variant],
     queryFn: () => getAdvectFrames({ data: { variant } }),
+    staleTime: 60_000,
+    gcTime: 30 * 60_000,
+    refetchInterval: 120_000,
+  });
+
+/** Bildfolge der Testvariante «ICON-D2 – 15 Minuten (Test)». */
+export const d2FramesQuery = () =>
+  queryOptions({
+    queryKey: ["radar-d2-frames"],
+    queryFn: () => getD2Frames(),
     staleTime: 60_000,
     gcTime: 30 * 60_000,
     refetchInterval: 120_000,

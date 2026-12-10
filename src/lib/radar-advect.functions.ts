@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { checkAdvectManifest, type AdvectFrame, type AdvectStatus } from "./advect-frames";
+import { checkD2Manifest, type D2Frame, type D2Status } from "./d2-frames";
 import { fetchR2, r2ObjectUrlCandidates } from "./r2-url.server";
 
 async function readJson(path: string): Promise<unknown> {
@@ -61,3 +62,15 @@ export const getAdvectFrames = createServerFn({ method: "GET" })
       variant: tried?.status.active ? "local" : "standard",
     };
   });
+
+export type D2Result = { frames: D2Frame[]; status: D2Status };
+
+/**
+ * Bildfolge der Testvariante «ICON-D2 – 15 Minuten (Test)»: originale
+ * Viertelstundenfelder eines bestätigten, aktuellen ICON-D2-Laufs; sonst leer
+ * samt Grund (dann gilt die bisherige Prognose).
+ */
+export const getD2Frames = createServerFn({ method: "GET" }).handler(async (): Promise<D2Result> => {
+  const used = checkD2Manifest(await readJson("radar/forecast-d2.json"), Date.now());
+  return { frames: used.frames.map((f) => ({ ...f, url: toProxy(f.url) })), status: used.status };
+});

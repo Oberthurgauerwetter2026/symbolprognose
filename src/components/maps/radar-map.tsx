@@ -31,7 +31,8 @@ import { Button } from "@/components/ui/button";
 
 import { type RadarPayload, type RadarFrame } from "@/lib/radar.functions";
 import { getLightningStrikes, type LightningStrike } from "@/lib/lightning.functions";
-import { advectFramesQuery, radarFramesQuery } from "@/lib/map-queries";
+import { advectFramesQuery, d2FramesQuery, radarFramesQuery } from "@/lib/map-queries";
+import { D2_REASON_TEXT, mergeD2Frames, type D2Status } from "@/lib/d2-frames";
 import { ADVECT_REASON_TEXT, advectedOnly, mergeAdvectFrames, type AdvectStatus } from "@/lib/advect-frames";
 import { cn } from "@/lib/utils";
 import { FilmstripTimeline } from "./filmstrip-timeline";
@@ -1875,8 +1876,21 @@ function fmtUpdatedAt(iso: string): string {
 
 
 /** Diagnosezeile im Zahnrad: welche Prognoseanimation tatsächlich läuft und weshalb. */
-function forecastAnimationStatus(mode: ForecastAnimationMode, status: AdvectStatus | undefined, variant: "standard" | "local" | undefined): string {
+function forecastAnimationStatus(
+  mode: ForecastAnimationMode, status: AdvectStatus | undefined, variant: "standard" | "local" | undefined,
+  d2?: { status: D2Status | undefined; shown: boolean },
+): string {
   if (mode === "original") return "Aktiv: unveränderte Modellstunden.";
+  if (mode === "d2") {
+    if (!d2?.status) return "Aktiv: wird geprüft …";
+    if (d2.shown && d2.status.run && d2.status.end) {
+      const end = new Date(d2.status.end);
+      const wd = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"][end.getDay()];
+      return `Aktiv: originale 15-Minuten-Felder, ICON-D2-Lauf ${d2.status.run.slice(11, 13)} UTC, bis ${wd} ${String(end.getHours()).padStart(2, "0")}:${String(end.getMinutes()).padStart(2, "0")}; danach ICON-CH2.`;
+    }
+    const why = d2.status.reason ? D2_REASON_TEXT[d2.status.reason] : "ICON-D2 passt nicht an die Übergabe des Nowcasts";
+    return `Aktiv: Hybrid (Rückfall) – ${why}.`;
+  }
   if (!status) return "Aktiv: wird geprüft …";
   if (!status.active) {
     return `Aktiv: Stundenbilder (Rückfall) – ${status.reason ? ADVECT_REASON_TEXT[status.reason] : "Grund unbekannt"}.`;
@@ -2055,12 +2069,17 @@ function RadarMapInner({
   // Testbildfolge nur laden, wenn die Testvariante im App-Radar gewählt ist.
   const { data: advectData } = useQuery({
     ...advectFramesQuery(animMode === "hybrid-local" ? "local" : "standard"),
-    enabled: animatedPrecip && !snapshot && (animMode === "advect" || animMode === "hybrid" || animMode === "hybrid-local"),
+    enabled: animatedPrecip && !snapshot && (animMode === "advect" || animMode === "hybrid" || animMode === "hybrid-local" || animMode === "d2"),
+  });
+  // Testvariante «ICON-D2 – 15 Minuten»: eigene Bildfolge, nur bei gewählter Variante geladen.
+  const { data: d2Data } = useQuery({
+    ...d2FramesQuery(),
+    enabled: animatedPrecip && !snapshot && animMode === "d2",
   });
   // «Advektion»: nur Zwischenbilder mit belegter Verlagerung; «Hybrid»: alle berechneten Zustände.
   const advectFrames = useMemo(
     () => !animatedPrecip || snapshot || !advectData?.frames ? undefined
-      : animMode === "hybrid" || animMode === "hybrid-local" ? advectData.frames
+      : animMode === "hybrid" || animMode === "hybrid-local" || animMode === "d2" ? advectData.frames
       : animMode === "advect" ? advectedOnly(advectData.frames) : undefined,
     [animatedPrecip, snapshot, animMode, advectData],
   );
@@ -2087,8 +2106,13 @@ function RadarMapInner({
     }
     // Testvarianten «Hybrid» und «Advektion»: nur ICON-CH1-Modellstunden,
     // Messung, Nowcast und ICON-CH2 bleiben unberührt.
+    // «ICON-D2 – 15 Minuten»: ersetzt nur den Modellteil; fehlt die Bildfolge, gilt Hybrid.
+    if (animatedPrecip && animMode === "d2" && d2Data?.status.active) {
+      const merged = mergeD2Frames(kept, d2Data.frames);
+      if (merged.some((f) => f.source === "icon-d2")) return merged;
+    }
     return advectFrames && advectFrames.length > 0 ? mergeAdvectFrames(kept, advectFrames) : kept;
-  }, [data, snapshot, animatedPrecip, advectFrames]);
+  }, [data, snapshot, animatedPrecip, advectFrames, animMode, d2Data]);
 
   const nowIdx = useNowFrameIndex(frames);
   const [idx, setIdx] = useState<number | null>(null);
@@ -2114,7 +2138,7 @@ function RadarMapInner({
   const sequenceOn = animatedPrecip && (animMode === "sequence" || animMode === "advect");
   const [sequenceStep, setSequenceStep] = useState<number>(SEQUENCE_STEP_DEFAULT);
   // Testvariante «Natürlich – Hybrid»: Nowcast als Einzelbilder, Modell in 15-Minuten-Zuständen.
-  const hybridOn = animatedPrecip && (animMode === "hybrid" || animMode === "hybrid-local");
+  const hybridOn = animatedPrecip && (animMode === "hybrid" || animMode === "hybrid-local" || animMode === "d2");
   const [hybridQuarter, setHybridQuarter] = useState<number>(HYBRID_QUARTER_DEFAULT);
   const hourMsRef = useRef(FLUID_HOUR_MS);
   hourMsRef.current = hybridOn ? hybridHourMs(hybridQuarter) : holdOn ? HOLD_HOUR_MS : sequenceOn ? sequenceStep : FLUID_HOUR_MS;
@@ -2445,7 +2469,7 @@ function RadarMapInner({
     const src = info?.source;
     if (!src || src === "radar") return `Messung: ${time}`;
     if (src === "nowcast") return `Nowcast: ${time}`;
-    const model = src === "icon-ch2" ? "ICON-CH2" : src === "icon-ch1" ? "ICON-CH1" : "Prognose";
+    const model = src === "icon-ch2" ? "ICON-CH2" : src === "icon-ch1" ? "ICON-CH1" : src === "icon-d2" ? "ICON-D2" : "Prognose";
     return `${model}: ${time}`;
   };
 
@@ -3007,7 +3031,7 @@ function RadarMapInner({
                             </Button>
                           ))}
                           <p className="mt-1 text-[11px] leading-snug text-neutral-600" data-testid="forecast-animation-status">
-                            {forecastAnimationStatus(animMode, advectData?.status, advectData?.variant)}
+                            {forecastAnimationStatus(animMode, advectData?.status, advectData?.variant, { status: d2Data?.status, shown: frames.some((f) => f.source === "icon-d2") })}
                           </p>
                         </div>
                       ) : (
@@ -3222,7 +3246,7 @@ function RadarMapInner({
 
       {/* Footnote unter der Karte */}
       {data && (
-        <SourceFooter updated={fmtUpdatedAt(data.generatedAt)} data="MeteoSchweiz, Open-Meteo" map className="px-3 sm:px-0">
+        <SourceFooter updated={fmtUpdatedAt(data.generatedAt)} data={frames.some((f) => f.source === "icon-d2") ? "MeteoSchweiz, Open-Meteo, DWD" : "MeteoSchweiz, Open-Meteo"} map className="px-3 sm:px-0">
           {LIGHTNING_ENABLED && (
             <>
               {" · "}

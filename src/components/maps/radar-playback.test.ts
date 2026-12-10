@@ -321,8 +321,11 @@ describe("test variant «Natürlich – Hybrid Test»", () => {
   const M = 60_000;
   const base = Date.UTC(2026, 11, 10, 6);
   test("is selectable, stored and the default", () => {
-    assert.deepEqual(FORECAST_ANIMATION_OPTIONS.map((o) => o.value), ["hybrid", "original", "hybrid-local"]);
+    assert.deepEqual(FORECAST_ANIMATION_OPTIONS.map((o) => o.value), ["hybrid", "original", "hybrid-local", "d2"]);
     assert.equal(parseForecastAnimation("hybrid-local"), "hybrid-local");
+    // ICON-D2 ist nur eine wählbare Testvariante, nie der Standard.
+    assert.equal(parseForecastAnimation("d2"), "d2");
+    assert.equal(parseForecastAnimation(null), "hybrid");
     assert.equal(parseForecastAnimation("hybrid"), "hybrid");
     assert.equal(parseForecastAnimation("anything"), "hybrid");
     assert.equal(parseHybridQuarter("200"), 200);
@@ -330,6 +333,11 @@ describe("test variant «Natürlich – Hybrid Test»", () => {
   });
   test("leaves the measured radar fluid", () => {
     assert.equal(hybridWeight(5 * M, 0.4, "radar", "radar"), 0.4);
+  });
+  test("shows original ICON-D2 quarter hours as unblended single frames", () => {
+    assert.equal(hybridWeight(15 * M, 0.6, "icon-d2", "icon-d2"), 0);
+    assert.equal(hybridWeight(15 * M, 0.6, "nowcast", "icon-d2"), 0);
+    assert.equal(hybridWeight(60 * M, 0.6, "icon-d2", "icon-ch2"), 0);
   });
   test("shows nowcast frames as unblended single frames", () => {
     assert.equal(hybridWeight(5 * M, 0.9, "nowcast", "nowcast"), 0);

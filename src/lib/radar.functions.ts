@@ -76,7 +76,8 @@ function cacheGridLooksStale(points: { lat: number; lon: number }[] | undefined)
 
 export interface RadarFrame {
   t: string; // ISO UTC — Zeitpunkt, der auf der Timeline angezeigt wird
-  source: "radar" | "nowcast" | "icon-ch1" | "icon-ch2";
+  /** `icon-d2` entsteht nur im Browser in der Testvariante (d2-frames.ts), nie im Prognosemanifest. */
+  source: "radar" | "nowcast" | "icon-ch1" | "icon-ch2" | "icon-d2";
   /** Tatsächlicher Zeitstempel des PNG-Bildes (identisch mit `t`, kein Forward-Fill). */
   sourceT?: string;
   /** Testvariante: berechnetes Zwischenbild, keine originale Modellstunde. */

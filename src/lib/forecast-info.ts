@@ -118,12 +118,13 @@ export function forecastInfoLine(info: ForecastInfo): string {
 }
 
 /** Was am gewählten Zeitpunkt zu sehen ist. */
-export function shownSourceLabel(source: "radar" | "nowcast" | "icon-ch1" | "icon-ch2" | undefined): string | null {
+export function shownSourceLabel(source: "radar" | "nowcast" | "icon-ch1" | "icon-ch2" | "icon-d2" | undefined): string | null {
   switch (source) {
     case "radar": return "Radarmessung";
     case "nowcast": return "Radar-Kurzfristprognose";
     case "icon-ch1": return "ICON-CH1";
     case "icon-ch2": return "ICON-CH2";
+    case "icon-d2": return "ICON-D2";
     default: return null;
   }
 }

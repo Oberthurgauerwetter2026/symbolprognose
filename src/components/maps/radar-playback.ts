@@ -255,13 +255,15 @@ export function createPlayhead(): Playhead {
 }
 
 /** Prognoseanimation: fliessende Zwischenbilder oder nur die unveränderten Modellraster. */
-export type ForecastAnimationMode = "fluid" | "hybrid" | "hybrid-local" | "sequence" | "advect" | "natural" | "hold" | "original";
+export type ForecastAnimationMode = "fluid" | "hybrid" | "hybrid-local" | "d2" | "sequence" | "advect" | "natural" | "hold" | "original";
 export const FORECAST_ANIMATION_KEY = "radar.forecastAnimation";
 export const FORECAST_ANIMATION_OPTIONS: readonly { value: ForecastAnimationMode; label: string }[] = [
   { value: "hybrid", label: "Hybrid" },
   { value: "original", label: "Original-Modellstunden" },
   // Versuch (nie Standard ohne Freigabe): Verlagerung je Niederschlagsgebiet.
   { value: "hybrid-local", label: "Hybrid adaptiv (Test)" },
+  // Versuch (nie Standard ohne Freigabe): originale 15-Minuten-Felder von ICON-D2, danach ICON-CH2.
+  { value: "d2", label: "ICON-D2 – 15 Minuten (Test)" },
 ];
 /**
  * Freigegebene Hybridanimation als Standard (Nutzerentscheid).
