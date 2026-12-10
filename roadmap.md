@@ -176,5 +176,5 @@
 
 ## Getrennte Nowcast-Untersuchung
 - [x] Bestehende Modellabhängigkeiten untersucht; 98 Dezember-Startzeiten gegen Radar für D2-/CH1-Tendenzen und 52 weitere Radar-Startzeiten geprüft. Isolierter Baustein, Tests und diagnostische Videos; Zwischenbericht mit Grenzen.
-- [ ] Abschliessende Bewertung der rückblickgewählten Dezember-Variante (Auswertung läuft separat; noch kein Freigabebeleg).
+- [ ] Abschliessende Bewertung der rückblickgewählten Dezember-Variante (lange Zusatzrechnung beendet, kein vollständiges Ergebnis; noch kein Freigabebeleg).
 - [ ] Original-DWD-Daten über vollständige Reichweite, historische Stations-/Phasenvalidierung, Modellübergang bis CH2 und tatsächliche App-Videos; nicht implementiert, keine produktive Änderung.
