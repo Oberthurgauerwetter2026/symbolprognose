@@ -28,3 +28,11 @@ class ImportTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_gh_error_line_names_reason_and_counts():
+    import ingest_openmeteo as io
+
+    line = io.gh_error_line("shard 4: icon-ch1 fetch failed\n100% weg")
+    assert line.startswith("::error title=Open-Meteo-Import::shard 4: icon-ch1 fetch failed%0A100%25 weg")
+    assert "Timeout" in line and "\n" not in line

@@ -62,7 +62,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
-      fail-fast: true
+      # Ein gescheiterter Teilabruf darf die übrigen nicht abbrechen: nur
+      # fertige Teile landen im Zwischenspeicher, und der nächste Lauf holt
+      # dann bloss den fehlenden nach statt alle sechs erneut.
+      fail-fast: false
       matrix:
         shard: [0, 1, 2, 3, 4, 5]
     steps:

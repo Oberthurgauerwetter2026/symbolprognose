@@ -1965,6 +1965,26 @@ def main() -> None:
     print("done")
 
 
+def gh_error_line(reason: object) -> str:
+    """GitHub-Fehlerzeile mit Abbruchgrund und Abrufzählern. Sie erscheint in
+    der Laufübersicht, auch wenn das Protokoll selbst gekürzt oder nur mit
+    Anmeldung lesbar ist."""
+    text = (
+        f"{reason} · {FETCH_STATS['requests']} Anfragen, {FETCH_STATS['http429']}× HTTP 429, "
+        f"{FETCH_STATS['timeouts']}× Timeout, {FETCH_STATS['otherErrors']}× sonstige Fehler"
+    )
+    text = text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+    return f"::error title=Open-Meteo-Import::{text[:900]}"
+
+
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except SystemExit as exc:
+        if exc.code not in (None, 0):
+            print(gh_error_line(exc.code), flush=True)
+        raise
+    except Exception as exc:  # noqa: BLE001 - Grund sichtbar machen, dann unverändert scheitern
+        print(gh_error_line(repr(exc)), flush=True)
+        raise
 
