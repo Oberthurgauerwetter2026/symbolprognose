@@ -182,12 +182,12 @@ describe("Prognoseanimation: Original-Modellstunden", () => {
     assert.equal(originalStepMs(steps, 5 * H), 3 * H);
   });
   test("hybrid is the default for missing or invalid preferences", () => {
-    assert.equal(parseForecastAnimation(null), "hybrid");
-    assert.equal(parseForecastAnimation(undefined), "hybrid");
-    assert.equal(parseForecastAnimation("x"), "hybrid");
+    assert.equal(parseForecastAnimation(null), "d2");
+    assert.equal(parseForecastAnimation(undefined), "d2");
+    assert.equal(parseForecastAnimation("x"), "d2");
   });
   test("original model hours remain an option and stored choices are kept", () => {
-    assert.equal(parseForecastAnimation("fluid"), "hybrid");
+    assert.equal(parseForecastAnimation("fluid"), "d2");
     assert.equal(parseForecastAnimation("original"), "original");
     assert.equal(parseForecastAnimation("hybrid"), "hybrid");
   });
@@ -227,7 +227,7 @@ describe("Variante «Klar»: Originalraster halten, dann kurzer Übergang", () =
     assert.equal(parseHoldTransition(null), 180);
     assert.equal(parseHoldTransition("999"), 180);
     assert.equal(parseHoldTransition("250"), 250);
-    assert.equal(parseForecastAnimation("hold"), "hybrid");
+    assert.equal(parseForecastAnimation("hold"), "d2");
   });
 });
 
@@ -251,8 +251,8 @@ describe("Variante «Natürlich»: Raster halten, dann Mengen mischen", () => {
     assert.equal(naturalShownMs(steps, 150_000), 150_000);
   });
   test("die Wahl bleibt lesbar, Unbekanntes fällt auf Hybrid", () => {
-    assert.equal(parseForecastAnimation("natural"), "hybrid");
-    assert.equal(parseForecastAnimation("naturally"), "hybrid");
+    assert.equal(parseForecastAnimation("natural"), "d2");
+    assert.equal(parseForecastAnimation("naturally"), "d2");
   });
 });
 
@@ -280,7 +280,7 @@ describe("Testvariante «Bildsequenz»: Modellstunden als unveränderte Einzelbi
     assert.equal(sequenceShownMs(steps, 150_000), 150_000);
   });
   test("die Wahl bleibt lesbar", () => {
-    assert.equal(parseForecastAnimation("sequence"), "hybrid");
+    assert.equal(parseForecastAnimation("sequence"), "d2");
   });
 });
 
@@ -290,8 +290,8 @@ describe("Natürlich – Advektion Test", () => {
   const at = (ms: number) => new Date(ms).toISOString();
   test("removed advection preference falls back to hybrid", () => {
     assert.ok(!FORECAST_ANIMATION_OPTIONS.some((o) => o.value === "advect"));
-    assert.equal(parseForecastAnimation("advect"), "hybrid");
-    assert.equal(parseForecastAnimation(null), "hybrid");
+    assert.equal(parseForecastAnimation("advect"), "d2");
+    assert.equal(parseForecastAnimation(null), "d2");
   });
   test("adds computed quarter frames to the timeline only where they exist", () => {
     const frames = [
@@ -326,13 +326,13 @@ describe("test variant «Natürlich – Hybrid Test»", () => {
   const M = 60_000;
   const base = Date.UTC(2026, 11, 10, 6);
   test("is selectable, stored and the default", () => {
-    assert.deepEqual(FORECAST_ANIMATION_OPTIONS.map((o) => o.value), ["hybrid", "original", "hybrid-local", "d2"]);
-    assert.equal(parseForecastAnimation("hybrid-local"), "hybrid-local");
+    assert.deepEqual(FORECAST_ANIMATION_OPTIONS.map((o) => o.value), ["d2", "hybrid", "original"]);
+    assert.equal(parseForecastAnimation("hybrid-local"), "d2");
     // ICON-D2 ist nur eine wählbare Testvariante, nie der Standard.
     assert.equal(parseForecastAnimation("d2"), "d2");
-    assert.equal(parseForecastAnimation(null), "hybrid");
+    assert.equal(parseForecastAnimation(null), "d2");
     assert.equal(parseForecastAnimation("hybrid"), "hybrid");
-    assert.equal(parseForecastAnimation("anything"), "hybrid");
+    assert.equal(parseForecastAnimation("anything"), "d2");
     assert.equal(parseHybridQuarter("200"), 200);
     assert.equal(parseHybridQuarter("17"), HYBRID_QUARTER_DEFAULT);
   });

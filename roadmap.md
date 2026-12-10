@@ -1,6 +1,7 @@
 # Offene Aufgaben
 
 ## Nowcast und ICON-D2-Darstellung (Auftrag 10.12., 21:20)
+- [x] ICON-D2 als Standard der Prognoseanimation (Nutzerentscheid 10.12., 21:31); Auswahl: ICON-D2, Hybrid, Original; «Hybrid adaptiv» nur noch intern.
 - [x] Radarimport: Nowcast-Test abgeschaltet (`NOWCAST_TEST: "0"`), weil der erste Lauf damit ins 15-Minuten-Limit lief und Nowcast/region-max veralteten; wirkt nach dem Speichern.
 - [ ] Nach dem Speichern prüfen: Radarimport läuft wieder durch, region-max höchstens einen Takt hinter den Messbildern.
 - [ ] Radarimport dauert 10–13 von 15 erlaubten Minuten und startet nur alle 15 Minuten (schon vor dem Test, drei Abbrüche am Nachmittag): Laufzeit untersuchen.

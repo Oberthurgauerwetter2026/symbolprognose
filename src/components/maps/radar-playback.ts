@@ -259,18 +259,17 @@ export function createPlayhead(): Playhead {
 export type ForecastAnimationMode = "fluid" | "hybrid" | "hybrid-local" | "d2" | "sequence" | "advect" | "natural" | "hold" | "original";
 export const FORECAST_ANIMATION_KEY = "radar.forecastAnimation";
 export const FORECAST_ANIMATION_OPTIONS: readonly { value: ForecastAnimationMode; label: string }[] = [
+  // Standard (Nutzerentscheid 10.12.2026): originale 15-Minuten-Felder von ICON-D2, danach ICON-CH2.
+  { value: "d2", label: "ICON-D2 – Native 15 Minuten" },
   { value: "hybrid", label: "Hybrid" },
   { value: "original", label: "Original-Modellstunden" },
-  // Versuch (nie Standard ohne Freigabe): Verlagerung je Niederschlagsgebiet.
-  { value: "hybrid-local", label: "Hybrid adaptiv (Test)" },
-  // Versuch (nie Standard ohne Freigabe): originale 15-Minuten-Felder von ICON-D2, danach ICON-CH2.
-  { value: "d2", label: "ICON-D2 – Native 15 Minuten" },
+  // «hybrid-local» und die übrigen Versuche bleiben im Code, werden aber nicht angeboten.
 ];
 /**
- * Freigegebene Hybridanimation als Standard (Nutzerentscheid).
+ * ICON-D2 als Standard (Nutzerentscheid 10.12.2026); fehlt dessen Bildfolge, läuft Hybrid.
  * Eine ausdrücklich gespeicherte Wahl bleibt erhalten.
  */
-export const FORECAST_ANIMATION_DEFAULT: ForecastAnimationMode = "hybrid";
+export const FORECAST_ANIMATION_DEFAULT: ForecastAnimationMode = "d2";
 /** Gespeicherte Wahl lesen; alles Unbekannte fällt auf den Standard zurück. */
 export function parseForecastAnimation(raw: string | null | undefined): ForecastAnimationMode {
   return FORECAST_ANIMATION_OPTIONS.find((o) => o.value === raw)?.value ?? FORECAST_ANIMATION_DEFAULT;
