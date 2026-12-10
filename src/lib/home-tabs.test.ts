@@ -10,7 +10,7 @@ describe('home tabs', () => {
   });
   it('keeps Home to the most important tiles in full width', () => {
     const home = tabTiles(defaultLayout().mobile, 'home');
-    expect(home.map(tile => tile.id).sort()).toEqual(['bericht', 'radar', 'ticker']);
+    expect(home.map(tile => tile.id).sort()).toEqual(['bericht', 'radar', 'ticker', 'weihnachten']);
     expect(home.every(tile => tile.width === 'full')).toBe(true);
   });
   it('lists every map under Karten, including the ones on Home', () => {
@@ -22,7 +22,7 @@ describe('home tabs', () => {
   });
   it('follows the published order and drops a tile hidden from Home', () => {
     const tiles = defaultLayout().mobile.map(tile => tile.id === 'ticker' ? { ...tile, visible: false } : tile).reverse();
-    expect(ids('home', tiles)).toEqual(['bericht', 'radar']);
+    expect(ids('home', tiles)).toEqual(['bericht', 'radar', 'weihnachten']);
   });
   it('reaches every tile through some tab', () => {
     const reachable = new Set(Object.values(TAB_TILES).flat());
@@ -49,7 +49,7 @@ describe('home tabs', () => {
   });
   it('returns a tile stored without any tab to its standard tab', () => {
     const tabs = normalizeTabs({ home: ['radar', 'unbekannt'], karten: [], region: [], mehr: [] });
-    expect(tabs.home).toEqual(['radar']);
+    expect(tabs.home).toEqual(['radar', 'weihnachten']);
     expect(tabs.karten).toContain('wind');
     expect(tabs.mehr).toContain('kontakt');
     expect(TILE_IDS.filter(id => !Object.values(tabs).flat().includes(id))).toEqual([]);

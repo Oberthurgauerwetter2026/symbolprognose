@@ -1,7 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { DashboardLayout } from "@/components/dashboard-layout";
 import { MapTabs } from "@/components/map-tabs";
-import { Suspense as __WarnSuspense } from "react";
+import { Suspense as __WarnSuspense, useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { markWarningsSeen } from "@/lib/warning-seen";
 import { LazyWarnMap } from "@/components/maps/lazy-maps";
 import { warningsQuery } from "@/lib/map-queries";
 import { getMap } from "@/lib/maps-config";
@@ -34,6 +36,11 @@ export const Route = createFileRoute("/karten/warnungen")({
 
 function KartenWarnungenPage() {
   const def = getMap("warnungen");
+  // Wer die Warnkarte öffnet, hat die aktiven Warnungen gesehen: Punkt und Zahl auf der Startseite verschwinden.
+  const { data } = useQuery(warningsQuery(true));
+  useEffect(() => {
+    if (data && !data.warning) markWarningsSeen(data.warnings.map(item => item.id));
+  }, [data]);
   return (
     <DashboardLayout title={def.label}>
       <div className="mx-auto w-full max-w-6xl px-4 py-3 sm:py-6">

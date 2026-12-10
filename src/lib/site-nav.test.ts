@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addNavLink, assignNavEntry, defaultNav, moveNavEntry, NAV_CUSTOM_MAX, navSchema, normalizeNav, patchNavEntry, removeNavLink, SITE_NAV, validNavHref, visibleNav } from './site-nav';
-import { defaultLayout, layoutSchema, normalizeLayout, TILE_IDS } from './tile-layout';
+import { defaultLayout, layoutSchema, normalizeLayout, PAGELESS_TILES, TILE_IDS } from './tile-layout';
 
 const pages = SITE_NAV.flatMap(group => group.items.map(item => ({ ...item })));
 const names = (nav = defaultNav()) => visibleNav(nav).map(group => [group.name, ...group.items.map(item => item.name)]);
@@ -9,7 +9,7 @@ const keys = (nav = defaultNav()) => visibleNav(nav).flatMap(group => group.item
 describe('Navigation der Kopfzeile', () => {
   it('führt zu jeder Rubrik genau einmal', () => {
     const ids = pages.flatMap(item => item.id === null ? [] : [item.id]);
-    expect([...ids].sort()).toEqual([...TILE_IDS].sort());
+    expect([...ids].sort()).toEqual(TILE_IDS.filter(id => !PAGELESS_TILES.includes(id)).sort());
     expect(keys()).toHaveLength(pages.length);
   });
   it('nennt keine Adresse doppelt und keine Redaktion', () => {

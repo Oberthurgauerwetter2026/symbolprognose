@@ -13,7 +13,8 @@ import { AnnouncementPopup } from '@/components/site/announcement-popup';
 import { WebcamTile } from '@/components/webcam-tile';
 import { homeLayoutQuery, partnersQuery, whiteChristmasQuery } from '@/lib/site-content.functions';
 import { WhiteChristmasTile } from '@/components/site/white-christmas-tile';
-import { normalizeLayout, tileSpan, type LayoutMode, type Tile, type TileId } from '@/lib/tile-layout';
+import { isNewTile, normalizeLayout, tileSpan, type LayoutMode, type Tile, type TileId } from '@/lib/tile-layout';
+import { useUnseenWarningCount } from '@/hooks/use-unseen-warnings';
 import { HOME_TABS, HOME_TAB_NAMES, parseHomeTab, tabTiles, type HomeTab } from '@/lib/home-tabs';
 import galleryPhoto from '@/assets/region-galerie-1.jpg.asset.json';
 import shareLogo from '@/assets/oberthurgauer-wetter-teilen.png.asset.json';
@@ -297,6 +298,9 @@ function WeatherOverview() {
     return release;
   }, []);
   const warningCount = warnings.warnings.length;
+  // Markierung nur für Warnungen, die auf diesem Gerät noch nicht in der Warnkarte angesehen wurden.
+  const warningIds = useMemo(() => warnings.warnings.map(item => item.id), [warnings.warnings]);
+  const unseenCount = useUnseenWarningCount(warningIds);
   // Warnhinweis im Standortblock: Warnung am Ort zuerst, sonst die wichtigste der Region.
   const homeRegionId = useMemo(() => location ? regionIdForPoint(location.lat, location.lon) : null, [location]);
   const homeWarning = pickHomeWarning(warnings.warnings, homeRegionId);
@@ -316,18 +320,21 @@ function WeatherOverview() {
   const christmas = useQuery({ ...whiteChristmasQuery(), ...(loaded.christmas ? { initialData: loaded.christmas } : {}) }).data;
   const ticker = useQuery({ ...tickerQuery(), ...(loaded.ticker ? { initialData: loaded.ticker } : {}) });
   const tile = (path: string, extra = '') => `weather-product group${extra}${morph === path ? ' morph-card' : ''}`;
-  const title = (text: string, hint: string) => <div className="p-3 sm:p-4"><h2 className="flex items-center justify-between gap-1 font-semibold">{text}</h2><p className="mt-1 text-xs text-muted-foreground">{hint}</p></div>;
+  const newBadge = <span className="tile-new">Neu</span>;
+  const titleBase = (text: string, hint: string, mark?: ReactNode) => <div className="p-3 sm:p-4"><h2 className="flex items-center justify-between gap-1 font-semibold"><span className="min-w-0">{text}</span>{mark}</h2><p className="mt-1 text-xs text-muted-foreground">{hint}</p></div>;
   const image = (preview: ReactNode) => <div className="weather-product-image">{preview}</div>;
   const iconPreview = (icon: ReactNode) => <div className="weather-product-image grid place-items-center bg-(--overview-station) text-accent [&_svg]:size-10">{icon}</div>;
-  const radarTile = (extra = '') => <Link to="/karten/radar" viewTransition onClick={() => openCard('/karten/radar')} className={tile('/karten/radar', extra)} aria-label="Radar und Nowcast öffnen">
+  const radarTile = (extra = '', mark?: ReactNode) => <Link to="/karten/radar" viewTransition onClick={() => openCard('/karten/radar')} className={tile('/karten/radar', extra)} aria-label="Radar und Nowcast öffnen">
     {image(<RadarPreview />)}
-    {title('Radar', 'Messung & Nowcast')}
+    {titleBase('Radar', 'Messung & Nowcast', mark)}
   </Link>;
   const tickerPosts = ticker.data ? visiblePosts(ticker.data, Date.now()) : null;
   // Schlichte Kachel ohne Bild: Symbol, Name und Hinweis.
-  const plain = (icon: ReactNode, name: string, hint: string) => <><div className="flex items-center justify-between p-3 pb-0 text-accent sm:p-4 sm:pb-0 [&>svg:first-child]:size-6">{icon}</div><div className="p-3 sm:p-4"><h2 className="font-semibold">{name}</h2><p className="mt-1 text-xs text-muted-foreground">{hint}</p></div></>;
+  const plainBase = (icon: ReactNode, name: string, hint: string, mark?: ReactNode) => <><div className="flex items-center justify-between p-3 pb-0 text-accent sm:p-4 sm:pb-0 [&>svg:first-child]:size-6">{icon}{mark}</div><div className="p-3 sm:p-4"><h2 className="font-semibold">{name}</h2><p className="mt-1 text-xs text-muted-foreground">{hint}</p></div></>;
   // Auch eine ältere Antwort ohne Reiter-Zuteilung wird vollständig (Standard-Reiter).
   const layout = useMemo(() => normalizeLayout(loaded.layout), [loaded.layout]);
+  // Einmal beim Aufbau gelesen: die «Neu»-Frist zählt in Tagen, ein laufender Takt ist unnötig.
+  const [now] = useState(() => Date.now());
   /** Eine Kachel der veröffentlichten Anordnung; Breite und Bildformat richten sich nach Gerät und gewählter Breite. */
   function renderTile({ id, width }: Tile, mode: LayoutMode): ReactNode {
     const span = tileSpan(mode, width);
@@ -338,10 +345,15 @@ function WeatherOverview() {
       : span === 1 ? ' [&_.weather-product-image]:aspect-[1.5]!' : span === 2 ? ' flex flex-col [&_.weather-product-image]:aspect-[3.08]! [&_.weather-product-image]:flex-1' : ' [&_.weather-product-image]:aspect-[4.2]!';
     const x = cols + shape;
     const simple = mode === 'mobile';
+    // «Neu» trägt eine Kachel nur bis zum Datum, das die Redaktion gesetzt hat.
+    const fresh = isNewTile(layout.newUntil, id, now) ? newBadge : undefined;
+    const title = (text: string, hint: string, mark: ReactNode = fresh) => titleBase(text, hint, mark);
+    const plain = (icon: ReactNode, name: string, hint: string) => plainBase(icon, name, hint, fresh);
     switch (id) {
-      case 'radar': return radarTile(x);
+      case 'weihnachten': return christmas?.active ? <WhiteChristmasTile content={christmas} className={cols.trim()} /> : null;
+      case 'radar': return radarTile(x, fresh);
       case 'wind': return <Link to="/karten/wind" viewTransition onClick={() => openCard('/karten/wind')} className={tile('/karten/wind', x)} aria-label="Windanimation öffnen">{image(<WindPreview />)}{title('Windanimation', 'Wind & Böen')}</Link>;
-      case 'warnungen': return <Link to="/karten/warnungen" viewTransition onClick={() => openCard('/karten/warnungen')} className={tile('/karten/warnungen', x)}>{image(<WarningPreview warnings={warnings.warnings} />)}{title('Warnungen', warnings.warning ? 'Momentan nicht verfügbar' : warningCount ? `${warningCount} aktive Meldungen` : 'Keine aktiven Warnungen')}</Link>;
+      case 'warnungen': return <Link to="/karten/warnungen" viewTransition onClick={() => openCard('/karten/warnungen')} className={tile('/karten/warnungen', x)}>{image(<WarningPreview warnings={warnings.warnings} />)}{title('Warnungen', warnings.warning ? 'Momentan nicht verfügbar' : warningCount ? `${warningCount} aktive Meldungen` : 'Keine aktiven Warnungen', unseenCount > 0 ? <span className="tile-count" role="status" aria-label={unseenCount === 1 ? '1 neue Warnung' : `${unseenCount} neue Warnungen`}>{unseenCount > 9 ? '9+' : unseenCount}</span> : fresh)}</Link>;
       case 'messwerte': return <Link to="/karten/messwerte" viewTransition onClick={() => openCard('/karten/messwerte')} className={tile('/karten/messwerte', x)} aria-label="Live-Messwerte öffnen">{image(<StationPreview stations={stations} />)}{title('Live-Messwerte', 'Temperatur · Regen · Wind')}</Link>;
       case 'stationen': return <Link to="/karten/stationen" viewTransition onClick={() => openCard('/karten/stationen')} className={tile('/karten/stationen', x)} aria-label="Messwerte öffnen: Grafiken und Summen">{image(<SeriesPreview stations={stations} />)}{title('Messwerte', 'Grafiken & Summen der Stationen')}</Link>;
       case 'satellit': return <Link to="/karten/satellit" viewTransition onClick={() => openCard('/karten/satellit')} className={tile('/karten/satellit', x)}>{image(<SatellitePreview />)}{title('Satellit', 'Wolken über der Schweiz')}</Link>;
@@ -355,7 +367,7 @@ function WeatherOverview() {
         <div className="flex-1 bg-(--overview-station) p-4">{tickerPosts ? <TickerTilePreview posts={tickerPosts} /> : <p className="text-sm text-muted-foreground">Der Ticker ist momentan nicht erreichbar.</p>}</div>
         {title('Wetter-Ticker', tickerPosts?.length ? 'Neueste Meldungen' : 'Kurzmeldungen aus der Region')}
       </div>;
-      case 'bericht': return <div className={`min-w-0 [&>a]:h-full${cols}`}><WeatherReportTile {...report} morph={morph === '/wetterbericht'} onOpen={() => openCard('/wetterbericht')} /></div>;
+      case 'bericht': return <div className={`relative min-w-0 [&>a]:h-full${cols}`}>{fresh && <span className="tile-new absolute right-3 top-3 z-[1]">Neu</span>}<WeatherReportTile {...report} morph={morph === '/wetterbericht'} onOpen={() => openCard('/wetterbericht')} /></div>;
       case 'webcams': return <WebcamTile className={tile('/webcams', x)} onOpen={() => openCard('/webcams')} renderTitle={hint => title('Webcams', hint)} />;
       case 'galerie': return <Link to="/galerie" viewTransition onClick={() => openCard('/galerie')} className={tile('/galerie', x)}>{image(<img src={galleryPhoto.url} alt="Quallenwolken über unserer Region" width={640} height={440} loading="lazy" decoding="async" className="absolute inset-0" />)}{title('Galerie', 'Wetter in Bildern')}</Link>;
       case 'wissenswertes': return <Link to="/wissenswertes" viewTransition onClick={() => openCard('/wissenswertes')} className={tile('/wissenswertes', cols)}>{plain(<BookOpen />, 'Wissenswertes', 'Wetter einfach erklärt')}</Link>;
@@ -400,7 +412,6 @@ function WeatherOverview() {
         </div>
         {searchOpen && <div className="weather-surface relative z-30 mt-3 rounded-md bg-card p-3"><LocationSearch preventMobileZoom onSelect={place => chooseLocation({ name: place.name, lat: place.latitude, lon: place.longitude })} /><div className="mt-3 flex flex-wrap gap-1.5">{SPOTS.map(spot => <Button key={spot.id} size="sm" variant="outline" className="h-7 rounded-full border-border bg-card px-2.5 text-xs text-foreground" onClick={() => chooseLocation({ name: spot.name, lat: spot.lat, lon: spot.lon })}>{spot.name}</Button>)}</div></div>}
         <OverviewHourlyForecast location={location} onOpen={() => openCard('/karten/lokal')} morph={morph === '/karten/lokal'} />
-        {christmas?.active && <WhiteChristmasTile content={christmas} className="mt-4" />}
       </section>
 
       <section aria-label="Symbolprognose der Region" className="weather-surface weather-map-open hidden flex-1 lg:block">
@@ -419,7 +430,6 @@ function WeatherOverview() {
           <Button variant="ghost" disabled={sharing} onClick={() => void shareSite(true)} className="h-auto min-h-14 w-full justify-start gap-3 rounded-none px-4 py-3 text-left text-base font-semibold [&>svg]:size-5 [&>svg]:text-accent"><Smartphone aria-hidden /><span className="min-w-0 whitespace-normal">App weiterempfehlen</span></Button>
           {moreRows.map(row => <Link key={row.to} to={row.to} viewTransition onClick={() => openCard(row.to)} className="flex min-h-14 items-center gap-3 px-4 py-3 [&>svg]:size-5 [&>svg]:shrink-0 [&>svg]:text-accent">{row.icon}<span className="min-w-0"><span className="block font-semibold">{row.name}</span><span className="block text-xs text-muted-foreground">{row.hint}</span></span></Link>)}
         </nav>}
-      {christmas?.active && <div className="hidden pb-6 lg:block"><WhiteChristmasTile content={christmas} className="max-w-xl" /></div>}
       <section aria-label="Weitere Wetterprodukte" className="hidden pb-6 lg:block"><h2 className="mb-4 text-lg font-semibold">Weitere Wetterprodukte</h2><div className="grid grid-cols-4 gap-4">{grid('desktop')}</div></section>
       {/* Handy: Fusszeile nur im Reiter «Mehr», Stationspartner dort und auf Wunsch der Redaktion auch auf Home; Desktop: Rubriken stehen in der Kopfzeile, die Fusszeile trägt nur noch Partner und Quellen. */}
       {tab === 'home' && layout.partnersOnHome && <div className="lg:hidden"><PartnersFooter content={partners.data} /></div>}
@@ -430,7 +440,7 @@ function WeatherOverview() {
     </div>
     {/* Der Link selbst hielte Home in jedem Reiter für aktiv (leere Suche passt immer): explicitUndefined schaltet das ab, aria-current kommt vom Reiter. */}
     <nav aria-label="Hauptbereiche" className="home-tabbar">
-      {HOME_TABS.map(item => <Link key={item} to="/" search={{ reiter: item === 'home' ? undefined : item }} replace activeOptions={{ exact: true, includeSearch: true, explicitUndefined: true }} aria-current={item === tab ? 'page' : undefined} data-bounce={bounce === item ? '' : undefined} onClick={() => setBounce(item)} onAnimationEnd={() => setBounce(null)}><span className="home-tab-icon">{TAB_ICONS[item]}{item === 'karten' && warningCount > 0 && <span className="home-tab-badge" role="status" aria-label={warningCount === 1 ? '1 aktive Warnung' : `${warningCount} aktive Warnungen`}>{warningCount > 9 ? '9+' : warningCount}</span>}</span><span>{HOME_TAB_NAMES[item]}</span></Link>)}
+      {HOME_TABS.map(item => <Link key={item} to="/" search={{ reiter: item === 'home' ? undefined : item }} replace activeOptions={{ exact: true, includeSearch: true, explicitUndefined: true }} aria-current={item === tab ? 'page' : undefined} data-bounce={bounce === item ? '' : undefined} onClick={() => setBounce(item)} onAnimationEnd={() => setBounce(null)}><span className="home-tab-icon">{TAB_ICONS[item]}{item === 'karten' && unseenCount > 0 && <span className="home-tab-dot" role="status" aria-label={unseenCount === 1 ? '1 neue Warnung' : `${unseenCount} neue Warnungen`} />}</span><span>{HOME_TAB_NAMES[item]}</span></Link>)}
     </nav>
     <AnnouncementPopup />
   </DashboardLayout>;

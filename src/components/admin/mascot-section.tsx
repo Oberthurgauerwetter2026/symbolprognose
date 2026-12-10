@@ -7,6 +7,7 @@ import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { brandLogoQuery, saveBrandLogo } from '@/lib/site-content.functions';
 import { LOGO_MOTIFS, logoMotif } from '@/lib/brand-logo-assets';
+import lockup from '@/assets/oberthurgauer-wetter-logo-schriftzug.png.asset.json';
 import { storedLogoSettings, type LogoSettings } from '@/lib/brand-logo';
 
 export function MascotSection({ password }: { password: string }) {
@@ -46,6 +47,7 @@ export function MascotSection({ password }: { password: string }) {
       <img src={motif.url} alt="Ausgewähltes Logo" className={`size-16 shrink-0 object-contain${settings.animated && settings.active !== 'original' ? ' mascot-float' : ''}`} />
       <div className="min-w-0"><p className="font-display text-lg font-semibold">Oberthurgauer Wetter</p><p className="text-sm text-brand-gold">Dein Wetter. Ganz nah.</p></div>
     </div>
+    <div className="flex flex-wrap items-center gap-3"><Button variant="outline" size="sm" onClick={() => void download(lockup.url, 'logo-mit-schriftzug')}><Download className="size-4" />Logo mit Titel und Untertitel (PNG)</Button><p className="text-xs text-muted-foreground">Original-Logo auf Blau, z. B. für E-Mails und Briefe.</p></div>
     <div className="flex flex-wrap items-center justify-between gap-4">
       <div className="flex items-center gap-3"><Switch id="mascot-animation" checked={settings.animated} disabled={settings.active === 'original'} onCheckedChange={animated => { setDraft({ ...settings, animated }); mutation.reset(); }} /><Label htmlFor="mascot-animation">Sanft bewegen</Label></div>
       <Button disabled={query.isPending || query.isError || mutation.isPending || !draft} onClick={() => mutation.mutate()}><Save className="size-4" />{mutation.isPending ? 'Wird gespeichert …' : 'Logo übernehmen'}</Button>
