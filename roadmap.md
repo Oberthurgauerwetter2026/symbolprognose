@@ -8,6 +8,7 @@
 - [x] Nowcast bei Stau fast ortsfest: nachweislich stationäre Felder bleiben ortsfest; bei flächigem Regen darf ein unabhängig bestätigter Schwerpunktzug das Tempo mit dem Höhenwind stützen (Nutzerfreigabe 10.12., 22:47). Warnungen, Gewittertext, Realitätsabgleich und gemessene Intensitätsentwicklung behalten den ursprünglichen Radarvektor.
 - [x] Windkopplung implementiert und mit 34 Python-Tests geprüft; aktueller Fall: 0,1 km/h Musterabgleich + bestätigte Schwerpunktwanderung → 48,6 km/h Nowcast, Richtung durch Messung und Höhenwind abgesichert.
 - [x] Veröffentlichte Seite geprüft (10.12., 21:50): ICON-D2 ohne eigene Wahl aktiv, 177 Viertelstundenschritte, jeder einzeln und unvermischt gezeichnet, alle Abrufe erfolgreich. Echtes iPhone: Beurteilung durch den Nutzer steht aus.
+- [x] Gerundete Niederschlagsfelder aus der Vorschau v3 in die Radarkarte übernommen (Freigabe 10.12., 23:41): Messung, Nowcast und Modellprognose; nur Darstellung, Bilddaten unverändert; gegen die Vorschau-Rechnung an vier echten Bildern verglichen (0–2 abweichende Bildpunkte), Handyansicht im Test-Browser fehlerfrei. Echtes iPhone: Beurteilung durch den Nutzer steht aus. Nicht veröffentlicht.
 - [ ] (wartet auf die iPhone-Beurteilung des Nutzers, vorher keine Änderung an der Darstellung) ICON-D2-Darstellung: Vergleich im Kartendesign (Glättung der Mengen vor der Farbzuordnung, Texturfilter, Tempo, zeitliche Zwischenstufen ohne Verlagerung) und Abgleich mit SRF/Wetterring noch offen.
 
 ## ICON-D2-Testvariante – Befunde der Ursachenanalyse (10.12.)

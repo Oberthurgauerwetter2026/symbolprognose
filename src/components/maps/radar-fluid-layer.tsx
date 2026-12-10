@@ -5,6 +5,8 @@ import { toast } from "sonner";
 import { attachCanvasZoomAnim, detachCanvasZoomAnim } from "./canvas-zoom-anim";
 import { fluidPace, fluidPaced, fluidSegment, holdApplies, holdWeight, hybridWeight, naturalWeight, sequenceWeight, type Playhead } from "./radar-playback";
 import { SCALE, SNOW_SCALE, SLEET_SCALE, FZRA_SCALE, phaseFromAlpha } from "@/lib/radar-palette";
+import { roundFieldContours } from "@/lib/field-contours";
+import type { ContourReply, ContourRequest } from "@/lib/field-contours.worker";
 import { attenuateRadarBand } from "@/lib/radar-nowcast";
 import {
   createMask, maskCode, PHASE_FZRA, PHASE_RAIN, PHASE_SLEET, PHASE_SNOW, type PrecipMaskStore,
@@ -92,6 +94,11 @@ function softField(src: Uint8Array, w: number, h: number, r: number): Float32Arr
 }
 // Auch die getrennte Testbildfolge sind Prognosebilder: roh, ohne die 3×3-Glättung der Messbilder.
 const isForecastUrl = (u: string) => u.includes("/forecast/") || u.includes("/forecast-advect/");
+
+// Das ortsfeste Phasenfeld deckt die ganze Karte: Es hat keine Niederschlagskonturen.
+const isPhaseFieldUrl = (u: string) => {
+  try { return decodeURIComponent(u).includes("/phase/"); } catch { return u.includes("/phase/"); }
+};
 
 export function fluidRenderingSupported(): boolean {
   if (typeof document === "undefined") return false;
@@ -381,9 +388,8 @@ export function RadarFluidLayer({
       return true;
     };
 
-    /** PNG in Stufen-, Schnee- und Glatteisanteil zerlegen und als Textur ablegen. */
-    const upload = (url: string, img: HTMLImageElement): Tex | null => {
-      if (!gl) return null;
+    /** PNG in Stufe und Phase je Bildpunkt zerlegen. */
+    const decode = (img: HTMLImageElement): { w: number; h: number; band: Uint8Array; phase: Uint8Array } | null => {
       const w = img.naturalWidth;
       const h = img.naturalHeight;
       if (w <= 1 || h <= 1) return null;
@@ -422,6 +428,54 @@ export function RadarFluidLayer({
         band[i] = b;
         phase[i] = phaseFromAlpha(a);
       }
+      return { w, h, band, phase };
+    };
+
+    // Konturen runden (rein räumlich, je Einzelbild) in Hilfsfäden; ohne sie im Hauptfaden.
+    const jobs = new Map<number, (r: { band: Uint8Array; phase: Uint8Array } | null) => void>();
+    const workers: Worker[] = [];
+    let jobId = 0;
+    let workersBroken = false;
+    const failWorkers = () => {
+      workersBroken = true;
+      for (const wk of workers) wk.terminate();
+      workers.length = 0;
+      const open = [...jobs.values()];
+      jobs.clear();
+      for (const cb of open) cb(null);
+    };
+    const contour = (
+      f: { w: number; h: number; band: Uint8Array; phase: Uint8Array },
+      cb: (r: { band: Uint8Array; phase: Uint8Array }) => void,
+    ) => {
+      const local = () => cb(roundFieldContours(f.band, f.phase, f.w, f.h));
+      if (workersBroken || typeof Worker === "undefined") return local();
+      try {
+        if (workers.length < 2) {
+          const wk = new Worker(new URL("../../lib/field-contours.worker.ts", import.meta.url), { type: "module" });
+          wk.onmessage = (e: MessageEvent<ContourReply>) => {
+            const done = jobs.get(e.data.id);
+            jobs.delete(e.data.id);
+            done?.({ band: e.data.band, phase: e.data.phase });
+          };
+          wk.onerror = failWorkers;
+          workers.push(wk);
+        }
+        const id = ++jobId;
+        // Kopien senden: Fällt ein Hilfsfaden aus, rechnet der Hauptfaden mit dem Original.
+        const req: ContourRequest = { id, w: f.w, h: f.h, band: f.band.slice(), phase: f.phase.slice() };
+        jobs.set(id, (r) => (r ? cb(r) : local()));
+        workers[id % workers.length]!.postMessage(req, [req.band.buffer, req.phase.buffer]);
+      } catch {
+        failWorkers();
+        local();
+      }
+    };
+
+    /** Stufen-, Schnee- und Glatteisanteil als Textur ablegen. */
+    const build = (url: string, w: number, h: number, band: Uint8Array, phase: Uint8Array): Tex | null => {
+      if (!gl) return null;
+      const n = w * h;
       const forecast = isForecastUrl(url);
       const out = new Uint8Array(n * 4);
       // Weiches Übergangsfeld nur für Prognosebilder; Messbilder mischen wie bisher.
@@ -528,7 +582,15 @@ export function RadarFluidLayer({
           const next = setTimeout(() => { timers.delete(next); pump(); }, 0);
           timers.add(next);
         };
-        img.onload = () => done(upload(url, img));
+        img.onload = () => {
+          const f = decode(img);
+          if (!f) return done(null);
+          if (isPhaseFieldUrl(url)) return done(build(url, f.w, f.h, f.band, f.phase));
+          contour(f, (r) => {
+            if (disposed) return;
+            done(build(url, f.w, f.h, r.band, r.phase));
+          });
+        };
         img.onerror = () => done(null);
         img.src = url;
       }
@@ -871,6 +933,9 @@ export function RadarFluidLayer({
 
     return () => {
       disposed = true;
+      for (const wk of workers) wk.terminate();
+      workers.length = 0;
+      jobs.clear();
       off();
       api.current = null;
       gate.current = null;
