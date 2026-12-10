@@ -126,9 +126,10 @@ export function buildTimelineSteps(frames: TimelineFrame[], nowMs: number): numb
     const i = pickNearest(h, HOUR_TOL);
     if (i === null) continue;
     if (times[i] > nowMs) push(times[i]);
-    // Testvariante: berechnete Zwischenbilder dieser Stunde (sonst gibt es keine).
+    // Testvarianten: berechnete Zwischenbilder dieser Stunde bzw. originale
+    // Viertelstundenfelder von ICON-D2 (sonst gibt es keine).
     for (let j = i + 1; j < frames.length && times[j] < h + HOUR; j++) {
-      if (frames[j].computed && times[j] > nowMs) push(times[j]);
+      if ((frames[j].computed || frames[j].source === "icon-d2") && times[j] > nowMs) push(times[j]);
     }
   }
 

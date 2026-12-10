@@ -1,7 +1,14 @@
 # Offene Aufgaben
 
+## Nowcast und ICON-D2-Darstellung (Auftrag 10.12., 21:20)
+- [x] Radarimport: Nowcast-Test abgeschaltet (`NOWCAST_TEST: "0"`), weil der erste Lauf damit ins 15-Minuten-Limit lief und Nowcast/region-max veralteten; wirkt nach dem Speichern.
+- [ ] Nach dem Speichern prüfen: Radarimport läuft wieder durch, region-max höchstens einen Takt hinter den Messbildern.
+- [ ] Radarimport dauert 10–13 von 15 erlaubten Minuten und startet nur alle 15 Minuten (schon vor dem Test, drei Abbrüche am Nachmittag): Laufzeit untersuchen.
+- [ ] Nowcast steht bei Stau fast still (Radarvektor 0,1 km/h): mit dem Nutzer klären, ob das so bleiben soll.
+- [ ] ICON-D2-Darstellung: Vergleich im Kartendesign (Glättung der Mengen vor der Farbzuordnung, Texturfilter, Tempo, zeitliche Zwischenstufen ohne Verlagerung) und Abgleich mit SRF/Wetterring noch offen.
+
 ## ICON-D2-Testvariante – Befunde der Ursachenanalyse (10.12.)
-- [ ] Zeitleiste zeigt von ICON-D2 nur die vollen Stunden (Viertelstunden nur bei `computed`-Bildern); wartet auf Freigabe des Nutzers.
+- [x] Zeitleiste zeigt jetzt jede ICON-D2-Viertelstunde (Test + Browseraufnahme: 181 verschiedene Bilder geladen, kein Abruf fehlgeschlagen).
 - [ ] Fehlende Bilder: Wiedergabe läuft mit stehendem Bild weiter; deutlich melden/anhalten; wartet auf Freigabe.
 - [ ] Vergleichsvideo bisher/neu neu aufnehmen, sobald die Viertelstunden gezeigt werden; Aufnahme bricht bei fehlgeschlagenem Bildabruf ab. Altes Video war fehlerhaft (ICON-D2-Bilder nicht geladen).
 - [ ] Phasenunterschied lokal/veröffentlicht (0–4 % der Bildpunkte, Stärke identisch) klären.

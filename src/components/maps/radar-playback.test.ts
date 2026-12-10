@@ -311,6 +311,11 @@ describe("Natürlich – Advektion Test", () => {
     // Ohne Angabe bleibt das bisherige Viertelstundentempo unverändert.
     assert.equal(fluidStepDuration(15 * 60_000, 1, 300), FLUID_QUARTER_MS);
   });
+  test("shows every native ICON-D2 quarter hour, not only full hours", () => {
+    const frames = [0, 15, 30, 45, 60, 75, 90, 105, 120].map((m) => ({ t: at(base + (m * H) / 60), source: "icon-d2" }));
+    assert.deepEqual(buildTimelineSteps(frames, base - H).map((ms) => (ms - base) / 60_000), [0, 15, 30, 45, 60, 75, 90, 105, 120]);
+  });
+
   test("never blends computed frames either", () => {
     assert.equal(sequenceWeight(15 * 60_000, 0.5), 0);
     assert.equal(sequenceShownMs([base, base + H / 4, base + H / 2], base + H / 4 + 1000), base + H / 4);

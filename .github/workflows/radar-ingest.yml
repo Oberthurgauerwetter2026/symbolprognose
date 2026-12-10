@@ -20,8 +20,10 @@ jobs:
       FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
       EXPECTED_RADAR_INGEST_VERSION: "v32-measured-column"
       RADAR_LOOKBACK_HOURS: "6"
-      # Getrennte Nowcast-Testbildfolge (radar/nowcast-test*), nur für «ICON-D2 – Native 15 Minuten»; "0" schaltet sie ab.
-      NOWCAST_TEST: "1"
+      # Getrennte Nowcast-Testbildfolge (radar/nowcast-test*), nur für «ICON-D2 – Native 15 Minuten».
+      # Aus: der erste Lauf damit lief ins 15-Minuten-Limit und liess region-max/Nowcast veralten (10.12.2026).
+      # Erst wieder einschalten, wenn die Laufzeit des Imports deutlich unter dem Limit liegt.
+      NOWCAST_TEST: "0"
     steps:
       - uses: actions/checkout@v4
 
