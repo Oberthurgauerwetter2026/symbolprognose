@@ -1,5 +1,11 @@
 # Offene Aufgaben
 
+## ICON-D2-Testvariante – Befunde der Ursachenanalyse (10.12.)
+- [ ] Zeitleiste zeigt von ICON-D2 nur die vollen Stunden (Viertelstunden nur bei `computed`-Bildern); wartet auf Freigabe des Nutzers.
+- [ ] Fehlende Bilder: Wiedergabe läuft mit stehendem Bild weiter; deutlich melden/anhalten; wartet auf Freigabe.
+- [ ] Vergleichsvideo bisher/neu neu aufnehmen, sobald die Viertelstunden gezeigt werden; Aufnahme bricht bei fehlgeschlagenem Bildabruf ab. Altes Video war fehlerhaft (ICON-D2-Bilder nicht geladen).
+- [ ] Phasenunterschied lokal/veröffentlicht (0–4 % der Bildpunkte, Stärke identisch) klären.
+
 ## Niederschlagssummen – kompakte Kartenansicht
 - [x] Doppelte Kartenüberschrift und Schneehinweise entfernt, Statistik/Aktualisierung/Datensatzdetails hinter Infozeichen, Quellen auf kompakte Zeile reduziert; Datenlücken bleiben sichtbar. Gewonnene Höhe geht an die Karte. Echte Regen-/Schneedaten in Rückblick/Prognose auf 320/402/768/1280 px in Chromium/WebKit geprüft; Info öffnet/schliesst, keine Seitenfehler oder Überbreite; 11 Tests und Build OK. Nicht veröffentlicht.
 - [x] Nur unterhalb des unveränderten Headers: vollbreite 44-px-Auswahl, kompakte Information und Quellen, grössere dynamische Karte, 44-px-Kartenbuttons und Radar-Glaslegende. Alle 32 Kombinationen aus Gefallen/Prognose, Regen/Neuschnee und 12–72 h mit echten Daten auf 320/375/390/402/430/768/1280 px geprüft; Stationen und Zoom bedienbar, keine Überbreite oder Seitenfehler. Nicht veröffentlicht.
