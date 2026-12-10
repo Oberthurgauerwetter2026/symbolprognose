@@ -4,7 +4,7 @@
 - [x] ICON-D2 als Standard der Prognoseanimation (Nutzerentscheid 10.12., 21:31); Auswahl: ICON-D2, Hybrid, Original; «Hybrid adaptiv» nur noch intern.
 - [x] Radarimport: Nowcast-Test abgeschaltet (`NOWCAST_TEST: "0"`), weil der erste Lauf damit ins 15-Minuten-Limit lief und Nowcast/region-max veralteten; wirkt nach dem Speichern.
 - [x] Radarimport gemessen (lokal, ohne Veröffentlichung): 424 s, davon 354 s Nowcast-Schritt (297 s wiederholte Nachbarschaftssuche der Phasenberechnung) und 63 s erneutes Laden bekannter Radardateien. Behoben ohne Qualitätsänderung: 83 s. 173 Python-Tests grün.
-- [ ] Nach dem Speichern auf GitHub bestätigen: `radar/ingest-timing.json` zeigt die echte Laufzeit; erst bei stabil kurzen Läufen `NOWCAST_TEST` wieder erwägen.
+- [x] Laufzeit auf GitHub bestätigt (124–138 s). Nutzerentscheid 10.12.: Karte nutzt nur das ursprüngliche messgestützte Nowcast-Verfahren, danach ICON-D2; `NOWCAST_TEST` bleibt aus, Testbilder werden nicht mehr eingesetzt.
 - [x] Nowcast bei Stau fast ortsfest: vom Nutzer ausdrücklich akzeptiert (10.12.), keine künstliche Bewegung.
 - [x] Veröffentlichte Seite geprüft (10.12., 21:50): ICON-D2 ohne eigene Wahl aktiv, 177 Viertelstundenschritte, jeder einzeln und unvermischt gezeichnet, alle Abrufe erfolgreich. Echtes iPhone: Beurteilung durch den Nutzer steht aus.
 - [ ] (wartet auf die iPhone-Beurteilung des Nutzers, vorher keine Änderung an der Darstellung) ICON-D2-Darstellung: Vergleich im Kartendesign (Glättung der Mengen vor der Farbzuordnung, Texturfilter, Tempo, zeitliche Zwischenstufen ohne Verlagerung) und Abgleich mit SRF/Wetterring noch offen.

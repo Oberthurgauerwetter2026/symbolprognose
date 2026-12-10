@@ -132,7 +132,10 @@ export function mergeTestNowcast<T extends NowcastLike>(frames: readonly T[], te
   };
 }
 
-/** Klartext der Nowcast-Methode für die Diagnose. */
+/** Diagnosetext des freigegebenen Standard-Nowcasts (einziges Verfahren auf der Karte). */
+export const NOWCAST_STANDARD_TEXT = "Nowcast: messgestützt aus dem Radar (Radarzug mit gemessener Entwicklung, 5 Minuten) bis zur vollen Stunde, dann ICON-D2";
+
+/** Klartext der Nowcast-Testmethode (nur intern, nicht auf der Karte). */
 export function nowcastMethodText(test: NowcastTest | null, applied: boolean): string {
   if (!test) return "Nowcast: Standard (Radarzug, 5 Minuten) – noch keine Testbilder vorhanden";
   if (!applied) return "Nowcast: Standard (Radarzug, 5 Minuten) – Testbilder passen nicht zur letzten Messung";
