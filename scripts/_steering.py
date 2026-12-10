@@ -1,8 +1,9 @@
-"""Zugrichtungs-Leitplanke: Radar-Vektor mit der 700-hPa-Steuerungsströmung koppeln.
+"""Zugrichtungs-Leitplanke: Radar-Vektor mit der Steuerungsströmung koppeln.
 
-Pure Funktionen (getestet in test_motion_estimate.py). Die Geschwindigkeit
-stammt immer aus dem Radar; die Steuerungsströmung korrigiert nur die
-Richtung, und zwar umso stärker, je schwächer/unsicherer das Radarsignal ist.
+Pure Funktionen (getestet in test_motion_estimate.py). Die Steuerungsströmung
+korrigiert vor allem die Richtung. Nur wenn eine unabhängige Schwerpunkt-
+Wanderung den Höhenwind bestätigt, darf sie auch einen vom flächigen
+Radar-Musterabgleich verpassten Zug im Tempo unterstützen.
 """
 from __future__ import annotations
 
@@ -76,6 +77,40 @@ def steering_motion(steer_from_deg: float | None, steer_kmh: float | None) -> di
         return None
     return {"dirFromDeg": round(d % 360.0, 1), "kmh": round(min(k, 120.0), 1),
             "dtMin": 0.0, "quality": 0.0, "source": "steering"}
+
+
+def support_speed_with_steering(motion: dict | None, track: tuple | None,
+                                steer_from_deg: float | None, steer_kmh: float | None,
+                                *, max_radar_kmh: float = 5.0) -> dict | None:
+    """Windgestütztes Tempo nur bei bestätigter, vom Musterabgleich verpasster Wanderung.
+
+    Voraussetzungen: Der Musterabgleich meldet weniger als 5 km/h, der unabhängig
+    verfolgte Niederschlags-Schwerpunkt zieht mindestens 4 km/h und stimmt in
+    Richtung (≤45°) und Konsistenz (≥0.65) mit dem Höhenwind überein. Dann wird
+    die Schwerpunkt- und die Windgeschwindigkeit gemittelt (auf den Wind begrenzt).
+    Ohne diese doppelte Messbestätigung bleibt insbesondere Stauregen unverändert.
+    """
+    if motion is None or track is None or steer_from_deg is None or steer_kmh is None:
+        return motion
+    kmh = float(motion.get("kmh", 0.0))
+    if not (0.0 <= kmh < max_radar_kmh) or not (10.0 <= float(steer_kmh) <= 120.0):
+        return motion
+    tdir, tkmh, consistency = (float(v) for v in track)
+    if (tkmh < 4.0 or consistency < 0.65
+            or _ang_diff(tdir, float(steer_from_deg)) > 45.0):
+        return motion
+    target = min(float(steer_kmh), (tkmh + float(steer_kmh)) / 2.0)
+    if target <= kmh:
+        return motion
+    out = dict(motion)
+    out.update({
+        "kmh": round(target, 1),
+        "radarKmh": round(kmh, 1),
+        "centroidKmh": round(tkmh, 1),
+        "steerKmh": round(float(steer_kmh), 1),
+        "source": "radar-steering-speed",
+    })
+    return out
 
 
 def nudge_motion(motion: dict | None, steer_from_deg: float | None, steer_kmh: float | None) -> dict | None:

@@ -5,7 +5,8 @@
 - [x] Radarimport: Nowcast-Test abgeschaltet (`NOWCAST_TEST: "0"`), weil der erste Lauf damit ins 15-Minuten-Limit lief und Nowcast/region-max veralteten; wirkt nach dem Speichern.
 - [x] Radarimport gemessen (lokal, ohne Veröffentlichung): 424 s, davon 354 s Nowcast-Schritt (297 s wiederholte Nachbarschaftssuche der Phasenberechnung) und 63 s erneutes Laden bekannter Radardateien. Behoben ohne Qualitätsänderung: 83 s. 173 Python-Tests grün.
 - [x] Laufzeit auf GitHub bestätigt (124–138 s). Nutzerentscheid 10.12.: Karte nutzt nur das ursprüngliche messgestützte Nowcast-Verfahren, danach ICON-D2; `NOWCAST_TEST` bleibt aus, Testbilder werden nicht mehr eingesetzt.
-- [x] Nowcast bei Stau fast ortsfest: vom Nutzer ausdrücklich akzeptiert (10.12.), keine künstliche Bewegung.
+- [x] Nowcast bei Stau fast ortsfest: nachweislich stationäre Felder bleiben ortsfest; bei flächigem Regen darf ein unabhängig bestätigter Schwerpunktzug das Tempo mit dem Höhenwind stützen (Nutzerfreigabe 10.12., 22:47). Warnungen, Gewittertext, Realitätsabgleich und gemessene Intensitätsentwicklung behalten den ursprünglichen Radarvektor.
+- [x] Windkopplung implementiert und mit 34 Python-Tests geprüft; aktueller Fall: 0,1 km/h Musterabgleich + bestätigte Schwerpunktwanderung → 48,6 km/h Nowcast, Richtung durch Messung und Höhenwind abgesichert.
 - [x] Veröffentlichte Seite geprüft (10.12., 21:50): ICON-D2 ohne eigene Wahl aktiv, 177 Viertelstundenschritte, jeder einzeln und unvermischt gezeichnet, alle Abrufe erfolgreich. Echtes iPhone: Beurteilung durch den Nutzer steht aus.
 - [ ] (wartet auf die iPhone-Beurteilung des Nutzers, vorher keine Änderung an der Darstellung) ICON-D2-Darstellung: Vergleich im Kartendesign (Glättung der Mengen vor der Farbzuordnung, Texturfilter, Tempo, zeitliche Zwischenstufen ohne Verlagerung) und Abgleich mit SRF/Wetterring noch offen.
 

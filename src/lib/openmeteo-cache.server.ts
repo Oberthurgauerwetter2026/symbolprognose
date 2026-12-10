@@ -213,6 +213,8 @@ export interface RadarRegionMaxPayload {
    * Herkunftsrichtung in Grad, Geschwindigkeit in km/h.
    */
   motion?: { dirFromDeg: number; kmh: number; dtMin?: number; quality?: number; source?: string } | null;
+  /** Separater Nowcast-Vektor: durch bestätigte Schwerpunktwanderung darf der Höhenwind das Tempo stützen. */
+  nowcastMotion?: { dirFromDeg: number; kmh: number; dtMin?: number; quality?: number; source?: string } | null;
   /** Höhenwind (850/700 hPa + Säntis); `motion.source === "steering"` heisst: kein gemessener Zug, nur dieser Wind. */
   steering?: { dirFromDeg: number; kmh: number } | null;
   /** PNGs with motion-aligned observed intensity tendency; unshifted image coordinates. */

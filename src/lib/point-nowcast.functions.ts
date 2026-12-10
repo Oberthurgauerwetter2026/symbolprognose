@@ -49,8 +49,9 @@ export const getPointRadarFrames = createServerFn({ method: 'GET' }).handler(asy
       // generation exists. Never substitute a missing pre-advected frame.
       const hasAdvected = matchedRegion?.nowcastFrames?.some(f => f.advected === true);
       const measuredUrl = latest.precipUrl ? proxy(latest.precipUrl) : null;
-      if (!hasAdvected && measuredUrl && phaseUrl && matchedRegion && isUsableMotion(matchedRegion.motion)) {
-        for (const step of nowcastSteps(sourceT, Date.now(), matchedRegion.motion, bbox)) {
+      const motion = matchedRegion?.nowcastMotion ?? matchedRegion?.motion;
+      if (!hasAdvected && measuredUrl && phaseUrl && matchedRegion && isUsableMotion(motion)) {
+        for (const step of nowcastSteps(sourceT, Date.now(), motion, bbox)) {
           if (step.tMs > Date.now() + 65 * 60_000) break;
           frames.push({ t: step.tMs, url: measuredUrl, bbox: step.bbox, shifted: true });
         }

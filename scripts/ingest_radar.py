@@ -1250,11 +1250,13 @@ def _lead_fields(precip: np.ndarray, motion: dict) -> list[tuple[int, np.ndarray
 
 def publish_tendency_frames(s3, loaded: list, motion: dict | None,
                             wide: np.ndarray | None = None, *,
-                            speed: float = 1.0, prefix: str = "radar/nowcast/") -> list[dict]:
+                            speed: float = 1.0, prefix: str = "radar/nowcast/",
+                            tendency_motion: dict | None = None) -> list[dict]:
     """Publish intensity-adjusted PNGs before exposing them in region-max.
 
     `speed`/`prefix` gelten nur für die getrennte Testbildfolge
-    (`publish_test_nowcast`); der Standard nutzt die Vorgaben unverändert."""
+    (`publish_test_nowcast`). `tendency_motion` hält die gemessene
+    Intensitätsentwicklung vom allenfalls windgestützten Nowcast-Tempo getrennt."""
     from _nowcast import observed_tendency, evolve_intensity
     if not motion or len(loaded) < 4:
         return []
@@ -1272,7 +1274,14 @@ def publish_tendency_frames(s3, loaded: list, motion: dict | None,
     dy = math.cos(bearing) * distance / 111.32
     dx *= (OUT_W - 1) / (BBOX_WGS["maxLon"] - BBOX_WGS["minLon"])
     dy *= (OUT_H - 1) / (BBOX_WGS["maxLat"] - BBOX_WGS["minLat"])
-    rate = observed_tendency(old, current, minutes, dx, dy, motion.get("quality", 0))
+    tendency = tendency_motion if tendency_motion is not None else motion
+    t_bearing = math.radians(tendency["dirFromDeg"])
+    t_distance = tendency["kmh"] * minutes / 60
+    tdx = -math.sin(t_bearing) * t_distance / (111.32 * math.cos(math.radians(mid_lat)))
+    tdy = math.cos(t_bearing) * t_distance / 111.32
+    tdx *= (OUT_W - 1) / (BBOX_WGS["maxLon"] - BBOX_WGS["minLon"])
+    tdy *= (OUT_H - 1) / (BBOX_WGS["maxLat"] - BBOX_WGS["minLat"])
+    rate = observed_tendency(old, current, minutes, tdx, tdy, tendency.get("quality", 0))
     if rate is not None and not np.any(rate):
         rate = None
     # Starre Verlagerung: ganzes Feld entlang des geführten Hauptvektors,
@@ -1461,6 +1470,7 @@ def write_region_max(s3, since: datetime) -> None:
     # sowohl für den Warntext als auch für das Anflug-Fenster gebraucht und
     # deshalb vor der Gemeindeauswertung bestimmt.
     motion: dict | None = None
+    radar_motion: dict | None = None
     steering: tuple = (None, None)
     if len(loaded) >= 2:
         # 15-Minuten-Basis: grössere Verschiebung hebt das Signal vom Rauschen ab;
@@ -1475,7 +1485,8 @@ def write_region_max(s3, since: datetime) -> None:
             dt_min = (loaded[-1][1] - loaded[-2][1]).total_seconds() / 60.0
             motion = estimate_motion(np.nan_to_num(loaded[-2][0], nan=0.0), precip, dt_min)
         try:
-            from _steering import blend_steering, nudge_motion
+            from _steering import (blend_steering, centroid_track, guard_direction,
+                                   nudge_motion, support_speed_with_steering)
             try:
                 model = _steering_wind()
             except Exception as exc:  # noqa: BLE001
@@ -1489,13 +1500,25 @@ def write_region_max(s3, since: datetime) -> None:
             sd, sk = blend_steering(model, saentis)
             steering = (sd, sk)
             print(f"region-max: steering model={model} saentis={saentis} -> {sd}° {sk} km/h", flush=True)
-            motion = nudge_motion(motion, sd, sk)
-            from _steering import centroid_track, guard_direction
-            track = centroid_track(_centroid_points([l for l in loaded if (loaded[-1][1] - l[1]).total_seconds() <= 46 * 60]))
-            print(f"region-max: centroid track {track}", flush=True)
-            motion = guard_direction(motion, track, steering_dir=sd)
+            points = _centroid_points([l for l in loaded if (loaded[-1][1] - l[1]).total_seconds() <= 46 * 60])
+            track = centroid_track(points)
+            # Der unabhängige Schwerpunkt bestätigt auch kleine, aber konsistente
+            # Wanderungen ab 2 km; die bisherige 3-km-Richtungssperre bleibt bestehen.
+            speed_track = track or centroid_track(points, min_km=2.0)
+            print(f"region-max: centroid track {track}; speed support {speed_track}", flush=True)
+            radar_motion = guard_direction(nudge_motion(motion, sd, sk), track, steering_dir=sd)
+            # Nur die Nowcast-Bilder dürfen ein bestätigtes, aber vom flächigen
+            # Musterabgleich verpasstes Tempo aus dem Höhenwind übernehmen.
+            motion = support_speed_with_steering(radar_motion, speed_track, sd, sk)
+            motion = guard_direction(motion, speed_track, steering_dir=sd)
+            if motion and motion.get("source") == "radar-steering-speed":
+                print(f"region-max: wind-supported nowcast speed {motion['kmh']} km/h "
+                      f"(radar {motion['radarKmh']}, centroid {motion['centroidKmh']}, "
+                      f"steering {motion['steerKmh']})", flush=True)
         except Exception as exc:  # soft-fail: reiner Radarvektor
             print(f"region-max: steering failed ({exc!r})", flush=True)
+        if radar_motion is None and motion is not None:
+            radar_motion = dict(motion)
         if motion:
             print(
                 f"region-max: motion {motion['kmh']} km/h aus {motion['dirFromDeg']}° "
@@ -1507,7 +1530,6 @@ def write_region_max(s3, since: datetime) -> None:
 
     # Gemessener Vektor für Anflugwarnung und Realitätsabgleich; für Nowcast-Bilder
     # und Ausblick springt bei trockenem/fast leerem Feld der Höhenwind ein.
-    radar_motion = motion
     if motion is None:
         from _steering import steering_motion
         motion = steering_motion(*steering)
@@ -1561,7 +1583,8 @@ def write_region_max(s3, since: datetime) -> None:
     ts = ts_iso
     nowcast_frames = []
     try:
-        nowcast_frames = publish_tendency_frames(s3, loaded, motion, wide_by_ts.get(loaded[-1][1]))
+        nowcast_frames = publish_tendency_frames(s3, loaded, motion, wide_by_ts.get(loaded[-1][1]),
+                                                  tendency_motion=radar_motion)
     except Exception as exc:
         # Failed image publication must never expose partial/missing frames.
         print(f"region-max: intensity tendency unavailable ({exc!r})", flush=True)
@@ -1585,7 +1608,8 @@ def write_region_max(s3, since: datetime) -> None:
         "generatedAt": datetime.now(tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "version": RADAR_INGEST_VERSION,
         "regions": regions,
-        "motion": motion,
+        "motion": radar_motion if radar_motion is not None else motion,
+        "nowcastMotion": motion,
         "steering": ({"dirFromDeg": steering[0], "kmh": steering[1]}
                      if steering[0] is not None and steering[1] is not None else None),
         "nowcastFrames": nowcast_frames,

@@ -80,6 +80,19 @@ class PublicationTests(unittest.TestCase):
         self.assertEqual(len(frames), 24)
         self.assertTrue(all(f['advected'] for f in frames))
 
+    def test_wind_supported_speed_does_not_change_observed_tendency_alignment(self):
+        loaded, radar_motion = self.observations()
+        radar_motion['kmh'] = 0.0
+        coupled = dict(radar_motion, kmh=40.0, source='radar-steering-speed')
+        with patch('_nowcast.observed_tendency', return_value=None) as tendency, \
+             patch.object(ingest, 'phase_fraction_at', return_value=None), \
+             patch.object(ingest, 'freezing_rain_at', return_value=None):
+            ingest.publish_tendency_frames(FakeS3(), loaded, coupled,
+                                           tendency_motion=radar_motion)
+        args = tendency.call_args.args
+        self.assertAlmostEqual(args[3], 0.0)  # dx der Tendenz bleibt beim Radarvektor
+        self.assertAlmostEqual(args[4], 0.0)  # dy der Tendenz bleibt beim Radarvektor
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -558,7 +558,7 @@ export const getRadarFrames = createServerFn({ method: "GET" })
     const lastRadar = [...frames].reverse().find((f) => f.source === "radar" && f.precipUrl);
     if (lastRadar) {
       const regionMax = await getRadarRegionMax();
-      const motion = regionMax?.motion;
+      const motion = regionMax?.nowcastMotion ?? regionMax?.motion;
       const motionFresh =
         !!regionMax && Math.abs(Date.parse(regionMax.t) - Date.parse(lastRadar.t)) <= 15 * 60_000;
       if (motionFresh && isUsableMotion(motion)) {

@@ -96,6 +96,28 @@ class MotionEstimateTests(unittest.TestCase):
         self.assertEqual(blend_steering((60.0, 50.0), (80.0, 2.0)), (60.0, 50.0))
         self.assertEqual(blend_steering(None, None), (None, None))
 
+    def test_confirmed_centroid_drift_unlocks_steering_speed(self):
+        from _steering import support_speed_with_steering
+        motion = {"dirFromDeg": 349.5, "kmh": 0.1, "quality": 0.928}
+        out = support_speed_with_steering(motion, (242.3, 8.0, 0.99), 264.7, 89.3)
+        self.assertEqual(out["kmh"], 48.6)  # Mitte aus 8 km/h Messung und 89.3 km/h Wind
+        self.assertEqual(out["radarKmh"], 0.1)
+        self.assertEqual(out["source"], "radar-steering-speed")
+
+    def test_stationary_or_unclear_motion_never_gets_wind_speed(self):
+        from _steering import support_speed_with_steering
+        still = {"dirFromDeg": 0.0, "kmh": 0.0, "quality": 0.9}
+        self.assertIs(support_speed_with_steering(still, None, 270.0, 50.0), still)
+        self.assertIs(support_speed_with_steering(still, (270.0, 2.0, 0.9), 270.0, 50.0), still)
+        self.assertIs(support_speed_with_steering(still, (270.0, 8.0, 0.5), 270.0, 50.0), still)
+
+    def test_opposing_track_and_clear_radar_speed_stay_unchanged(self):
+        from _steering import support_speed_with_steering
+        still = {"dirFromDeg": 90.0, "kmh": 0.0, "quality": 0.9}
+        self.assertIs(support_speed_with_steering(still, (90.0, 8.0, 0.9), 270.0, 50.0), still)
+        moving = {"dirFromDeg": 270.0, "kmh": 12.0, "quality": 0.9}
+        self.assertIs(support_speed_with_steering(moving, (270.0, 8.0, 0.9), 270.0, 50.0), moving)
+
 
 if __name__ == "__main__":
     unittest.main()
