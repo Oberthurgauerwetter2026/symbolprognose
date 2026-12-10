@@ -1663,6 +1663,83 @@ def purge_all_radar_pngs(s3) -> int:
     return purged
 
 
+ASSET_INDEX_KEY = "radar/asset-index.json"
+TIMING_KEY = "radar/ingest-timing.json"
+
+
+def known_asset_key(index: dict, existing: set, product: str, name: str) -> str | None:
+    """Bildschlüssel einer schon verarbeiteten Quelldatei – nur wenn das Bild
+    der aktuellen Generation wirklich noch im Speicher liegt."""
+    key = index.get(f"{product}/{name}")
+    if not isinstance(key, str) or key not in existing:
+        return None
+    if product == "precip" and not key.startswith(f"radar/precip/{RADAR_INGEST_VERSION}/"):
+        return None
+    return key
+
+
+def load_asset_index(s3) -> dict:
+    try:
+        body = json.loads(s3.get_object(Bucket=BUCKET, Key=ASSET_INDEX_KEY)["Body"].read().decode("utf-8"))
+        if body.get("version") == RADAR_INGEST_VERSION and isinstance(body.get("assets"), dict):
+            return body["assets"]
+    except Exception:  # noqa: BLE001 – fehlendes Verzeichnis = alles neu prüfen
+        pass
+    return {}
+
+
+def save_asset_index(s3, assets: dict) -> None:
+    try:
+        s3.put_object(
+            Bucket=BUCKET, Key=ASSET_INDEX_KEY,
+            Body=json.dumps({"version": RADAR_INGEST_VERSION, "assets": assets}).encode("utf-8"),
+            ContentType="application/json", CacheControl="no-store",
+        )
+    except Exception as exc:  # noqa: BLE001
+        print(f"asset index: not saved (soft) {exc!r}", flush=True)
+
+
+def list_existing_radar_keys(s3) -> set:
+    try:
+        keys: set = set()
+        paginator = s3.get_paginator("list_objects_v2")
+        for product in COLLECTIONS:
+            for page in paginator.paginate(Bucket=BUCKET, Prefix=f"radar/{product}/"):
+                for obj in page.get("Contents", []) or []:
+                    keys.add(obj["Key"])
+        return keys
+    except Exception as exc:  # noqa: BLE001 – ohne Liste gilt nichts als vorhanden
+        print(f"asset index: listing failed (soft) {exc!r}", flush=True)
+        return set()
+
+
+def publish_timing(s3, stages: dict, status: dict, processed: int, skipped: int, total: float) -> None:
+    """Schrittzeiten des Laufs öffentlich ablegen und ausgeben, damit Engpässe
+    ohne Zugriff auf das geschützte Protokoll erkennbar bleiben."""
+    line = " | ".join(f"{k}={v}s" for k, v in stages.items())
+    print(f"timing: total={total:.0f}s | {line}", flush=True)
+    try:
+        s3.put_object(
+            Bucket=BUCKET, Key=TIMING_KEY,
+            Body=json.dumps({
+                "generatedAt": datetime.now(tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "sha": os.environ.get("GITHUB_SHA", "local")[:7],
+                "totalSeconds": round(total, 1), "stages": stages, "status": status,
+                "processed": processed, "skippedExisting": skipped,
+            }).encode("utf-8"),
+            ContentType="application/json", CacheControl="no-store",
+        )
+    except Exception as exc:  # noqa: BLE001
+        print(f"timing: not published (soft) {exc!r}", flush=True)
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary:
+        try:
+            with open(summary, "a", encoding="utf-8") as fh:
+                fh.write(f"Radarimport {total:.0f} s – {line}\n")
+        except OSError:
+            pass
+
+
 def write_manifest(s3) -> None:
     """List all current radar/*.png keys and build frames.json."""
     paginator = s3.get_paginator("list_objects_v2")
@@ -1717,6 +1794,7 @@ def main() -> int:
     if not BUCKET or not PUBLIC_URL:
         sys.exit("R2_BUCKET and R2_PUBLIC_URL must be set")
     s3 = make_s3()
+    t_start = time.monotonic()
     now = datetime.now(tz=timezone.utc)
     since = now - timedelta(hours=LOOKBACK)
 
@@ -1738,6 +1816,24 @@ def main() -> int:
         print(f"version migration: no existing manifest or purge failed ({exc!r})", flush=True)
 
 
+    stages: dict[str, float] = {}
+    t_stage = time.monotonic()
+
+    def lap(name: str) -> None:
+        nonlocal t_stage
+        nowm = time.monotonic()
+        stages[name] = round(stages.get(name, 0.0) + nowm - t_stage, 1)
+        t_stage = nowm
+
+    # Bereits verarbeitete Quelldateien nicht erneut laden: die Bildzeit steht
+    # erst in der Datei, deshalb merkt sich ein kleines Verzeichnis, welches
+    # Bild aus welcher Quelldatei entstand. Fehlt es oder das Bild, läuft alles
+    # wie bisher (laden, Zeit lesen, Existenz prüfen).
+    asset_index = load_asset_index(s3)
+    existing_keys = list_existing_radar_keys(s3) if asset_index else set()
+    new_index: dict[str, str] = {}
+    lap("vorbereitung")
+
     processed = 0
     skipped_existing = 0
     failed: dict[str, list[str]] = {p: [] for p in COLLECTIONS}
@@ -1755,15 +1851,22 @@ def main() -> int:
         if product == "precip":
             precip_assets_all = list(assets)
         for a in assets:
+            known = known_asset_key(asset_index, existing_keys, a.product, a.key)
+            if known:
+                new_index[f"{a.product}/{a.key}"] = known
+                skipped_existing += 1
+                continue
             # Per-Asset Retry: ein Fehler bei einem einzelnen Frame darf
             # weder den Rest des Produkts noch das andere Produkt abbrechen.
             ok = False
             last_exc: Exception | None = None
             for attempt in range(2):
                 try:
-                    if process_asset(s3, a):
+                    done_key = process_asset(s3, a)
+                    if done_key:
                         ok = True
                         processed += 1
+                        new_index[f"{a.product}/{a.key}"] = done_key
                     break
                 except Exception as exc:
                     last_exc = exc
@@ -1776,6 +1879,9 @@ def main() -> int:
                 failed[product].append(a.ts.strftime("%Y%m%dT%H%M"))
                 print(f"  X giving up on {a.key}: {last_exc!r}", flush=True)
 
+    lap("radarbilder")
+    if new_index != asset_index:
+        save_asset_index(s3, new_index)
     print(
         f"summary: processed={processed} skipped_existing={skipped_existing} "
         f"failed_precip={len(failed['precip'])} failed_hail={len(failed['hail'])}",
@@ -1809,6 +1915,7 @@ def main() -> int:
         print(f"  R2 inventory error: {exc!r}", flush=True)
 
     status: dict[str, str] = {"frames": f"{processed} new"}
+    lap("inventur")
 
     try:
         retry_r2("cleanup", lambda: cleanup(s3, now - timedelta(hours=RETENTION)))
@@ -1817,6 +1924,7 @@ def main() -> int:
         # Weicher Fehler: alte Objekte werden beim naechsten Lauf entfernt.
         print(f"cleanup: failed, skipping ({exc!r})", flush=True)
         status["cleanup"] = "failed (soft)"
+    lap("aufraeumen")
 
     manifest_ok = True
     try:
@@ -1826,6 +1934,7 @@ def main() -> int:
         manifest_ok = False
         print(f"manifest: FAILED after retries ({exc!r})", flush=True)
         status["manifest"] = "FAILED"
+    lap("manifest")
 
     try:
         retry_r2("region-max", lambda: write_region_max(s3, now - timedelta(hours=2)))
@@ -1833,6 +1942,7 @@ def main() -> int:
     except Exception as exc:
         print(f"region-max: failed ({exc!r})", flush=True)
         status["region-max"] = "failed (soft)"
+    lap("nowcast")
 
     # Gemessene Summen (CombiPrecip) für die Summenkarte – weicher Fehler.
     try:
@@ -1842,6 +1952,8 @@ def main() -> int:
     except Exception as exc:
         print(f"sums: failed ({exc!r})", flush=True)
         status["sums"] = "failed (soft)"
+    lap("summen")
+    publish_timing(s3, stages, status, processed, skipped_existing, time.monotonic() - t_start)
 
 
     print(

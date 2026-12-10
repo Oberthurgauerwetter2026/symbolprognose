@@ -217,6 +217,28 @@ def phase_field_rgba(
     return apply_phase_alpha(rgba, frac, fzra)
 
 
+_IDW_CACHE: dict = {}
+_IDW_CACHE_MAX = 8
+
+
+def _idw_neighbours(plat, plon, gl, go, k: int):
+    """k nächste Punkte und ihre Gewichte je Rasterzelle. Hängt nur von der
+    Geometrie ab, nicht von den Werten – deshalb pro Geometrie einmal rechnen."""
+    coslat = np.float32(np.cos(np.deg2rad(float(np.mean(plat)))))
+    idx_all = np.empty((gl.size, k), dtype=np.int32)
+    w_all = np.empty((gl.size, k), dtype=np.float32)
+    chunk = 2048
+    for i in range(0, gl.size, chunk):
+        dy = gl[i:i + chunk, None] - plat[None, :]
+        dx = (go[i:i + chunk, None] - plon[None, :]) * coslat
+        d2 = dy * dy + dx * dx
+        idx = np.argpartition(d2, k - 1, axis=1)[:, :k]
+        dk = np.take_along_axis(d2, idx, axis=1)
+        idx_all[i:i + chunk] = idx
+        w_all[i:i + chunk] = 1.0 / np.maximum(dk, 1e-8)
+    return idx_all, w_all, w_all.sum(axis=1)
+
+
 def idw_to_grid(
     pt_lat: np.ndarray,
     pt_lon: np.ndarray,
@@ -226,24 +248,34 @@ def idw_to_grid(
     k: int = 6,
 ) -> np.ndarray:
     """Glatte Inverse-Distanz-Interpolation (k nächste Punkte, Potenz 2).
-    Bewusst nicht Nearest-Neighbour, damit Phasengrenzen nie blockig sind."""
-    gl = grid_lat.ravel().astype(np.float32)
-    go = grid_lon.ravel().astype(np.float32)
-    plat = pt_lat.astype(np.float32)
-    plon = pt_lon.astype(np.float32)
-    coslat = np.float32(np.cos(np.deg2rad(float(np.mean(plat)))))
-    out = np.zeros(gl.size, dtype=np.float32)
+    Bewusst nicht Nearest-Neighbour, damit Phasengrenzen nie blockig sind.
+
+    Die Nachbarschaftssuche wird pro Geometrie (Punkte, Raster, k) gemerkt:
+    der Radarimport ruft dieselbe Geometrie über 200-mal je Lauf auf und
+    verbrachte damit den Grossteil seiner Laufzeit. Ergebnis bitgleich."""
+    import hashlib
+    gl = np.ascontiguousarray(grid_lat.ravel().astype(np.float32))
+    go = np.ascontiguousarray(grid_lon.ravel().astype(np.float32))
+    plat = np.ascontiguousarray(pt_lat.astype(np.float32))
+    plon = np.ascontiguousarray(pt_lon.astype(np.float32))
     k = max(1, min(k, plat.size))
+    h = hashlib.blake2b(digest_size=16)
+    for a in (plat, plon, gl, go):
+        h.update(a.tobytes())
+        h.update(b"|")
+    key = (h.digest(), k)
+    hit = _IDW_CACHE.get(key)
+    if hit is None:
+        hit = _idw_neighbours(plat, plon, gl, go, k)
+        if len(_IDW_CACHE) >= _IDW_CACHE_MAX:
+            _IDW_CACHE.pop(next(iter(_IDW_CACHE)))
+        _IDW_CACHE[key] = hit
+    idx, w, wsum = hit
+    out = np.zeros(gl.size, dtype=np.float32)
     chunk = 2048
     for i in range(0, gl.size, chunk):
-        dy = gl[i:i + chunk, None] - plat[None, :]
-        dx = (go[i:i + chunk, None] - plon[None, :]) * coslat
-        d2 = dy * dy + dx * dx
-        idx = np.argpartition(d2, k - 1, axis=1)[:, :k]
-        dk = np.take_along_axis(d2, idx, axis=1)
-        w = 1.0 / np.maximum(dk, 1e-8)
-        vk = pt_vals[idx]
-        out[i:i + chunk] = (w * vk).sum(axis=1) / w.sum(axis=1)
+        vk = pt_vals[idx[i:i + chunk]]
+        out[i:i + chunk] = (w[i:i + chunk] * vk).sum(axis=1) / wsum[i:i + chunk]
     return out.reshape(grid_lat.shape)
 
 

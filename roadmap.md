@@ -3,10 +3,11 @@
 ## Nowcast und ICON-D2-Darstellung (Auftrag 10.12., 21:20)
 - [x] ICON-D2 als Standard der Prognoseanimation (Nutzerentscheid 10.12., 21:31); Auswahl: ICON-D2, Hybrid, Original; «Hybrid adaptiv» nur noch intern.
 - [x] Radarimport: Nowcast-Test abgeschaltet (`NOWCAST_TEST: "0"`), weil der erste Lauf damit ins 15-Minuten-Limit lief und Nowcast/region-max veralteten; wirkt nach dem Speichern.
-- [ ] Nach dem Speichern prüfen: Radarimport läuft wieder durch, region-max höchstens einen Takt hinter den Messbildern.
-- [ ] Radarimport dauert 10–13 von 15 erlaubten Minuten und startet nur alle 15 Minuten (schon vor dem Test, drei Abbrüche am Nachmittag): Laufzeit untersuchen.
-- [ ] Nowcast steht bei Stau fast still (Radarvektor 0,1 km/h): mit dem Nutzer klären, ob das so bleiben soll.
-- [ ] ICON-D2-Darstellung: Vergleich im Kartendesign (Glättung der Mengen vor der Farbzuordnung, Texturfilter, Tempo, zeitliche Zwischenstufen ohne Verlagerung) und Abgleich mit SRF/Wetterring noch offen.
+- [x] Radarimport gemessen (lokal, ohne Veröffentlichung): 424 s, davon 354 s Nowcast-Schritt (297 s wiederholte Nachbarschaftssuche der Phasenberechnung) und 63 s erneutes Laden bekannter Radardateien. Behoben ohne Qualitätsänderung: 83 s. 173 Python-Tests grün.
+- [ ] Nach dem Speichern auf GitHub bestätigen: `radar/ingest-timing.json` zeigt die echte Laufzeit; erst bei stabil kurzen Läufen `NOWCAST_TEST` wieder erwägen.
+- [x] Nowcast bei Stau fast ortsfest: vom Nutzer ausdrücklich akzeptiert (10.12.), keine künstliche Bewegung.
+- [x] Veröffentlichte Seite geprüft (10.12., 21:50): ICON-D2 ohne eigene Wahl aktiv, 177 Viertelstundenschritte, jeder einzeln und unvermischt gezeichnet, alle Abrufe erfolgreich. Echtes iPhone: Beurteilung durch den Nutzer steht aus.
+- [ ] (wartet auf die iPhone-Beurteilung des Nutzers, vorher keine Änderung an der Darstellung) ICON-D2-Darstellung: Vergleich im Kartendesign (Glättung der Mengen vor der Farbzuordnung, Texturfilter, Tempo, zeitliche Zwischenstufen ohne Verlagerung) und Abgleich mit SRF/Wetterring noch offen.
 
 ## ICON-D2-Testvariante – Befunde der Ursachenanalyse (10.12.)
 - [x] Zeitleiste zeigt jetzt jede ICON-D2-Viertelstunde (Test + Browseraufnahme: 181 verschiedene Bilder geladen, kein Abruf fehlgeschlagen).
