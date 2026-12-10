@@ -15,8 +15,12 @@ export function advectedOnly(frames: readonly AdvectFrame[]): AdvectFrame[] {
   return frames.filter((f) => f.kind === "original" || f.method !== "scalar");
 }
 
-/** Älter darf die Testbildfolge gegenüber «jetzt» nicht sein. */
-export const ADVECT_MAX_AGE_MS = 45 * 60_000;
+/**
+ * Die Bildfolge entsteht im selben Import direkt nach der Prognose. So viel
+ * darf ihre Zeitmarke hinter jener der Prognose liegen (Uhren der beiden
+ * Schreibvorgänge), ohne als «älter als die Prognose» zu gelten.
+ */
+export const ADVECT_FORECAST_SLACK_MS = 10 * 60_000;
 const HOUR = 3_600_000;
 const QUARTER = 900_000;
 
@@ -24,17 +28,58 @@ function record(v: unknown): Record<string, unknown> | null {
   return v !== null && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
 }
 
+/** Weshalb die 15-Minuten-Bildfolge nicht verwendet wird (null = sie ist aktiv). */
+export type AdvectReason =
+  | "no-manifest" | "no-forecast-run" | "other-run" | "run-unconfirmed" | "older-than-forecast" | "no-frames";
+
+export const ADVECT_REASON_TEXT: Record<AdvectReason, string> = {
+  "no-manifest": "keine 15-Minuten-Bildfolge vorhanden",
+  "no-forecast-run": "Modelllauf der Prognose nicht bestätigt",
+  "other-run": "Bildfolge gehört zu einem anderen Modelllauf",
+  "run-unconfirmed": "Modelllauf der Bildfolge nicht bestätigt",
+  "older-than-forecast": "Bildfolge ist älter als die gezeigte Prognose",
+  "no-frames": "Bildfolge enthält keine brauchbaren Bilder",
+};
+
+/** Die Prognose, zu der die Bildfolge passen muss. */
+export type ForecastIdentity = { run: string | null; generatedAt: string | null };
+
+export type AdvectStatus = {
+  active: boolean;
+  reason: AdvectReason | null;
+  /** Modelllauf und Zeitmarke der Bildfolge (auch bei Rückfall, zur Diagnose). */
+  run: string | null;
+  generatedAt: string | null;
+  /** Anzahl Modellstunden je Verfahren. */
+  advected: number;
+  scalar: number;
+};
+
 /**
- * Brauchbare Testbilder – nur wenn sie zum selben bestätigten ICON-CH1-Lauf
- * gehören wie die gezeigte Prognose und frisch sind. Sonst leer: dann läuft
- * die normale Stundenfolge, Modellläufe werden nie gemischt.
+ * Prüft die Bildfolge gegen die gezeigte Prognose – modelllaufbezogen, ohne
+ * starre Altersgrenze: gleicher bestätigter ICON-CH1-Lauf und nicht älter als
+ * das Prognosemanifest (also aus denselben Ausgangsfeldern). Zwischen zwei
+ * Modellläufen bleibt sie darum gültig; Läufe werden nie gemischt.
  */
-export function usableAdvectFrames(manifest: unknown, forecastRun: string | null, nowMs: number): AdvectFrame[] {
+export function checkAdvectManifest(manifest: unknown, forecast: ForecastIdentity): { frames: AdvectFrame[]; status: AdvectStatus } {
   const m = record(manifest);
-  if (!m || m["experimental"] !== true || !forecastRun) return [];
-  if (m["run"] !== forecastRun || m["runStatus"] !== "confirmed") return [];
-  const generated = typeof m["generatedAt"] === "string" ? Date.parse(m["generatedAt"]) : NaN;
-  if (!Number.isFinite(generated) || nowMs - generated > ADVECT_MAX_AGE_MS) return [];
+  const hours = m && Array.isArray(m["hours"]) ? m["hours"].map(record) : [];
+  const status: AdvectStatus = {
+    active: false, reason: null,
+    run: m && typeof m["run"] === "string" ? m["run"] : null,
+    generatedAt: m && typeof m["generatedAt"] === "string" ? m["generatedAt"] : null,
+    advected: hours.filter((h) => h?.["mode"] === "advected").length,
+    scalar: hours.filter((h) => h?.["mode"] === "scalar").length,
+  };
+  const fail = (reason: AdvectReason) => ({ frames: [], status: { ...status, reason } });
+  if (!m || m["experimental"] !== true) return fail("no-manifest");
+  if (!forecast.run) return fail("no-forecast-run");
+  if (m["run"] !== forecast.run) return fail("other-run");
+  if (m["runStatus"] !== "confirmed") return fail("run-unconfirmed");
+  const generated = status.generatedAt ? Date.parse(status.generatedAt) : NaN;
+  const forecastAt = forecast.generatedAt ? Date.parse(forecast.generatedAt) : NaN;
+  if (!Number.isFinite(generated)) return fail("no-frames");
+  if (Number.isFinite(forecastAt) && generated < forecastAt - ADVECT_FORECAST_SLACK_MS) return fail("older-than-forecast");
   const raw = Array.isArray(m["frames"]) ? m["frames"] : [];
   const out: AdvectFrame[] = [];
   for (const item of raw) {
@@ -50,7 +95,13 @@ export function usableAdvectFrames(manifest: unknown, forecastRun: string | null
     const method = f["method"];
     out.push(method === "advected" || method === "scalar" ? { t, url, kind, hour, method } : { t, url, kind, hour });
   }
-  return out;
+  if (out.length === 0) return fail("no-frames");
+  return { frames: out, status: { ...status, active: true } };
+}
+
+/** Nur die brauchbaren Bilder (leer bei jedem Rückfallgrund). */
+export function usableAdvectFrames(manifest: unknown, forecast: ForecastIdentity): AdvectFrame[] {
+  return checkAdvectManifest(manifest, forecast).frames;
 }
 
 type FrameLike = { t: string; source: string; precipUrl?: string; computed?: boolean };

@@ -81,10 +81,10 @@ export const radarFramesQuery = () =>
   });
 
 /** Testbildfolge «Natürlich – Advektion Test»; nur geladen, wenn die Testvariante gewählt ist. */
-export const advectFramesQuery = () =>
+export const advectFramesQuery = (variant: "standard" | "local" = "standard") =>
   queryOptions({
-    queryKey: ["radar-advect-frames"],
-    queryFn: () => getAdvectFrames(),
+    queryKey: ["radar-advect-frames", variant],
+    queryFn: () => getAdvectFrames({ data: { variant } }),
     staleTime: 60_000,
     gcTime: 30 * 60_000,
     refetchInterval: 120_000,

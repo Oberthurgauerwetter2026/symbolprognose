@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
-import { usableAdvectFrames, type AdvectFrame } from "./advect-frames";
+import { z } from "zod";
+import { checkAdvectManifest, type AdvectFrame, type AdvectStatus } from "./advect-frames";
 import { fetchR2, r2ObjectUrlCandidates } from "./r2-url.server";
 
 async function readJson(path: string): Promise<unknown> {
@@ -28,17 +29,35 @@ function toProxy(raw: string): string {
   }
 }
 
+export type AdvectVariant = "standard" | "local";
+export type AdvectResult = { frames: AdvectFrame[]; status: AdvectStatus; variant: AdvectVariant };
+
 /**
- * Testbildfolge der Varianten «Natürlich – Hybrid Test» und «Natürlich – Advektion Test»: nur Bilder desselben bestätigten
- * ICON-CH1-Laufs wie die veröffentlichte Prognose; sonst leer (normale Stundenfolge).
+ * 15-Minuten-Bildfolge der Hybridanimation: nur Bilder desselben bestätigten
+ * ICON-CH1-Laufs wie die veröffentlichte Prognose und nicht älter als diese;
+ * sonst leer (normale Stundenfolge) samt Grund. «local» ist die getrennte
+ * Versuchsfolge (Verlagerung je Niederschlagsgebiet); fehlt sie oder passt
+ * sie nicht, gilt die Standardfolge.
  */
-export const getAdvectFrames = createServerFn({ method: "GET" }).handler(async (): Promise<{ frames: AdvectFrame[] }> => {
-  const [advect, forecast] = await Promise.all([
-    readJson("radar/forecast-advect.json"),
-    readJson("radar/forecast-frames.json"),
-  ]);
-  const models = (forecast as { models?: Record<string, { run?: unknown }> } | null)?.models;
-  const run = models?.["icon-ch1"]?.run;
-  const frames = usableAdvectFrames(advect, typeof run === "string" ? run : null, Date.now());
-  return { frames: frames.map((f) => ({ ...f, url: toProxy(f.url) })) };
-});
+export const getAdvectFrames = createServerFn({ method: "GET" })
+  .inputValidator((d) => z.object({ variant: z.enum(["standard", "local"]).default("standard") }).parse(d ?? {}))
+  .handler(async ({ data }): Promise<AdvectResult> => {
+    const [standard, local, forecast] = await Promise.all([
+      readJson("radar/forecast-advect.json"),
+      data.variant === "local" ? readJson("radar/forecast-advect-local.json") : Promise.resolve(null),
+      readJson("radar/forecast-frames.json"),
+    ]);
+    const fc = forecast as { generatedAt?: unknown; models?: Record<string, { run?: unknown }> } | null;
+    const run = fc?.models?.["icon-ch1"]?.run;
+    const identity = {
+      run: typeof run === "string" ? run : null,
+      generatedAt: typeof fc?.generatedAt === "string" ? fc.generatedAt : null,
+    };
+    const tried = data.variant === "local" ? checkAdvectManifest(local, identity) : null;
+    const used = tried?.status.active ? tried : checkAdvectManifest(standard, identity);
+    return {
+      frames: used.frames.map((f) => ({ ...f, url: toProxy(f.url) })),
+      status: used.status,
+      variant: tried?.status.active ? "local" : "standard",
+    };
+  });

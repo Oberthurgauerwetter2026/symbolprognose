@@ -34,6 +34,8 @@ import _advect_interp as ai
 VERSION = "hybrid-test-v2"
 PREFIX = "radar/forecast-advect/"
 MANIFEST_KEY = "radar/forecast-advect.json"
+#: Versuchsfolge mit räumlich adaptiver Verlagerung (nur separat wählbar, nie Standard).
+LOCAL_MANIFEST_KEY = "radar/forecast-advect-local.json"
 WINDS_KEY = "radar/forecast-advect-winds.json"
 TAUS = (0.25, 0.5, 0.75)
 WIND_ROWS, WIND_COLS = 5, 8
@@ -286,6 +288,85 @@ def build(frames: list[dict], winds, bbox: dict, render, put, public_url: str,
     }
 
 
+def _hour_base(frames: list[dict]) -> str:
+    """Kennung der Standardbilder einer Stunde (für die Wiederverwendung der Versuchsbilder)."""
+    return hashlib.sha256("|".join(sorted(f["url"] for f in frames)).encode()).hexdigest()[:16]
+
+
+def build_local(std: dict, frames: list[dict], winds, bbox: dict, render, put, public_url: str,
+                prev: dict | None = None, budget_s: float = 60.0, clock=time.monotonic) -> dict:
+    """Versuchsfolge «räumlich adaptiv»: gleiche Bilder wie die Standardfolge, nur
+    Stunden mit ortsfester Menge werden – wo `_advect_local` eine Verlagerung in
+    einem Teilgebiet belegt – durch örtlich verlagerte Zwischenbilder ersetzt.
+
+    Originalstunden und bereits verlagerte Stunden bleiben unverändert; ohne
+    Beleg bleibt die Menge am Ort. Nie Standard ohne Freigabe des Nutzers."""
+    import _advect_local as al
+
+    by_t = {iso(f["t"]): f for f in frames if f["source"] == "icon-ch1"}
+    std_frames: dict[str, list[dict]] = {}
+    for f in std["frames"]:
+        std_frames.setdefault(f["hour"], []).append(f)
+    old_ok = bool(prev) and prev.get("run") == std.get("run") and prev.get("version") == std["version"] + "-local"
+    old_hours = {h["t"]: h for h in (prev.get("hours") or [])} if old_ok else {}
+    old_frames: dict[str, list[dict]] = {}
+    if old_ok:
+        for f in prev.get("frames") or []:
+            old_frames.setdefault(f["hour"], []).append(f)
+    base_url = public_url.rstrip("/")
+    started = clock()
+    out_frames: list[dict] = []
+    hours: list[dict] = []
+    rendered = 0
+    for info in std["hours"]:
+        hour = info["t"]
+        mine = std_frames.get(hour, [])
+        base = _hour_base(mine)
+        a = by_t.get(hour)
+        b = by_t.get(iso(a["t"] + timedelta(hours=1))) if a else None
+        if info.get("mode") != "scalar" or not info.get("wind") or a is None or b is None:
+            out_frames.extend(mine)
+            hours.append(info)
+            continue
+        old = old_hours.get(hour)
+        if old and old.get("base") == base and old.get("wind") == info.get("wind"):
+            out_frames.extend(old_frames.get(hour, mine))
+            hours.append(old)
+            continue
+        if clock() - started > budget_s:
+            out_frames.extend(mine)
+            hours.append({**info, "why": "budget"})
+            continue
+        p0, p1 = np.flipud(_grid(a, "grid")), np.flipud(_grid(b, "grid"))
+        _, disp = displacement_from(winds, a["t"], p0.shape, bbox)
+        motion = al.fit_motion_local(p0, p1, disp[0], disp[1]) if disp is not None else None
+        if motion is None:
+            out_frames.extend(mine)
+            hours.append({**info, "base": base})
+            continue
+        cap = max(float(p0.max()), float(p1.max())) + 1e-6
+        out_frames.extend(f for f in mine if f["kind"] == "original")
+        for tau in TAUS:
+            p = np.clip(ai.interpolate(p0, p1, disp[0], disp[1], motion, tau), 0.0, cap)
+            frame = mid_frame(a, b, tau, np.flipud(p))
+            png = render(frame)
+            key = png_key(frame["t"], png)
+            put(key, png)
+            rendered += 1
+            out_frames.append({"t": iso(frame["t"]), "url": f"{base_url}/{key}", "kind": "computed",
+                               "hour": hour, "method": "advected"})
+        hours.append({"t": hour, "mode": "advected", "scope": "local", "wind": info.get("wind"), "base": base,
+                      "skill": round(motion["skill"], 3), "moving": round(motion["moving"], 3),
+                      "speed": round(motion["speed"], 2)})
+    return {**std, "version": std["version"] + "-local", "variant": "local",
+            "note": NOTE + "; Versuch: Verlagerung auch in Teilgebieten",
+            "stats": {**std["stats"], "rendered": rendered,
+                      "advected": sum(1 for h in hours if h.get("mode") == "advected"),
+                      "advectedLocal": sum(1 for h in hours if h.get("scope") == "local"),
+                      "scalar": sum(1 for h in hours if h.get("mode") == "scalar")},
+            "hours": hours, "frames": sorted(out_frames, key=lambda f: f["t"])}
+
+
 def load_winds(s3, bucket: str, bbox: dict, now: datetime, http_get) -> dict | None:
     """Höhenwind aus dem Zwischenspeicher (≤ 1 h alt), sonst ein einzelner Abruf."""
     cached = None
@@ -339,7 +420,7 @@ def native_winds(s3, bucket: str, bbox: dict, run: dict | None, budget_s: float)
 
 def publish(s3, bucket: str, public_url: str, bbox: dict, render, run: dict | None, http_get,
             budget_s: float = 150.0, now: datetime | None = None, wind_mode: str = "native",
-            wind_budget_s: float = 60.0) -> dict | None:
+            wind_budget_s: float = 60.0, local_budget_s: float = 60.0) -> dict | None:
     """Ganzer Ablauf; der Aufrufer fängt jede Ausnahme ab (soft-fail)."""
     now = now or datetime.now(timezone.utc)
     if len(CAPTURE) < 2:
@@ -370,8 +451,22 @@ def publish(s3, bucket: str, public_url: str, bbox: dict, render, run: dict | No
     s3.put_object(Bucket=bucket, Key=MANIFEST_KEY, Body=json.dumps(manifest, separators=(",", ":")).encode(),
                   ContentType="application/json", CacheControl="public, max-age=30")
     print(f"advect-test: {len(manifest['frames'])} Bilder, {manifest['stats']}")
+    # Versuchsfolge «räumlich adaptiv»: getrennt, soft-fail, eigenes Manifest.
+    local = prev_local = None
     try:
-        print(f"advect-test: {purge(s3, bucket, [manifest, prev], now)} alte Bilder entfernt")
+        try:
+            prev_local = json.loads(s3.get_object(Bucket=bucket, Key=LOCAL_MANIFEST_KEY)["Body"].read())
+        except Exception:
+            prev_local = None
+        local = build_local(manifest, CAPTURE, winds, bbox, render, put, public_url, prev_local, local_budget_s)
+        s3.put_object(Bucket=bucket, Key=LOCAL_MANIFEST_KEY, Body=json.dumps(local, separators=(",", ":")).encode(),
+                      ContentType="application/json", CacheControl="public, max-age=30")
+        print(f"advect-test: Versuch adaptiv {local['stats']}")
+    except Exception as exc:  # noqa: BLE001 - Versuch ist optional
+        print(f"advect-test: Versuch adaptiv übersprungen ({exc!r})")
+        local = None
+    try:
+        print(f"advect-test: {purge(s3, bucket, [manifest, prev, local, prev_local], now)} alte Bilder entfernt")
     except Exception as exc:
         print(f"advect-test: Aufräumen verschoben ({exc!r})")
     return manifest

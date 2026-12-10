@@ -321,7 +321,8 @@ describe("test variant «Natürlich – Hybrid Test»", () => {
   const M = 60_000;
   const base = Date.UTC(2026, 11, 10, 6);
   test("is selectable, stored and the default", () => {
-    assert.deepEqual(FORECAST_ANIMATION_OPTIONS.map((o) => o.value), ["hybrid", "original"]);
+    assert.deepEqual(FORECAST_ANIMATION_OPTIONS.map((o) => o.value), ["hybrid", "original", "hybrid-local"]);
+    assert.equal(parseForecastAnimation("hybrid-local"), "hybrid-local");
     assert.equal(parseForecastAnimation("hybrid"), "hybrid");
     assert.equal(parseForecastAnimation("anything"), "hybrid");
     assert.equal(parseHybridQuarter("200"), 200);

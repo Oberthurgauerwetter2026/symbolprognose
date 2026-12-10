@@ -32,7 +32,7 @@ import { Button } from "@/components/ui/button";
 import { type RadarPayload, type RadarFrame } from "@/lib/radar.functions";
 import { getLightningStrikes, type LightningStrike } from "@/lib/lightning.functions";
 import { advectFramesQuery, radarFramesQuery } from "@/lib/map-queries";
-import { advectedOnly, mergeAdvectFrames } from "@/lib/advect-frames";
+import { ADVECT_REASON_TEXT, advectedOnly, mergeAdvectFrames, type AdvectStatus } from "@/lib/advect-frames";
 import { cn } from "@/lib/utils";
 import { FilmstripTimeline } from "./filmstrip-timeline";
 import {
@@ -1874,6 +1874,18 @@ function fmtUpdatedAt(iso: string): string {
 
 
 
+/** Diagnosezeile im Zahnrad: welche Prognoseanimation tatsächlich läuft und weshalb. */
+function forecastAnimationStatus(mode: ForecastAnimationMode, status: AdvectStatus | undefined, variant: "standard" | "local" | undefined): string {
+  if (mode === "original") return "Aktiv: unveränderte Modellstunden.";
+  if (!status) return "Aktiv: wird geprüft …";
+  if (!status.active) {
+    return `Aktiv: Stundenbilder (Rückfall) – ${status.reason ? ADVECT_REASON_TEXT[status.reason] : "Grund unbekannt"}.`;
+  }
+  const run = status.run ? `${status.run.slice(11, 13)} UTC` : "unbekannt";
+  const missing = mode === "hybrid-local" && variant !== "local" ? " Versuchsbilder fehlen – es läuft die Standardfolge." : "";
+  return `Aktiv: 15-Minuten-Zustände, ICON-CH1-Lauf ${run} – ${status.advected} Std. verlagert, ${status.scalar} Std. Menge am Ort.${missing}`;
+}
+
 function fmtBubble(d: Date, measured: boolean): string {
   const wd = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"][d.getDay()];
   const hh = String(d.getHours()).padStart(2, "0");
@@ -2042,13 +2054,13 @@ function RadarMapInner({
   const [animMode, setAnimMode] = useState<ForecastAnimationMode>(FORECAST_ANIMATION_DEFAULT);
   // Testbildfolge nur laden, wenn die Testvariante im App-Radar gewählt ist.
   const { data: advectData } = useQuery({
-    ...advectFramesQuery(),
-    enabled: animatedPrecip && !snapshot && (animMode === "advect" || animMode === "hybrid"),
+    ...advectFramesQuery(animMode === "hybrid-local" ? "local" : "standard"),
+    enabled: animatedPrecip && !snapshot && (animMode === "advect" || animMode === "hybrid" || animMode === "hybrid-local"),
   });
   // «Advektion»: nur Zwischenbilder mit belegter Verlagerung; «Hybrid»: alle berechneten Zustände.
   const advectFrames = useMemo(
     () => !animatedPrecip || snapshot || !advectData?.frames ? undefined
-      : animMode === "hybrid" ? advectData.frames
+      : animMode === "hybrid" || animMode === "hybrid-local" ? advectData.frames
       : animMode === "advect" ? advectedOnly(advectData.frames) : undefined,
     [animatedPrecip, snapshot, animMode, advectData],
   );
@@ -2102,7 +2114,7 @@ function RadarMapInner({
   const sequenceOn = animatedPrecip && (animMode === "sequence" || animMode === "advect");
   const [sequenceStep, setSequenceStep] = useState<number>(SEQUENCE_STEP_DEFAULT);
   // Testvariante «Natürlich – Hybrid»: Nowcast als Einzelbilder, Modell in 15-Minuten-Zuständen.
-  const hybridOn = animatedPrecip && animMode === "hybrid";
+  const hybridOn = animatedPrecip && (animMode === "hybrid" || animMode === "hybrid-local");
   const [hybridQuarter, setHybridQuarter] = useState<number>(HYBRID_QUARTER_DEFAULT);
   const hourMsRef = useRef(FLUID_HOUR_MS);
   hourMsRef.current = hybridOn ? hybridHourMs(hybridQuarter) : holdOn ? HOLD_HOUR_MS : sequenceOn ? sequenceStep : FLUID_HOUR_MS;
@@ -2994,6 +3006,9 @@ function RadarMapInner({
                               {option.label}
                             </Button>
                           ))}
+                          <p className="mt-1 text-[11px] leading-snug text-neutral-600" data-testid="forecast-animation-status">
+                            {forecastAnimationStatus(animMode, advectData?.status, advectData?.variant)}
+                          </p>
                         </div>
                       ) : (
                       <div className="space-y-3">

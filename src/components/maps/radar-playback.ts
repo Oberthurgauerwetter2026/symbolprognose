@@ -255,11 +255,13 @@ export function createPlayhead(): Playhead {
 }
 
 /** Prognoseanimation: fliessende Zwischenbilder oder nur die unveränderten Modellraster. */
-export type ForecastAnimationMode = "fluid" | "hybrid" | "sequence" | "advect" | "natural" | "hold" | "original";
+export type ForecastAnimationMode = "fluid" | "hybrid" | "hybrid-local" | "sequence" | "advect" | "natural" | "hold" | "original";
 export const FORECAST_ANIMATION_KEY = "radar.forecastAnimation";
 export const FORECAST_ANIMATION_OPTIONS: readonly { value: ForecastAnimationMode; label: string }[] = [
   { value: "hybrid", label: "Hybrid" },
   { value: "original", label: "Original-Modellstunden" },
+  // Versuch (nie Standard ohne Freigabe): Verlagerung je Niederschlagsgebiet.
+  { value: "hybrid-local", label: "Hybrid adaptiv (Test)" },
 ];
 /**
  * Freigegebene Hybridanimation als Standard (Nutzerentscheid).

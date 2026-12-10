@@ -1,5 +1,6 @@
 """Tests der experimentellen Testbildfolge (scripts/_advect_variant.py)."""
 import unittest
+from unittest import mock
 from datetime import datetime, timedelta, timezone
 
 import numpy as np
@@ -178,6 +179,40 @@ class BuildTests(unittest.TestCase):
         second = av.build(far, [(av.WIND_NATIVE, winds(10 * PX_MS, 20)), d2], BBOX, c.render, c.put, "https://x", NOW, RUN, prev=first)
         self.assertEqual({h.get("wind") for h in second["hours"][:-1]}, {"icon-ch1"})
         self.assertEqual(len(c.rendered), len(first["frames"]) - 1)  # nur die letzte Originalstunde bleibt
+
+    def test_trial_set_keeps_everything_but_locally_moved_hours(self):
+        # Stunde 0: Zelle zieht neben ortsfestem, stärker werdendem Stau → global nicht belegt.
+        def stau(amp):
+            y, x = np.mgrid[0:N_LAT, 0:N_LON]
+            return (amp * np.exp(-((y - 30) ** 2 + (x - 70) ** 2) / 40.0)).astype(np.float32)
+
+        def cell(cx):
+            y, x = np.mgrid[0:N_LAT, 0:N_LON]
+            return (5.0 * np.exp(-((y - 8) ** 2 + (x - cx) ** 2) / 30.0)).astype(np.float32)
+
+        seq = [frame(0, cell(15) + stau(4.0)), frame(1, cell(25) + stau(14.0)), frame(2, stau(14.0))]
+        c = Collect()
+        w = winds(10 * PX_MS)
+        # Die Entscheidung über das ganze Bild sei negativ ausgefallen.
+        with mock.patch.object(av.ai, "fit_motion", return_value=None):
+            std = av.build(seq, w, BBOX, c.render, c.put, "https://x/", NOW, RUN)
+        self.assertEqual([h["mode"] for h in std["hours"]], ["scalar", "scalar", "last"])
+        n = len(c.rendered)
+        trial = av.build_local(std, seq, w, BBOX, c.render, c.put, "https://x/")
+        self.assertEqual([h["mode"] for h in trial["hours"]], ["advected", "scalar", "last"])
+        self.assertEqual(trial["hours"][0]["scope"], "local")
+        self.assertEqual(len(c.rendered) - n, 3)
+        self.assertEqual(trial["stats"]["advectedLocal"], 1)
+        # Originalstunden und unbewegte Stunden sind dieselben Bilder wie im Standard.
+        same = lambda m: [f["url"] for f in m["frames"] if f["kind"] == "original" or f["hour"] != std["hours"][0]["t"]]  # noqa: E731
+        self.assertEqual(same(trial), same(std))
+        self.assertEqual(trial["run"], std["run"])
+        self.assertNotEqual(trial["version"], std["version"])
+        # Zweiter Durchgang desselben Laufs: nichts wird neu gerechnet.
+        n = len(c.rendered)
+        again = av.build_local(std, seq, w, BBOX, c.render, c.put, "https://x/", prev=trial)
+        self.assertEqual(len(c.rendered), n)
+        self.assertEqual([f["url"] for f in again["frames"]], [f["url"] for f in trial["frames"]])
 
     def test_winds_parse_roundtrip(self):
         n = av.WIND_ROWS * av.WIND_COLS
