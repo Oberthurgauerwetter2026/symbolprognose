@@ -1,5 +1,5 @@
 /**
- * Testvariante «ICON-D2 – 15 Minuten (Test)» (experimentell, nie Standard ohne Freigabe).
+ * Testvariante «ICON-D2 – Native 15 Minuten» (experimentell, nie Standard ohne Freigabe).
  * Liest die getrennte Bildfolge `radar/forecast-d2.json` (scripts/ingest_icon_d2.py):
  * originale 15-Minuten-Felder von ICON-D2, je Bild ein eigener Modellzustand.
  * Sie ersetzt in der Zeitleiste nur den Modellteil ab der Übergabe des Nowcasts
@@ -85,4 +85,57 @@ export function mergeD2Frames<T extends FrameLike>(frames: readonly T[], d2: rea
   const end = Date.parse(tail.t);
   const model = seq.map((f) => ({ ...template, t: f.t, sourceT: f.t, precipUrl: f.url, source: "icon-d2", handover: undefined }) as unknown as T);
   return [...frames.slice(0, first), ...model, ...frames.slice(first).filter((f) => Date.parse(f.t) > end)];
+}
+
+/**
+ * Getrennte Nowcast-Testbilder (`radar/nowcast-test.json`, scripts/ingest_radar.py):
+ * Radarzug mit per Rückblick geprüfter Geschwindigkeit. `factor` 1 = voller Radarvektor.
+ */
+export type NowcastTest = { sourceT: string; factor: number; lookbackMin: number | null; frames: D2Frame[] };
+
+export function checkNowcastTest(manifest: unknown): NowcastTest | null {
+  const m = record(manifest);
+  if (!m || m["experimental"] !== true || m["method"] !== "speed-lookback") return null;
+  const sourceT = m["sourceT"];
+  const factor = m["factor"];
+  if (typeof sourceT !== "string" || !Number.isFinite(Date.parse(sourceT))) return null;
+  if (typeof factor !== "number" || !(factor >= 0 && factor <= 1)) return null;
+  const frames: D2Frame[] = [];
+  for (const item of Array.isArray(m["frames"]) ? m["frames"] : []) {
+    const f = record(item);
+    const t = f?.["t"];
+    const url = f?.["precipUrl"];
+    if (typeof t === "string" && typeof url === "string" && Number.isFinite(Date.parse(t))) frames.push({ t, url });
+  }
+  if (frames.length === 0) return null;
+  const look = m["lookbackMin"];
+  return { sourceT, factor, lookbackMin: typeof look === "number" ? look : null, frames };
+}
+
+type NowcastLike = FrameLike & { sourceT?: string };
+
+/**
+ * Tauscht die Bilder der Nowcast-Schritte gegen die Testbilder – nur wenn diese
+ * von genau derselben Messung ausgehen und jeden Nowcast-Schritt abdecken;
+ * sonst bleibt der Standard-Nowcast vollständig (nie gemischt).
+ */
+export function mergeTestNowcast<T extends NowcastLike>(frames: readonly T[], test: NowcastTest | null): { frames: T[]; applied: boolean } {
+  const steps = frames.filter((f) => f.source === "nowcast");
+  if (!test || steps.length === 0) return { frames: [...frames], applied: false };
+  const base = Date.parse(test.sourceT);
+  const byTime = new Map(test.frames.map((f) => [Date.parse(f.t), f.url]));
+  const fits = steps.every((f) => f.sourceT !== undefined && Date.parse(f.sourceT) === base && byTime.has(Date.parse(f.t)));
+  if (!fits) return { frames: [...frames], applied: false };
+  return {
+    frames: frames.map((f) => (f.source === "nowcast" ? { ...f, precipUrl: byTime.get(Date.parse(f.t)) as string } : f)),
+    applied: true,
+  };
+}
+
+/** Klartext der Nowcast-Methode für die Diagnose. */
+export function nowcastMethodText(test: NowcastTest | null, applied: boolean): string {
+  if (!test || !applied) return "Nowcast: Standard (Radarzug, 5 Minuten) – Testbilder passen nicht zur letzten Messung";
+  if (test.factor === 1) return "Nowcast: Radarzug mit vollem Vektor (Rückblick bestätigt), 5 Minuten";
+  if (test.factor === 0) return "Nowcast: Niederschlag ortsfest (Rückblick: kein Zug), 5 Minuten";
+  return `Nowcast: Radarzug mit ${Math.round(test.factor * 100)} % der Geschwindigkeit (Rückblick), 5 Minuten`;
 }

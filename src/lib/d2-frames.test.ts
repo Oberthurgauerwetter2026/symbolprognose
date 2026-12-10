@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkD2Manifest, D2_MAX_RUN_AGE_MS, mergeD2Frames } from "./d2-frames";
+import { checkD2Manifest, checkNowcastTest, D2_MAX_RUN_AGE_MS, mergeD2Frames, mergeTestNowcast, nowcastMethodText } from "./d2-frames";
 
 const RUN = Date.parse("2026-12-10T18:00:00Z");
 const iso = (ms: number) => new Date(ms).toISOString().replace(".000Z", "Z");
@@ -48,5 +48,28 @@ describe("mergeD2Frames", () => {
     expect(mergeD2Frames(base, d2(135, 9))).toEqual(base);
     expect(mergeD2Frames(base, [])).toEqual(base);
     expect(mergeD2Frames(base.slice(0, 2), d2(60, 9))).toEqual(base.slice(0, 2));
+  });
+});
+
+describe("nowcast test frames", () => {
+  const src = iso(RUN);
+  const step = (min: number, source = "nowcast") => ({ t: iso(RUN + min * 60_000), source, sourceT: src, precipUrl: `std${min}` });
+  const frames = [{ t: src, source: "radar", precipUrl: "r" }, step(5), step(10), { t: iso(RUN + 3_600_000), source: "icon-ch1", precipUrl: "m" }];
+  const test = (extra: Record<string, unknown> = {}) => checkNowcastTest({
+    experimental: true, method: "speed-lookback", sourceT: src, factor: 0.5, lookbackMin: 30,
+    frames: [5, 10, 15].map((m) => ({ t: iso(RUN + m * 60_000), precipUrl: `test${m}` })), ...extra,
+  });
+  it("replaces every nowcast step from the same measurement", () => {
+    const out = mergeTestNowcast(frames, test());
+    expect(out.applied).toBe(true);
+    expect(out.frames.map((f) => f.precipUrl)).toEqual(["r", "test5", "test10", "m"]);
+    expect(nowcastMethodText(test(), true)).toContain("50 %");
+  });
+  it("keeps the standard nowcast when measurement or coverage differ", () => {
+    expect(mergeTestNowcast(frames, test({ sourceT: iso(RUN - 300_000) })).applied).toBe(false);
+    expect(mergeTestNowcast([...frames.slice(0, 3), step(20)], test()).frames[1]?.precipUrl).toBe("std5");
+    expect(mergeTestNowcast(frames, null).applied).toBe(false);
+    expect(test({ factor: 1.4 })).toBeNull();
+    expect(nowcastMethodText(null, false)).toContain("Standard");
   });
 });

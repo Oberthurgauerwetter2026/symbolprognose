@@ -90,7 +90,7 @@ export const advectFramesQuery = (variant: "standard" | "local" = "standard") =>
     refetchInterval: 120_000,
   });
 
-/** Bildfolge der Testvariante «ICON-D2 – 15 Minuten (Test)». */
+/** Bildfolge der Testvariante «ICON-D2 – Native 15 Minuten». */
 export const d2FramesQuery = () =>
   queryOptions({
     queryKey: ["radar-d2-frames"],

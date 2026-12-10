@@ -32,7 +32,7 @@ import { Button } from "@/components/ui/button";
 import { type RadarPayload, type RadarFrame } from "@/lib/radar.functions";
 import { getLightningStrikes, type LightningStrike } from "@/lib/lightning.functions";
 import { advectFramesQuery, d2FramesQuery, radarFramesQuery } from "@/lib/map-queries";
-import { D2_REASON_TEXT, mergeD2Frames, type D2Status } from "@/lib/d2-frames";
+import { D2_REASON_TEXT, mergeD2Frames, mergeTestNowcast, nowcastMethodText, type D2Status, type NowcastTest } from "@/lib/d2-frames";
 import { ADVECT_REASON_TEXT, advectedOnly, mergeAdvectFrames, type AdvectStatus } from "@/lib/advect-frames";
 import { cn } from "@/lib/utils";
 import { FilmstripTimeline } from "./filmstrip-timeline";
@@ -1878,7 +1878,7 @@ function fmtUpdatedAt(iso: string): string {
 /** Diagnosezeile im Zahnrad: welche Prognoseanimation tatsächlich läuft und weshalb. */
 function forecastAnimationStatus(
   mode: ForecastAnimationMode, status: AdvectStatus | undefined, variant: "standard" | "local" | undefined,
-  d2?: { status: D2Status | undefined; shown: boolean },
+  d2?: { status: D2Status | undefined; shown: boolean; nowcast: NowcastTest | null; nowcastApplied: boolean },
 ): string {
   if (mode === "original") return "Aktiv: unveränderte Modellstunden.";
   if (mode === "d2") {
@@ -1886,7 +1886,7 @@ function forecastAnimationStatus(
     if (d2.shown && d2.status.run && d2.status.end) {
       const end = new Date(d2.status.end);
       const wd = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"][end.getDay()];
-      return `Aktiv: originale 15-Minuten-Felder, ICON-D2-Lauf ${d2.status.run.slice(11, 13)} UTC, bis ${wd} ${String(end.getHours()).padStart(2, "0")}:${String(end.getMinutes()).padStart(2, "0")}; danach ICON-CH2.`;
+      return `Aktiv: originale 15-Minuten-Felder, ICON-D2-Lauf ${d2.status.run.slice(11, 13)} UTC, bis ${wd} ${String(end.getHours()).padStart(2, "0")}:${String(end.getMinutes()).padStart(2, "0")} (Quelle DWD); danach ICON-CH2 stündlich. ${nowcastMethodText(d2.nowcast, d2.nowcastApplied)}.`;
     }
     const why = d2.status.reason ? D2_REASON_TEXT[d2.status.reason] : "ICON-D2 passt nicht an die Übergabe des Nowcasts";
     return `Aktiv: Hybrid (Rückfall) – ${why}.`;
@@ -2071,7 +2071,7 @@ function RadarMapInner({
     ...advectFramesQuery(animMode === "hybrid-local" ? "local" : "standard"),
     enabled: animatedPrecip && !snapshot && (animMode === "advect" || animMode === "hybrid" || animMode === "hybrid-local" || animMode === "d2"),
   });
-  // Testvariante «ICON-D2 – 15 Minuten»: eigene Bildfolge, nur bei gewählter Variante geladen.
+  // Testvariante «ICON-D2 – Native 15 Minuten»: eigene Bildfolge, nur bei gewählter Variante geladen.
   const { data: d2Data } = useQuery({
     ...d2FramesQuery(),
     enabled: animatedPrecip && !snapshot && animMode === "d2",
@@ -2106,10 +2106,11 @@ function RadarMapInner({
     }
     // Testvarianten «Hybrid» und «Advektion»: nur ICON-CH1-Modellstunden,
     // Messung, Nowcast und ICON-CH2 bleiben unberührt.
-    // «ICON-D2 – 15 Minuten»: ersetzt nur den Modellteil; fehlt die Bildfolge, gilt Hybrid.
+    // «ICON-D2 – Native 15 Minuten»: ersetzt nur den Modellteil; fehlt die Bildfolge, gilt Hybrid.
     if (animatedPrecip && animMode === "d2" && d2Data?.status.active) {
       const merged = mergeD2Frames(kept, d2Data.frames);
-      if (merged.some((f) => f.source === "icon-d2")) return merged;
+      // Nowcast-Testbilder nur zusammen mit ICON-D2 und nur von derselben Messung.
+      if (merged.some((f) => f.source === "icon-d2")) return mergeTestNowcast(merged, d2Data.nowcast).frames;
     }
     return advectFrames && advectFrames.length > 0 ? mergeAdvectFrames(kept, advectFrames) : kept;
   }, [data, snapshot, animatedPrecip, advectFrames, animMode, d2Data]);
@@ -3031,7 +3032,7 @@ function RadarMapInner({
                             </Button>
                           ))}
                           <p className="mt-1 text-[11px] leading-snug text-neutral-600" data-testid="forecast-animation-status">
-                            {forecastAnimationStatus(animMode, advectData?.status, advectData?.variant, { status: d2Data?.status, shown: frames.some((f) => f.source === "icon-d2") })}
+                            {forecastAnimationStatus(animMode, advectData?.status, advectData?.variant, { status: d2Data?.status, shown: frames.some((f) => f.source === "icon-d2"), nowcast: d2Data?.nowcast ?? null, nowcastApplied: !!d2Data?.nowcast && mergeTestNowcast(frames, d2Data.nowcast).applied })}
                           </p>
                         </div>
                       ) : (

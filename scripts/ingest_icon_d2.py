@@ -30,12 +30,13 @@ UTC = timezone.utc
 VERSION = "d2-native-v1"
 PREFIX = "radar/forecast-d2/"
 MANIFEST_KEY = "radar/forecast-d2.json"
-CACHE_PREFIX = PREFIX + "cache/"
+CACHE_PREFIX = PREFIX + "cache-v2/"
 NOTE = ("Originale 15-Minuten-Niederschlagsfelder von ICON-D2 (DWD), nächste Modellzelle je Rasterpunkt; "
         "keine Verlagerung, keine berechneten Zwischenbilder")
-#: Aufsummierte Mengen alle 15 Minuten, Phasenfelder stündlich.
+#: Aufsummierte Mengen und Nullgradgrenze alle 15 Minuten, 2-m-Temperatur und Taupunkt stündlich.
 ACCUM_VARS = ("TOT_PREC", "SNOW_GSP")
-HOURLY_VARS = ("T_2M", "TD_2M", "HZEROCL")
+QUARTER_VARS = ("HZEROCL",)
+HOURLY_VARS = ("T_2M", "TD_2M")
 
 
 def log(msg: str) -> None:
@@ -102,7 +103,7 @@ def find_run(now: datetime) -> datetime | None:
     def complete(run: datetime) -> bool:
         try:
             return all(d2.run_complete(http_text(d2.run_url(a, run)), http_text(d2.run_url(b, run)))
-                       for a, b in (("TOT_PREC", "T_2M"), ("SNOW_GSP", "TD_2M"), ("TOT_PREC", "HZEROCL")))
+                       for a, b in (("TOT_PREC", "T_2M"), ("SNOW_GSP", "TD_2M"), ("HZEROCL", "T_2M")))
         except Exception as exc:  # noqa: BLE001 - Lauf (noch) nicht lesbar
             log(f"Lauf {run:%Y-%m-%dT%H} nicht prüfbar ({exc!r})")
             return False
@@ -116,7 +117,7 @@ def fetch_run(run: datetime, bbox: dict, n_lat: int, n_lon: int, workers: int = 
 
     lats, lons = d2.grid_axes(bbox, n_lat, n_lon)
     q, hrs = d2.precip_steps(), d2.hourly_steps()
-    jobs = [(v, m) for v in ACCUM_VARS for m in q] + [(v, m) for v in HOURLY_VARS for m in hrs]
+    jobs = [(v, m) for v in ACCUM_VARS + QUARTER_VARS for m in q] + [(v, m) for v in HOURLY_VARS for m in hrs]
     jobs += [("CLAT", 0), ("CLON", 0), ("HSURF", 0)]
     with tempfile.TemporaryDirectory(prefix="icond2_") as tmp:
         path = lambda v, m: os.path.join(tmp, f"{v}_{m:04d}.grib2")  # noqa: E731
@@ -129,6 +130,7 @@ def fetch_run(run: datetime, bbox: dict, n_lat: int, n_lon: int, workers: int = 
         elev = read_grib(path("HSURF", 0))[cells]
         acc = {v: np.stack([np.nan_to_num(read_grib(path(v, m), run, m)[cells]) for m in q]) for v in ACCUM_VARS}
         hourly = {v: np.stack([read_grib(path(v, m), run, m)[cells] for m in hrs]) for v in HOURLY_VARS}
+        fzl = np.stack([read_grib(path("HZEROCL", m), run, m)[cells] for m in q])
     return {
         "elev": elev.astype(np.float32),
         "precip": d2.rates_mmh(acc["TOT_PREC"]),
@@ -136,7 +138,8 @@ def fetch_run(run: datetime, bbox: dict, n_lat: int, n_lon: int, workers: int = 
         "snow": 0.7 * d2.rates_mmh(acc["SNOW_GSP"]),
         "temp": hourly["T_2M"] - 273.15,
         "dew": hourly["TD_2M"] - 273.15,
-        "fzl": hourly["HZEROCL"],
+        # Originale Viertelstundenwerte; Zeile k gehört zum Schritt k (0 = Laufbeginn).
+        "fzl": fzl,
     }
 
 
@@ -197,7 +200,7 @@ def build(data: dict, run: datetime, bbox: dict, n_lat: int, n_lon: int, now: da
         raw_temp = temp_q[k].tolist()
         dew = dew_q[k].tolist()
         # Fehlende Nullgradgrenze (ganze Säule unter 0 °C) bleibt fehlend.
-        fzl = d2.interp_hourly(data["fzl"], steps[k]).tolist()
+        fzl = data["fzl"][k + 1].tolist()
         fzra = freezing_rain_point(precip.tolist(), snow, raw_temp, fzl, elev).tolist()
         temp = phase_temp(raw_temp, dew, fzl, elev, precip.tolist()).tolist()
         png = om._render_frame_png(

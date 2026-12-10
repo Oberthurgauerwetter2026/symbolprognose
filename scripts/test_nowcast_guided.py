@@ -43,5 +43,38 @@ class NowcastGuidedTest(unittest.TestCase):
         self.assertLess(float(model_factor(a, b).max()), 1.1)
 
 
+class SpeedFactorTest(unittest.TestCase):
+    def _cell(self, x):
+        a = np.zeros((40, 80))
+        a[15:25, x:x + 10] = 2.0
+        return a
+
+    def test_stationary_rain_stops_the_vector(self):
+        from _nowcast_guided import choose_speed_factor
+        old = self._cell(30)
+        # Der Vektor behauptet 20 Pixel Verlagerung, gemessen blieb die Zelle stehen.
+        factor, errors = choose_speed_factor(lambda f: np.roll(old, int(round(20 * f)), axis=1), self._cell(30))
+        self.assertEqual(factor, 0.0)
+        self.assertLess(errors[0.0], errors[1.0])
+
+    def test_moving_rain_keeps_the_full_vector(self):
+        from _nowcast_guided import choose_speed_factor
+        old = self._cell(30)
+        factor, _ = choose_speed_factor(lambda f: np.roll(old, int(round(20 * f)), axis=1), self._cell(50))
+        self.assertEqual(factor, 1.0)
+
+    def test_half_speed_is_found(self):
+        from _nowcast_guided import choose_speed_factor
+        old = self._cell(30)
+        factor, _ = choose_speed_factor(lambda f: np.roll(old, int(round(20 * f)), axis=1), self._cell(40))
+        self.assertEqual(factor, 0.5)
+
+    def test_dry_field_and_ties_keep_the_full_vector(self):
+        from _nowcast_guided import choose_speed_factor
+        self.assertEqual(choose_speed_factor(lambda f: np.zeros((40, 80)), np.zeros((40, 80))), (1.0, {}))
+        even = np.full((40, 80), 1.0)
+        self.assertEqual(choose_speed_factor(lambda f: even, even)[0], 1.0)
+
+
 if __name__ == "__main__":
     unittest.main()

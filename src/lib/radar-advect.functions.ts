@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { checkAdvectManifest, type AdvectFrame, type AdvectStatus } from "./advect-frames";
-import { checkD2Manifest, type D2Frame, type D2Status } from "./d2-frames";
+import { checkD2Manifest, checkNowcastTest, type D2Frame, type D2Status, type NowcastTest } from "./d2-frames";
 import { fetchR2, r2ObjectUrlCandidates } from "./r2-url.server";
 
 async function readJson(path: string): Promise<unknown> {
@@ -63,14 +63,20 @@ export const getAdvectFrames = createServerFn({ method: "GET" })
     };
   });
 
-export type D2Result = { frames: D2Frame[]; status: D2Status };
+export type D2Result = { frames: D2Frame[]; status: D2Status; nowcast: NowcastTest | null };
 
 /**
- * Bildfolge der Testvariante «ICON-D2 – 15 Minuten (Test)»: originale
+ * Bildfolge der Testvariante «ICON-D2 – Native 15 Minuten»: originale
  * Viertelstundenfelder eines bestätigten, aktuellen ICON-D2-Laufs; sonst leer
  * samt Grund (dann gilt die bisherige Prognose).
  */
 export const getD2Frames = createServerFn({ method: "GET" }).handler(async (): Promise<D2Result> => {
-  const used = checkD2Manifest(await readJson("radar/forecast-d2.json"), Date.now());
-  return { frames: used.frames.map((f) => ({ ...f, url: toProxy(f.url) })), status: used.status };
+  const [d2, nowcastRaw] = await Promise.all([readJson("radar/forecast-d2.json"), readJson("radar/nowcast-test.json")]);
+  const used = checkD2Manifest(d2, Date.now());
+  const nowcast = checkNowcastTest(nowcastRaw);
+  return {
+    frames: used.frames.map((f) => ({ ...f, url: toProxy(f.url) })),
+    status: used.status,
+    nowcast: nowcast ? { ...nowcast, frames: nowcast.frames.map((f) => ({ ...f, url: toProxy(f.url) })) } : null,
+  };
 });

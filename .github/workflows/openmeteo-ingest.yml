@@ -152,7 +152,7 @@ jobs:
           MERGE_SHARDS_DIR: shards
         run: python -u scripts/ingest_openmeteo.py
 
-      # Getrennte Testprognose «ICON-D2 – 15 Minuten (Test)»: originale DWD-Dateien, eigener Pfad
+      # Getrennte Testprognose «ICON-D2 – Native 15 Minuten»: originale DWD-Dateien, eigener Pfad
       # radar/forecast-d2/, nach der normalen Veröffentlichung; ein Fehler berührt die Prognose nie.
       - name: Publish ICON-D2 native 15-minute test set
         continue-on-error: true

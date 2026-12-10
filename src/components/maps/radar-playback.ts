@@ -263,7 +263,7 @@ export const FORECAST_ANIMATION_OPTIONS: readonly { value: ForecastAnimationMode
   // Versuch (nie Standard ohne Freigabe): Verlagerung je Niederschlagsgebiet.
   { value: "hybrid-local", label: "Hybrid adaptiv (Test)" },
   // Versuch (nie Standard ohne Freigabe): originale 15-Minuten-Felder von ICON-D2, danach ICON-CH2.
-  { value: "d2", label: "ICON-D2 – 15 Minuten (Test)" },
+  { value: "d2", label: "ICON-D2 – Native 15 Minuten" },
 ];
 /**
  * Freigegebene Hybridanimation als Standard (Nutzerentscheid).

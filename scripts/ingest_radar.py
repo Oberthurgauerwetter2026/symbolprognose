@@ -1249,8 +1249,12 @@ def _lead_fields(precip: np.ndarray, motion: dict) -> list[tuple[int, np.ndarray
 
 
 def publish_tendency_frames(s3, loaded: list, motion: dict | None,
-                            wide: np.ndarray | None = None) -> list[dict]:
-    """Publish intensity-adjusted PNGs before exposing them in region-max."""
+                            wide: np.ndarray | None = None, *,
+                            speed: float = 1.0, prefix: str = "radar/nowcast/") -> list[dict]:
+    """Publish intensity-adjusted PNGs before exposing them in region-max.
+
+    `speed`/`prefix` gelten nur für die getrennte Testbildfolge
+    (`publish_test_nowcast`); der Standard nutzt die Vorgaben unverändert."""
     from _nowcast import observed_tendency, evolve_intensity
     if not motion or len(loaded) < 4:
         return []
@@ -1262,7 +1266,7 @@ def publish_tendency_frames(s3, loaded: list, motion: dict | None,
     old, old_ts = candidates[0]
     minutes = (ts - old_ts).total_seconds() / 60
     bearing = math.radians(motion["dirFromDeg"])
-    distance = motion["kmh"] * minutes / 60
+    distance = motion["kmh"] * minutes / 60 * speed
     mid_lat = (MOTION_WINDOW["minLat"] + MOTION_WINDOW["maxLat"]) / 2
     dx = -math.sin(bearing) * distance / (111.32 * math.cos(math.radians(mid_lat)))
     dy = math.cos(bearing) * distance / 111.32
@@ -1302,13 +1306,85 @@ def publish_tendency_frames(s3, loaded: list, motion: dict | None,
             t_frac, t_fzra = frac, fzra
         png = render_png(field, PRECIP_SCALE, t_frac, t_fzra)
         digest = hashlib.sha256(png).hexdigest()[:16]
-        key = f"radar/nowcast/{target:%Y%m%dT%H%M}-{digest}.png"
+        key = f"{prefix}{target:%Y%m%dT%H%M}-{digest}.png"
         upload_png(s3, key, png)
         out.append({"t": target.strftime("%Y-%m-%dT%H:%M:00Z"),
                     "sourceT": ts.strftime("%Y-%m-%dT%H:%M:00Z"),
                     "precipUrl": f"{PUBLIC_URL.rstrip('/')}/{key}",
                     "advected": flow is not None})
     return out
+
+
+NOWCAST_TEST_KEY = "radar/nowcast-test.json"
+NOWCAST_TEST_PREFIX = "radar/nowcast-test/"
+
+
+def publish_test_nowcast(s3, loaded: list, motion: dict | None, wide_by_ts: dict,
+                         standard: list[dict], since: datetime) -> dict | None:
+    """Getrennte Testbildfolge «Nowcast mit geprüfter Zuggeschwindigkeit» (opt-in, soft-fail).
+
+    Der Radarvektor bleibt führend. Ein Rückblick über ~30 Minuten prüft nur,
+    welcher Anteil seiner Geschwindigkeit (1, ¾, ½, ¼, 0) die Messung am besten
+    erklärt hätte: ortsfester Stauregen bleibt stehen, ziehende Fronten laufen
+    mit vollem Vektor. Keine Modellmengen, keine neue Richtung. Bei Faktor 1
+    gelten die Standardbilder. Schreibt nur `radar/nowcast-test*`."""
+    from _flow import advect, advect_with_inflow
+    from _nowcast_guided import choose_speed_factor
+
+    if not motion or not standard or len(loaded) < 4:
+        return None
+    current, ts = loaded[-1]
+    factor, errors, look_min = 1.0, {}, None
+    # Ohne Radarvektor (nur Steuerwind) gibt es nichts zu prüfen.
+    if motion.get("source") != "steering" and motion.get("kmh", 0) > 0:
+        old = old_wide = None
+        for asset in _newest_assets("precip", since, 7):
+            age = (ts - asset.ts).total_seconds() / 60
+            if not 24 <= age <= 36:
+                continue
+            r = http_get(asset.href, timeout=60)
+            r.raise_for_status()
+            values, meta = read_h5_grid(r.content)
+            img_ts = meta.get("image_time")
+            age = (ts - img_ts).total_seconds() / 60 if isinstance(img_ts, datetime) else age
+            converted, _ = _to_mmh(values, meta, "precip")
+            old, old_wide, look_min = sample_to_bbox(converted, meta), sample_to_bbox(converted, meta, NOWCAST_PAD), age
+            break
+        if old is not None and look_min:
+            bearing = math.radians(motion["dirFromDeg"])
+            mid_lat = (MOTION_WINDOW["minLat"] + MOTION_WINDOW["maxLat"]) / 2
+            km_min = motion["kmh"] / 60
+            dx = -math.sin(bearing) * km_min / (111.32 * math.cos(math.radians(mid_lat)))
+            dy = math.cos(bearing) * km_min / 111.32
+            dx *= (OUT_W - 1) / (BBOX_WGS["maxLon"] - BBOX_WGS["minLon"])
+            dy *= (OUT_H - 1) / (BBOX_WGS["maxLat"] - BBOX_WGS["minLat"])
+
+            def hindcast(f: float) -> np.ndarray:
+                u = np.full(current.shape, dx * f, dtype=np.float32)
+                v = np.full(current.shape, dy * f, dtype=np.float32)
+                return advect_with_inflow(np.nan_to_num(old, nan=0.0), old_wide, u, v, look_min, NOWCAST_PAD)
+
+            factor, errors = choose_speed_factor(hindcast, current)
+    frames = standard
+    if factor != 1.0:
+        frames = publish_tendency_frames(s3, loaded, motion, wide_by_ts.get(ts), speed=factor, prefix=NOWCAST_TEST_PREFIX)
+        if not frames:
+            return None
+    body = {
+        "version": "nowcast-speed-v1", "experimental": True,
+        "method": "speed-lookback",
+        "note": "Radarvektor mit per Rückblick geprüfter Geschwindigkeit; keine Modellmengen",
+        "sourceT": ts.strftime("%Y-%m-%dT%H:%M:00Z"),
+        "generatedAt": datetime.now(tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "factor": factor, "lookbackMin": round(look_min) if look_min else None,
+        "errors": {str(k): round(v, 4) for k, v in errors.items()},
+        "vector": {"dirFromDeg": motion.get("dirFromDeg"), "kmh": motion.get("kmh"), "source": motion.get("source", "radar")},
+        "frames": [{"t": f["t"], "precipUrl": f["precipUrl"]} for f in frames],
+    }
+    s3.put_object(Bucket=BUCKET, Key=NOWCAST_TEST_KEY, Body=json.dumps(body, separators=(",", ":")).encode(),
+                  ContentType="application/json", CacheControl="public, max-age=30")
+    print(f"nowcast-test: Faktor {factor} (Rückblick {body['lookbackMin']} min, Fehler {body['errors']})", flush=True)
+    return body
 
 
 def publish_phase_field(s3, ts: datetime) -> dict | None:
@@ -1490,6 +1566,13 @@ def write_region_max(s3, since: datetime) -> None:
         # Failed image publication must never expose partial/missing frames.
         print(f"region-max: intensity tendency unavailable ({exc!r})", flush=True)
 
+    # Getrennte Testbildfolge (nur mit NOWCAST_TEST=1); berührt den Standard nie.
+    if os.environ.get("NOWCAST_TEST", "") == "1" and nowcast_frames:
+        try:
+            publish_test_nowcast(s3, loaded, motion, wide_by_ts, nowcast_frames, since)
+        except Exception as exc:
+            print(f"nowcast-test: übersprungen ({exc!r})", flush=True)
+
     phase_field = None
     try:
         phase_field = publish_phase_field(s3, loaded[-1][1])
@@ -1545,7 +1628,7 @@ def cleanup(s3, keep_since: datetime) -> None:
     """Delete radar/*.png objects older than `keep_since`."""
     paginator = s3.get_paginator("list_objects_v2")
     deleted = 0
-    for prefix in ("radar/nowcast/", "radar/phase/"):
+    for prefix in ("radar/nowcast/", "radar/nowcast-test/", "radar/phase/"):
       for page in paginator.paginate(Bucket=BUCKET, Prefix=prefix):
         for obj in page.get("Contents", []) or []:
             if obj.get("LastModified") and obj["LastModified"] < keep_since:
