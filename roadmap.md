@@ -173,3 +173,8 @@
 ## Radar – vereinfachte Bedienung
 - [x] App-Zahnrad auf Hybrid und Original-Modellstunden reduziert; entfernte gespeicherte Varianten fallen auf Hybrid zurück, Vorschauen unverändert.
 - [x] Zusatz «interpoliert» im Filmstreifen entfernt, Datenquelle und Zeit beibehalten; zwei Varianten und manueller Zeitwechsel auf Handy/Computer geprüft, 69 Tests bestanden. Nicht veröffentlicht.
+
+## Getrennte Nowcast-Untersuchung
+- [x] Bestehende Modellabhängigkeiten untersucht; 98 Dezember-Startzeiten gegen Radar für D2-/CH1-Tendenzen und 52 weitere Radar-Startzeiten geprüft. Isolierter Baustein, Tests und diagnostische Videos; Zwischenbericht mit Grenzen.
+- [ ] Abschliessende Bewertung der rückblickgewählten Dezember-Variante (Auswertung läuft separat; noch kein Freigabebeleg).
+- [ ] Original-DWD-Daten über vollständige Reichweite, historische Stations-/Phasenvalidierung, Modellübergang bis CH2 und tatsächliche App-Videos; nicht implementiert, keine produktive Änderung.

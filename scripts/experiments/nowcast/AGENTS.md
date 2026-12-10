@@ -1,0 +1,1 @@
+- Guided nowcast research stays in scripts/experiments/nowcast and the pure _nowcast_guided helper, never imported by production radar ingestion, because retrospective candidates and model tendencies are not yet validated for all weather regimes or precipitation phases.
