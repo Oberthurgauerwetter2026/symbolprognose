@@ -2471,8 +2471,8 @@ function RadarMapInner({
     const src = info?.source;
     if (!src || src === "radar") return `Messung: ${time}`;
     if (src === "nowcast") return `Nowcast: ${time}`;
-    const model = src === "icon-ch2" ? "ICON-CH2" : src === "icon-ch1" ? "ICON-CH1" : src === "icon-d2" ? "ICON-D2" : "Prognose";
-    return `${model}: ${time}`;
+    // Nutzerwunsch: keine Modellnamen in der Uhr, nur «Modellprognose».
+    return `Modellprognose: ${time}`;
   };
 
   const currentFrame = idx !== null ? frames[idx] ?? null : null;
@@ -3248,7 +3248,7 @@ function RadarMapInner({
 
       {/* Footnote unter der Karte */}
       {data && (
-        <SourceFooter updated={fmtUpdatedAt(data.generatedAt)} data={frames.some((f) => f.source === "icon-d2") ? "MeteoSchweiz, Open-Meteo, DWD" : "MeteoSchweiz, Open-Meteo"} map className="px-3 sm:px-0">
+        <SourceFooter minimal data={frames.some((f) => f.source === "icon-d2") ? "MeteoSchweiz, DWD, Open-Meteo" : "MeteoSchweiz, Open-Meteo"} map className="px-3 sm:px-0">
           {LIGHTNING_ENABLED && (
             <>
               {" · "}
