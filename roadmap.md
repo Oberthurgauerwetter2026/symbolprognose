@@ -180,6 +180,10 @@
 - [ ] Original-DWD-Daten über vollständige Reichweite, historische Stations-/Phasenvalidierung, Modellübergang bis CH2 und tatsächliche App-Videos; nicht implementiert, keine produktive Änderung.
 
 ## Neue Radarprognose als Testvariante (10. Dez.)
-- [x] «ICON-D2 – Native 15 Minuten»: eigener Import der DWD-Originaldaten (15-Minuten-Felder, ~2.1 km, ungerundet), eigene Bildfolge, im Zahnrad wählbar, Rückfall auf Hybrid. Probelauf mit dem 18-UTC-Lauf (191 Bilder) und Kartenansicht auf 402 px geprüft; 17 neue Tests. Im echten Import und veröffentlicht noch nicht gelaufen.
-- [ ] Rest der Anweisung ab «4. Niederschlagsphasen» fehlt (Datei brach ab) – wartet auf den Nutzer.
-- [ ] Optimierter Nowcast als Testvariante (lageabhängig ziehend/ortsfest, vorsichtige Modelltendenz) samt abschliessender Validierung; bisher nur Offline-Baustein und Zwischenbericht.
+- [x] «ICON-D2 – Native 15 Minuten»: eigener Import der DWD-Originaldaten, eigene Bildfolge, im Zahnrad wählbar, Rückfall auf Hybrid, Diagnose mit Quelle/Lauf/Auflösung/Nowcast-Methode. Probelauf (190 Bilder) und Kartenansicht 402 px geprüft.
+- [x] Nowcast-Test mit per Rückblick geprüfter Zuggeschwindigkeit als getrennte Bildfolge; gegen Radar: Stau leicht besser, Westfront gleich.
+- [x] Vergleichsvideo bisher/neu in der echten Kartenansicht und Bericht in den Dateien.
+- [ ] Beide neuen Importschritte im echten Lauf beobachten; iPhone/Safari durch den Nutzer.
+- [ ] Phase von ICON-D2 an einer Schneelage gegen Stationen prüfen; Gewitter-/Schauerlagen sobald Daten vorliegen.
+- [ ] Nowcast: drei weitere Lagen auswerten (Rechnung lief beim Abschluss noch), Bewegung je Niederschlagsgebiet offen.
+- [ ] Live-Hybrid lief um 20:40 im Rückfall «anderer Modelllauf» – Ursache prüfen.
