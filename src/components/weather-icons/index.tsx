@@ -208,16 +208,19 @@ function Drop({ x, y, size = 1, tilt = 0 }: { x: number; y: number; size?: numbe
     >
       <g transform={`translate(${x} ${y}) rotate(${t}) scale(${sx} ${sy})`}>
         <path
-          d="M 0 -7.5 C 1.6 -3.4 2.9 -0.6 2.9 1.9 C 2.9 4.6 1.6 6.3 0 6.3 C -1.6 6.3 -2.9 4.6 -2.9 1.9 C -2.9 -0.6 -1.6 -3.4 0 -7.5 Z"
+          d={previous ? "M 0 -7.5 C 1.6 -3.4 2.9 -0.6 2.9 1.9 C 2.9 4.6 1.6 6.3 0 6.3 C -1.6 6.3 -2.9 4.6 -2.9 1.9 C -2.9 -0.6 -1.6 -3.4 0 -7.5 Z" : "M 0 -8 C 0.6 -5.2 2.5 -1.6 2.5 1.8 C 2.5 4.4 1.4 6.2 0 6.2 C -1.4 6.2 -2.5 4.4 -2.5 1.8 C -2.5 -1.6 -0.6 -5.2 0 -8 Z"}
           fill="var(--wx-drop)"
           stroke="var(--wx-drop-edge)"
           strokeWidth={previous ? 1 : 0.4}
           strokeLinejoin="round"
         />
         <path
-          d="M 0 -6.9 C 1.1 -3.6 2.0 -1.2 2.2 0.9 C 1.3 -0.6 0.6 -2.2 0 -3.4 C -0.6 -2.2 -1.3 -0.6 -2.2 0.9 C -2.0 -1.2 -1.1 -3.6 0 -6.9 Z"
-          fill="var(--wx-drop-hi)"
-          opacity="0.7"
+          d={previous ? "M 0 -6.9 C 1.1 -3.6 2.0 -1.2 2.2 0.9 C 1.3 -0.6 0.6 -2.2 0 -3.4 C -0.6 -2.2 -1.3 -0.6 -2.2 0.9 C -2.0 -1.2 -1.1 -3.6 0 -6.9 Z" : "M -0.45 -3.4 C -1.1 -1.4 -1.5 0.3 -1.4 2.1"}
+          fill={previous ? "var(--wx-drop-hi)" : "none"}
+          stroke={previous ? "none" : "var(--wx-drop-hi)"}
+          strokeWidth="0.65"
+          strokeLinecap="round"
+          opacity={previous ? 0.7 : 0.6}
         />
       </g>
     </g>
@@ -225,11 +228,11 @@ function Drop({ x, y, size = 1, tilt = 0 }: { x: number; y: number; size?: numbe
 }
 
 
-function Flake({ x, y, size = 1 }: { x: number; y: number; size?: number }) {
+function Flake({ x, y, size = 1, crystalOnly = false }: { x: number; y: number; size?: number; crystalOnly?: boolean }) {
   const previous = useContext(PrecipPreviewContext);
   const crystal = "M -5 0 H 5 M -3.1 -1.3 L -1.8 0 L -3.1 1.3 M 3.1 -1.3 L 1.8 0 L 3.1 1.3";
   const arms = [0, 60, 120];
-  const soft = (x + y) % 3 !== 1;
+  const soft = !crystalOnly && (x + y) % 3 !== 1;
   if (!previous) return (
     <g className="wx-flake-float" style={{ animationDelay: `${flakeDelay(x, y)}s`, animationDuration: `${3.6 + ((x + y) % 5) * 0.2}s` }}>
       <g transform={`translate(${x} ${y}) scale(${size})`}>
@@ -390,8 +393,8 @@ export function IconSnow({ size, ...rest }: IconProps) {
   return (
     <Svg size={size} {...rest}>
       <Cloud x={32} y={24} scale={1} />
-      <Flake x={18} y={44} size={1.1} />
-      <Flake x={32} y={48} size={1.2} />
+      <Flake x={18} y={44} size={1.1} crystalOnly />
+      <Flake x={32} y={48} size={1.2} crystalOnly />
       <Flake x={46} y={44} size={1.1} />
       <Flake x={25} y={55} size={1} />
       <Flake x={39} y={55} size={1} />

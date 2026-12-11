@@ -40,4 +40,4 @@
 - Sum-map model series come prefetched from R2 (ingest_model_series.py); live Open-Meteo only if missing/stale (worker IPs get throttled).
 - Tiles open via View Transitions (`product-card` on tapped tile/detail); X shrinks back via home-return's own transition (src/lib/AGENTS.md). Layouts derive variants from their own route match, never `location`, because target location precedes old-page capture.
 - Live and private ranking maps share ExtremesMap and its query cache; embed previews stay unchanged.
-- Icon previews isolate old artwork and radar drop trials, so live radar stays unchanged.
+- Icon previews isolate unselected artwork; approved forms alone reach radar rendering.

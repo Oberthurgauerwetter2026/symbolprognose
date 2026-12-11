@@ -115,15 +115,17 @@ export function PrecipParticlesLayer({ store }: { store: PrecipMaskStore }) {
         if (d.a < 0.04) continue;
         const x2 = d.x - SLANT * d.len;
         const y2 = d.y - d.len;
-        // Weiches Wasserblau statt Reinweiss: Tropfen sollen nicht ins Auge stechen.
+        // «Feine Nadel»: hairline fall streak with a subtle water-blue tip.
         ctx.globalAlpha = d.a * 0.34;
         ctx.strokeStyle = dropEdge;
-        ctx.lineWidth = 1.35;
+        ctx.lineWidth = 1.05;
         ctx.beginPath(); ctx.moveTo(d.x, d.y); ctx.lineTo(x2, y2); ctx.stroke();
         ctx.globalAlpha = d.a * 0.78;
         ctx.strokeStyle = dropColor;
-        ctx.lineWidth = 0.65;
+        ctx.lineWidth = 0.45;
         ctx.beginPath(); ctx.moveTo(d.x, d.y); ctx.lineTo(x2, y2); ctx.stroke();
+        ctx.lineWidth = 0.7;
+        ctx.beginPath(); ctx.moveTo(d.x, d.y); ctx.lineTo(d.x - SLANT * 1.2, d.y - 1.2); ctx.stroke();
       }
 
       // Flocken

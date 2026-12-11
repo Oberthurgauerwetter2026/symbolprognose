@@ -1,5 +1,10 @@
 # Offene Aufgaben
 
+## Niederschlagszeichen – Auswahl (11. Dez., 08:02)
+- [x] Zwei zusätzliche Kristalle im Schneesymbol, stilisierte schlanke Tropfen; sanftes Schweben und Fall beibehalten.
+- [x] «Feine Nadel» im Radar, unveränderte Daten, Phasen, Dichte und Geschwindigkeit; Auswahl in der Symbolübersicht sichtbar.
+- [x] Symbolübersicht und echte Radarkarte auf 402 und 1624 px ohne Überbreite oder Seitenfehler geprüft; Radarzeichen bewegen sich, 15 Niederschlagstests und Build OK. Noch nicht veröffentlicht.
+
 ## Schwebeflocken und Radar-Tropfenvarianten (11. Dez.)
 - [x] Schneesymbole mit Kristallen und weichen Flöckchen, sanftes Schweben.
 - [x] Drei animierte Tropfenformen statt Radarstrichen auf der internen Vergleichsseite; Radar bleibt bis zur Auswahl unverändert.
