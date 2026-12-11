@@ -31,6 +31,7 @@ import hashlib
 import json
 import os
 import sys
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
@@ -149,21 +150,55 @@ def grid_axes_from_points(pts: list[tuple[float, float]]) -> tuple[list[float], 
 FETCH_STATS: dict = {"requests": 0, "http429": 0, "timeouts": 0, "otherErrors": 0}
 
 
+#: Spätester Zeitpunkt (time.time()) für weitere Anfragen. Danach gibt der
+#: Abruf sauber auf, statt vom Zeitlimit des Jobs ohne Meldung beendet zu werden.
+DEADLINE: float | None = None
+
+_HTTP = threading.local()
+
+
+def _time_left() -> float:
+    return float("inf") if DEADLINE is None else DEADLINE - time.time()
+
+
+def _session(reset: bool = False):
+    """Eine dauerhafte Verbindung je Thread. Einzelne Runner erreichen
+    Open-Meteo bei jedem neuen Verbindungsaufbau erst im zweiten Anlauf; eine
+    offene Verbindung umgeht das. Nach einem Fehler wird sie neu aufgebaut."""
+    sess = getattr(_HTTP, "session", None)
+    if reset and sess is not None:
+        try:
+            sess.close()
+        except Exception:  # noqa: BLE001
+            pass
+        sess = None
+    if sess is None:
+        sess = requests.Session()
+        _HTTP.session = sess
+    return sess
+
+
 def fetch(label: str, params: dict, optional: bool = False) -> list | None:
     # 429 = Minutenlimit -> volle Minute warten (API sagt explizit "try again in one minute").
-    backoff_429 = [65, 65, 70, 90, 120, 150, 180]
-    backoff_other = [10, 20, 45, 90, 180, 240, 300]
+    backoff_429 = [65, 65, 70, 90, 120, 150]
+    backoff_other = [4, 8, 15, 30, 60, 90]
     max_attempts = len(backoff_other)
     connect_to = float(os.environ.get("OM_CONNECT_TIMEOUT", "15"))
     read_to = float(os.environ.get("OM_READ_TIMEOUT", "120"))
     import random
     last_err: Exception | None = None
     last_was_429 = False
+    tried = 0
     for attempt in range(max_attempts):
+        left = _time_left()
+        if left <= 0:
+            last_err = last_err or RuntimeError("Zeitbudget aufgebraucht")
+            break
         last_was_429 = False
         FETCH_STATS["requests"] += 1
+        tried += 1
         try:
-            r = requests.get(API, params=params, timeout=(connect_to, read_to))
+            r = _session().get(API, params=params, timeout=(min(connect_to, max(3.0, left)), min(read_to, max(5.0, left))))
             if not r.ok:
                 if r.status_code == 429:
                     FETCH_STATS["http429"] += 1
@@ -202,23 +237,25 @@ def fetch(label: str, params: dict, optional: bool = False) -> list | None:
             else:
                 FETCH_STATS["otherErrors"] += 1
             last_err = e
+            _session(reset=True)
 
+        if attempt + 1 >= max_attempts:
+            break
         base_wait = backoff_429[attempt] if last_was_429 else backoff_other[attempt]
         wait = base_wait * (0.8 + 0.4 * random.random())  # ±20 % jitter
+        if wait >= _time_left():
+            print(f"WARN: {label} attempt {attempt + 1}/{max_attempts} failed ({last_err}); Zeitbudget aufgebraucht")
+            break
         print(
             f"WARN: {label} attempt {attempt + 1}/{max_attempts} failed ({last_err}); "
             f"retry in {wait:.1f}s"
         )
         time.sleep(wait)
-    msg = f"open-meteo {label} failed after {max_attempts} attempts: {last_err}"
+    msg = f"open-meteo {label} failed after {tried} attempts: {last_err}"
     if optional:
         print(f"WARN: {msg} — skipping (optional)")
         return None
     sys.exit(msg)
-
-
-
-
 
 
 #: Platzhalter für einen Batch, der endgültig nicht geholt werden konnte.
@@ -243,6 +280,8 @@ def chunk_fetch(
     chunk_size: int,
     optional: bool = False,
     max_fail_pct: float = 0.0,
+    preset: dict | None = None,
+    on_batch=None,
 ) -> list | None:
     """Open-Meteo Bulk-Requests in Batches, parallelisiert mit kleinem ThreadPool.
 
@@ -253,6 +292,9 @@ def chunk_fetch(
     zusätzlicher Wartezeit nachgeholt. Erst wenn auch das scheitert, werden
     Platzhalter (`{MISSING_KEY: True}`) eingesetzt — diese gelten überall als
     "kein Wert", damit kein Nullfeld gerastert wird.
+
+    `preset` enthält bereits geholte Blöcke (Blocknummer → Ergebnis), die nicht
+    erneut angefragt werden; `on_batch` erhält jeden neu geholten Block.
     """
     total = len(pts)
     n_batches = (total + chunk_size - 1) // chunk_size
@@ -262,6 +304,9 @@ def chunk_fetch(
         workers = 2
 
     results: list[list | None] = [None] * n_batches
+    for bi, res in (preset or {}).items():
+        if 0 <= bi < n_batches:
+            results[bi] = res
 
     def batch_pts(bi: int) -> list:
         return pts[bi * chunk_size : (bi + 1) * chunk_size]
@@ -283,7 +328,13 @@ def chunk_fetch(
     pending: list[int] = []
     with ThreadPoolExecutor(max_workers=workers) as ex:
         for start in range(0, n_batches, workers):
-            futures = [ex.submit(run, bi) for bi in range(start, min(start + workers, n_batches))]
+            todo = [bi for bi in range(start, min(start + workers, n_batches)) if results[bi] is None]
+            if not todo:
+                continue
+            if _time_left() <= 0:
+                pending.extend(todo)
+                continue
+            futures = [ex.submit(run, bi) for bi in todo]
             for fut in futures:
                 bi, sub_label, res, _batch_len = fut.result()
                 if res is None:
@@ -291,6 +342,8 @@ def chunk_fetch(
                     print(f"WARN: {sub_label} FAILED — für Nachlauf vorgemerkt")
                 else:
                     results[bi] = res
+                    if on_batch:
+                        on_batch(bi, res)
                     print(f"  {sub_label} ok")
             if batch_sleep > 0 and start + workers < n_batches:
                 time.sleep(batch_sleep)
@@ -304,6 +357,9 @@ def chunk_fetch(
         print(f"[{label}] Nachlauf für {len(pending)} gescheiterte Batches …")
         still_failed: list[int] = []
         for bi in pending:
+            if _time_left() <= retry_wait:
+                still_failed.append(bi)
+                continue
             time.sleep(retry_wait)
             _bi, sub_label, res, _bl = run(bi)
             if res is None:
@@ -311,8 +367,12 @@ def chunk_fetch(
                 print(f"WARN: {sub_label} auch im Nachlauf FEHLGESCHLAGEN")
             else:
                 results[bi] = res
+                if on_batch:
+                    on_batch(bi, res)
                 print(f"  {sub_label} ok (Nachlauf)")
         pending = still_failed
+        if pending and _time_left() <= retry_wait:
+            print(f"[{label}] Zeitbudget aufgebraucht — {len(pending)} Blöcke offen")
 
     failed = len(pending)
     print(
@@ -462,6 +522,58 @@ def cached_shard_usable(
     return fetched is not None and now - fetched <= timedelta(hours=mr.MODELS[model_id]["cycle_h"])
 
 
+def _gh_output(name: str, value: str) -> None:
+    """Schritt-Ausgabe für den Workflow (z. B. «Zwischenspeicher geändert»)."""
+    path = os.environ.get("GITHUB_OUTPUT")
+    if not path:
+        return
+    try:
+        with open(path, "a", encoding="utf-8") as fh:
+            fh.write(f"{name}={value}\n")
+    except OSError:
+        pass
+
+
+def partial_load(path: str, ident: dict, batch_sizes: list[int]) -> dict[int, list]:
+    """Bereits geholte Blöcke eines unterbrochenen Abrufs — nur wenn Lauf,
+    Gitter, Shard und Blockgrösse exakt übereinstimmen; sonst leer."""
+    if not path or not ident.get("init") or not os.path.exists(path):
+        return {}
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            body = json.load(fh)
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(body, dict) or body.get("ident") != ident:
+        return {}
+    out: dict[int, list] = {}
+    for key, res in (body.get("batches") or {}).items():
+        try:
+            bi = int(key)
+        except ValueError:
+            continue
+        if (0 <= bi < len(batch_sizes) and isinstance(res, list) and len(res) == batch_sizes[bi]
+                and not any(is_missing_loc(d) or not isinstance(d, dict) for d in res)):
+            out[bi] = res
+    return out
+
+
+def partial_save(path: str, ident: dict, batches: dict[int, list]) -> None:
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump({"ident": ident, "batches": {str(k): v for k, v in batches.items()}}, fh, separators=(",", ":"))
+    os.replace(tmp, path)
+
+
+def _remove(path: str) -> None:
+    try:
+        if path:
+            os.remove(path)
+    except OSError:
+        pass
+
+
 def fetch_shard_segment(
     model_id: str, params: dict, pts: list, index: int, count: int, chunk: int,
     max_fail_pct: float, cache_dir: str, out_dir: str,
@@ -469,39 +581,85 @@ def fetch_shard_segment(
     """Holt einen Shard eines Modellsegments — oder übernimmt ihn unverändert
     aus dem Zwischenspeicher, solange derselbe Modelllauf gilt. Ein Modelllauf
     ändert sich nur alle paar Stunden; ihn alle fünf Minuten neu abzurufen
-    belastet die Datenquelle und öffnet die Tür für gemischte Läufe."""
+    belastet die Datenquelle und öffnet die Tür für gemischte Läufe.
+
+    Ein unterbrochener Abruf geht nicht verloren: fertige Blöcke liegen als
+    Teilstand im Zwischenspeicher und der nächste Lauf holt nur den Rest."""
     seg = SEGMENTS[model_id]
     name = f"{seg['prefix']}{index}.json"
     start, end = shard_bounds(len(pts), index, count)
-    before = mr.fetch_meta(model_id)
-    payload = None
+    shard_pts = pts[start:end]
+    n_batches = (len(shard_pts) + chunk - 1) // chunk
+    batch_sizes = [len(shard_pts[bi * chunk:(bi + 1) * chunk]) for bi in range(n_batches)]
     cache_path = os.path.join(cache_dir, name) if cache_dir else ""
-    if cache_path and os.path.exists(cache_path):
-        try:
-            with open(cache_path, "r", encoding="utf-8") as fh:
-                cached = json.load(fh)
-        except (OSError, ValueError) as exc:
-            print(f"{model_id}: Zwischenspeicher unlesbar ({exc!r}) — Neuabruf")
-            cached = None
-        if cached_shard_usable(cached, pts, index, count, model_id, before):
-            payload = cached
-            print(f"{model_id}: Shard {index} aus Zwischenspeicher "
-                  f"(Lauf {(cached.get('meta') or {}).get('before', {}).get('init')}, geholt {cached.get('fetchedAt')})")
-    if payload is None:
+    partial_path = cache_path + ".partial" if cache_path else ""
+    out_key = "changed_" + model_id.replace("icon-", "")
+    payload = None
+    for round_no in range(2):
+        before = mr.fetch_meta(model_id, attempts=4)
+        if cache_path and os.path.exists(cache_path):
+            try:
+                with open(cache_path, "r", encoding="utf-8") as fh:
+                    cached = json.load(fh)
+            except (OSError, ValueError) as exc:
+                print(f"{model_id}: Zwischenspeicher unlesbar ({exc!r}) — Neuabruf")
+                cached = None
+            if cached_shard_usable(cached, pts, index, count, model_id, before):
+                payload = cached
+                print(f"{model_id}: Shard {index} aus Zwischenspeicher "
+                      f"(Lauf {(cached.get('meta') or {}).get('before', {}).get('init')}, geholt {cached.get('fetchedAt')})")
+                break
+        ident = {"version": VERSION, "segment": model_id, "shard": index, "count": count,
+                 "total": len(pts), "start": start, "chunk": chunk, "init": (before or {}).get("init")}
+        done = partial_load(partial_path, ident, batch_sizes)
         print(f"{model_id}: Shard {index + 1}/{count}, Punkte {start}…{end - 1} "
-              f"({end - start}) in Blöcken zu {chunk} — Lauf laut Metadaten: {(before or {}).get('init')}")
+              f"({end - start}) in Blöcken zu {chunk} — Lauf laut Metadaten: {(before or {}).get('init')}"
+              + (f" — {len(done)}/{n_batches} Blöcke aus Teilstand" if done else ""))
+        fresh = [0]
+
+        def on_batch(bi: int, res: list) -> None:
+            done[bi] = res
+            fresh[0] += 1
+            if partial_path and ident["init"] and fresh[0] % 4 == 0:
+                partial_save(partial_path, ident, done)
+                _gh_output(out_key, "1")
+
         data = chunk_fetch(
-            f"{model_id}", mr.with_window(params, model_id, before), pts[start:end], chunk,
-            optional=True, max_fail_pct=max_fail_pct,
+            f"{model_id}", mr.with_window(params, model_id, before), shard_pts, chunk,
+            optional=True, max_fail_pct=max_fail_pct, preset=dict(done), on_batch=on_batch,
         )
+        if partial_path and ident["init"] and fresh[0]:
+            partial_save(partial_path, ident, done)
+            _gh_output(out_key, "1")
         if data is None:
-            sys.exit(f"shard {index}: {model_id} fetch failed — nothing written")
-        after = mr.fetch_meta(model_id)
-        payload = shard_payload(index, count, pts, data, segment=model_id,
-                                meta={"before": before, "after": after})
+            kept = f"{len(done)}/{n_batches} Blöcke gesichert, der Rest folgt im nächsten Lauf" \
+                if partial_path and ident["init"] else "nichts gesichert"
+            sys.exit(f"shard {index}: {model_id} fetch incomplete — {kept}")
+        after = mr.fetch_meta(model_id, attempts=4)
+        meta: dict = {"before": before, "after": after}
+        if before and after is None:
+            # Laufangabe nach dem Abruf nicht lesbar: die Daten selbst müssen
+            # den Lauf belegen (Ende exakt bei Lauf + Horizont), sonst nichts.
+            if mr.data_confirms_run(model_id, before, data, seg["block"]):
+                meta = {"before": before, "after": dict(before), "afterSource": "data"}
+                print(f"{model_id}: Laufangabe nach dem Abruf nicht lesbar — Lauf durch das Datenende belegt")
+            else:
+                _remove(partial_path)
+                sys.exit(f"shard {index}: {model_id} run metadata unreadable after the fetch and the data "
+                         f"do not end at the run's horizon — nothing written, previous forecast retained")
+        elif before and after and before.get("init") != after.get("init"):
+            _remove(partial_path)
+            if round_no == 0 and _time_left() > 420:
+                print(f"{model_id}: Modelllauf wechselte während des Abrufs "
+                      f"({before.get('init')} → {after.get('init')}) — Neuabruf des neuen Laufs")
+                continue
+            sys.exit(f"shard {index}: {model_id}: model run changed during the fetch "
+                     f"({before.get('init')} → {after.get('init')}) — nothing written, previous forecast retained")
+        payload = shard_payload(index, count, pts, data, segment=model_id, meta=meta)
         try:
             run = mr.combine_shards(model_id, [payload], seg["block"])
         except ValueError as exc:
+            _remove(partial_path)
             sys.exit(f"shard {index}: {exc} — nothing written, previous forecast retained")
         print(f"{model_id}: Shard {index} Lauf {run.get('run')} ({run.get('runStatus')}), "
               f"letzter gültiger Schritt {run.get('lastValid')}")
@@ -510,13 +668,60 @@ def fetch_shard_segment(
             os.makedirs(cache_dir, exist_ok=True)
             with open(cache_path, "w", encoding="utf-8") as fh:
                 json.dump(payload, fh, separators=(",", ":"))
+            _remove(partial_path)
+            _gh_output(out_key, "1")
             print(f"{model_id}: Shard {index} für diesen Lauf zwischengespeichert")
+        break
     os.makedirs(out_dir, exist_ok=True)
     path = os.path.join(out_dir, name)
     with open(path, "w", encoding="utf-8") as fh:
         json.dump(payload, fh, separators=(",", ":"))
     print(f"wrote {path} ({os.path.getsize(path)} bytes)")
     return payload
+
+
+def missing_segments(directory: str, count: int) -> list[tuple[str, int]]:
+    """Modellsegmente, deren Shard-Datei im Verzeichnis (samt Unterordnern) fehlt."""
+    present: set[str] = set()
+    for _root, _dirs, files in os.walk(directory):
+        present.update(files)
+    return [(model_id, i) for model_id, seg in SEGMENTS.items() for i in range(count)
+            if f"{seg['prefix']}{i}.json" not in present]
+
+
+def completion_points(missing: list[tuple[str, int]], totals: dict[str, int], count: int) -> int:
+    """Anzahl Gitterpunkte, die für die fehlenden Segmente nachzuholen wären."""
+    points = 0
+    for model_id, i in missing:
+        start, end = shard_bounds(totals[model_id], i, count)
+        points += end - start
+    return points
+
+
+def complete_missing_shards(directory: str, count: int, segments: dict[str, tuple], max_fail_pct: float) -> None:
+    """Holt im Veröffentlichungs-Job nach, was ein Teilabruf nicht liefern
+    konnte (anderer Runner, andere Adresse) — begrenzt auf die Menge, die das
+    Open-Meteo-Stundenlimit einer Adresse zulässt. Mehr fehlende Teile lassen
+    die bisherige Prognose stehen."""
+    global DEADLINE
+    missing = missing_segments(directory, count)
+    if not missing:
+        return
+    points = completion_points(missing, {m: len(v[1]) for m, v in segments.items()}, count)
+    max_points = envi("COMPLETE_MAX_POINTS", 4000)
+    label = ", ".join(f"{m} {i}" for m, i in missing)
+    if points > max_points:
+        sys.exit(f"{len(missing)} Teilabrufe fehlen ({label}; {points} Punkte > {max_points}) — "
+                 f"nothing published, previous forecast retained")
+    print(f"Nachholen fehlender Teilabrufe: {label} ({points} Punkte)")
+    DEADLINE = time.time() + envf("COMPLETE_BUDGET_S", 900)
+    try:
+        for model_id, i in missing:
+            params, grid_pts, chunk = segments[model_id]
+            fetch_shard_segment(model_id, params, grid_pts, i, count, chunk, max_fail_pct,
+                                "", os.path.join(directory, "completed"))
+    finally:
+        DEADLINE = None
 
 
 def load_shards_dir(directory: str, prefix: str = "phase1_shard_") -> list[dict]:
@@ -1698,6 +1903,10 @@ def main() -> None:
         shard_count = envi("SHARD_COUNT", 3)
         out_dir = os.environ.get("SHARD_OUT_DIR", "shards")
         cache_dir = os.environ.get("SHARD_CACHE_DIR", "")
+        budget = envf("SHARD_BUDGET_S", 0)
+        if budget > 0:
+            global DEADLINE
+            DEADLINE = time.time() + budget
         for model_id, params, grid_pts, chunk in (
             ("icon-ch1", p1, dense_pts, chunk_p1),
             ("icon-ch2", p2_png, ch2_pts, chunk_p2),
@@ -1714,6 +1923,12 @@ def main() -> None:
     # Modellläufe der beiden Bildsegmente: bestätigt, abgeleitet oder unbekannt.
     runs: dict = {}
     if merge_dir and not only_phaseA:
+        if _envflag("COMPLETE_MISSING"):
+            complete_missing_shards(
+                merge_dir, envi("SHARD_COUNT", 3),
+                {"icon-ch1": (p1, dense_pts, chunk_p1), "icon-ch2": (p2_png, ch2_pts, chunk_p2)},
+                max_fail_pct,
+            )
         try:
             ch1_shards = load_shards_dir(merge_dir, SEGMENTS["icon-ch1"]["prefix"])
             merged_dense = merge_shards(ch1_shards, dense_pts)
@@ -1974,7 +2189,10 @@ def gh_error_line(reason: object) -> str:
         f"{FETCH_STATS['timeouts']}× Timeout, {FETCH_STATS['otherErrors']}× sonstige Fehler"
     )
     text = text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
-    return f"::error title=Open-Meteo-Import::{text[:900]}"
+    # Ein einzelner Teilabruf darf scheitern (der Veröffentlichungs-Job holt ihn
+    # nach): dann ist es ein Hinweis, kein Fehler des ganzen Laufs.
+    soft = _envflag("SHARD_SOFT_FAIL") and os.environ.get("SHARD_INDEX") not in (None, "")
+    return f"::{'warning' if soft else 'error'} title=Open-Meteo-Import::{text[:900]}"
 
 
 if __name__ == "__main__":

@@ -39,25 +39,47 @@ def parse(value: str | None) -> datetime | None:
     return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt.astimezone(timezone.utc)
 
 
-def fetch_meta(model_id: str, get=None, timeout: float = 15.0) -> dict | None:
-    """Official run metadata of one model, or None (soft fail, never raises)."""
-    try:
-        if get is None:
-            import requests
+def fetch_meta(model_id: str, get=None, timeout=(8.0, 15.0), attempts: int = 1, sleep=None) -> dict | None:
+    """Official run metadata of one model, or None (soft fail, never raises).
 
-            get = requests.get
-        r = get(META_URL.format(model=MODELS[model_id]["api"]), timeout=timeout)
-        r.raise_for_status()
-        body = r.json()
-        init = int(body["last_run_initialisation_time"])
-        out = {"init": iso(datetime.fromtimestamp(init, timezone.utc))}
-        avail = body.get("last_run_availability_time")
-        if isinstance(avail, (int, float)):
-            out["availableAt"] = iso(datetime.fromtimestamp(int(avail), timezone.utc))
-        return out
-    except Exception as exc:  # noqa: BLE001 - metadata is optional
-        print(f"model-runs: no run metadata for {model_id} ({exc!r})", flush=True)
-        return None
+    `attempts` > 1 repeats a failed read after a short pause: one dropped
+    connection must not make a finished download look like a run change."""
+    import time as _time
+
+    for attempt in range(max(1, attempts)):
+        try:
+            if get is None:
+                import requests
+
+                get = requests.get
+            r = get(META_URL.format(model=MODELS[model_id]["api"]), timeout=timeout)
+            r.raise_for_status()
+            body = r.json()
+            init = int(body["last_run_initialisation_time"])
+            out = {"init": iso(datetime.fromtimestamp(init, timezone.utc))}
+            avail = body.get("last_run_availability_time")
+            if isinstance(avail, (int, float)):
+                out["availableAt"] = iso(datetime.fromtimestamp(int(avail), timezone.utc))
+            return out
+        except Exception as exc:  # noqa: BLE001 - metadata is optional
+            print(f"model-runs: no run metadata for {model_id} ({exc!r}), "
+                  f"attempt {attempt + 1}/{max(1, attempts)}", flush=True)
+            if attempt + 1 < attempts:
+                (sleep or _time.sleep)(min(20.0, 3.0 * 2 ** attempt))
+    return None
+
+
+def data_confirms_run(model_id: str, meta: dict | None, locs: list, block: str, min_agree: float = 0.99) -> bool:
+    """True when the downloaded values themselves prove they belong to the run
+    named by `meta`: at least `min_agree` of the points end exactly at
+    init + horizon. A newer run would carry values beyond that step in every
+    block fetched after the change, so the share could not be reached."""
+    init = parse((meta or {}).get("init"))
+    if init is None:
+        return False
+    last, agree = last_valid(locs, block)
+    return (last is not None and agree >= min_agree
+            and parse(last) == init + timedelta(hours=MODELS[model_id]["horizon_h"]))
 
 
 def run_key(meta: dict | None) -> str | None:

@@ -1,5 +1,10 @@
 # Offene Aufgaben
 
+## Open-Meteo-Import – Abbrüche (Auftrag 11.12., 07:05)
+- [x] Ursache aus 40 Läufen belegt: einzelne Runner erreichen Open-Meteo bei jedem neuen Verbindungsaufbau erst im zweiten Anlauf (immer 11 Timeouts auf 18 Blöcke); die einmalige Laufabfrage danach scheiterte ebenso und galt fälschlich als Modelllaufwechsel; gescheiterte Jobs sicherten nichts, also alle 30 Minuten derselbe Neuabruf; ohne Zeitbudget Abbruch nach 25 Minuten ohne Meldung.
+- [x] Behoben: dauerhafte Verbindung, kurze Zeitlimits, wiederholte Laufabfrage, Laufnachweis aus den Daten, Teilstand im Zwischenspeicher, Zeitbudget, Nachholen fehlender Teile im Veröffentlichungs-Job, Veröffentlichung bis 60 Minuten. 15 neue Tests, echter Teilabruf mit Unterbruch und Fortsetzung geprüft.
+- [ ] (wartet auf die nächsten Läufe auf GitHub nach dem Speichern) Läufe beobachten; bekannt offen: kurzer Fehllauf möglich, wenn der Modelllauf genau zwischen den Teilabrufen wechselt (heilt im nächsten Lauf).
+
 ## Nowcast und ICON-D2-Darstellung (Auftrag 10.12., 21:20)
 - [x] ICON-D2 als Standard der Prognoseanimation (Nutzerentscheid 10.12., 21:31); Auswahl: ICON-D2, Hybrid, Original; «Hybrid adaptiv» nur noch intern.
 - [x] Radarimport: Nowcast-Test abgeschaltet (`NOWCAST_TEST: "0"`), weil der erste Lauf damit ins 15-Minuten-Limit lief und Nowcast/region-max veralteten; wirkt nach dem Speichern.

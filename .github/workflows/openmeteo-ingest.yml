@@ -17,8 +17,9 @@ env:
   CHUNK_PHASEC: "60"
   CHUNK_PHASE2: "60"
   BATCH_SLEEP_S: "6"
-  OM_CONNECT_TIMEOUT: "30"
-  OM_READ_TIMEOUT: "60"
+  # Kurz halten: ein hängender Verbindungsaufbau erholt sich nicht, der zweite Anlauf schon.
+  OM_CONNECT_TIMEOUT: "10"
+  OM_READ_TIMEOUT: "40"
   FETCH_WORKERS: "1"
   BBOX_MIN_LAT: "46.6"
   BBOX_MAX_LAT: "48.6"
@@ -60,11 +61,9 @@ env:
 jobs:
   fetch:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 30
     strategy:
-      # Ein gescheiterter Teilabruf darf die übrigen nicht abbrechen: nur
-      # fertige Teile landen im Zwischenspeicher, und der nächste Lauf holt
-      # dann bloss den fehlenden nach statt alle sechs erneut.
+      # Ein gescheiterter Teilabruf darf die übrigen nicht abbrechen.
       fail-fast: false
       matrix:
         shard: [0, 1, 2, 3, 4, 5]
@@ -85,38 +84,72 @@ jobs:
         id: runs
         run: python -u scripts/ingest_openmeteo.py --print-runs | grep -E '^(ch1|ch2)=' >> "$GITHUB_OUTPUT"
 
-      - name: ICON-CH1 shard cache
-        uses: actions/cache@v4
+      # Zwischenspeicher getrennt laden und sichern: gesichert wird auch nach
+      # einem gescheiterten oder abgebrochenen Abruf (fertige Blöcke als
+      # Teilstand), damit der nächste Lauf nur den Rest holt. Jeder Stand
+      # bekommt einen eigenen Schlüssel; geladen wird der neueste des Laufs.
+      - name: Restore ICON-CH1 shard cache
+        uses: actions/cache/restore@v4
         with:
           path: shardcache/icon-ch1
-          key: om-v6-ch1-${{ env.GRID_LAT_DENSE }}x${{ env.GRID_LON_DENSE }}-${{ env.SHARD_COUNT }}-${{ matrix.shard }}-${{ steps.runs.outputs.ch1 }}
+          key: om-v7-ch1-${{ env.GRID_LAT_DENSE }}x${{ env.GRID_LON_DENSE }}-${{ env.SHARD_COUNT }}-${{ matrix.shard }}-${{ steps.runs.outputs.ch1 }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            om-v7-ch1-${{ env.GRID_LAT_DENSE }}x${{ env.GRID_LON_DENSE }}-${{ env.SHARD_COUNT }}-${{ matrix.shard }}-${{ steps.runs.outputs.ch1 }}-
 
-      - name: ICON-CH2 shard cache
-        uses: actions/cache@v4
+      - name: Restore ICON-CH2 shard cache
+        uses: actions/cache/restore@v4
         with:
           path: shardcache/icon-ch2
-          key: om-v6-ch2-${{ env.GRID_LAT_CH2 }}x${{ env.GRID_LON_CH2 }}-${{ env.SHARD_COUNT }}-${{ matrix.shard }}-${{ steps.runs.outputs.ch2 }}
+          key: om-v7-ch2-${{ env.GRID_LAT_CH2 }}x${{ env.GRID_LON_CH2 }}-${{ env.SHARD_COUNT }}-${{ matrix.shard }}-${{ steps.runs.outputs.ch2 }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            om-v7-ch2-${{ env.GRID_LAT_CH2 }}x${{ env.GRID_LON_CH2 }}-${{ env.SHARD_COUNT }}-${{ matrix.shard }}-${{ steps.runs.outputs.ch2 }}-
 
+      # Darf scheitern: der Veröffentlichungs-Job holt einzelne fehlende Teile
+      # von seinem eigenen Runner nach. Das Skript beendet sich nach
+      # SHARD_BUDGET_S selbst mit einer lesbaren Meldung, bevor das Zeitlimit
+      # des Schritts greift.
       - name: Fetch ICON-CH1 and ICON-CH2 shard ${{ matrix.shard }}
+        id: fetch
+        continue-on-error: true
+        timeout-minutes: 22
         env:
           SHARD_INDEX: ${{ matrix.shard }}
           SHARD_OUT_DIR: shards
           SHARD_CACHE_DIR: shardcache
+          SHARD_BUDGET_S: "1080"
+          SHARD_SOFT_FAIL: "1"
         run: python -u scripts/ingest_openmeteo.py
 
+      - name: Save ICON-CH1 shard cache
+        if: always() && steps.fetch.outputs.changed_ch1 == '1'
+        uses: actions/cache/save@v4
+        with:
+          path: shardcache/icon-ch1
+          key: om-v7-ch1-${{ env.GRID_LAT_DENSE }}x${{ env.GRID_LON_DENSE }}-${{ env.SHARD_COUNT }}-${{ matrix.shard }}-${{ steps.runs.outputs.ch1 }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Save ICON-CH2 shard cache
+        if: always() && steps.fetch.outputs.changed_ch2 == '1'
+        uses: actions/cache/save@v4
+        with:
+          path: shardcache/icon-ch2
+          key: om-v7-ch2-${{ env.GRID_LAT_CH2 }}x${{ env.GRID_LON_CH2 }}-${{ env.SHARD_COUNT }}-${{ matrix.shard }}-${{ steps.runs.outputs.ch2 }}-${{ github.run_id }}-${{ github.run_attempt }}
+
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: phase1-shard-${{ matrix.shard }}
           path: |
             shards/phase1_shard_${{ matrix.shard }}.json
             shards/phase2_shard_${{ matrix.shard }}.json
           retention-days: 1
-          if-no-files-found: error
+          if-no-files-found: ignore
 
   publish:
     needs: fetch
+    # Läuft auch, wenn ein Teilabruf-Job ausfiel: fehlende Teile werden unten nachgeholt.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -135,12 +168,15 @@ jobs:
           python -m pip install eccodes || echo "eccodes nicht installierbar – Testbildfolge nutzt ICON-D2-Wind"
 
       - uses: actions/download-artifact@v4
+        continue-on-error: true
         with:
           pattern: phase1-shard-*
           path: shards
       # Jeder Shard bringt ICON-CH1 (phase1_shard_N.json) und ICON-CH2
       # (phase2_shard_N.json) mit; fehlt eines oder passen die Modellläufe
       # der Shards nicht zusammen, bricht der Merge ab und nichts erscheint.
+      # Einzelne fehlende Teile (bis COMPLETE_MAX_POINTS Gitterpunkte, etwa ein
+      # ganzer Shard) holt dieser Schritt vorher selbst nach.
 
       - name: Merge shards, render and publish
         env:
@@ -150,6 +186,9 @@ jobs:
           R2_BUCKET: ${{ secrets.R2_BUCKET }}
           R2_PUBLIC_URL: ${{ secrets.R2_PUBLIC_URL }}
           MERGE_SHARDS_DIR: shards
+          COMPLETE_MISSING: "1"
+          COMPLETE_MAX_POINTS: "4000"
+          COMPLETE_BUDGET_S: "900"
         run: python -u scripts/ingest_openmeteo.py
 
       # Getrennte Testprognose «ICON-D2 – Native 15 Minuten»: originale DWD-Dateien, eigener Pfad
