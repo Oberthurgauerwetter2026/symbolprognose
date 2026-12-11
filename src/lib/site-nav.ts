@@ -18,6 +18,7 @@ export const SITE_NAV = [
     { key: 'warnungen', id: 'warnungen', to: '/karten/warnungen', name: 'Warnungen' },
     { key: 'messwerte', id: 'messwerte', to: '/karten/messwerte', name: 'Live-Messwerte' },
     { key: 'stationen', id: 'stationen', to: '/karten/stationen', name: 'Grafiken & Summen' },
+    { key: 'klima', id: null, to: '/klimamonitor', name: 'Klimamonitor' },
     { key: 'wind', id: 'wind', to: '/karten/wind', name: 'Windanimation' },
     { key: 'satellit', id: 'satellit', to: '/karten/satellit', name: 'Satellit' },
     { key: 'summen', id: 'summen', to: '/karten/niederschlag', name: 'Regen & Schnee' },
@@ -46,6 +47,8 @@ export const navPage = (key: string): NavPage | undefined => PAGES.get(key);
 
 /** Das Impressum bleibt immer erreichbar: die Fusszeile trägt keine Links mehr. */
 export const NAV_LOCKED = 'impressum';
+/** Der Klimamonitor steht erst nach seiner Freigabe im Menü der Besucher (station-records-release.ts). */
+export const NAV_CLIMATE = 'klima';
 export const NAV_LABEL_MAX = 40;
 export const NAV_HREF_MAX = 300;
 export const NAV_CUSTOM_MAX = 12;

@@ -1,5 +1,10 @@
 # Offene Aufgaben
 
+## Klimamonitor (11. Dez., 21:36 UTC)
+- [x] Eigene Seite /klimamonitor: Jahresmittel, Kenntage, Niederschlag, Wind, Extreme, vier Grafiken; Bezug Güttingen 1991–2020 aus den offiziellen Tageswerten gerechnet; intern bis zur Freigabe (Vorschau ?preview=1).
+- [x] 7 Berechnungstests, Freigabetests und Menütests bestanden; Computer und Handy im Browser geprüft.
+- [ ] Wartet auf den Nutzer: Freigabe; Sonnenstunden (keine Tageswerte vorhanden); Handy-Zugang (Kachel/Reiter) nach der Freigabe; Entscheid, ob der interne Reiter «Rekorde» entfällt.
+
 ## Mondauswahl A (11. Dez., 16:31 UTC)
 - [x] Randlose feste Sichel in Prognosesymbolen; aktuelle Phase mit Glow nur im Ist-Symbol, Da-Vinci-Glow bei Neumond.
 - [x] 33 Mond-/Wettersymboltests bestanden; heutiger Ist-Mond und feste Stunden-Sicheln auf der Startseite und Lokalprognose, Neumond-/Vollmondbeispiele auf Computer/Handy sowie unveränderte Nachtzeichnung der Post-Einbettung geprüft. Build OK; nicht veröffentlicht.

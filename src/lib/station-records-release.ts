@@ -6,6 +6,8 @@
  */
 export const RECORDS_RELEASE: string | null = null;
 export const RECORDS_NEW_DAYS = 30;
+/** Freigabe der Seite «Klimamonitor»: gleiche Regeln, eigenes Datum (über den `release`-Parameter der Funktionen unten). */
+export const CLIMATE_MONITOR_RELEASE: string | null = null;
 
 /** Nur der exakte Vorschau-Schalter aus der Adresse zählt; andere Werte geben nichts frei. */
 export function recordsPreview(value: unknown): boolean {

@@ -18,6 +18,7 @@ import { Route as GaestebuchRouteImport } from './routes/gaestebuch'
 import { Route as GalerieRouteImport } from './routes/galerie'
 import { Route as ImpressumRouteImport } from './routes/impressum'
 import { Route as KarteRouteImport } from './routes/karte'
+import { Route as KlimamonitorRouteImport } from './routes/klimamonitor'
 import { Route as KontaktRouteImport } from './routes/kontakt'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TagesprognosePostObtRouteImport } from './routes/tagesprognose-post-obt'
@@ -120,6 +121,11 @@ const ImpressumRoute = ImpressumRouteImport.update({
 const KarteRoute = KarteRouteImport.update({
   id: '/karte',
   path: '/karte',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const KlimamonitorRoute = KlimamonitorRouteImport.update({
+  id: '/klimamonitor',
+  path: '/klimamonitor',
   getParentRoute: () => rootRouteImport,
 } as any)
 const KontaktRoute = KontaktRouteImport.update({
@@ -435,6 +441,7 @@ export interface FileRoutesByFullPath {
   '/galerie': typeof GalerieRoute
   '/impressum': typeof ImpressumRoute
   '/karte': typeof KarteRoute
+  '/klimamonitor': typeof KlimamonitorRoute
   '/kontakt': typeof KontaktRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/tagesprognose-post-obt': typeof TagesprognosePostObtRoute
@@ -504,6 +511,7 @@ export interface FileRoutesByTo {
   '/galerie': typeof GalerieRoute
   '/impressum': typeof ImpressumRoute
   '/karte': typeof KarteRoute
+  '/klimamonitor': typeof KlimamonitorRoute
   '/kontakt': typeof KontaktRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/tagesprognose-post-obt': typeof TagesprognosePostObtRoute
@@ -574,6 +582,7 @@ export interface FileRoutesById {
   '/galerie': typeof GalerieRoute
   '/impressum': typeof ImpressumRoute
   '/karte': typeof KarteRoute
+  '/klimamonitor': typeof KlimamonitorRoute
   '/kontakt': typeof KontaktRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/tagesprognose-post-obt': typeof TagesprognosePostObtRoute
@@ -645,6 +654,7 @@ export interface FileRouteTypes {
     | '/galerie'
     | '/impressum'
     | '/karte'
+    | '/klimamonitor'
     | '/kontakt'
     | '/sitemap.xml'
     | '/tagesprognose-post-obt'
@@ -714,6 +724,7 @@ export interface FileRouteTypes {
     | '/galerie'
     | '/impressum'
     | '/karte'
+    | '/klimamonitor'
     | '/kontakt'
     | '/sitemap.xml'
     | '/tagesprognose-post-obt'
@@ -783,6 +794,7 @@ export interface FileRouteTypes {
     | '/galerie'
     | '/impressum'
     | '/karte'
+    | '/klimamonitor'
     | '/kontakt'
     | '/sitemap.xml'
     | '/tagesprognose-post-obt'
@@ -853,6 +865,7 @@ export interface RootRouteChildren {
   GalerieRoute: typeof GalerieRoute
   ImpressumRoute: typeof ImpressumRoute
   KarteRoute: typeof KarteRoute
+  KlimamonitorRoute: typeof KlimamonitorRoute
   KontaktRoute: typeof KontaktRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TagesprognosePostObtRoute: typeof TagesprognosePostObtRoute
@@ -976,6 +989,13 @@ declare module '@tanstack/react-router' {
       path: '/karte'
       fullPath: '/karte'
       preLoaderRoute: typeof KarteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/klimamonitor': {
+      id: '/klimamonitor'
+      path: '/klimamonitor'
+      fullPath: '/klimamonitor'
+      preLoaderRoute: typeof KlimamonitorRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/kontakt': {
@@ -1397,6 +1417,7 @@ const rootRouteChildren: RootRouteChildren = {
   GalerieRoute: GalerieRoute,
   ImpressumRoute: ImpressumRoute,
   KarteRoute: KarteRoute,
+  KlimamonitorRoute: KlimamonitorRoute,
   KontaktRoute: KontaktRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   TagesprognosePostObtRoute: TagesprognosePostObtRoute,

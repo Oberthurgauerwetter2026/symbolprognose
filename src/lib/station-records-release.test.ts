@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { recordsNew, recordsPreview, recordsPublic, RECORDS_RELEASE } from './station-records-release';
+import { CLIMATE_MONITOR_RELEASE, recordsNew, recordsPreview, recordsPublic, RECORDS_RELEASE } from './station-records-release';
 
 const day = 86_400_000;
 const release = '2027-01-10T00:00:00.000Z';
@@ -26,6 +26,10 @@ describe('Freigabe des Reiters Rekorde', () => {
   });
   it('ist derzeit nicht freigegeben (Nutzerwunsch: erst fertig optimieren)', () => {
     assert.equal(RECORDS_RELEASE, null);
+  });
+  it('hält den Klimamonitor bis zur ausdrücklichen Freigabe zurück', () => {
+    assert.equal(CLIMATE_MONITOR_RELEASE, null);
+    assert.equal(recordsPublic(Date.now(), CLIMATE_MONITOR_RELEASE), false);
   });
   it('akzeptiert ausschliesslich den ausdrücklichen Vorschau-Schalter', () => {
     for (const value of [true, 1, '1']) assert.equal(recordsPreview(value), true);
