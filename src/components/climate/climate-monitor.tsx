@@ -1,11 +1,13 @@
 import type { ReactNode } from 'react';
 import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { CalendarRange, CloudOff, CloudRain, Flame, Info, MapPin, MoonStar, Snowflake, Sun, Thermometer, ThermometerSnowflake, ThermometerSun, Umbrella, Wind, type LucideIcon } from 'lucide-react';
+import { CalendarRange, CloudRain, Info, MapPin, Snowflake, Sun, Thermometer, ThermometerSnowflake, ThermometerSun, Wind, type LucideIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Stepper } from '@/components/stations/controls';
 import { climateSummary, type ClimateExtreme, type ClimateReport, type ClimateValue } from '@/lib/climate-monitor';
+import { climateAssessment, type ClimateTone } from '@/lib/climate-appearance';
+import { ClimateRegion } from './climate-region';
 import type { ClimateData } from '@/lib/climate-monitor.server';
 
 // Farben für den nachtblauen Grund: Wärme orange/rot, Kälte eisblau/blau, Niederschlag türkis, Sonne gold, Wind neutral graugrün.
@@ -29,24 +31,29 @@ function Definition({ label, children }: { label: string; children: ReactNode })
     <PopoverContent align="end" className="weather-detail w-64 border-border bg-card p-3 text-sm text-card-foreground"><p className="font-semibold">{label}</p><p className="mt-1 text-muted-foreground">{children}</p></PopoverContent></Popover>;
 }
 
-function Tile({ icon: Icon, color, label, value, unit, compare, definition }: { icon: LucideIcon; color: string; label: string; value: string; unit?: string; compare?: ReactNode; definition: string }) {
-  return <article className="flex min-w-0 flex-col rounded-lg bg-card p-3 shadow-md sm:p-4">
-    <div className="flex items-start justify-between gap-1"><Icon className="size-5 shrink-0" style={{ color }} aria-hidden /><Definition label={label}>{definition}</Definition></div>
-    <p className="mt-1 text-3xl font-bold leading-none tabular-nums sm:text-4xl">{value}{unit && <span className="ml-1 text-sm font-normal text-muted-foreground">{unit}</span>}</p>
-    <h4 className="mt-2 text-sm font-semibold">{label}</h4>
-    <p className="mt-1 min-h-4 text-xs text-muted-foreground tabular-nums">{compare}</p>
-  </article>;
+const TONE: Record<ClimateTone, string> = { warm: C.plus, cold: C.minus, wet: C.rain, dry: C.gold, neutral: '#aac1d5' };
+
+/** Compact station-table row; all definitions and reference values stay available. */
+function Metric({ label, value, compare, definition }: { label: string; value: string; compare?: ReactNode; definition: string }) {
+  return <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 border-t border-white/10 py-1.5">
+    <span className="min-w-0 text-sm">{label}</span><div className="text-right tabular-nums"><p className="text-base font-semibold leading-tight">{value}</p>{compare && <p className="text-[11px] text-muted-foreground">{compare}</p>}</div><Definition label={label}>{definition}</Definition>
+  </div>;
 }
+const versus = (v: ClimateValue, digits = 0, unit = '') => v.norm === null ? null : <>Bezug {num(v.norm, digits)}{unit} · {signed(v.value - Number(v.norm.toFixed(digits)), digits)}</>;
 
-/** Vergleich einer Zählgrösse mit dem Bezugswert desselben Zeitraums. */
-const versus = (v: ClimateValue, digits = 0, unit = '') => v.norm === null ? null : <><span className="font-semibold text-foreground">{signed(v.value - Number(v.norm.toFixed(digits)), digits)}</span> · Bezug {num(v.norm, digits)}{unit}</>;
-
-function Group({ title, children }: { title: string; children: ReactNode }) {
-  return <section aria-label={title} className="mt-5"><h3 className="mb-2 px-1 text-sm font-semibold uppercase tracking-wide text-muted-foreground">{title}</h3><div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{children}</div></section>;
+function ClimateTile({ icon: Icon, title, label, color, value, unit, compare, children }: { icon: LucideIcon; title: string; label: string; color: string; value: string; unit: string; compare: ReactNode; children: ReactNode }) {
+  return <section aria-label={title} className="min-w-0 rounded-lg bg-card p-3 shadow-md sm:p-4">
+    <h3 className="flex items-center gap-2 text-base font-semibold"><Icon className="size-5" style={{ color }} aria-hidden />{title}</h3>
+    <div className="mt-1 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-center gap-2">
+      <div className="min-w-0"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 text-3xl font-bold tabular-nums sm:text-4xl">{value}<span className="ml-1 text-sm font-normal text-muted-foreground">{unit}</span></p><div className="mt-1 text-xs tabular-nums" style={{ color }}>{compare}</div></div>
+      <ClimateRegion color={color} />
+    </div>
+    <div className="mt-1">{children}</div>
+  </section>;
 }
 
 function Extreme({ icon: Icon, color, label, value, when }: { icon: LucideIcon; color: string; label: string; value: string; when: string }) {
-  return <li className="flex min-w-0 items-center gap-3 rounded-lg bg-card p-3 shadow-md"><Icon className="size-5 shrink-0" style={{ color }} aria-hidden /><div className="min-w-0 flex-1"><p className="text-xs text-muted-foreground">{label}</p><p className="text-xl font-bold leading-tight tabular-nums">{value}</p></div><p className="shrink-0 text-right text-xs tabular-nums text-muted-foreground">{when}</p></li>;
+  return <li className="flex min-w-0 items-center gap-2 border-white/10 px-3 py-2 sm:border-l"><Icon className="size-4 shrink-0" style={{ color }} aria-hidden /><div className="min-w-0"><p className="text-[11px] text-muted-foreground">{label}</p><p className="text-base font-semibold leading-tight tabular-nums">{value}</p><p className="mt-0.5 text-[10px] tabular-nums text-muted-foreground">{when}</p></div></li>;
 }
 
 type TipRow = { name: string; value: string; color?: string };
@@ -122,12 +129,15 @@ export function ClimateMonitor({ data, stations, stationId, pending, failed, onS
   const summary = r ? climateSummary(r) : null;
   const t = r?.meanTemp ?? null, dev = t && t.norm !== null ? t.value - t.norm : null;
   const ex = r?.extremes;
+  const assessment = r ? climateAssessment(r) : null;
+  const rain = r?.rainSum ?? null;
+  const rainPercent = rain && rain.norm !== null && rain.norm > 0 ? rain.value / rain.norm * 100 : null;
   const extreme = (e: ClimateExtreme | null | undefined, digits: number, unit: string) => e ? { value: `${num(e.value, digits)} ${unit}`, when: dateCH(e.at) } : null;
   const list: { icon: LucideIcon; color: string; label: string; e: { value: string; when: string } | null }[] = r && ex ? [
     { icon: ThermometerSun, color: C.hot, label: 'Höchste Temperatur', e: extreme(ex.tmax, 1, '°C') },
     { icon: ThermometerSnowflake, color: C.ice, label: 'Tiefste Temperatur', e: extreme(ex.tmin, 1, '°C') },
-    { icon: Sun, color: C.warm, label: 'Wärmster Tag (Tagesmittel)', e: extreme(ex.warmest, 1, '°C') },
-    { icon: Snowflake, color: C.frost, label: 'Kältester Tag (Tagesmittel)', e: extreme(ex.coldest, 1, '°C') },
+    { icon: Thermometer, color: C.warm, label: 'Wärmstes Tagesmittel', e: extreme(ex.warmest, 1, '°C') },
+    { icon: Thermometer, color: C.frost, label: 'Kältestes Tagesmittel', e: extreme(ex.coldest, 1, '°C') },
     { icon: CloudRain, color: C.rain, label: 'Niederschlagsreichster Tag', e: extreme(ex.wettest, 1, 'mm') },
     { icon: Wind, color: C.wind, label: 'Stärkste Windböe', e: extreme(ex.gust, 0, 'km/h') },
     { icon: CalendarRange, color: C.gold, label: 'Längste Trockenperiode', e: r.drySpell ? { value: plural(r.drySpell.days, 'Tag', 'Tage'), when: r.drySpell.days === 1 ? dateCH(r.drySpell.from) : `${dateCH(r.drySpell.from)} – ${dateCH(r.drySpell.to)}` } : null },
@@ -149,7 +159,10 @@ export function ClimateMonitor({ data, stations, stationId, pending, failed, onS
           {!r.complete && r.tempDays > 0 && <span className="rounded-full bg-white/15 px-2 py-0.5">Unvollständig: {num(r.tempDays)} von {num(r.expectedDays)} Tagen mit Werten</span>}
           {r.through && <span className="rounded-full bg-white/10 px-2 py-0.5 font-normal text-muted-foreground">Messwerte bis und mit {dateCH(r.through)}</span>}
         </p>
-        {summary && <p className="mt-2 text-sm sm:text-base">{summary}</p>}
+        {assessment && <div className="mt-3 flex flex-wrap gap-2" aria-label="Jahresbilanz">
+          {[assessment.temperature, assessment.rain].map((a, i) => <span key={i} className="rounded-full px-2.5 py-1 text-sm font-semibold" style={{ color: TONE[a.tone], background: `${TONE[a.tone]}20` }}>{a.label}{i === 0 && dev !== null && a.label !== 'Ohne Einordnung' ? ` · ${signed(dev, 1)} °C` : i === 1 && rainPercent !== null && a.label !== 'Ohne Einordnung' ? ` · ${num(rainPercent)} %` : ''}</span>)}
+        </div>}
+        {summary && <p className="mt-2 text-sm text-muted-foreground">{summary}</p>}
       </div>}
     </div>
 
@@ -157,40 +170,33 @@ export function ClimateMonitor({ data, stations, stationId, pending, failed, onS
       : failed || !r ? <div role="status" className="py-10 text-center text-sm text-muted-foreground">Die Messreihe ist momentan nicht erreichbar.<Button variant="ghost" className="ml-2" onClick={onRetry}>Erneut laden</Button></div>
       : r.tempDays === 0 && r.rainDays === 0 ? <p role="status" className="py-10 text-center text-sm text-muted-foreground">Für dieses Jahr liegen an dieser Station keine Tageswerte vor.</p>
       : c && <>
-      {t && <section aria-label="Jahresmitteltemperatur" className="mt-3 grid gap-x-6 gap-y-2 rounded-lg bg-card p-4 shadow-md sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center sm:p-5" data-testid="climate-mean">
-        <div><p className="flex items-center gap-1.5 text-sm font-semibold text-muted-foreground"><Thermometer className="size-4" aria-hidden />{r.running ? 'Mitteltemperatur bisher' : 'Jahresmitteltemperatur'}</p>
-          <p className="mt-1 text-6xl font-bold leading-none tabular-nums sm:text-7xl">{num(t.value, 1)}<span className="ml-1 text-2xl font-semibold text-muted-foreground">°C</span></p></div>
-        {dev !== null && t.norm !== null && <div className="min-w-0">
-          <p className="inline-flex items-baseline gap-2 rounded-full px-3 py-1 text-lg font-bold tabular-nums" style={{ background: `${Number(dev.toFixed(1)) >= 0 ? C.plus : C.minus}33`, color: Number(dev.toFixed(1)) >= 0 ? C.plus : C.minus }}>{signed(dev, 1)} °C</p>
-          <p className="mt-1.5 text-sm text-muted-foreground">gegenüber {ref} im gleichen Zeitraum ({num(t.norm, 1)} °C)</p>
-        </div>}
-      </section>}
-
-      <Group title="Wärme">
-        <Tile icon={Sun} color={C.warm} label="Sommertage" value={num(c.summer.value)} compare={versus(c.summer)} definition="Tage mit einer Höchsttemperatur von 25 °C oder mehr. Hitzetage sind darin enthalten." />
-        <Tile icon={Flame} color={C.hot} label="Hitzetage" value={num(c.hot.value)} compare={versus(c.hot)} definition="Tage mit einer Höchsttemperatur von 30 °C oder mehr." />
-        <Tile icon={ThermometerSun} color={C.hot} label="Sehr heisse Tage" value={num(c.veryHot.value)} compare={versus(c.veryHot)} definition="Tage mit einer Höchsttemperatur von 35 °C oder mehr." />
-        <Tile icon={MoonStar} color={C.gold} label="Tropennächte" value={num(c.tropical.value)} compare={versus(c.tropical)} definition="Tage, an denen die Temperatur nie unter 20 °C fiel. Abgeleitet aus dem Tiefstwert des Kalendertages." />
-      </Group>
-      <Group title="Kälte">
-        <Tile icon={Snowflake} color={C.frost} label="Frosttage" value={num(c.frost.value)} compare={versus(c.frost)} definition="Tage mit einer Tiefsttemperatur unter 0 °C. Eistage sind darin enthalten." />
-        <Tile icon={ThermometerSnowflake} color={C.ice} label="Eistage" value={num(c.ice.value)} compare={versus(c.ice)} definition="Tage mit Dauerfrost: Die Höchsttemperatur blieb unter 0 °C." />
-      </Group>
-      <Group title="Niederschlag">
-        {r.rainSum && <Tile icon={CloudRain} color={C.rain} label="Niederschlagssumme" value={num(r.rainSum.value)} unit="mm" compare={r.rainSum.norm ? <><span className="font-semibold text-foreground">{num(r.rainSum.value / r.rainSum.norm * 100)} %</span> · Bezug {num(r.rainSum.norm)} mm</> : null} definition="Summe aller gemessenen Tagesniederschläge, Regen und geschmolzener Schnee." />}
-        <Tile icon={Umbrella} color={C.rain} label="Niederschlagstage" value={num(c.rainDay.value)} compare={versus(c.rainDay)} definition="Tage mit mindestens 1 mm Niederschlag." />
-        <Tile icon={CloudOff} color={C.gold} label="Trockentage" value={num(c.dryDay.value)} compare={versus(c.dryDay)} definition="Tage mit weniger als 1 mm Niederschlag. Tage ohne Messwert zählen nicht." />
-        {r.drySpell && <Tile icon={CalendarRange} color={C.gold} label="Längste Trockenperiode" value={num(r.drySpell.days)} unit={r.drySpell.days === 1 ? 'Tag' : 'Tage'} compare={r.drySpell.days === 1 ? dateCH(r.drySpell.from) : `${dateCH(r.drySpell.from)} – ${dateCH(r.drySpell.to)}`} definition="Längste Folge aufeinanderfolgender Tage mit weniger als 1 mm Niederschlag." />}
-      </Group>
-      {r.windDays > 0 && <Group title="Wind">
-        <Tile icon={Wind} color={C.wind} label="Tage mit starken Böen" value={num(c.gust60.value)} compare={`${num(r.windDays)} Tage mit Windmessung`} definition="Tage mit einer Böenspitze von 60 km/h oder mehr. Sturmtage sind darin enthalten. Ohne Bezugswert, weil der Wind stark vom Standort abhängt." />
-        <Tile icon={Wind} color={C.wind} label="Sturmtage" value={num(c.gust75.value)} compare="Böen ab 75 km/h" definition="Tage mit einer Böenspitze von 75 km/h oder mehr (Sturmstärke)." />
-        {ex?.gust && <Tile icon={Wind} color={C.wind} label="Stärkste Böe" value={num(ex.gust.value)} unit="km/h" compare={dateCH(ex.gust.at)} definition="Höchste gemessene Böenspitze des Jahres." />}
-      </Group>}
-
-      <section aria-label="Die Extreme des Jahres" className="mt-6"><h3 className="mb-2 px-1 text-base font-semibold">Die Extreme des Jahres</h3>
-        <ul className="grid gap-3 sm:grid-cols-2">{list.flatMap(item => item.e ? [<Extreme key={item.label} icon={item.icon} color={item.color} label={item.label} value={item.e.value} when={item.e.when} />] : [])}</ul>
+      <section aria-label="Die Extreme des Jahres" className="mt-4"><h3 className="mb-2 px-1 text-sm font-semibold">Die Extreme des Jahres</h3>
+        <ul className="grid grid-cols-2 gap-y-1 rounded-lg bg-card py-1 shadow-md sm:grid-cols-3 lg:grid-cols-4">{list.flatMap(item => item.e ? [<Extreme key={item.label} icon={item.icon} color={item.color} label={item.label} value={item.e.value} when={item.e.when} />] : [])}</ul>
       </section>
+
+      <div className="mt-3 grid gap-3 md:grid-cols-2">
+        <ClimateTile icon={Thermometer} title="Temperatur" label={r.running ? 'Mitteltemperatur bisher' : 'Jahresmitteltemperatur'} color={TONE[assessment?.temperature.tone ?? 'neutral']} value={t ? num(t.value, 1) : '–'} unit="°C" compare={t?.norm != null && dev !== null ? <>{signed(dev, 1)} °C · Bezug {num(t.norm, 1)} °C</> : 'Kein Bezugswert'}>
+          <Metric label="Sommertage" value={num(c.summer.value)} compare={versus(c.summer)} definition="Tage mit einer Höchsttemperatur ab 25 °C; Hitzetage sind darin enthalten." />
+          <Metric label="Hitzetage" value={num(c.hot.value)} compare={versus(c.hot)} definition="Tage mit einer Höchsttemperatur ab 30 °C." />
+          <Metric label="Sehr heisse Tage" value={num(c.veryHot.value)} compare={versus(c.veryHot)} definition="Tage mit einer Höchsttemperatur ab 35 °C." />
+          <Metric label="Tropennächte" value={num(c.tropical.value)} compare={versus(c.tropical)} definition="Tage, an denen die Temperatur nie unter 20 °C fiel; aus dem Tiefstwert des Kalendertages abgeleitet." />
+          <Metric label="Frosttage" value={num(c.frost.value)} compare={versus(c.frost)} definition="Tage mit einer Tiefsttemperatur unter 0 °C; Eistage sind darin enthalten." />
+          <Metric label="Eistage" value={num(c.ice.value)} compare={versus(c.ice)} definition="Tage mit Dauerfrost: Die Höchsttemperatur blieb unter 0 °C." />
+        </ClimateTile>
+        <ClimateTile icon={CloudRain} title="Niederschlag" label={r.running ? 'Niederschlagssumme bisher' : 'Jahresniederschlag'} color={TONE[assessment?.rain.tone ?? 'neutral']} value={rain ? num(rain.value) : '–'} unit="mm" compare={rainPercent !== null && rain?.norm != null ? <>{num(rainPercent)} % des Bezugs · {num(rain.norm)} mm</> : 'Kein Bezugswert'}>
+          <Metric label="Niederschlagstage" value={r.rainDays ? num(c.rainDay.value) : '–'} compare={r.rainDays ? versus(c.rainDay) : null} definition="Tage mit mindestens 1 mm Niederschlag." />
+          <Metric label="Trockentage" value={r.rainDays ? num(c.dryDay.value) : '–'} compare={r.rainDays ? versus(c.dryDay) : null} definition="Tage mit weniger als 1 mm Niederschlag. Tage ohne Messwert zählen nicht." />
+          <Metric label="Längste Trockenperiode" value={r.drySpell ? plural(r.drySpell.days, 'Tag', 'Tage') : '–'} definition="Längste Folge aufeinanderfolgender Tage mit weniger als 1 mm Niederschlag." />
+          {ex?.wettest && <Metric label="Nassester Tag" value={`${num(ex.wettest.value, 1)} mm`} compare={dateCH(ex.wettest.at)} definition="Höchste gemessene Tagesniederschlagssumme." />}
+          <p className="mt-2 text-[11px] text-muted-foreground">{num(r.rainDays)} Tage mit Niederschlagsmessung</p>
+        </ClimateTile>
+      </div>
+      <p className="mt-2 px-1 text-[11px] text-muted-foreground">Die Regionsfarbe zeigt die Bilanz der gewählten Station gegenüber {ref ?? 'dem Bezug'}, keine flächendeckende Messung. Orange: warm · Blau: kalt · Türkis: nass · Gold: trocken · Grau: üblich oder ohne Einordnung.</p>
+      {r.windDays > 0 && <section aria-label="Wind" className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-lg bg-card px-3 py-2.5 text-sm shadow-md">
+        <h3 className="flex items-center gap-2 font-semibold"><Wind className="size-4" style={{ color: C.wind }} aria-hidden />Wind</h3>
+        <p className="tabular-nums"><strong>{num(c.gust60.value)}</strong> Tage mit Böen ab 60 km/h</p><p className="tabular-nums"><strong>{num(c.gust75.value)}</strong> Sturmtage ab 75 km/h</p>
+        <span className="text-xs text-muted-foreground">{num(r.windDays)} Messtage · ohne Bezugswert</span>
+      </section>}
 
       <section aria-label="Jahresübersicht in Grafiken" className="mt-6"><h3 className="px-1 text-base font-semibold">Das Jahr in Grafiken</h3><Charts r={r} refName={ref} /></section>
 
