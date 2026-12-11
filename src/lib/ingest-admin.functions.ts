@@ -7,7 +7,7 @@ import { createServerFn } from "@tanstack/react-start";
  * (z. B. wegen falschem Secret oder alter Ziel-URL) nicht durchkommt.
  */
 
-export type IngestTarget = "radar" | "openmeteo" | "arome" | "mch" | "symbol";
+export type IngestTarget = "radar" | "openmeteo" | "mch" | "symbol";
 
 export const runIngestNow = createServerFn({ method: "POST" })
   .inputValidator((d: { password: string; target: IngestTarget }) => d)
@@ -23,10 +23,6 @@ export const runIngestNow = createServerFn({ method: "POST" })
       case "openmeteo": {
         const { dispatchOpenmeteoIngest } = await import("@/lib/openmeteo-dispatch.server");
         return await dispatchOpenmeteoIngest();
-      }
-      case "arome": {
-        const { dispatchAromeIngest } = await import("@/lib/arome-dispatch.server");
-        return await dispatchAromeIngest();
       }
       case "mch": {
         const { dispatchMchLocalForecastIngest } = await import(
@@ -262,7 +258,6 @@ export const getPipelineHealth = createServerFn({ method: "POST" })
       { id: "openmeteo", label: "ICON-CH1 Prognose", file: "openmeteo-ingest.yml", object: "openmeteo/forecast.json", expectedEveryMin: 30 },
       { id: "symbol", label: "Symbolprognose", file: "openmeteo-symbol.yml", object: "openmeteo/symbol.json", expectedEveryMin: 360 },
       { id: "mch", label: "MCH Local-Forecast", file: "mch-local-forecast.yml", object: "mch/local_forecast.json", expectedEveryMin: 60 },
-      { id: "arome", label: "AROME-HD", file: "arome-ingest.yml", object: "arome/frames.json", expectedEveryMin: 60 },
       { id: "lightning", label: "Blitzortung", file: "blitzortung-ingest.yml", object: "lightning/latest.json", expectedEveryMin: 5 },
     ] as const;
 

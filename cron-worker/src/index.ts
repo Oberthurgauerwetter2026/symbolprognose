@@ -151,7 +151,7 @@ export default {
       // Gewitter-Autowarnung bei jedem 5-Minuten-Lauf.
       const includeWarn = true;
       ctx.waitUntil(
-        triggerFiveMin(env, { includeOpenmeteo, includeArome, includeMch, includeWarn }),
+        triggerFiveMin(env, { includeOpenmeteo, includeMch, includeWarn }),
       );
     }
   },
@@ -174,7 +174,6 @@ export default {
           lightning: env.LIGHTNING_TARGET_URL ?? null,
           symbol: env.SYMBOL_TARGET_URL ?? null,
           openmeteo: env.OPENMETEO_TARGET_URL ?? null,
-          arome: env.AROME_TARGET_URL ?? null,
           mch: env.MCH_TARGET_URL ?? null,
           warn: env.WARN_TARGET_URL ?? null,
         },
@@ -182,7 +181,6 @@ export default {
         lastLightning,
         lastSymbol,
         lastOpenmeteo,
-        lastArome,
         lastMch,
         lastWarn,
       });
@@ -196,7 +194,6 @@ export default {
         lastLightning,
         lastSymbol,
         lastOpenmeteo,
-        lastArome,
         lastMch,
         lastWarn,
       });
@@ -245,14 +242,6 @@ export default {
       }
       await triggerEndpoint(env.OPENMETEO_TARGET_URL, env.RADAR_TRIGGER_SECRET, "openmeteo", lastOpenmeteo);
       return Response.json({ ok: true, lastOpenmeteo });
-    }
-
-    if (url.pathname === "/run/arome" && request.method === "POST") {
-      if (!env.AROME_TARGET_URL) {
-        return Response.json({ ok: false, error: "AROME_TARGET_URL not configured" }, { status: 500 });
-      }
-      await triggerEndpoint(env.AROME_TARGET_URL, env.RADAR_TRIGGER_SECRET, "arome", lastArome);
-      return Response.json({ ok: true, lastArome });
     }
 
     if (url.pathname === "/run/mch" && request.method === "POST") {

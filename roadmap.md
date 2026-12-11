@@ -1,5 +1,9 @@
 # Offene Aufgaben
 
+## AROME entfernen (11. Dez.)
+- [x] Eigenen Import, Modellabfrage, Redaktionsauslöser und Zeitplan vollständig entfernt; ICON-Modelle unverändert. Alte öffentliche Auslöseadresse antwortet ohne Aktion mit 410.
+- [x] 20 TypeScript-Tests und 24 Python-Tests bestanden; alte Adresse im laufenden Projekt für GET/POST/OPTIONS mit 410 geprüft, Build OK. Veröffentlichung der Website und Bereitstellung des geänderten Zeitplans auf GitHub noch nicht bestätigt.
+
 ## Tropfen auf der Regionskarte (11. Dez.)
 - [x] App-Kartentropfen mit 0.85-Kontur, schlankem 0.62-Querschnitt und 3.5 px näher an der Wolke; Farbe und Fall unverändert. Post-Seite und /embed/region ausgenommen.
 - [x] Echte Regionskarte auf 402/1624 px geprüft: kräftigere Tropfen sichtbar, keine Seitenfehler; /embed/region ohne Anpassung. 15 Symbol-/Niederschlagstests bestanden, Build OK; noch nicht veröffentlicht.

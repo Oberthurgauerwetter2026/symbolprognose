@@ -13,7 +13,6 @@ TARGET_URL = "https://project--190ceb62-232f-4af4-9fcc-a0a628f223d4.lovable.app/
 LIGHTNING_TARGET_URL = "https://project--190ceb62-232f-4af4-9fcc-a0a628f223d4.lovable.app/api/public/lightning/ingest-trigger"
 SYMBOL_TARGET_URL = "https://project--190ceb62-232f-4af4-9fcc-a0a628f223d4.lovable.app/api/public/symbol/ingest-trigger"
 OPENMETEO_TARGET_URL = "https://project--190ceb62-232f-4af4-9fcc-a0a628f223d4.lovable.app/api/public/openmeteo/ingest-trigger"
-AROME_TARGET_URL = "https://project--190ceb62-232f-4af4-9fcc-a0a628f223d4.lovable.app/api/public/arome/ingest-trigger"
 MCH_TARGET_URL = "https://project--190ceb62-232f-4af4-9fcc-a0a628f223d4.lovable.app/api/public/mch/ingest-trigger"
 WARN_TARGET_URL = "https://project--190ceb62-232f-4af4-9fcc-a0a628f223d4.lovable.app/api/public/warnings/auto-thunder"
 

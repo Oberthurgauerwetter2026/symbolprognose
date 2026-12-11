@@ -163,7 +163,7 @@ QUOTA_BLOCKED: str | None = None
 _HTTP = threading.local()
 
 
-#: Gemeinsame Erkennung einer Kontingentsperre (auch für ingest_arome.py).
+#: Gemeinsame Erkennung einer Kontingentsperre.
 quota_block_reason = mr.quota_block_reason
 
 
@@ -1978,7 +1978,7 @@ def main() -> None:
         ]),
         "forecast_days": 7,
         "timezone": "Europe/Zurich",
-        "models": "icon_seamless,icon_d2,arpege_europe,meteofrance_arome_france_hd,gfs_global",
+        "models": "icon_seamless,icon_d2,arpege_europe,gfs_global",
     }
     # phaseC: Bias-Lookback (-7 d … +1 d) best_match
     pc = {
