@@ -16,13 +16,16 @@ import { canonicalLink, ogUrl } from '@/lib/seo';
 const stationsQuery = () => queryOptions({ queryKey: ['overview-stations'], queryFn: () => getStationExtremes(), staleTime: 60_000, refetchInterval: 120_000 });
 
 /** Auswahl lebt in der Adresse: so lässt sich eine Grafik oder Summe als Link weitergeben. */
-type Search = { tab?: 'grafiken' | 'summen' | 'rekorde'; rs?: string; st?: string; m?: SeriesMetric; r?: SeriesRange; a?: string; f?: string; t?: string; sm?: SumMetric; sp?: SumPeriod; sa?: string; sf?: string; su?: string; ss?: TempStat; sv?: 'map' | 'table' };
+type Search = { tab?: 'grafiken' | 'summen' | 'rekorde'; rs?: string; rc?: string; rk?: 'warm' | 'cold'; ry?: number; st?: string; m?: SeriesMetric; r?: SeriesRange; a?: string; f?: string; t?: string; sm?: SumMetric; sp?: SumPeriod; sa?: string; sf?: string; su?: string; ss?: TempStat; sv?: 'map' | 'table' };
 const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
 const oneOf = <T extends string>(v: unknown, list: readonly T[]): T | undefined => list.find(item => item === v);
 function parseSearch(raw: Record<string, unknown>): Search {
   const s: Search = {};
   const tab = oneOf(raw['tab'], ['grafiken', 'summen', 'rekorde'] as const); if (tab) s.tab = tab;
   if (typeof raw['rs'] === 'string' && /^[0-9a-f-]{36}$/.test(raw['rs'])) s.rs = raw['rs'];
+  if (typeof raw['rc'] === 'string' && /^[0-9a-f-]{36}$/.test(raw['rc'])) s.rc = raw['rc'];
+  const rk = oneOf(raw['rk'], ['warm', 'cold'] as const); if (rk) s.rk = rk;
+  const ry = Number(raw['ry']); if (Number.isInteger(ry) && ry >= 1900 && ry <= 2200) s.ry = ry;
   if (typeof raw['st'] === 'string' && /^[0-9a-f-]{36}$/.test(raw['st'])) s.st = raw['st'];
   const m = oneOf(raw['m'], SERIES_METRICS); if (m) s.m = m;
   const r = oneOf(raw['r'], SERIES_RANGES); if (r) s.r = r;
@@ -72,7 +75,7 @@ function StationDataPage() {
           <TabsTrigger value="rekorde" className="h-10 gap-1.5 text-sm data-[state=active]:bg-accent data-[state=active]:text-accent-foreground"><Trophy className="size-4" />Rekorde</TabsTrigger>
         </TabsList>
       </Tabs>
-      {tab === 'rekorde' ? <StationRecords stations={stations} stationId={search.rs} onChange={id => { void navigate({ to: '.', search: prev => { const next = { ...prev }; if (id === 'region') delete next.rs; else next.rs = id; return next; }, replace: true, resetScroll: false }); }} /> : tab === 'grafiken'
+      {tab === 'rekorde' ? <StationRecords stations={stations} stationId={search.rs} view={search.rk ?? 'warm'} year={search.ry} chartStationId={search.rc} today={today} onView={rk => set({ rk })} onYear={ry => set({ ry })} onChartStation={rc => set({ rc })} onChange={id => { void navigate({ to: '.', search: prev => { const next = { ...prev }; if (id === 'region') delete next.rs; else next.rs = id; return next; }, replace: true, resetScroll: false }); }} /> : tab === 'grafiken'
         ? <StationCharts stations={stations} state={charts} today={today} onChange={p => set({ ...(p.stationId ? { st: p.stationId } : {}), ...(p.metric ? { m: p.metric } : {}), ...(p.range ? { r: p.range } : {}), ...(p.anchor ? { a: p.anchor } : {}), ...(p.from ? { f: p.from } : {}), ...(p.to ? { t: p.to } : {}) })} />
         : <StationSums live={stations} state={sums} today={today} onChange={p => set({ ...(p.metric ? { sm: p.metric } : {}), ...(p.period ? { sp: p.period } : {}), ...(p.anchor ? { sa: p.anchor } : {}), ...(p.from ? { sf: p.from } : {}), ...(p.to ? { su: p.to } : {}), ...(p.tempStat ? { ss: p.tempStat } : {}), ...(p.view ? { sv: p.view } : {}) })} />}
     </div>

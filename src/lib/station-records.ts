@@ -30,3 +30,34 @@ export function recordSummary(rows: RecordDay[], overrides: { station_id: string
   for (const o of overrides) put('rain', o.rain_sum, o.station_id, o.day);
   return { records, years: [...years.values()].sort((a, b) => b.year - a.year || a.stationId.localeCompare(b.stationId)), from, to };
 }
+
+/** Jahreswerte einer Station für das Kenntage-Diagramm. Hitzetage sind eine Teilmenge der Sommertage und Eistage eine der Frosttage; gestapelt wird deshalb nur der jeweilige Rest. */
+export type ClimateKey = 'summer' | 'hot' | 'tropical' | 'frost' | 'ice';
+export const CLIMATE_KEYS: readonly ClimateKey[] = ['summer', 'hot', 'tropical', 'frost', 'ice'];
+export interface ClimateBar extends ClimateYear { warm: number; frostOnly: number; complete: boolean; running: boolean }
+export interface ClimateNorm { mean: number | null; max: { value: number; year: number } | null; min: { value: number; year: number } | null; years: number }
+/** Höchstens so viele Tage dürfen einem Jahr fehlen, damit es in Mittel und Rangfolge zählt (rund 5 %). */
+export const CLIMATE_MAX_MISSING = 18;
+const yearDays = (y: number) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0 ? 366 : 365;
+export function climateBars(years: ClimateYear[], stationId: string, currentYear: number): ClimateBar[] {
+  return years.filter(y => y.stationId === stationId && y.days > 0).sort((a, b) => a.year - b.year).map(y => {
+    const running = y.year >= currentYear;
+    return { ...y, warm: Math.max(0, y.summer - y.hot), frostOnly: Math.max(0, y.frost - y.ice), running, complete: !running && y.days >= yearDays(y.year) - CLIMATE_MAX_MISSING };
+  });
+}
+/** Mittel und Extremjahre nur aus vollständigen Jahren; ein Mittel erst ab drei Jahren. */
+export function climateNorms(bars: ClimateBar[]): Record<ClimateKey, ClimateNorm> {
+  const full = bars.filter(b => b.complete);
+  const norm = (key: ClimateKey): ClimateNorm => {
+    let max: ClimateNorm['max'] = null, min: ClimateNorm['min'] = null, sum = 0;
+    for (const b of full) { const value = b[key]; sum += value; if (!max || value > max.value) max = { value, year: b.year }; if (!min || value < min.value) min = { value, year: b.year }; }
+    return { mean: full.length >= 3 ? sum / full.length : null, max, min, years: full.length };
+  };
+  return { summer: norm('summer'), hot: norm('hot'), tropical: norm('tropical'), frost: norm('frost'), ice: norm('ice') };
+}
+/** Rang unter den vollständigen Jahren (1 = höchster Wert, Gleichstand teilt den Rang); unvollständige Jahre haben keinen. */
+export function climateRank(bars: ClimateBar[], key: ClimateKey, year: number): number | null {
+  const own = bars.find(b => b.year === year);
+  if (!own?.complete) return null;
+  return 1 + bars.filter(b => b.complete && b[key] > own[key]).length;
+}

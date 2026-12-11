@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { recordSummary, type RecordDay } from './station-records';
+import { climateBars, climateNorms, climateRank, recordSummary, type ClimateYear, type RecordDay } from './station-records';
 const row = (min: number | null, max: number | null, station = 'a'): RecordDay => ({ station_id: station, day: '2026-06-01', temp_min: min, temp_max: max, wind_max_gust: 10, rain_sum: 5 });
 const year = (min: number | null, max: number | null) => recordSummary([row(min, max)], []).years[0];
 describe('Rekorde und Kenntage', () => {
@@ -15,4 +15,16 @@ describe('Rekorde und Kenntage', () => {
   it('Regenkorrektur ersetzt den Wert auch mit null mm', () => { const r = recordSummary([row(0, 10)], [{ station_id: 'a', day: '2026-06-01', rain_sum: 0 }]); assert.equal(r.records.rain?.value, 0); });
   it('Korrigierter Tag ohne Messzeile bleibt als Regenrekord verfügbar', () => { assert.equal(recordSummary([], [{ station_id: 'a', day: '2025-08-01', rain_sum: 120 }]).records.rain?.value, 120); });
   it('Messzeitpunkt und bei Gleichstand der früheste Rekord bleiben erhalten', () => { const a = { ...row(0, 30), temp_max_at: '2026-06-01T12:00:00Z' }; const b = { ...row(0, 30), day: '2025-06-01' }; assert.equal(recordSummary([a, b], []).records.max?.at, '2025-06-01'); });
+});
+const cy = (year: number, days: number, summer: number, hot: number, frost = 0, ice = 0, stationId = 'a'): ClimateYear => ({ stationId, year, days, summer, hot, frost, ice, tropical: 0 });
+describe('Kenntage-Diagramm', () => {
+  const years = [cy(2021, 365, 40, 6, 100, 9), cy(2022, 365, 78, 17, 96, 7), cy(2023, 365, 89, 24, 64, 3), cy(2020, 205, 76, 24), cy(2024, 345, 97, 54), cy(2023, 365, 10, 1, 0, 0, 'b')];
+  const bars = climateBars(years, 'a', 2024);
+  it('Stapel zeigt Sommertage ohne Hitzetage und Frosttage ohne Eistage', () => { const b = bars.find(x => x.year === 2023); assert.equal(b?.warm, 65); assert.equal(b?.hot, 24); assert.equal(b?.frostOnly, 61); assert.equal((b?.warm ?? 0) + (b?.hot ?? 0), b?.summer); });
+  it('Nur die gewählte Station, aufsteigend nach Jahr', () => { assert.deepEqual(bars.map(b => b.year), [2020, 2021, 2022, 2023, 2024]); });
+  it('Lückenhafte und laufende Jahre gelten nicht als vollständig', () => { assert.equal(bars.find(b => b.year === 2020)?.complete, false); assert.equal(bars.find(b => b.year === 2024)?.complete, false); assert.equal(bars.find(b => b.year === 2024)?.running, true); assert.equal(bars.find(b => b.year === 2021)?.complete, true); });
+  it('Ein Jahr mit höchstens 18 fehlenden Tagen zählt, eines mit 19 nicht', () => { const b = climateBars([cy(2021, 347, 1, 0), cy(2022, 346, 1, 0), cy(2020, 348, 1, 0)], 'a', 2030); assert.deepEqual(b.map(x => x.complete), [true, true, false]); });
+  it('Mittel und Extremjahr nur aus vollständigen Jahren', () => { const n = climateNorms(bars).summer; assert.equal(n.years, 3); assert.equal(n.mean, 69); assert.deepEqual(n.max, { value: 89, year: 2023 }); assert.deepEqual(n.min, { value: 40, year: 2021 }); });
+  it('Unter drei vollständigen Jahren gibt es kein Mittel', () => { assert.equal(climateNorms(climateBars(years, 'b', 2030)).summer.mean, null); });
+  it('Rang 1 ist der höchste Wert; unvollständige Jahre haben keinen Rang', () => { assert.equal(climateRank(bars, 'summer', 2023), 1); assert.equal(climateRank(bars, 'summer', 2021), 3); assert.equal(climateRank(bars, 'frost', 2021), 1); assert.equal(climateRank(bars, 'summer', 2024), null); });
 });
