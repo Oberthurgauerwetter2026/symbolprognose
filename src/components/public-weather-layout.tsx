@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { HeaderWarningButton } from '@/components/warnings/header-warning-button';
 import { HeaderNav } from '@/components/site/header-nav';
 import { BrandLogo } from '@/components/site/brand-logo';
+import { ScrollTopButton } from '@/components/site/scroll-top-button';
 
 export function PublicWeatherLayout({ title, home = false, showNavigation = true, wide = false, mobileFit = false, titleContainerClassName, headerAction, onRefresh, children }: { title?: string; home?: boolean; showNavigation?: boolean; wide?: boolean; mobileFit?: boolean; titleContainerClassName?: string; headerAction?: ReactNode; onRefresh?: () => void; children: ReactNode }) {
   const mainRef = useRef<HTMLElement>(null);
@@ -48,5 +49,6 @@ export function PublicWeatherLayout({ title, home = false, showNavigation = true
       {!home && title && <div data-weather-title className={`mx-auto hidden pt-6 lg:block ${titleContainerClassName ?? (wide ? 'weather-wide-header px-4' : 'max-w-6xl px-8')}`}><h1 className="break-words font-display text-2xl font-semibold leading-tight">{title}</h1></div>}
       {children}
     </main>
+    {showNavigation && <ScrollTopButton aboveTabbar={home} />}
   </div>;
 }
