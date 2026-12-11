@@ -1,5 +1,6 @@
 import { SERIES_STATIONS } from './station-series.server';
 import { climateReport, type ClimateDay, type ClimateNorm, type ClimateReport } from './climate-monitor';
+import { regionBalance, stationBalance, type RegionBalance, type StationBalance } from './climate-region';
 import { zurichDay } from './station-extremes';
 import normData from '@/data/climate-norm-guettingen.json';
 
@@ -7,41 +8,75 @@ export interface ClimateData { failed: boolean; station: { id: string; name: str
 const NORM: ClimateNorm = normData;
 const DEFAULT_STATION = 'Amriswil';
 
-/** Jahresbilanz einer Station aus den abgeschlossenen Zürcher Kalendertagen; der laufende Tag bleibt draussen. */
+export interface ClimateRegionData { failed: boolean; year: number | null; years: number[]; running: boolean; through: string | null; stations: StationBalance[]; region: RegionBalance | null; norm: ClimateData['norm'] }
+type Admin = (typeof import('@/integrations/supabase/client.server'))['supabaseAdmin'];
+const normInfo = () => ({ station: NORM.station, source: NORM.source, from: NORM.from, to: NORM.to });
+/** Letzter abgeschlossener Zürcher Kalendertag; der laufende Tag bleibt draussen. */
+const lastCompleteDay = () => zurichDay(Date.parse(`${zurichDay(Date.now())}T12:00:00Z`) - 86_400_000);
+const yearSpan = (year: number, lastDay: string) => ({ from: `${year}-01-01`, to: `${year}-12-31` < lastDay ? `${year}-12-31` : lastDay });
+
+/** Tageswerte einer Station; korrigierte Tagessummen der Redaktion ersetzen die Messung, ohne Messzeile zählt die Korrektur als reiner Regentag. */
+async function stationDays(sb: Admin, id: string, from: string, to: string): Promise<ClimateDay[]> {
+  const [daily, manual] = await Promise.all([
+    sb.from('readings_daily').select('day,temp_avg,temp_min,temp_max,temp_min_at,temp_max_at,wind_max_gust,wind_max_gust_at,rain_sum').eq('station_id', id).gte('day', from).lte('day', to).order('day').limit(400),
+    sb.from('rain_daily_overrides').select('day,rain_sum').eq('station_id', id).gte('day', from).lte('day', to).order('day').limit(400),
+  ]);
+  if (daily.error) throw new Error(daily.error.message);
+  if (manual.error) throw new Error(manual.error.message);
+  const fixes = new Map((manual.data ?? []).map(o => [String(o.day).slice(0, 10), o.rain_sum]));
+  const rows: ClimateDay[] = (daily.data ?? []).map(r => {
+    const day = String(r.day).slice(0, 10), fixed = fixes.get(day);
+    fixes.delete(day);
+    return { day, tavg: r.temp_avg, tmin: r.temp_min, tmax: r.temp_max, rain: fixed ?? r.rain_sum, gust: r.wind_max_gust === null ? null : r.wind_max_gust * 3.6, tminAt: r.temp_min_at, tmaxAt: r.temp_max_at, gustAt: r.wind_max_gust_at };
+  });
+  for (const [day, rain] of fixes) rows.push({ day, tavg: null, tmin: null, tmax: null, rain, gust: null, tminAt: null, tmaxAt: null, gustAt: null });
+  return rows;
+}
+
+/** Jahresbilanz einer Station. Das Jahr folgt der Regionsübersicht: ohne Werte bleibt die Bilanz leer statt auf ein anderes Jahr zu springen. */
 export async function loadClimate(stationId: string | undefined, year: number | undefined): Promise<ClimateData> {
   const station = SERIES_STATIONS.find(s => s.id === stationId) ?? SERIES_STATIONS.find(s => s.name === DEFAULT_STATION) ?? SERIES_STATIONS[0];
-  const norm = { station: NORM.station, source: NORM.source, from: NORM.from, to: NORM.to };
+  const norm = normInfo();
   const stations = SERIES_STATIONS.map(s => ({ id: s.id, name: s.name }));
   const empty: ClimateData = { failed: true, stations, station: station ? { id: station.id, name: station.name } : null, years: [], report: null, norm };
   if (!station) return empty;
   try {
     const { supabaseAdmin: sb } = await import('@/integrations/supabase/client.server');
-    const today = zurichDay(Date.now());
-    const lastDay = zurichDay(Date.parse(`${today}T12:00:00Z`) - 86_400_000);
+    const lastDay = lastCompleteDay();
     const first = await sb.from('readings_daily').select('day').eq('station_id', station.id).order('day').limit(1);
     if (first.error) throw new Error(first.error.message);
     const firstYear = Number(String(first.data?.[0]?.day ?? '').slice(0, 4)), lastYear = Number(lastDay.slice(0, 4));
+    const years = Number.isFinite(firstYear) && firstYear >= 1900 ? Array.from({ length: lastYear - firstYear + 1 }, (_, i) => firstYear + i) : [];
+    const picked = year !== undefined && year >= 1900 && year <= lastYear ? year : lastYear;
+    const { from, to } = yearSpan(picked, lastDay);
+    return { failed: false, stations, station: { id: station.id, name: station.name }, years, report: climateReport(await stationDays(sb, station.id, from, to), picked, lastDay, NORM), norm };
+  } catch (error) {
+    console.warn('[climate-monitor]', error instanceof Error ? error.message : error);
+    return empty;
+  }
+}
+
+/** Regionsübersicht eines Jahres: jede Station einzeln bilanziert, die Region als mittlere Station; Tageswerte werden nie gemischt. */
+export async function loadClimateRegion(year: number | undefined): Promise<ClimateRegionData> {
+  const norm = normInfo();
+  const empty: ClimateRegionData = { failed: true, year: null, years: [], running: false, through: null, stations: [], region: null, norm };
+  try {
+    const { supabaseAdmin: sb } = await import('@/integrations/supabase/client.server');
+    const lastDay = lastCompleteDay(), lastYear = Number(lastDay.slice(0, 4));
+    const first = await sb.from('readings_daily').select('day').in('station_id', SERIES_STATIONS.map(s => s.id)).order('day').limit(1);
+    if (first.error) throw new Error(first.error.message);
+    const firstYear = Number(String(first.data?.[0]?.day ?? '').slice(0, 4));
     if (!Number.isFinite(firstYear) || firstYear < 1900) return { ...empty, failed: false };
     const years = Array.from({ length: lastYear - firstYear + 1 }, (_, i) => firstYear + i);
     const picked = year !== undefined && years.includes(year) ? year : lastYear;
-    const from = `${picked}-01-01`, to = `${picked}-12-31` < lastDay ? `${picked}-12-31` : lastDay;
-    const [daily, manual] = await Promise.all([
-      sb.from('readings_daily').select('day,temp_avg,temp_min,temp_max,temp_min_at,temp_max_at,wind_max_gust,wind_max_gust_at,rain_sum').eq('station_id', station.id).gte('day', from).lte('day', to).order('day').limit(400),
-      sb.from('rain_daily_overrides').select('day,rain_sum').eq('station_id', station.id).gte('day', from).lte('day', to).order('day').limit(400),
-    ]);
-    if (daily.error) throw new Error(daily.error.message);
-    if (manual.error) throw new Error(manual.error.message);
-    // Korrigierte Tagessummen der Redaktion ersetzen die Messung; ohne Messzeile zählt die Korrektur als reiner Regentag.
-    const fixes = new Map((manual.data ?? []).map(o => [String(o.day).slice(0, 10), o.rain_sum]));
-    const rows: ClimateDay[] = (daily.data ?? []).map(r => {
-      const day = String(r.day).slice(0, 10), fixed = fixes.get(day);
-      fixes.delete(day);
-      return { day, tavg: r.temp_avg, tmin: r.temp_min, tmax: r.temp_max, rain: fixed ?? r.rain_sum, gust: r.wind_max_gust === null ? null : r.wind_max_gust * 3.6, tminAt: r.temp_min_at, tmaxAt: r.temp_max_at, gustAt: r.wind_max_gust_at };
-    });
-    for (const [day, rain] of fixes) rows.push({ day, tavg: null, tmin: null, tmax: null, rain, gust: null, tminAt: null, tmaxAt: null, gustAt: null });
-    return { failed: false, stations, station: { id: station.id, name: station.name }, years, report: climateReport(rows, picked, lastDay, NORM), norm };
+    const { from, to } = yearSpan(picked, lastDay);
+    const reports = await Promise.all(SERIES_STATIONS.map(async s => ({ s, r: climateReport(await stationDays(sb, s.id, from, to), picked, lastDay, NORM) })));
+    const withData = reports.filter(x => x.r.tempDays > 0 || x.r.rainDays > 0);
+    const stations = withData.map(x => stationBalance(x.s, x.r));
+    const through = withData.reduce<string | null>((max, x) => x.r.through && (!max || x.r.through > max) ? x.r.through : max, null);
+    return { failed: false, year: picked, years, running: reports[0]?.r.running ?? false, through, stations, region: regionBalance(stations), norm };
   } catch (error) {
-    console.warn('[climate-monitor]', error instanceof Error ? error.message : error);
+    console.warn('[climate-region]', error instanceof Error ? error.message : error);
     return empty;
   }
 }

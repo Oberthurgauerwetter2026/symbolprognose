@@ -4,10 +4,8 @@ import { CalendarRange, CloudRain, Info, MapPin, Snowflake, Sun, Thermometer, Th
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Stepper } from '@/components/stations/controls';
 import { climateSummary, type ClimateExtreme, type ClimateReport, type ClimateValue } from '@/lib/climate-monitor';
 import { climateAssessment, type ClimateTone } from '@/lib/climate-appearance';
-import { ClimateRegion } from './climate-region';
 import type { ClimateData } from '@/lib/climate-monitor.server';
 
 // Farben für den nachtblauen Grund: Wärme orange/rot, Kälte eisblau/blau, Niederschlag türkis, Sonne gold, Wind neutral graugrün.
@@ -21,8 +19,8 @@ export function num(v: number, digits = 0): string {
   const fixed = Math.abs(v).toFixed(digits), [int = '0', frac] = fixed.split('.');
   return `${v < 0 && Number(fixed) !== 0 ? '−' : ''}${int.replace(/\B(?=(\d{3})+(?!\d))/g, '’')}${frac ? `,${frac}` : ''}`;
 }
-const signed = (v: number, digits = 0) => Number(Math.abs(v).toFixed(digits)) === 0 ? '±0' : `${v > 0 ? '+' : ''}${num(v, digits)}`;
-const dateCH = (at: string) => at.length === 10 ? `${at.slice(8, 10)}.${at.slice(5, 7)}.${at.slice(0, 4)}`
+export const signed = (v: number, digits = 0) => Number(Math.abs(v).toFixed(digits)) === 0 ? '±0' : `${v > 0 ? '+' : ''}${num(v, digits)}`;
+export const dateCH = (at: string) => at.length === 10 ? `${at.slice(8, 10)}.${at.slice(5, 7)}.${at.slice(0, 4)}`
   : new Intl.DateTimeFormat('de-CH', { timeZone: 'Europe/Zurich', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(at));
 const plural = (n: number, one: string, many: string) => `${num(n)} ${n === 1 ? one : many}`;
 
@@ -31,7 +29,7 @@ function Definition({ label, children }: { label: string; children: ReactNode })
     <PopoverContent align="end" className="weather-detail w-64 border-border bg-card p-3 text-sm text-card-foreground"><p className="font-semibold">{label}</p><p className="mt-1 text-muted-foreground">{children}</p></PopoverContent></Popover>;
 }
 
-const TONE: Record<ClimateTone, string> = { warm: C.plus, cold: C.minus, wet: C.rain, dry: C.gold, neutral: '#aac1d5' };
+export const TONE: Record<ClimateTone, string> = { warm: C.plus, cold: C.minus, wet: C.rain, dry: C.gold, neutral: '#aac1d5' };
 
 /** Compact station-table row; all definitions and reference values stay available. */
 function Metric({ label, value, compare, definition }: { label: string; value: string; compare?: ReactNode; definition: string }) {
@@ -44,9 +42,9 @@ const versus = (v: ClimateValue, digits = 0, unit = '') => v.norm === null ? nul
 function ClimateTile({ icon: Icon, title, label, color, value, unit, compare, children }: { icon: LucideIcon; title: string; label: string; color: string; value: string; unit: string; compare: ReactNode; children: ReactNode }) {
   return <section aria-label={title} className="min-w-0 rounded-lg bg-card p-3 shadow-md sm:p-4">
     <h3 className="flex items-center gap-2 text-base font-semibold"><Icon className="size-5" style={{ color }} aria-hidden />{title}</h3>
-    <div className="mt-1 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-center gap-2">
-      <div className="min-w-0"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 text-3xl font-bold tabular-nums sm:text-4xl">{value}<span className="ml-1 text-sm font-normal text-muted-foreground">{unit}</span></p><div className="mt-1 text-xs tabular-nums" style={{ color }}>{compare}</div></div>
-      <ClimateRegion color={color} />
+    <div className="mt-1 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
+      <div className="min-w-0"><p className="text-xs text-muted-foreground">{label}</p><div className="mt-1 text-xs tabular-nums" style={{ color }}>{compare}</div></div>
+      <p className="text-3xl font-bold leading-none tabular-nums">{value}<span className="ml-1 text-sm font-normal text-muted-foreground">{unit}</span></p>
     </div>
     <div className="mt-1">{children}</div>
   </section>;
@@ -118,14 +116,13 @@ function Charts({ r, refName: ref }: { r: ClimateReport; refName: string | null 
   </div>;
 }
 
-/** Klimamonitor: das Wetterjahr einer Station auf einen Blick. */
-export function ClimateMonitor({ data, stations, stationId, pending, failed, onStation, onYear, onRetry }: {
-  data: ClimateData | undefined; stations: { id: string; name: string }[]; stationId: string; pending: boolean; failed: boolean;
-  onStation: (id: string) => void; onYear: (year: number) => void; onRetry: () => void;
+/** Klimamonitor, Detail: das Wetterjahr einer gewählten Station; Jahr und Stationsliste kommen aus der Regionsübersicht. */
+export function ClimateMonitor({ data, stations, stationId, year, pending, failed, onStation, onRetry }: {
+  data: ClimateData | undefined; stations: { id: string; name: string }[]; stationId: string | undefined; year: number | null; pending: boolean; failed: boolean;
+  onStation: (id: string) => void; onRetry: () => void;
 }) {
-  const r = data?.report ?? null, norm = data?.norm ?? null, years = data?.years ?? [];
+  const r = stationId ? data?.report ?? null : null, norm = data?.norm ?? null;
   const ref = norm ? `Güttingen ${norm.from}–${norm.to}` : null;
-  const index = r ? years.indexOf(r.year) : -1;
   const summary = r ? climateSummary(r) : null;
   const t = r?.meanTemp ?? null, dev = t && t.norm !== null ? t.value - t.norm : null;
   const ex = r?.extremes;
@@ -143,17 +140,16 @@ export function ClimateMonitor({ data, stations, stationId, pending, failed, onS
     { icon: CalendarRange, color: C.gold, label: 'Längste Trockenperiode', e: r.drySpell ? { value: plural(r.drySpell.days, 'Tag', 'Tage'), when: r.drySpell.days === 1 ? dateCH(r.drySpell.from) : `${dateCH(r.drySpell.from)} – ${dateCH(r.drySpell.to)}` } : null },
   ] : [];
   const c = r?.counts;
-  return <section aria-label="Klimamonitor">
+  return <section aria-label="Einzelne Station" id="klima-station" className="mt-8 scroll-mt-4">
     <div className="rounded-lg bg-card p-3 shadow-md sm:p-5">
-      <h2 className="text-lg font-semibold sm:text-xl">Das Wetterjahr auf einen Blick</h2>
-      <div className="mt-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
-        <Select value={stationId} onValueChange={onStation}>
-          <SelectTrigger aria-label="Wetterstation" className="h-11 min-w-0 bg-transparent text-base font-semibold sm:max-w-80"><MapPin className="size-4 shrink-0 text-accent" /><SelectValue placeholder="Station" /></SelectTrigger>
+      <h2 className="text-lg font-semibold sm:text-xl">Einzelne Station{year !== null && <span className="font-normal text-muted-foreground"> · {year}</span>}</h2>
+      <div className="mt-3">
+        <Select value={stationId ?? ''} onValueChange={onStation}>
+          <SelectTrigger aria-label="Wetterstation" className="h-11 min-w-0 bg-transparent text-base font-semibold sm:max-w-80"><MapPin className="size-4 shrink-0 text-accent" /><SelectValue placeholder="Station wählen" /></SelectTrigger>
           <SelectContent className="weather-menu border-border">{stations.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent>
         </Select>
-        {r && <div role="group" aria-label="Jahr"><Stepper label={String(r.year)} canPrev={index > 0} canNext={index >= 0 && index < years.length - 1} onPrev={() => { const y = years[index - 1]; if (y) onYear(y); }} onNext={() => { const y = years[index + 1]; if (y) onYear(y); }} /></div>}
       </div>
-      {r && <div className="mt-3" aria-live="polite" data-testid="climate-head">
+      {r && <div className="mt-3" aria-live="polite" data-testid="climate-station-head">
         <p className="flex flex-wrap gap-1.5 text-xs font-semibold">
           {r.running && <span className="rounded-full bg-white/15 px-2 py-0.5">Bisheriger Jahresverlauf</span>}
           {!r.complete && r.tempDays > 0 && <span className="rounded-full bg-white/15 px-2 py-0.5">Unvollständig: {num(r.tempDays)} von {num(r.expectedDays)} Tagen mit Werten</span>}
@@ -166,7 +162,8 @@ export function ClimateMonitor({ data, stations, stationId, pending, failed, onS
       </div>}
     </div>
 
-    {pending && !r ? <p role="status" className="py-10 text-center text-sm text-muted-foreground">Das Wetterjahr wird geladen …</p>
+    {!stationId ? <p className="px-1 py-6 text-center text-sm text-muted-foreground">Wähle eine Station oder tippe sie oben auf der Karte an, um ihr Jahr mit Kenntagen, Extremen und Grafiken zu sehen.</p>
+      : pending && !r ? <p role="status" className="py-10 text-center text-sm text-muted-foreground">Das Wetterjahr wird geladen …</p>
       : failed || !r ? <div role="status" className="py-10 text-center text-sm text-muted-foreground">Die Messreihe ist momentan nicht erreichbar.<Button variant="ghost" className="ml-2" onClick={onRetry}>Erneut laden</Button></div>
       : r.tempDays === 0 && r.rainDays === 0 ? <p role="status" className="py-10 text-center text-sm text-muted-foreground">Für dieses Jahr liegen an dieser Station keine Tageswerte vor.</p>
       : c && <>
@@ -191,7 +188,6 @@ export function ClimateMonitor({ data, stations, stationId, pending, failed, onS
           <p className="mt-2 text-[11px] text-muted-foreground">{num(r.rainDays)} Tage mit Niederschlagsmessung</p>
         </ClimateTile>
       </div>
-      <p className="mt-2 px-1 text-[11px] text-muted-foreground">Die Regionsfarbe zeigt die Bilanz der gewählten Station gegenüber {ref ?? 'dem Bezug'}, keine flächendeckende Messung. Orange: warm · Blau: kalt · Türkis: nass · Gold: trocken · Grau: üblich oder ohne Einordnung.</p>
       {r.windDays > 0 && <section aria-label="Wind" className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-lg bg-card px-3 py-2.5 text-sm shadow-md">
         <h3 className="flex items-center gap-2 font-semibold"><Wind className="size-4" style={{ color: C.wind }} aria-hidden />Wind</h3>
         <p className="tabular-nums"><strong>{num(c.gust60.value)}</strong> Tage mit Böen ab 60 km/h</p><p className="tabular-nums"><strong>{num(c.gust75.value)}</strong> Sturmtage ab 75 km/h</p>
