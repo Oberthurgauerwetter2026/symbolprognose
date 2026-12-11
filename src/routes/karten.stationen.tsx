@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { queryOptions, useQuery } from '@tanstack/react-query';
 import { ChartLine, Sigma, Trophy } from 'lucide-react';
@@ -12,6 +13,8 @@ import { SERIES_METRICS, SERIES_RANGES, SUM_PERIODS, type SeriesMetric, type Ser
 import { APP_MANIFEST_LINK } from '@/lib/pwa-links';
 import { initialSumMetric } from '@/lib/station-view';
 import { canonicalLink, ogUrl } from '@/lib/seo';
+import { recordsNew, recordsPublic } from '@/lib/station-records-release';
+import { hasStoredAdminLogin } from '@/components/admin/use-admin-session';
 
 const stationsQuery = () => queryOptions({ queryKey: ['overview-stations'], queryFn: () => getStationExtremes(), staleTime: 60_000, refetchInterval: 120_000 });
 
@@ -43,14 +46,15 @@ export const Route = createFileRoute('/karten/stationen')({
   validateSearch: parseSearch,
   // Nicht warten: Kopfzeile und Bedienung stehen sofort, die Messwerte füllen nach.
   loader: ({ context }) => { void context.queryClient.prefetchQuery(stationsQuery()); },
-  head: () => ({ meta: [
+  // Rekorde erst nach der Freigabe erwähnen.
+  head: () => { const records = recordsPublic(Date.now()); return { meta: [
     ogUrl('/karten/stationen'),
-    { title: 'Messwerte: Grafiken, Summen und Rekorde · Oberthurgauer Wetter' },
-    { name: 'description', content: 'Messverläufe, Summen, Temperatur-, Wind-, Regen- und Luftdruckrekorde sowie jährliche klimatische Kenntage der Wetterstationen im Oberthurgau.' },
+    { title: records ? 'Messwerte: Grafiken, Summen und Rekorde · Oberthurgauer Wetter' : 'Messwerte: Grafiken und Summen · Oberthurgauer Wetter' },
+    { name: 'description', content: records ? 'Messverläufe, Summen, Temperatur-, Wind-, Regen- und Luftdruckrekorde sowie jährliche klimatische Kenntage der Wetterstationen im Oberthurgau.' : 'Messverläufe und Summen von Temperatur, Wind, Regen und Luftdruck der Wetterstationen im Oberthurgau.' },
     { property: 'og:title', content: 'Messwerte · Oberthurgauer Wetter' },
-    { property: 'og:description', content: 'Grafiken, Summen und Rekorde der regionalen Wetterstationen mit Messdatum und jährlichen Kenntagen.' },
+    { property: 'og:description', content: records ? 'Grafiken, Summen und Rekorde der regionalen Wetterstationen mit Messdatum und jährlichen Kenntagen.' : 'Grafiken und Summen der regionalen Wetterstationen.' },
     { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary' },
-  ], links: [canonicalLink('/karten/stationen'), APP_MANIFEST_LINK] }),
+  ], links: [canonicalLink('/karten/stationen'), APP_MANIFEST_LINK] }; },
   component: StationDataPage,
 });
 
@@ -62,17 +66,22 @@ function StationDataPage() {
   const today = zurichDay(Date.now());
   const set = (patch: Search) => { void navigate({ to: '.', search: prev => ({ ...prev, ...patch }), replace: true, resetScroll: false }); };
   // Unbekannte Werte (alte Links) fallen auf die Grafiken: Suchparameter der Elternroute reichen sie ungeprüft durch.
-  const tab = search.tab === 'summen' || search.tab === 'rekorde' ? search.tab : 'grafiken';
+  // Rekorde: bis zur Freigabe nur auf Geräten der Redaktion, danach eine Zeit lang als «Neu».
+  const [internal, setInternal] = useState(false);
+  useEffect(() => { setInternal(hasStoredAdminLogin()); }, []);
+  const records = recordsPublic(Date.now()) || internal;
+  const fresh = recordsNew(Date.now());
+  const tab = search.tab === 'summen' || (search.tab === 'rekorde' && records) ? search.tab : 'grafiken';
   const fallback = stations.find(s => s.name === 'Amriswil') ?? stations[0];
   const charts: ChartState = { stationId: stations.some(s => s.id === search.st) ? search.st ?? '' : fallback?.id ?? '', metric: search.m ?? 'temperature', range: search.r ?? 'day', anchor: search.a ?? today, from: search.f ?? today, to: search.t ?? today };
   const sums: SumState = { metric: initialSumMetric(search.sm), period: search.sp ?? 'today', anchor: search.sa ?? today, from: search.sf ?? today, to: search.su ?? today, tempStat: search.ss ?? 'avg', view: search.sv ?? 'map' };
   return <DashboardLayout title="Messwerte">
     <div className="mx-auto max-w-6xl px-3 py-4 sm:px-8 sm:py-6">
-      <Tabs value={tab} onValueChange={value => set({ tab: value === 'summen' || value === 'rekorde' ? value : 'grafiken' })}>
-        <TabsList aria-label="Ansicht" className="mb-4 grid h-12 w-full grid-cols-3 gap-1 bg-accent/10 p-1">
+      <Tabs value={tab} onValueChange={value => set({ tab: value === 'summen' || (value === 'rekorde' && records) ? value : 'grafiken' })}>
+        <TabsList aria-label="Ansicht" className={`mb-4 grid h-12 w-full gap-1 bg-accent/10 p-1 ${records ? 'grid-cols-3' : 'grid-cols-2'}`}>
           <TabsTrigger value="grafiken" className="h-10 gap-1.5 text-sm data-[state=active]:bg-accent data-[state=active]:text-accent-foreground"><ChartLine className="size-4" />Grafiken</TabsTrigger>
           <TabsTrigger value="summen" className="h-10 gap-1.5 text-sm data-[state=active]:bg-accent data-[state=active]:text-accent-foreground"><Sigma className="size-4" />Summen</TabsTrigger>
-          <TabsTrigger value="rekorde" className="h-10 gap-1.5 text-sm data-[state=active]:bg-accent data-[state=active]:text-accent-foreground"><Trophy className="size-4" />Rekorde</TabsTrigger>
+          {records && <TabsTrigger value="rekorde" className="h-10 gap-1.5 text-sm data-[state=active]:bg-accent data-[state=active]:text-accent-foreground"><Trophy className="size-4" />Rekorde{fresh ? <span className="tile-new">Neu</span> : !recordsPublic(Date.now()) && <span className="rounded-full border border-current px-1.5 text-[10px] font-semibold opacity-80">intern</span>}</TabsTrigger>}
         </TabsList>
       </Tabs>
       {tab === 'rekorde' ? <StationRecords stations={stations} stationId={search.rs} view={search.rk ?? 'warm'} year={search.ry} chartStationId={search.rc} today={today} onView={rk => set({ rk })} onYear={ry => set({ ry })} onChartStation={rc => set({ rc })} onChange={id => { void navigate({ to: '.', search: prev => { const next = { ...prev }; if (id === 'region') delete next.rs; else next.rs = id; return next; }, replace: true, resetScroll: false }); }} /> : tab === 'grafiken'
