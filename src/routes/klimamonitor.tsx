@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { PublicWeatherLayout } from '@/components/public-weather-layout';
@@ -47,7 +47,11 @@ function ClimatePage() {
   const year = region.data?.year ?? null;
   const query = useQuery({ ...climateQuery(search.st, year ?? undefined), enabled: open && search.st !== undefined && year !== null, placeholderData: prev => prev });
   const set = (patch: Search) => { void navigate({ to: '.', search: prev => ({ ...prev, ...patch }), replace: true, resetScroll: false }); };
-  const pick = (st: string) => { set({ st }); requestAnimationFrame(() => document.getElementById('klima-station')?.scrollIntoView({ behavior: 'smooth', block: 'start' })); };
+  const toStation = () => document.getElementById('klima-station')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  // Erst zur Station rollen, wenn ihr Bericht steht: vorher ist die Seite zu kurz, um sie an den oberen Rand zu holen.
+  const wanted = useRef(false), shown = query.data?.station?.id === search.st && !query.isFetching;
+  useEffect(() => { if (wanted.current && shown) { wanted.current = false; toStation(); } }, [shown, search.st]);
+  const pick = (st: string) => { if (st === search.st && shown) { toStation(); return; } wanted.current = true; set({ st }); };
   return <PublicWeatherLayout title="Klimamonitor">
     <div className="mx-auto max-w-6xl px-3 py-4 sm:px-8 sm:py-6">
       {open

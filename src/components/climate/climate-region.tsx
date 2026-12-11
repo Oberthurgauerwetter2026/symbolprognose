@@ -23,7 +23,13 @@ export interface RegionMarker { id: string; name: string; lat: number; lon: numb
  */
 export function ClimateRegion({ color, markers, selected, onPick }: { color: string; markers: RegionMarker[]; selected: string | undefined; onPick: (id: string) => void }) {
   return <svg viewBox={`0 0 ${W} ${H}`} className="block w-full" aria-hidden="true" focusable="false">
-    <path d={lake} fill="var(--map-lake-fill, #183f6b)" fillRule="evenodd" opacity="0.55" />
+    <defs>
+      <linearGradient id="klima-fade-x" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stopColor="#000" /><stop offset="0.08" stopColor="#fff" /><stop offset="0.86" stopColor="#fff" /><stop offset="1" stopColor="#000" /></linearGradient>
+      <linearGradient id="klima-fade-y" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#000" /><stop offset="0.14" stopColor="#fff" /><stop offset="0.9" stopColor="#fff" /><stop offset="1" stopColor="#000" /></linearGradient>
+      <mask id="klima-lake-x"><rect width={W} height={H} fill="url(#klima-fade-x)" /></mask><mask id="klima-lake-y"><rect width={W} height={H} fill="url(#klima-fade-y)" /></mask>
+    </defs>
+    {/* The lake fades out towards the frame, so the cropped shore never reads as a straight coastline. */}
+    <g mask="url(#klima-lake-x)"><g mask="url(#klima-lake-y)"><path d={lake} fill="var(--map-lake-fill, #183f6b)" fillRule="evenodd" opacity="0.6" /></g></g>
     {paths.map((d, i) => <path key={i} d={d} fill={color} fillOpacity="0.82" stroke="rgba(255,255,255,0.6)" strokeWidth="0.8" strokeLinejoin="round" />)}
     {markers.map(m => {
       const x = px(m.lon), y = py(m.lat), w = m.text.length * 6.3 + 12, cx = Math.min(W - w / 2 - 1, Math.max(w / 2 + 1, x)), on = m.id === selected;

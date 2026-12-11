@@ -3,6 +3,7 @@
 ## Klimamonitor (11. Dez., 21:36 UTC)
 - [x] Kompakter Aufbau mit Schlagwörtern, schlanken Extremen, Temperatur-/Niederschlagskacheln mit echtem Regionsumriss und ruhigen Stationssymbolen; Handy/Computer samt Definitionen, Grafiken und Besuchersperre geprüft; 17 Tests bestanden.
 - [x] Eigene Seite /klimamonitor: Jahresmittel, Kenntage, Niederschlag, Wind, Extreme, vier Grafiken; Bezug Güttingen 1991–2020 aus den offiziellen Tageswerten gerechnet; intern bis zur Freigabe (Vorschau ?preview=1).
+- [x] Regionsübersicht zuerst: Oberthurgau aus allen Stationen (zwei Karten, Stationsliste), Einzelstation darunter zur Auswahl.
 - [x] 7 Berechnungstests, Freigabetests und Menütests bestanden; Computer und Handy im Browser geprüft.
 - [ ] Wartet auf den Nutzer: Freigabe; Sonnenstunden (keine Tageswerte vorhanden); Handy-Zugang (Kachel/Reiter) nach der Freigabe; Entscheid, ob der interne Reiter «Rekorde» entfällt.
 
