@@ -1860,7 +1860,12 @@ def print_runs() -> None:
     snapshot: dict[str, dict | None] = {}
     missing: list[str] = []
     for name, model_id in (("ch1", "icon-ch1"), ("ch2", "icon-ch2")):
-        meta = mr.fetch_meta(model_id, attempts=4)
+        live = mr.fetch_meta(model_id, attempts=4)
+        meta = mr.settled_meta(model_id, live, datetime.now(timezone.utc),
+                               float(os.environ.get("RUN_SETTLE_MIN", "20")))
+        if meta is not live:
+            print(f"{model_id}: neuer Lauf {meta['heldBack']} erst seit {live.get('availableAt')} angekündigt – "
+                  f"bis zur vollständigen Verteilung bleibt {meta['init']} festgelegt", file=sys.stderr, flush=True)
         snapshot[model_id] = meta
         key = mr.run_key(meta)
         if key is None:

@@ -25,3 +25,5 @@
 - `_model_runs.quota_block_reason` is the one quota test for every Open-Meteo caller in scripts (`ingest_openmeteo.py`); the pressure map's Open-Meteo fallback mirrors it in generate.mjs, because each had its own 65-second 429 retry loop.
 
 - AROME has no importer, dispatch, cron target or symbol-model request; its retired public trigger returns 410 without side effects, because the user removed the model. ICON model paths stay unchanged.
+
+- The `resolve` job pins a newly announced run only once Open-Meteo's `last_run_availability_time` is at least `RUN_SETTLE_MIN` (default 20) minutes old (`_model_runs.settled_meta`, tested); until then the previous run stays pinned and is served from the shard caches, because the metadata switch precedes the data on some servers by minutes and shards fetched in that gap never matched the pinned run.

@@ -141,6 +141,24 @@ def capped_end(last_valid_iso: str | None, now: datetime, max_hours: float) -> s
     return iso(min(last, cap))
 
 
+def settled_meta(model_id: str, meta: dict | None, now: datetime, settle_min: float) -> dict | None:
+    """Run to pin for a workflow run. Open-Meteo announces a new run in its
+    metadata a few minutes before every server answers with that run's data;
+    shards fetched in that gap got mixed runs and nothing was published. A run
+    announced less than `settle_min` minutes ago is therefore held back and the
+    previous run (one cycle earlier, already in the shard caches) stays pinned.
+    Without an announcement time, or with `settle_min` <= 0, `meta` is returned
+    unchanged."""
+    init = parse((meta or {}).get("init"))
+    avail = parse((meta or {}).get("availableAt"))
+    if init is None or avail is None or settle_min <= 0:
+        return meta
+    age_min = (now.astimezone(timezone.utc) - avail).total_seconds() / 60.0
+    if age_min >= settle_min:
+        return meta
+    return {"init": iso(init - timedelta(hours=MODELS[model_id]["cycle_h"])), "heldBack": iso(init)}
+
+
 def axis_signature(locs: list, block: str) -> tuple | None:
     """(first, last, count) of the first usable time axis in `locs`."""
     for loc in locs:

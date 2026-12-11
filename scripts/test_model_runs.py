@@ -111,6 +111,27 @@ class CappedEndTests(unittest.TestCase):
         self.assertIsNone(mr.capped_end(None, self.NOW, 60))
 
 
+class SettledRunTests(unittest.TestCase):
+    NEW = {"init": "2026-12-11T15:00:00Z", "availableAt": "2026-12-11T16:57:04Z"}
+
+    def test_freshly_announced_run_keeps_the_previous_run_pinned(self):
+        now = datetime(2026, 12, 11, 17, 0, 35, tzinfo=timezone.utc)
+        held = mr.settled_meta("icon-ch1", self.NEW, now, 20)
+        self.assertEqual(held, {"init": "2026-12-11T12:00:00Z", "heldBack": "2026-12-11T15:00:00Z"})
+        ch2 = mr.settled_meta("icon-ch2", {"init": "2026-12-11T12:00:00Z", "availableAt": "2026-12-11T16:50:00Z"}, now, 20)
+        self.assertEqual(ch2["init"], "2026-12-11T06:00:00Z")
+
+    def test_settled_run_is_pinned_unchanged(self):
+        now = datetime(2026, 12, 11, 17, 30, 35, tzinfo=timezone.utc)
+        self.assertIs(mr.settled_meta("icon-ch1", self.NEW, now, 20), self.NEW)
+
+    def test_without_announcement_time_or_switch_off_nothing_is_held_back(self):
+        now = datetime(2026, 12, 11, 17, 0, 35, tzinfo=timezone.utc)
+        self.assertIs(mr.settled_meta("icon-ch1", META03, now, 20), META03)
+        self.assertIs(mr.settled_meta("icon-ch1", self.NEW, now, 0), self.NEW)
+        self.assertIsNone(mr.settled_meta("icon-ch1", None, now, 20))
+
+
 class GridTests(unittest.TestCase):
     BBOX = {"min_lat": 46.6, "max_lat": 48.6, "min_lon": 7.4, "max_lon": 11.6}
 
