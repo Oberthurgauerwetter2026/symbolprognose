@@ -5,6 +5,8 @@ import { MAX_OBSERVATION_AGE, type PointRadarData } from './point-nowcast';
 
 /** Nowcast und Phasenfeld erscheinen bis zu zwei Läufe nach dem Messbild; so lange gilt die vorherige Generation weiter. */
 const GENERATION_GAP = 25 * 60_000;
+/** So weit reicht die Bildreihe für den Abgleich der nächsten Prognosestunde (radar-hours.ts); der Ausblick selbst nutzt 65 Min. */
+const HOURS_REACH = 125 * 60_000;
 import { isUsableMotion, nowcastSteps } from './radar-nowcast';
 
 /** Small manifest only: no map grids, forecasts, model inference or region maxima as point data. */
@@ -39,7 +41,9 @@ export const getPointRadarFrames = createServerFn({ method: 'GET' }).handler(asy
       }
       for (const frame of matchedRegion?.nowcastFrames ?? []) {
         const t = Date.parse(frame.t);
-        if (frame.advected !== true || Math.abs(Date.parse(frame.sourceT) - sourceT) > GENERATION_GAP || Date.now() - Date.parse(frame.sourceT) > MAX_OBSERVATION_AGE || t < Date.now() - 5 * 60_000 || t > Date.now() + 65 * 60_000) continue;
+        if (frame.advected !== true || Math.abs(Date.parse(frame.sourceT) - sourceT) > GENERATION_GAP || Date.now() - Date.parse(frame.sourceT) > MAX_OBSERVATION_AGE || t < Date.now() - 5 * 60_000 || t > Date.now() + HOURS_REACH) continue;
+        // Jenseits des 65-Minuten-Ausblicks genügt der Stundenabgleich mit jedem zweiten Bild (weniger Abrufe auf dem Handy).
+        if (t > Date.now() + 65 * 60_000 && t % (10 * 60_000) !== 0) continue;
         const imageUrl = proxy(frame.precipUrl);
         if (imageUrl) frames.push({ t, url: imageUrl });
       }

@@ -56,3 +56,29 @@ describe('Abgleich der nächsten Stunden mit dem Ist-Zustand', () => {
     expect(freezingMarginAt({ hourly: {}, elevation: 447 }, 0)).toBeUndefined();
   });
 });
+
+describe('Abgleich der nächsten Stunden mit Radar und Himmelsmessung', () => {
+  const t = now.getTime(), minute = 60_000;
+  const radar = (wet: (m: number) => boolean) => Array.from({ length: 25 }, (_, i) => ({ t: t + i * 5 * minute, phase: wet(i * 5) ? 'rain' as const : 'dry' as const }));
+  const rainy = data({ weathercode: [3, 61, 61, 61, 3, 3, 3, 3], precipitation: [0, 1, 1, 1, 0, 0, 0, 0] });
+  it('nimmt der nächsten Stunde den Modellregen, wenn der Nowcast sie trocken zeigt, und lässt spätere Stunden stehen', () => {
+    const hours = liveHours(rainy, now, null, false, { samples: radar(() => false), sourceT: t, sky: null });
+    expect([...hours.entries()]).toEqual([[1, { code: 3, label: 'Bewölkt', source: 'radar', plain: true }]]);
+  });
+  it('zeigt heranziehenden Regen in der nächsten Stunde, auch wenn das Modell trocken bleibt', () => {
+    const hours = liveHours(data(), now, null, false, { samples: radar(m => m >= 50 && m <= 80), sourceT: t, sky: null });
+    expect([...hours.entries()]).toEqual([[1, { code: 61, label: 'Regen', source: 'radar', plain: true }]]);
+  });
+  it('hebt vom Radar gemeldeten Regen bei georteten Blitzen auf Gewitter', () => {
+    const hours = liveHours(data(), now, null, true, { samples: radar(m => m >= 50 && m <= 80), sourceT: t, sky: null });
+    expect(hours.get(1)).toEqual({ code: 95, label: 'Gewitter', source: 'lightning' });
+  });
+  it('lässt ohne Radarbilder und ohne Himmelsmessung alles beim Modell', () => {
+    expect(liveHours(rainy, now, null, false, { samples: null, sourceT: null, sky: null }).size).toBe(0);
+    expect(liveHours(rainy, now, null, false, { samples: radar(() => false), sourceT: t - 31 * minute, sky: null }).size).toBe(0);
+  });
+  it('lässt beobachteten Nebel vor einer trockenen Radaraussage stehen', () => {
+    const hours = liveHours(data(), now, 'fog', false, { samples: radar(() => false), sourceT: t, sky: null });
+    expect(hours.get(1)).toEqual({ code: 45, label: 'Nebel', source: 'live' });
+  });
+});

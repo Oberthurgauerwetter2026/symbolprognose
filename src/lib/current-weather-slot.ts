@@ -1,5 +1,5 @@
 /** Local wall-clock milliseconds for comparing timezone-less model timestamps. */
-function forecastLocalNow(timezone: string, now: Date): number {
+export function forecastLocalNow(timezone: string, now: Date): number {
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit',
     hour: '2-digit', minute: '2-digit', hourCycle: 'h23',

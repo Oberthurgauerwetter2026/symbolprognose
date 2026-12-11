@@ -99,7 +99,7 @@ export function usePointRadarOutlook(location: { lat: number; lon: number } | nu
   const ground = wet && !checking && location !== null && measured !== null ? groundPhase({ ...column, phase: measured.phase, lat: location.lat, lon: location.lon, soil: stations.data?.soil ?? null }) : null;
   const outlook = measured && ground ? { ...measured, phase: ground.phase } : measured;
   const aloft = ground !== null && location !== null && dryLayerBelow({ ...column, phase: ground.phase, rate, lat: location.lat, lon: location.lon });
-  return { outlook, loading: manifest.isFetching || points.isFetching, settling: manifest.isFetching || points.isFetching || checking || (wet && (stations.isFetching || model.isFetching)), now, aloft, checking, drizzle: rate !== null && rate <= 0.1, ice: ground?.ice === true && !aloft };
+  return { samples: points.data?.samples ?? null, sourceT: manifest.data?.sourceT ?? null, outlook, loading: manifest.isFetching || points.isFetching, settling: manifest.isFetching || points.isFetching || checking || (wet && (stations.isFetching || model.isFetching)), now, aloft, checking, drizzle: rate !== null && rate <= 0.1, ice: ground?.ice === true && !aloft };
 }
 
 export function OverviewRadarOutlook({ location }: { location: { lat: number; lon: number } | null }) {

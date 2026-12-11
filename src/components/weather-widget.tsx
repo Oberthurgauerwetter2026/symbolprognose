@@ -815,7 +815,10 @@ function CompactHourlyStrip({
           <div className="flex">
           {slots.map(({ idx }) => {
             const liveHour = live.get(idx);
-            const fit = liveHour ? undefined : measured.get(idx);
+            const fitted = measured.get(idx);
+            const fit = liveHour ? undefined : fitted;
+            // Vom Radar oder der Himmelsmessung berichtigte Stunden zeichnen nur ihren Code: die Modellmenge würde den Regen zurückholen.
+            const plain = liveHour?.plain === true;
             const precipitation = h.precipitation?.[idx] ?? 0;
             const code = liveHour?.code ?? h.weathercode[idx] ?? 0;
             const mchCode = liveHour ? undefined : fit?.mchCode ?? h.weathercode_mch?.[idx];
@@ -824,8 +827,9 @@ function CompactHourlyStrip({
               (code >= 51 && code <= 67) || (code >= 71 && code <= 86) || code >= 95;
             const mchIsWet = isMchWet(mchCode);
             const prob = h.precipitation_probability?.[idx] ?? 0;
-            const statusText =
-              precipitation > 0
+            const statusText = liveHour?.source === "radar"
+              ? wmoIsWet ? "laut Radar" : "trocken"
+              : precipitation > 0
                 ? `${precipitation.toFixed(1)} mm`
                 : wmoIsWet || mchIsWet
                   ? prob > 0
@@ -846,14 +850,14 @@ function CompactHourlyStrip({
                     mchCode={mchCode}
                     isDay={isDayAtIso(h.time[idx], forecast.daily)}
                     size={40}
-                    {...(!fit?.phase ? { temp: fit?.temp ?? h.temperature_2m[idx] } : {})}
+                    {...(!fit?.phase ? { temp: fitted?.temp ?? h.temperature_2m[idx] } : {})}
                     {...(margin !== undefined ? { freezingMargin: margin } : {})}
-                    precip={precipitation}
+                    {...(plain ? {} : { precip: precipitation })}
                   />
                 </span>
 
                 <span className="text-base font-bold tabular-nums text-zinc-900">
-                  {forecastTemperature(fit?.temp ?? h.temperature_2m[idx])}
+                  {forecastTemperature(fitted?.temp ?? h.temperature_2m[idx])}
                 </span>
                 <span className="text-[11px] font-semibold tabular-nums text-zinc-600">
                   {statusText}
@@ -1468,7 +1472,8 @@ function DetailPanel({
                 // Herkunft einer Nebel-/Hochnebelstunde: Messung von jetzt, MeteoSchweiz-Symbol oder aus Modellfeldern abgeleitet.
                 const fogSource: FogSource | null = !appView ? null : liveHour?.source === "live" ? "live" : fogKindOfWmo(shownCode) ? h.fog_origin?.[idx] ?? null : null;
                 const hourLabel = liveHour?.label ?? fit?.label ?? weatherLabel(shownCode);
-                const hourTitle = fogSource ? `${hourLabel} · ${FOG_SOURCE_TEXT[fogSource]}` : liveHour?.source === "lightning" ? `${hourLabel} · Blitze geortet (Blitzortung.org)` : hourLabel;
+                const hourTitle = fogSource ? `${hourLabel} · ${FOG_SOURCE_TEXT[fogSource]}` : liveHour?.source === "lightning" ? `${hourLabel} · Blitze geortet (Blitzortung.org)` : liveHour?.source === "radar" ? `${hourLabel} · an den Radar-Nowcast angeglichen` : liveHour?.source === "sky" ? `${hourLabel} · an die gemessene Bewölkung angeglichen (Sonnenschein, Globalstrahlung, Webcam)` : hourLabel;
+                const plain = liveHour?.plain === true;
                 const iso = h.time[idx];
                 const prev = i > 0 ? hourlyIndices[i - 1] : null;
                 const prevIso = prev ? h.time[prev.idx] : null;
@@ -1530,13 +1535,15 @@ function DetailPanel({
                         {...(liveHour ? {} : { mchCode: fit?.mchCode ?? h.weathercode_mch?.[idx] })}
                         isDay={isDayAtIso(iso, forecast.daily)}
                         size={cadence === "1h" ? 48 : 64}
-                        precip={h.precipitation?.[idx]}
-                        precipProb={h.precipitation_probability?.[idx]}
-                        isSnow={(h.snowfall?.[idx] ?? 0) > 0.05}
-                        sunshineRatio={(h.sunshine_duration?.[idx] ?? 0) / (cadence === "1h" ? 3600 : 3 * 3600)}
-                        cloudLow={h.cloud_cover_low?.[idx]}
-                        cloudMid={h.cloud_cover_mid?.[idx]}
-                        cloudHigh={h.cloud_cover_high?.[idx]}
+                        {...(plain ? {} : {
+                          precip: h.precipitation?.[idx],
+                          precipProb: h.precipitation_probability?.[idx],
+                          isSnow: (h.snowfall?.[idx] ?? 0) > 0.05,
+                          sunshineRatio: (h.sunshine_duration?.[idx] ?? 0) / (cadence === "1h" ? 3600 : 3 * 3600),
+                          cloudLow: h.cloud_cover_low?.[idx],
+                          cloudMid: h.cloud_cover_mid?.[idx],
+                          cloudHigh: h.cloud_cover_high?.[idx],
+                        })}
                         {...(!fit?.phase ? { temp: temperature } : {})}
                         {...(margin !== undefined ? { freezingMargin: margin } : {})}
                       />

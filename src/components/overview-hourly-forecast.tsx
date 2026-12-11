@@ -44,9 +44,12 @@ export function OverviewHourlyForecast({ location, onOpen, morph }: {
           // Jetzt Gemessenes (Nebel, geortete Blitze) geht der Modellstunde vor, solange die Prognose es stützt.
           const liveHour = live.get(index);
           const code = liveHour?.code ?? data.hourly.weathercode[index];
-          const fit = liveHour ? undefined : adjusted.get(index);
+          const fitted = adjusted.get(index);
+          const fit = liveHour ? undefined : fitted;
+          // Vom Radar oder der Himmelsmessung berichtigte Stunden zeichnen nur ihren Code: die Modellmenge würde den Regen zurückholen.
+          const plain = liveHour?.plain === true;
           const margin = freezingMarginAt(data, index);
-          const temp = fit?.temp ?? data.hourly.temperature_2m[index];
+          const temp = fitted?.temp ?? data.hourly.temperature_2m[index];
           const rain = data.hourly.precipitation[index];
           // Auch unveränderte, physikalisch bestätigte Schneephasen dürfen nicht am trockenen Temperatur-Gate scheitern.
           const measured = fit?.phase ? fit : null;
@@ -55,7 +58,7 @@ export function OverviewHourlyForecast({ location, onOpen, morph }: {
           return <span key={time} className="flex min-w-[76px] flex-1 flex-col items-center gap-1 border-r border-border px-2 py-3 text-center last:border-r-0">
             <span className="text-xs font-medium text-muted-foreground">{time.slice(11, 16)}</span>
             <span className="flex h-10 items-center [&_svg]:size-10!" role="img" aria-label={liveHour?.label ?? measured?.label ?? (validCode ? weatherLabel(code) : 'Wetter nicht verfügbar')}>
-              {validCode ? <WeatherIcon code={code} {...(mchCode !== undefined ? { mchCode } : {})} isDay={isDayAtIso(time, data.daily)} size={40} {...(!measured && typeof temp === 'number' && Number.isFinite(temp) ? { temp } : {})} {...(typeof rain === 'number' && Number.isFinite(rain) ? { precip: rain } : {})} {...(margin !== undefined ? { freezingMargin: margin } : {})} /> : '—'}
+              {validCode ? <WeatherIcon code={code} {...(mchCode !== undefined ? { mchCode } : {})} isDay={isDayAtIso(time, data.daily)} size={40} {...(!measured && typeof temp === 'number' && Number.isFinite(temp) ? { temp } : {})} {...(!plain && typeof rain === 'number' && Number.isFinite(rain) ? { precip: rain } : {})} {...(margin !== undefined ? { freezingMargin: margin } : {})} /> : '—'}
             </span>
             <span className="text-base font-semibold tabular-nums">{typeof temp === 'number' && Number.isFinite(temp) ? `${Math.round(temp)}°` : '—'}</span>
           </span>;
