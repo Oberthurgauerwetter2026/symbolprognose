@@ -35,7 +35,7 @@ class Env(unittest.TestCase):
         ingest.DEADLINE = None
         self.addCleanup(lambda: setattr(ingest, "DEADLINE", None))
 
-    def run_segment(self, metas, fail=(), data_init=INIT):
+    def run_segment(self, metas, fail=(), data_init=INIT, pinned=None):
         metas = list(metas)
 
         def fake_fetch(label, params, optional=False):
@@ -47,7 +47,8 @@ class Env(unittest.TestCase):
              patch.object(ingest.mr, "fetch_meta", side_effect=lambda *a, **k: metas.pop(0)), \
              patch.dict(os.environ, {"FETCH_WORKERS": "1", "BATCH_SLEEP_S": "0", "RETRY_BATCH_SLEEP_S": "0"}):
             return ingest.fetch_shard_segment(
-                "icon-ch1", {"minutely_15": "precipitation"}, self.pts, 0, 2, 3, 1.0, self.cache, self.out)
+                "icon-ch1", {"minutely_15": "precipitation"}, self.pts, 0, 2, 3, 1.0,
+                self.cache, self.out, pinned_meta=pinned)
 
 
 class ResumeTests(Env):
@@ -122,6 +123,37 @@ class RunProofTests(Env):
         self.assertIsNone(mr.fetch_meta("icon-ch1", get=lambda *a, **k: (_ for _ in ()).throw(OSError()), attempts=2, sleep=lambda s: None))
 
 
+class SharedRunSnapshotTests(Env):
+    def test_pinned_run_never_consults_changing_live_metadata(self):
+        payload = self.run_segment([], pinned=META)
+        self.assertEqual(payload["meta"]["before"], META)
+        self.assertEqual(payload["meta"]["after"], META)
+        self.assertEqual(payload["meta"]["afterSource"], "snapshot-data")
+        self.assertEqual(self.calls, [1, 2, 3, 4])
+
+    def test_pinned_run_rejects_other_run_and_removes_its_partial_state(self):
+        with self.assertRaisesRegex(SystemExit, "centrally pinned run"):
+            self.run_segment([], data_init=NEXT["init"], pinned=META)
+        self.assertFalse(os.path.exists(os.path.join(self.out, "phase1_shard_0.json")))
+        self.assertFalse(os.path.exists(os.path.join(self.cache, "phase1_shard_0.json.partial")))
+
+    def test_snapshot_file_requires_both_valid_model_runs(self):
+        path = os.path.join(self.tmp.name, "model-runs.json")
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump({"icon-ch1": META, "icon-ch2": NEXT}, fh)
+        loaded = ingest.load_run_snapshot(path)
+        self.assertEqual(loaded["icon-ch1"]["init"], INIT)
+        self.assertEqual(loaded["icon-ch2"]["init"], NEXT["init"])
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump({"icon-ch1": META, "icon-ch2": None}, fh)
+        with self.assertRaisesRegex(ValueError, "icon-ch2"):
+            ingest.load_run_snapshot(path)
+
+    def test_missing_snapshot_file_never_falls_back_to_independent_run_choices(self):
+        with self.assertRaisesRegex(ValueError, "unlesbar"):
+            ingest.load_run_snapshot(os.path.join(self.tmp.name, "missing.json"))
+
+
 class BudgetTests(Env):
     def test_no_request_starts_after_the_time_budget(self):
         ingest.DEADLINE = ingest.time.time() - 1
@@ -140,7 +172,8 @@ class CompletionTests(Env):
     def write(self, names):
         os.makedirs(self.out, exist_ok=True)
         for n in names:
-            open(os.path.join(self.out, n), "w").write("{}")
+            with open(os.path.join(self.out, n), "w", encoding="utf-8") as fh:
+                fh.write("{}")
 
     def test_missing_segments_are_found_per_model_and_shard(self):
         self.write(["phase1_shard_0.json", "phase1_shard_1.json", "phase2_shard_0.json"])
@@ -159,8 +192,9 @@ class CompletionTests(Env):
         self.write(["phase1_shard_0.json", "phase1_shard_1.json", "phase2_shard_0.json"])
         segs = {"icon-ch1": ({}, self.pts, 3), "icon-ch2": ({"p": 1}, self.pts, 3)}
         with patch.dict(os.environ, {"COMPLETE_MAX_POINTS": "20"}), patch.object(ingest, "fetch_shard_segment") as seg:
-            ingest.complete_missing_shards(self.out, 2, segs, 1.0)
+            ingest.complete_missing_shards(self.out, 2, segs, 1.0, run_snapshot={"icon-ch2": NEXT})
         self.assertEqual(seg.call_args[0][:5], ("icon-ch2", {"p": 1}, self.pts, 1, 2))
+        self.assertEqual(seg.call_args.kwargs["pinned_meta"], NEXT)
         self.assertIsNone(ingest.DEADLINE)
 
 

@@ -33,7 +33,10 @@
 ## Open-Meteo-Import – Abbrüche (Auftrag 11.12., 07:05)
 - [x] Ursache aus 40 Läufen belegt: einzelne Runner erreichen Open-Meteo bei jedem neuen Verbindungsaufbau erst im zweiten Anlauf (immer 11 Timeouts auf 18 Blöcke); die einmalige Laufabfrage danach scheiterte ebenso und galt fälschlich als Modelllaufwechsel; gescheiterte Jobs sicherten nichts, also alle 30 Minuten derselbe Neuabruf; ohne Zeitbudget Abbruch nach 25 Minuten ohne Meldung.
 - [x] Behoben: dauerhafte Verbindung, kurze Zeitlimits, wiederholte Laufabfrage, Laufnachweis aus den Daten, Teilstand im Zwischenspeicher, Zeitbudget, Nachholen fehlender Teile im Veröffentlichungs-Job, Veröffentlichung bis 60 Minuten. 15 neue Tests, echter Teilabruf mit Unterbruch und Fortsetzung geprüft.
-- [ ] (wartet auf die nächsten Läufe auf GitHub nach dem Speichern) Läufe beobachten; bekannt offen: kurzer Fehllauf möglich, wenn der Modelllauf genau zwischen den Teilabrufen wechselt (heilt im nächsten Lauf).
+- [x] Fehllauf 11.12., 09:00 UTC im Originalprotokoll belegt: vier ICON-CH2-Shards vom 00-UTC-Lauf und zwei vom 06-UTC-Lauf; die Zusammenführung hat die vermischten Zeitachsen korrekt verworfen, keine unvollständige Prognose veröffentlicht.
+- [x] Ein zentraler `resolve`-Job legt beide Modellläufe einmal je Workflow fest; sämtliche Shards, Caches und Nachhol-Abrufe verwenden denselben Snapshot. Die Daten müssen diesen Ziel-Lauf weiterhin selbst bestätigen; abweichende Daten werden verworfen.
+- [x] Vier neue Snapshot-/Laufwechseltests, echte Metadaten beider Modelle als gemeinsamer Snapshot geschrieben und wieder eingelesen, Workflow-Syntax/Abhängigkeiten geprüft; alle 196 Python-Importtests bestanden, Build OK.
+- [ ] (wartet auf einen GitHub-Lauf mit diesem neuen Stand) Erfolgreichen Gesamtlauf mit zentralem `resolve`, sechs gleichen Shard-Läufen und Veröffentlichung bestätigen.
 
 ## Nowcast und ICON-D2-Darstellung (Auftrag 10.12., 21:20)
 - [x] ICON-D2 als Standard der Prognoseanimation (Nutzerentscheid 10.12., 21:31); Auswahl: ICON-D2, Hybrid, Original; «Hybrid adaptiv» nur noch intern.

@@ -59,7 +59,38 @@ env:
   SKIP_PHASEA: "1"
 
 jobs:
+  # Genau ein Runner entscheidet, welcher Modelllauf verarbeitet wird. Während
+  # der stufenweisen Veröffentlichung bei Open-Meteo können parallele Runner
+  # sonst verschiedene Läufe sehen und unzusammenhängende Shards liefern.
+  resolve:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      ch1: ${{ steps.runs.outputs.ch1 }}
+      ch2: ${{ steps.runs.outputs.ch2 }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install deps
+        run: python -m pip install requests boto3
+      - name: Resolve one shared model-run snapshot
+        id: runs
+        env:
+          RUN_SNAPSHOT_OUT: model-runs.json
+          REQUIRE_RUN_SNAPSHOT: "1"
+        run: |
+          set -o pipefail
+          python -u scripts/ingest_openmeteo.py --print-runs | grep -E '^(ch1|ch2)=' >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: model-runs
+          path: model-runs.json
+          retention-days: 1
+
   fetch:
+    needs: resolve
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
@@ -77,12 +108,11 @@ jobs:
       - name: Install deps
         run: python -m pip install requests boto3
 
-      # Aktuelle Modellläufe als Schlüssel des Zwischenspeichers. Ohne
-      # Lauf-Metadaten entsteht ein einmaliger Schlüssel (kein Treffer); das
-      # Skript prüft jede gespeicherte Datei selbst nochmals gegen den Lauf.
-      - name: Resolve model runs
-        id: runs
-        run: python -u scripts/ingest_openmeteo.py --print-runs | grep -E '^(ch1|ch2)=' >> "$GITHUB_OUTPUT"
+      # Alle Runner verwenden denselben, einmal zentral bestimmten Modelllauf.
+      - name: Download shared model-run snapshot
+        uses: actions/download-artifact@v4
+        with:
+          name: model-runs
 
       # Zwischenspeicher getrennt laden und sichern: gesichert wird auch nach
       # einem gescheiterten oder abgebrochenen Abruf (fertige Blöcke als
@@ -92,17 +122,17 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: shardcache/icon-ch1
-          key: om-v7-ch1-${{ env.GRID_LAT_DENSE }}x${{ env.GRID_LON_DENSE }}-${{ env.SHARD_COUNT }}-${{ matrix.shard }}-${{ steps.runs.outputs.ch1 }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: om-v7-ch1-${{ env.GRID_LAT_DENSE }}x${{ env.GRID_LON_DENSE }}-${{ env.SHARD_COUNT }}-${{ matrix.shard }}-${{ needs.resolve.outputs.ch1 }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
-            om-v7-ch1-${{ env.GRID_LAT_DENSE }}x${{ env.GRID_LON_DENSE }}-${{ env.SHARD_COUNT }}-${{ matrix.shard }}-${{ steps.runs.outputs.ch1 }}-
+            om-v7-ch1-${{ env.GRID_LAT_DENSE }}x${{ env.GRID_LON_DENSE }}-${{ env.SHARD_COUNT }}-${{ matrix.shard }}-${{ needs.resolve.outputs.ch1 }}-
 
       - name: Restore ICON-CH2 shard cache
         uses: actions/cache/restore@v4
         with:
           path: shardcache/icon-ch2
-          key: om-v7-ch2-${{ env.GRID_LAT_CH2 }}x${{ env.GRID_LON_CH2 }}-${{ env.SHARD_COUNT }}-${{ matrix.shard }}-${{ steps.runs.outputs.ch2 }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: om-v7-ch2-${{ env.GRID_LAT_CH2 }}x${{ env.GRID_LON_CH2 }}-${{ env.SHARD_COUNT }}-${{ matrix.shard }}-${{ needs.resolve.outputs.ch2 }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
-            om-v7-ch2-${{ env.GRID_LAT_CH2 }}x${{ env.GRID_LON_CH2 }}-${{ env.SHARD_COUNT }}-${{ matrix.shard }}-${{ steps.runs.outputs.ch2 }}-
+            om-v7-ch2-${{ env.GRID_LAT_CH2 }}x${{ env.GRID_LON_CH2 }}-${{ env.SHARD_COUNT }}-${{ matrix.shard }}-${{ needs.resolve.outputs.ch2 }}-
 
       # Darf scheitern: der Veröffentlichungs-Job holt einzelne fehlende Teile
       # von seinem eigenen Runner nach. Das Skript beendet sich nach
@@ -118,6 +148,7 @@ jobs:
           SHARD_CACHE_DIR: shardcache
           SHARD_BUDGET_S: "1080"
           SHARD_SOFT_FAIL: "1"
+          RUN_SNAPSHOT_FILE: model-runs.json
         run: python -u scripts/ingest_openmeteo.py
 
       - name: Save ICON-CH1 shard cache
@@ -125,14 +156,14 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: shardcache/icon-ch1
-          key: om-v7-ch1-${{ env.GRID_LAT_DENSE }}x${{ env.GRID_LON_DENSE }}-${{ env.SHARD_COUNT }}-${{ matrix.shard }}-${{ steps.runs.outputs.ch1 }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: om-v7-ch1-${{ env.GRID_LAT_DENSE }}x${{ env.GRID_LON_DENSE }}-${{ env.SHARD_COUNT }}-${{ matrix.shard }}-${{ needs.resolve.outputs.ch1 }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Save ICON-CH2 shard cache
         if: always() && steps.fetch.outputs.changed_ch2 == '1'
         uses: actions/cache/save@v4
         with:
           path: shardcache/icon-ch2
-          key: om-v7-ch2-${{ env.GRID_LAT_CH2 }}x${{ env.GRID_LON_CH2 }}-${{ env.SHARD_COUNT }}-${{ matrix.shard }}-${{ steps.runs.outputs.ch2 }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: om-v7-ch2-${{ env.GRID_LAT_CH2 }}x${{ env.GRID_LON_CH2 }}-${{ env.SHARD_COUNT }}-${{ matrix.shard }}-${{ needs.resolve.outputs.ch2 }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -145,9 +176,9 @@ jobs:
           if-no-files-found: ignore
 
   publish:
-    needs: fetch
+    needs: [resolve, fetch]
     # Läuft auch, wenn ein Teilabruf-Job ausfiel: fehlende Teile werden unten nachgeholt.
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && needs.resolve.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -166,6 +197,11 @@ jobs:
           python -m pip install boto3 requests numpy Pillow
           # eccodes nur für den Originalwind der Testbildfolge; fehlt es, gilt ICON-D2.
           python -m pip install eccodes || echo "eccodes nicht installierbar – Testbildfolge nutzt ICON-D2-Wind"
+
+      - name: Download shared model-run snapshot
+        uses: actions/download-artifact@v4
+        with:
+          name: model-runs
 
       - uses: actions/download-artifact@v4
         continue-on-error: true
@@ -189,6 +225,7 @@ jobs:
           COMPLETE_MISSING: "1"
           COMPLETE_MAX_POINTS: "4000"
           COMPLETE_BUDGET_S: "900"
+          RUN_SNAPSHOT_FILE: model-runs.json
         run: python -u scripts/ingest_openmeteo.py
 
       # Getrennte Testprognose «ICON-D2 – Native 15 Minuten»: originale DWD-Dateien, eigener Pfad

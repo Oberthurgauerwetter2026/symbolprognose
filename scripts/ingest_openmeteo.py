@@ -577,6 +577,7 @@ def _remove(path: str) -> None:
 def fetch_shard_segment(
     model_id: str, params: dict, pts: list, index: int, count: int, chunk: int,
     max_fail_pct: float, cache_dir: str, out_dir: str,
+    pinned_meta: dict | None = None,
 ) -> dict:
     """Holt einen Shard eines Modellsegments — oder übernimmt ihn unverändert
     aus dem Zwischenspeicher, solange derselbe Modelllauf gilt. Ein Modelllauf
@@ -596,7 +597,10 @@ def fetch_shard_segment(
     out_key = "changed_" + model_id.replace("icon-", "")
     payload = None
     for round_no in range(2):
-        before = mr.fetch_meta(model_id, attempts=4)
+        # Der Workflow legt den Lauf einmal zentral fest. Während der
+        # stufenweisen Veröffentlichung eines neuen Modelllaufs dürfen die
+        # parallelen Runner nicht jeweils ihre eigene Metadatenantwort wählen.
+        before = dict(pinned_meta) if pinned_meta else mr.fetch_meta(model_id, attempts=4)
         if cache_path and os.path.exists(cache_path):
             try:
                 with open(cache_path, "r", encoding="utf-8") as fh:
@@ -635,9 +639,21 @@ def fetch_shard_segment(
             kept = f"{len(done)}/{n_batches} Blöcke gesichert, der Rest folgt im nächsten Lauf" \
                 if partial_path and ident["init"] else "nichts gesichert"
             sys.exit(f"shard {index}: {model_id} fetch incomplete — {kept}")
-        after = mr.fetch_meta(model_id, attempts=4)
+        after = None if pinned_meta else mr.fetch_meta(model_id, attempts=4)
         meta: dict = {"before": before, "after": after}
-        if before and after is None:
+        if pinned_meta:
+            # Beim festgelegten Lauf ist eine neuere Live-Metadatenantwort
+            # irrelevant. Einzig die geladenen Daten müssen den Ziel-Lauf
+            # belegen; andernfalls wird kein Teilstand dieses Laufs fortgesetzt.
+            if mr.data_confirms_run(model_id, pinned_meta, data, seg["block"]):
+                meta = {"before": dict(pinned_meta), "after": dict(pinned_meta),
+                        "afterSource": "snapshot-data"}
+                print(f"{model_id}: zentral festgelegter Lauf {pinned_meta.get('init')} durch das Datenende belegt")
+            else:
+                _remove(partial_path)
+                sys.exit(f"shard {index}: {model_id} data do not match the centrally pinned run "
+                         f"{pinned_meta.get('init')} — nothing written, previous forecast retained")
+        elif before and after is None:
             # Laufangabe nach dem Abruf nicht lesbar: die Daten selbst müssen
             # den Lauf belegen (Ende exakt bei Lauf + Horizont), sonst nichts.
             if mr.data_confirms_run(model_id, before, data, seg["block"]):
@@ -698,7 +714,10 @@ def completion_points(missing: list[tuple[str, int]], totals: dict[str, int], co
     return points
 
 
-def complete_missing_shards(directory: str, count: int, segments: dict[str, tuple], max_fail_pct: float) -> None:
+def complete_missing_shards(
+    directory: str, count: int, segments: dict[str, tuple], max_fail_pct: float,
+    run_snapshot: dict[str, dict] | None = None,
+) -> None:
     """Holt im Veröffentlichungs-Job nach, was ein Teilabruf nicht liefern
     konnte (anderer Runner, andere Adresse) — begrenzt auf die Menge, die das
     Open-Meteo-Stundenlimit einer Adresse zulässt. Mehr fehlende Teile lassen
@@ -719,7 +738,8 @@ def complete_missing_shards(directory: str, count: int, segments: dict[str, tupl
         for model_id, i in missing:
             params, grid_pts, chunk = segments[model_id]
             fetch_shard_segment(model_id, params, grid_pts, i, count, chunk, max_fail_pct,
-                                "", os.path.join(directory, "completed"))
+                                "", os.path.join(directory, "completed"),
+                                pinned_meta=(run_snapshot or {}).get(model_id))
     finally:
         DEADLINE = None
 
@@ -1768,12 +1788,54 @@ def downsample_phase1(
 
 
 
+def load_run_snapshot(path: str) -> dict[str, dict]:
+    """Zentral festgelegte Modellläufe für alle Shard- und Nachhol-Abrufe.
+
+    Eine gesetzte Datei muss beide Modelle mit gültiger Startzeit enthalten;
+    ein fehlendes oder beschädigtes Artefakt darf nie stillschweigend zu
+    unabhängigen Laufentscheiden der parallelen Runner zurückfallen."""
+    if not path:
+        return {}
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            body = json.load(fh)
+    except (OSError, ValueError) as exc:
+        raise ValueError(f"Modelllauf-Snapshot unlesbar: {path}: {exc!r}") from exc
+    if not isinstance(body, dict):
+        raise ValueError("Modelllauf-Snapshot ist kein Objekt")
+    out: dict[str, dict] = {}
+    for model_id in SEGMENTS:
+        meta = body.get(model_id)
+        init = mr.parse((meta or {}).get("init") if isinstance(meta, dict) else None)
+        if init is None:
+            raise ValueError(f"Modelllauf-Snapshot ohne gültigen Lauf für {model_id}")
+        out[model_id] = {"init": mr.iso(init)}
+        available = mr.parse(meta.get("availableAt"))
+        if available is not None:
+            out[model_id]["availableAt"] = mr.iso(available)
+    return out
+
+
 def print_runs() -> None:
-    """Für den Workflow: aktuelle Modellläufe als Schlüssel des Shard-
-    Zwischenspeichers. Ohne Metadaten ein einmaliger Wert (kein Treffer)."""
+    """Einmal je Workflow-Lauf: gemeinsame Modellläufe bestimmen, als
+    Cache-Schlüssel ausgeben und als Snapshot-Artefakt bereitstellen."""
+    snapshot: dict[str, dict | None] = {}
+    missing: list[str] = []
     for name, model_id in (("ch1", "icon-ch1"), ("ch2", "icon-ch2")):
-        key = mr.run_key(mr.fetch_meta(model_id))
+        meta = mr.fetch_meta(model_id, attempts=4)
+        snapshot[model_id] = meta
+        key = mr.run_key(meta)
+        if key is None:
+            missing.append(model_id)
         print(f"{name}={key or 'none-' + str(int(time.time()))}")
+    if missing and _envflag("REQUIRE_RUN_SNAPSHOT"):
+        sys.exit(f"kein gemeinsamer Modelllauf-Snapshot möglich: {', '.join(missing)}")
+    path = os.environ.get("RUN_SNAPSHOT_OUT", "")
+    if path:
+        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(snapshot, fh, separators=(",", ":"))
+        print(f"Modelllauf-Snapshot geschrieben: {path}")
 
 
 def ch2_grid_info(n_lat: int, n_lon: int) -> dict:
@@ -1792,6 +1854,10 @@ def main() -> None:
 
     mode = "ONLY_PHASEA" if only_phaseA else ("SKIP_PHASEA" if skip_phaseA else "FULL")
     print(f"OPENMETEO INGEST START version={VERSION} mode={mode}")
+    run_snapshot = load_run_snapshot(os.environ.get("RUN_SNAPSHOT_FILE", ""))
+    if run_snapshot:
+        print("Zentral festgelegte Modellläufe: " + ", ".join(
+            f"{model_id}={meta['init']}" for model_id, meta in run_snapshot.items()))
     pts = build_grid()
     dense_lats, dense_lons, dense_pts = build_grid_dense()
     ch2_lats, ch2_lons, ch2_pts = build_grid_ch2()
@@ -1914,6 +1980,7 @@ def main() -> None:
             fetch_shard_segment(
                 model_id, params, grid_pts, shard_index, shard_count, chunk, max_fail_pct,
                 os.path.join(cache_dir, model_id) if cache_dir else "", out_dir,
+                pinned_meta=run_snapshot.get(model_id),
             )
         return
 
@@ -1927,7 +1994,7 @@ def main() -> None:
             complete_missing_shards(
                 merge_dir, envi("SHARD_COUNT", 3),
                 {"icon-ch1": (p1, dense_pts, chunk_p1), "icon-ch2": (p2_png, ch2_pts, chunk_p2)},
-                max_fail_pct,
+                max_fail_pct, run_snapshot=run_snapshot,
             )
         try:
             ch1_shards = load_shards_dir(merge_dir, SEGMENTS["icon-ch1"]["prefix"])
