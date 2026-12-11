@@ -5,10 +5,9 @@ import { ArrowUp } from 'lucide-react';
 const SHOW_AFTER_PX = 400;
 
 /**
- * Schwebender «Nach oben»-Knopf für lange Seiten auf dem Handy (ab lg per CSS ausgeblendet).
- * `aboveTabbar` hebt ihn über die gläserne Reiterleiste der Startseite.
+ * Schwebender «Nach oben»-Knopf für lange Seiten auf dem Handy (ab lg per CSS ausgeblendet); nie auf der Startseite.
  */
-export function ScrollTopButton({ aboveTabbar = false }: { aboveTabbar?: boolean }) {
+export function ScrollTopButton() {
   const [visible, setVisible] = useState(false);
   useEffect(() => {
     const update = () => setVisible(window.scrollY > SHOW_AFTER_PX);
@@ -20,7 +19,6 @@ export function ScrollTopButton({ aboveTabbar = false }: { aboveTabbar?: boolean
     type="button"
     className="scroll-top-button"
     data-visible={visible ? '' : undefined}
-    data-above-tabbar={aboveTabbar ? '' : undefined}
     aria-label="Nach oben"
     title="Nach oben"
     aria-hidden={visible ? undefined : true}

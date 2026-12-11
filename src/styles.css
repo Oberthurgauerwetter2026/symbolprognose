@@ -473,7 +473,6 @@ html:has(.weather-page)::view-transition { background-color: var(--brand-blue); 
 @media (min-width: 1024px) { .home-tabbar { display: none; } }
 /* «Nach oben» auf langen Handy-Seiten: gleiche Glasfläche wie die Reiterleiste, erst nach dem Scrollen sichtbar. */
 .scroll-top-button { position: fixed; right: 0.875rem; bottom: calc(max(env(safe-area-inset-bottom), 0.5rem) + 0.5rem); z-index: 1100; display: flex; width: 2.75rem; height: 2.75rem; align-items: center; justify-content: center; border: 1px solid rgb(255 255 255 / 0.4); border-radius: 9999px; background: color-mix(in srgb, var(--tile-dark) 82%, transparent); color: #ffffff; backdrop-filter: blur(18px) saturate(1.6); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.22), 0 10px 24px -8px rgba(3, 14, 32, 0.75); opacity: 0; visibility: hidden; pointer-events: none; transform: translateY(0.5rem); transition: opacity 200ms ease, transform 200ms ease, visibility 0s linear 200ms; }
-.scroll-top-button[data-above-tabbar] { bottom: calc(max(env(safe-area-inset-bottom), 0.5rem) + 4.75rem); }
 .scroll-top-button[data-visible] { opacity: 1; visibility: visible; pointer-events: auto; transform: none; transition: opacity 200ms ease, transform 200ms ease; }
 .scroll-top-button svg { width: 1.25rem; height: 1.25rem; }
 .scroll-top-button:active { transform: scale(0.92); }
