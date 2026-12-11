@@ -34,6 +34,8 @@ class Env(unittest.TestCase):
             self.addCleanup(p.stop)
         ingest.DEADLINE = None
         self.addCleanup(lambda: setattr(ingest, "DEADLINE", None))
+        ingest.QUOTA_BLOCKED = None
+        self.addCleanup(lambda: setattr(ingest, "QUOTA_BLOCKED", None))
 
     def run_segment(self, metas, fail=(), data_init=INIT, pinned=None):
         metas = list(metas)
@@ -166,6 +168,60 @@ class BudgetTests(Env):
         before = dict(ingest.FETCH_STATS)
         self.assertIsNone(ingest.fetch("x", {}, optional=True))
         self.assertEqual(ingest.FETCH_STATS["requests"], before["requests"])
+
+
+class QuotaTests(Env):
+    DAILY = '{"reason":"Daily API request limit exceeded. Please try again tomorrow.","error":true}'
+    MINUTE = '{"reason":"Minutely API request limit exceeded. Please try again in one minute.","error":true}'
+
+    class Resp:
+        ok = False
+        status_code = 429
+
+        def __init__(self, text):
+            self.text = text
+
+    def session(self, text):
+        calls = self.calls
+
+        class S:
+            def get(self_inner, *a, **k):
+                calls.append(1)
+                return QuotaTests.Resp(text)
+
+            def close(self_inner):
+                pass
+        return S()
+
+    def test_only_long_quotas_count_as_blocking(self):
+        self.assertEqual(ingest.quota_block_reason(self.DAILY), "Tageskontingent")
+        self.assertEqual(ingest.quota_block_reason("Hourly API request limit exceeded."), "Stundenkontingent")
+        self.assertIsNone(ingest.quota_block_reason(self.MINUTE))
+        self.assertIsNone(ingest.quota_block_reason(""))
+
+    def test_exhausted_daily_quota_stops_after_one_request_for_all_remaining_blocks(self):
+        with patch.object(ingest, "_session", side_effect=lambda reset=False: self.session(self.DAILY)), \
+             patch.dict(os.environ, {"FETCH_WORKERS": "1", "BATCH_SLEEP_S": "0", "RETRY_BATCH_SLEEP_S": "0"}):
+            out = ingest.chunk_fetch("phase2", {}, self.pts, 3, optional=True)
+        self.assertIsNone(out)
+        self.assertEqual(len(self.calls), 1)  # 8 Blöcke, keine Wiederholung, kein Nachlauf
+
+    def test_minute_limit_is_still_retried(self):
+        with patch.object(ingest, "_session", side_effect=lambda reset=False: self.session(self.MINUTE)):
+            self.assertIsNone(ingest.fetch("x", {}, optional=True))
+        self.assertEqual(len(self.calls), 6)
+        self.assertIsNone(ingest.QUOTA_BLOCKED)
+
+    def test_optional_section_budget_never_loosens_a_tighter_budget(self):
+        tight = ingest.time.time() + 5
+        ingest.DEADLINE = tight
+        with ingest.time_budget(480):
+            self.assertEqual(ingest.DEADLINE, tight)
+        self.assertEqual(ingest.DEADLINE, tight)
+        ingest.DEADLINE = None
+        with ingest.time_budget(480):
+            self.assertLessEqual(ingest._time_left(), 480)
+        self.assertIsNone(ingest.DEADLINE)
 
 
 class CompletionTests(Env):

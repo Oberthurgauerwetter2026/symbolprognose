@@ -34,6 +34,7 @@ import sys
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 
 import requests
@@ -154,7 +155,37 @@ FETCH_STATS: dict = {"requests": 0, "http429": 0, "timeouts": 0, "otherErrors": 
 #: Abruf sauber auf, statt vom Zeitlimit des Jobs ohne Meldung beendet zu werden.
 DEADLINE: float | None = None
 
+#: Grund, sobald Open-Meteo das Tages- oder Stundenkontingent der Runner-Adresse
+#: als erschöpft meldet. Solche Sperren lösen sich nicht in Minuten: Jede weitere
+#: Anfrage dieses Jobs wird sofort übersprungen statt minutenlang wiederholt.
+QUOTA_BLOCKED: str | None = None
+
 _HTTP = threading.local()
+
+
+def quota_block_reason(body: str) -> str | None:
+    """Erkennt in einer HTTP-429-Antwort eine Sperre, die Warten nicht löst
+    (Tages-/Stunden-/Monatskontingent). Das Minutenlimit liefert None."""
+    text = (body or "").lower()
+    for word, label in (("daily", "Tageskontingent"), ("hourly", "Stundenkontingent"), ("monthly", "Monatskontingent")):
+        if f"{word} api request limit" in text:
+            return label
+    return None
+
+
+@contextmanager
+def time_budget(seconds: float):
+    """Begrenzt einen freiwilligen Abschnitt zeitlich, ohne ein bereits engeres
+    Zeitbudget zu lockern."""
+    global DEADLINE
+    before = DEADLINE
+    if seconds > 0:
+        mine = time.time() + seconds
+        DEADLINE = mine if before is None else min(before, mine)
+    try:
+        yield
+    finally:
+        DEADLINE = before
 
 
 def _time_left() -> float:
@@ -189,7 +220,11 @@ def fetch(label: str, params: dict, optional: bool = False) -> list | None:
     last_err: Exception | None = None
     last_was_429 = False
     tried = 0
+    global QUOTA_BLOCKED
     for attempt in range(max_attempts):
+        if QUOTA_BLOCKED:
+            last_err = RuntimeError(f"Open-Meteo {QUOTA_BLOCKED} erschöpft")
+            break
         left = _time_left()
         if left <= 0:
             last_err = last_err or RuntimeError("Zeitbudget aufgebraucht")
@@ -204,6 +239,14 @@ def fetch(label: str, params: dict, optional: bool = False) -> list | None:
                     FETCH_STATS["http429"] += 1
                     last_err = RuntimeError(f"HTTP 429 rate-limited: {r.text[:200]}")
                     last_was_429 = True
+                    blocked = quota_block_reason(r.text)
+                    if blocked:
+                        QUOTA_BLOCKED = blocked
+                        print(
+                            f"::warning title=Open-Meteo {blocked} erschöpft::{label}: "
+                            "keine weiteren Anfragen in diesem Job, vorhandene Daten bleiben bestehen"
+                        )
+                        break
                 elif 400 <= r.status_code < 500:
                     msg = f"open-meteo HTTP {r.status_code} ({label}): {r.text[:300]}"
                     if optional:
@@ -331,7 +374,7 @@ def chunk_fetch(
             todo = [bi for bi in range(start, min(start + workers, n_batches)) if results[bi] is None]
             if not todo:
                 continue
-            if _time_left() <= 0:
+            if _time_left() <= 0 or QUOTA_BLOCKED:
                 pending.extend(todo)
                 continue
             futures = [ex.submit(run, bi) for bi in todo]
@@ -345,7 +388,7 @@ def chunk_fetch(
                     if on_batch:
                         on_batch(bi, res)
                     print(f"  {sub_label} ok")
-            if batch_sleep > 0 and start + workers < n_batches:
+            if batch_sleep > 0 and start + workers < n_batches and not QUOTA_BLOCKED:
                 time.sleep(batch_sleep)
 
     # ---- Nachlauf: gescheiterte Batches sequentiell erneut versuchen ----
@@ -357,7 +400,7 @@ def chunk_fetch(
         print(f"[{label}] Nachlauf für {len(pending)} gescheiterte Batches …")
         still_failed: list[int] = []
         for bi in pending:
-            if _time_left() <= retry_wait:
+            if _time_left() <= retry_wait or QUOTA_BLOCKED:
                 still_failed.append(bi)
                 continue
             time.sleep(retry_wait)
@@ -2102,7 +2145,8 @@ def main() -> None:
         print(f"phase2 übernommen aus Cache: {len(phase2)} locations")
     else:
         print(f"fetch phase2 (ICON-CH2 hourly) in chunks of {chunk_p2} …")
-        phase2 = chunk_fetch("phase2", p2, pts, chunk_p2, optional=True)
+        with time_budget(envf("OPTIONAL_PHASE_BUDGET_S", 480)):
+            phase2 = chunk_fetch("phase2", p2, pts, chunk_p2, optional=True)
         if phase2 is None:
             print("phase2 failed — versuche Fallback auf bestehenden R2-Cache …")
             prev_phase2 = prev.get("phase2")
@@ -2183,8 +2227,13 @@ def main() -> None:
         print(f"phaseC übernommen aus Cache: {len(phaseC) if isinstance(phaseC, list) else 'none'} locations")
     else:
         print(f"fetch phaseC (bias lookback, optional) in chunks of {chunk_pc} …")
-        phaseC = chunk_fetch("phaseC", pc, pts, chunk_pc, optional=True)
-        print(f"  -> {len(phaseC) if phaseC is not None else 'skipped'} locations")
+        with time_budget(envf("OPTIONAL_PHASE_BUDGET_S", 480)):
+            phaseC = chunk_fetch("phaseC", pc, pts, chunk_pc, optional=True)
+        if phaseC is None and isinstance(prev.get("phaseC"), list) and prev["phaseC"]:
+            phaseC = prev["phaseC"]
+            print(f"  -> Fallback ok: {len(phaseC)} locations aus bestehendem Cache")
+        else:
+            print(f"  -> {len(phaseC) if phaseC is not None else 'skipped'} locations")
 
     # ---- phaseA (Symbolprognose) ----
     if skip_phaseA:
