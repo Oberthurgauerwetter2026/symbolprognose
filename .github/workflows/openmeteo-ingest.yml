@@ -31,15 +31,19 @@ env:
   # ICON-CH1-Gitter für die Prognose-PNGs (66×96 = 6336 Punkte, ~3.4 km).
   GRID_LAT_DENSE: "66"
   GRID_LON_DENSE: "96"
-  # ICON-CH2-Gitter für die Prognose-PNGs in nativer Modellauflösung
-  # (~2.1 km): 107×152 = 16264 Punkte, aus der echten Ausdehnung berechnet
-  # (scripts/_model_runs.py::native_grid_shape; ein Längengrad ist hier nur
-  # ~75 km breit).
-  GRID_LAT_CH2: "107"
-  GRID_LON_CH2: "152"
-  # Beide Gitter zusammen sind zu viel für das Open-Meteo-Stundenlimit einer
-  # IP (5000) — darum auf SHARD_COUNT Runner verteilt: je Runner ~1060
-  # CH1- und ~2710 CH2-Punkte. Abgerufen wird nur, wenn ein neuer Modelllauf
+  # ICON-CH2-Gitter für die Prognose-PNGs: bewusst dasselbe Gitter wie
+  # ICON-CH1 (66×96 = 6336 Punkte, ~3.4 km) statt der nativen 107×152 =
+  # 16264 Punkte. ICON-CH2 liefert nur noch den Abschnitt nach ICON-D2/CH1
+  # bis +60 h; dort bringt das feinere Gitter keinen sichtbaren Gewinn, kostet
+  # aber 61 % mehr Open-Meteo-Abrufe.
+  GRID_LAT_CH2: "66"
+  GRID_LON_CH2: "96"
+  # Prognosebilder höchstens so viele Stunden ab jetzt (der Abruf behält das
+  # volle Lauffenster, weil daran der Modelllauf geprüft wird).
+  FORECAST_MAX_HOURS: "60"
+  # Beide Gitter werden auf SHARD_COUNT Runner verteilt (je Runner ~1060
+  # CH1- und ~1060 CH2-Punkte), damit keine einzelne IP das Open-Meteo-
+  # Stundenlimit (5000) erreicht. Abgerufen wird nur, wenn ein neuer Modelllauf
   # vorliegt (CH1 alle 3 h, CH2 alle 6 h); dazwischen liefert der
   # Zwischenspeicher (actions/cache) denselben, geprüften Lauf.
   SHARD_COUNT: "6"

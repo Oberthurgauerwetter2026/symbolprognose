@@ -1,5 +1,6 @@
 """Run identity, shard drift and grid sizing; no live API calls."""
 import unittest
+from datetime import datetime, timezone
 
 import _model_runs as mr
 
@@ -93,6 +94,21 @@ class ShardDriftTests(unittest.TestCase):
         s = {"shard": 0, "data": [loc(t, [0.1] * 10 + [None] * 2)] * 9 + [loc(t, [0.1] * 6 + [None] * 6)]}
         with self.assertRaisesRegex(ValueError, "ends inconsistently"):
             mr.combine_shards("icon-ch1", [s], "hourly")
+
+
+class CappedEndTests(unittest.TestCase):
+    NOW = datetime(2026, 12, 11, 12, 52, tzinfo=timezone.utc)
+
+    def test_images_stop_sixty_hours_from_now_on_a_full_hour(self):
+        # Lauf 06 UTC reicht bis +120 h; gezeigt wird nur bis jetzt + 60 h.
+        self.assertEqual(mr.capped_end("2026-12-16T06:00", self.NOW, 60), "2026-12-14T00:00:00Z")
+
+    def test_run_ending_earlier_is_not_extended(self):
+        self.assertEqual(mr.capped_end("2026-12-13T06:00:00Z", self.NOW, 60), "2026-12-13T06:00:00Z")
+
+    def test_cap_can_be_switched_off_and_unknown_end_stays_unknown(self):
+        self.assertEqual(mr.capped_end("2026-12-16T06:00", self.NOW, 0), "2026-12-16T06:00:00Z")
+        self.assertIsNone(mr.capped_end(None, self.NOW, 60))
 
 
 class GridTests(unittest.TestCase):

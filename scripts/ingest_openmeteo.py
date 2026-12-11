@@ -125,9 +125,10 @@ def build_grid_dense():
 
 
 def build_grid_ch2():
-    """Eigenes Abfragegitter für die ICON-CH2-Prognose-PNGs. Standard ist die
+    """Eigenes Abfragegitter für die ICON-CH2-Prognose-PNGs. Ohne Vorgabe die
     native Modellauflösung (~2.1 km), aus der echten Ausdehnung berechnet:
-    ein Längengrad ist hier nur ~75 km breit, ein Breitengrad ~111 km."""
+    ein Längengrad ist hier nur ~75 km breit, ein Breitengrad ~111 km. Der
+    Workflow setzt bewusst das CH1-Gitter (66×96), um Open-Meteo-Abrufe zu sparen."""
     bb = _bbox()
     native = mr.native_grid_shape(bb, mr.MODELS["icon-ch2"]["native_km"])
     n_lat = envi("GRID_LAT_CH2", native[0])
@@ -2156,6 +2157,7 @@ def main() -> None:
     # ---- Stunden-Prognose als PNGs anhängen + Manifest schreiben ----
     # Wichtig: Ohne diese PNGs rendert der Client den Stundenbereich aus dem
     # groben Sparse-Grid und die Niederschlagsflächen erscheinen als Blöcke.
+    png_end: str | None = None
     if r2_public_url and not only_phaseA and not forecast_failed:
         try:
             if phase2_png is None and not merge_dir:
@@ -2182,9 +2184,13 @@ def main() -> None:
                     and prev_run2.get("grid") == grids["icon-ch2"]["grid"]):
                 reuse = {f["t"]: f for f in prev_manifest.get("frames") or [] if f.get("source") == "icon-ch2"}
             last_ch1_t = forecast_frames[-1]["t"] if forecast_frames else None
+            # Bilder nur bis FORECAST_MAX_HOURS ab jetzt (einmal bestimmt, damit
+            # Rasterung und Manifestprüfung dasselbe Ende verwenden).
+            png_end = mr.capped_end(run2.get("lastValid"), datetime.now(timezone.utc),
+                                    envf("FORECAST_MAX_HOURS", 60))
             forecast_frames = forecast_frames + rasterize_forecast_hourly_pngs(
                 s3, bucket, r2_public_url, ch2_lats, ch2_lons, phase2_png, last_ch1_t,
-                end_iso=run2.get("lastValid"), reuse=reuse,
+                end_iso=png_end, reuse=reuse,
             )
             phase2_png = None  # Speicher freigeben
         except Exception as exc:
@@ -2207,7 +2213,7 @@ def main() -> None:
                     s3, bucket, forecast_frames,
                     meta=forecast_metadata(forecast_frames, runs, grids, profile_info(),
                                            datetime.now(timezone.utc)),
-                    end_iso=runs["icon-ch2"].get("lastValid"),
+                    end_iso=png_end,
                 )
                 forecast_published = True
             except Exception as exc:

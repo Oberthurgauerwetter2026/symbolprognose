@@ -127,6 +127,20 @@ def with_window(params: dict, model_id: str, meta: dict | None) -> dict:
     return out
 
 
+def capped_end(last_valid_iso: str | None, now: datetime, max_hours: float) -> str | None:
+    """End of the published forecast images: the run's last valid step, but at
+    most the last full hour within `max_hours` from now. The download itself
+    keeps the run's full window, because the run identity is proven by the data
+    ending at init + horizon. `max_hours` <= 0 switches the cap off."""
+    last = parse(last_valid_iso)
+    if last is None:
+        return None
+    if max_hours <= 0:
+        return iso(last)
+    cap = (now.astimezone(timezone.utc) + timedelta(hours=max_hours)).replace(minute=0, second=0, microsecond=0)
+    return iso(min(last, cap))
+
+
 def axis_signature(locs: list, block: str) -> tuple | None:
     """(first, last, count) of the first usable time axis in `locs`."""
     for loc in locs:

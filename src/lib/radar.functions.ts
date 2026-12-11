@@ -351,7 +351,7 @@ export const getRadarFrames = createServerFn({ method: "GET" })
   const forecastHorizonH = 48;
   const forecastCutoff = now + forecastHorizonH * 3600 * 1000;
   // Prognosebilder bis zum letzten geprüften Zeitschritt des Datensatzes
-  // (ICON-CH2 bis +120 h); ältere Datensätze ohne Angabe bleiben bei +48 h.
+  // (ICON-CH2, vom Import auf +60 h begrenzt); ältere Datensätze ohne Angabe bleiben bei +48 h.
   const forecastInfo = parseForecastInfo(forecastManifest);
   const pngCutoff = forecastCutoffMs(forecastInfo, now);
   const pastCutoff = now - 6 * 3600 * 1000;
