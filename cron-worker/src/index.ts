@@ -14,7 +14,6 @@ export interface Env {
   LIGHTNING_TARGET_URL?: string;
   SYMBOL_TARGET_URL?: string;
   OPENMETEO_TARGET_URL?: string;
-  AROME_TARGET_URL?: string;
   MCH_TARGET_URL?: string;
   WARN_TARGET_URL?: string;
   RADAR_TRIGGER_SECRET: string;
@@ -30,7 +29,6 @@ const lastRadar: RunRecord = { at: null, status: null, body: null };
 const lastLightning: RunRecord = { at: null, status: null, body: null };
 const lastSymbol: RunRecord = { at: null, status: null, body: null };
 const lastOpenmeteo: RunRecord = { at: null, status: null, body: null };
-const lastArome: RunRecord = { at: null, status: null, body: null };
 const lastMch: RunRecord = { at: null, status: null, body: null };
 const lastWarn: RunRecord = { at: null, status: null, body: null };
 
@@ -77,7 +75,7 @@ async function triggerEndpoint(
 
 async function triggerFiveMin(
   env: Env,
-  opts: { includeOpenmeteo: boolean; includeArome: boolean; includeMch: boolean; includeWarn?: boolean },
+  opts: { includeOpenmeteo: boolean; includeMch: boolean; includeWarn?: boolean },
 ): Promise<void> {
   const tasks: Promise<void>[] = [];
   tasks.push(
@@ -100,16 +98,6 @@ async function triggerFiveMin(
         env.RADAR_TRIGGER_SECRET,
         "openmeteo",
         lastOpenmeteo,
-      ),
-    );
-  }
-  if (opts.includeArome && env.AROME_TARGET_URL) {
-    tasks.push(
-      triggerEndpoint(
-        env.AROME_TARGET_URL,
-        env.RADAR_TRIGGER_SECRET,
-        "arome",
-        lastArome,
       ),
     );
   }
@@ -141,7 +129,7 @@ async function triggerSymbol(env: Env): Promise<void> {
 
 async function triggerAll(env: Env): Promise<void> {
   await Promise.all([
-    triggerFiveMin(env, { includeOpenmeteo: true, includeArome: true, includeMch: true, includeWarn: true }),
+    triggerFiveMin(env, { includeOpenmeteo: true, includeMch: true, includeWarn: true }),
     triggerSymbol(env),
   ]);
 }
@@ -155,11 +143,10 @@ export default {
     if (event.cron === "0 2,8,14,20 * * *") {
       ctx.waitUntil(triggerSymbol(env));
     } else {
-      // Open-Meteo nur alle 30 min, AROME-HD und MCH-Local-Forecast stündlich,
+      // Open-Meteo nur alle 30 min, MCH-Local-Forecast stündlich,
       // Radar/Blitze alle 5 min.
       const minute = new Date(event.scheduledTime).getUTCMinutes();
       const includeOpenmeteo = minute % 30 === 0;
-      const includeArome = minute === 0;
       const includeMch = minute === 0;
       // Gewitter-Autowarnung bei jedem 5-Minuten-Lauf.
       const includeWarn = true;
