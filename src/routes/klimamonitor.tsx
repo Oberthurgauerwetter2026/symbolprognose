@@ -1,20 +1,21 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { PublicWeatherLayout } from '@/components/public-weather-layout';
 import { ClimateMonitor } from '@/components/climate/climate-monitor';
-import { ClimateOverview } from '@/components/climate/climate-overview';
+import { ClimateHead, ClimateOverview, type ClimateView } from '@/components/climate/climate-overview';
 import { climateQuery, climateRegionQuery } from '@/lib/climate-monitor.functions';
 import { CLIMATE_MONITOR_RELEASE, recordsPreview, recordsPublic } from '@/lib/station-records-release';
 import { hasStoredAdminLogin } from '@/components/admin/use-admin-session';
 import { canonicalLink, ogUrl } from '@/lib/seo';
 
-/** Station und Jahr leben in der Adresse; `preview=1` öffnet die Seite vor der Freigabe ohne Redaktionslogin. */
-type Search = { st?: string; y?: number; preview?: boolean };
+/** Station, Jahr und Reiter leben in der Adresse; `preview=1` öffnet die Seite vor der Freigabe ohne Redaktionslogin. */
+type Search = { st?: string; y?: number; v?: 'station'; preview?: boolean };
 function parseSearch(raw: Record<string, unknown>): Search {
   const s: Search = {};
   if (typeof raw['st'] === 'string' && /^[0-9a-f-]{36}$/.test(raw['st'])) s.st = raw['st'];
   const y = Number(raw['y']); if (Number.isInteger(y) && y >= 1900 && y <= 2200) s.y = y;
+  if (raw['v'] === 'station') s.v = 'station';
   if (recordsPreview(raw['preview'])) s.preview = true;
   return s;
 }
@@ -45,20 +46,22 @@ function ClimatePage() {
   // Das Jahr gehört zur Regionsübersicht; die gewählte Station folgt ihm und lädt erst nach einer Auswahl.
   const region = useQuery({ ...climateRegionQuery(search.y), enabled: open, placeholderData: prev => prev });
   const year = region.data?.year ?? null;
-  const query = useQuery({ ...climateQuery(search.st, year ?? undefined), enabled: open && search.st !== undefined && year !== null, placeholderData: prev => prev });
-  const set = (patch: Search) => { void navigate({ to: '.', search: prev => ({ ...prev, ...patch }), replace: true, resetScroll: false }); };
-  const toStation = () => document.getElementById('klima-station')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  // Erst zur Station rollen, wenn ihr Bericht steht: vorher ist die Seite zu kurz, um sie an den oberen Rand zu holen.
-  const wanted = useRef(false), shown = query.data?.station?.id === search.st && !query.isFetching;
-  useEffect(() => { if (wanted.current && shown) { wanted.current = false; toStation(); } }, [shown, search.st]);
-  const pick = (st: string) => { if (st === search.st && shown) { toStation(); return; } wanted.current = true; set({ st }); };
+  // Der Detailreiter öffnet nie leer: ohne gewählte Station zeigt er die erste der Region, auch bei direktem Aufruf.
+  const st = search.st ?? (search.v === 'station' ? region.data?.stations[0]?.id : undefined);
+  const query = useQuery({ ...climateQuery(st, year ?? undefined), enabled: open && search.v === 'station' && st !== undefined && year !== null, placeholderData: prev => prev });
+  const view: ClimateView = search.v ?? 'region';
+  // Der Reiter steht in der Adresse; «Überblick» ist der Normalfall und trägt keinen Parameter.
+  const show = (next: ClimateView, patch: { st?: string; y?: number } = {}) => { void navigate({ to: '.', search: ({ v: _v, ...rest }) => ({ ...rest, ...patch, ...(next === 'station' ? { v: next } : {}) }), replace: true, resetScroll: false }); };
+  const detail = (id?: string) => { show('station', id ? { st: id } : {}); document.getElementById('klima-kopf')?.scrollIntoView({ block: 'start' }); };
   return <PublicWeatherLayout title="Klimamonitor">
-    <div className="mx-auto max-w-6xl px-3 py-4 sm:px-8 sm:py-6">
+    <div id="klima-kopf" className="mx-auto max-w-6xl scroll-mt-4 px-3 py-4 sm:px-8 sm:py-6">
       {open
         ? <>
-            <ClimateOverview data={region.data} pending={region.isPending} failed={region.isError || region.data?.failed === true} selected={search.st} onStation={pick} onYear={y => set({ y })} onRetry={() => { void region.refetch(); }} />
-            <ClimateMonitor data={query.data} stations={region.data?.stations ?? []} stationId={search.st} year={year} pending={query.isPending} failed={query.isError || query.data?.failed === true}
-              onStation={st => set({ st })} onRetry={() => { void query.refetch(); }} />
+            <ClimateHead years={region.data?.years ?? []} year={year} view={view} onYear={y => show(view, { y })} onView={v => { if (v === 'station') detail(); else show('region'); }} />
+            {view === 'region'
+              ? <ClimateOverview data={region.data} pending={region.isPending} failed={region.isError || region.data?.failed === true} selected={search.st} onStation={detail} onRetry={() => { void region.refetch(); }} />
+              : <ClimateMonitor data={query.data} stations={region.data?.stations ?? []} stationId={st} pending={query.isPending} failed={query.isError || query.data?.failed === true}
+                  onStation={id => show('station', { st: id })} onRetry={() => { void query.refetch(); }} />}
           </>
         : internal === false && <p role="status" className="py-16 text-center text-sm text-muted-foreground">Der Klimamonitor ist noch in Arbeit und wird bald freigeschaltet.</p>}
     </div>

@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
-import { ChevronRight, CloudRain, Thermometer, type LucideIcon } from 'lucide-react';
+import { ChevronLeft, ChevronRight, CloudRain, Map as MapIcon, MapPin, Thermometer, type LucideIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Stepper } from '@/components/stations/controls';
+import { Choice } from '@/components/stations/controls';
 import { REGION_MIN_STATIONS, type StationBalance } from '@/lib/climate-region';
 import type { ClimateAssessment } from '@/lib/climate-appearance';
 import type { ClimateRegionData } from '@/lib/climate-monitor.server';
@@ -36,13 +36,30 @@ function MapTile({ icon: Icon, title, a, value, unit, note, field, legend, marke
   </section>;
 }
 
+export type ClimateView = 'region' | 'station';
+/** Gemeinsamer Kopf beider Reiter: grosse Jahreswahl zum Blättern, darunter Überblick oder einzelne Station. */
+export function ClimateHead({ years, year, view, onYear, onView }: { years: number[]; year: number | null; view: ClimateView; onYear: (year: number) => void; onView: (view: ClimateView) => void }) {
+  const index = year === null ? -1 : years.indexOf(year), prev = years[index - 1], next = index >= 0 ? years[index + 1] : undefined;
+  const arrow = 'size-12 shrink-0 rounded-full bg-white/10 hover:bg-white/20 [&_svg]:size-7';
+  return <div className="mb-3 rounded-lg bg-card p-3 shadow-md sm:p-4">
+    {year !== null && <div role="group" aria-label="Jahr" className="flex items-center justify-center gap-4 sm:gap-6">
+      <Button size="icon" variant="ghost" className={arrow} aria-label="Vorheriges Jahr" disabled={prev === undefined} onClick={() => { if (prev !== undefined) onYear(prev); }}><ChevronLeft /></Button>
+      <h2 className="min-w-28 text-center text-4xl font-bold leading-none tabular-nums sm:text-5xl" aria-live="polite" data-testid="climate-year">{year}</h2>
+      <Button size="icon" variant="ghost" className={arrow} aria-label="Nächstes Jahr" disabled={next === undefined} onClick={() => { if (next !== undefined) onYear(next); }}><ChevronRight /></Button>
+    </div>}
+    <div role="group" aria-label="Ansicht" className="mt-3 flex justify-center gap-1">
+      <Choice active={view === 'region'} onClick={() => onView('region')}><MapIcon className="size-4" />Überblick</Choice>
+      <Choice active={view === 'station'} onClick={() => onView('station')}><MapPin className="size-4" />Stationen im Detail</Choice>
+    </div>
+  </div>;
+}
+
 /** Regionsübersicht: der Oberthurgau als Ganzes aus allen Stationen, darunter jede Station zur Auswahl. */
-export function ClimateOverview({ data, pending, failed, selected, onStation, onYear, onRetry }: {
+export function ClimateOverview({ data, pending, failed, selected, onStation, onRetry }: {
   data: ClimateRegionData | undefined; pending: boolean; failed: boolean; selected: string | undefined;
-  onStation: (id: string) => void; onYear: (year: number) => void; onRetry: () => void;
+  onStation: (id: string) => void; onRetry: () => void;
 }) {
-  const region = data?.region ?? null, stations = data?.stations ?? [], years = data?.years ?? [], year = data?.year ?? null, norm = data?.norm ?? null;
-  const index = year === null ? -1 : years.indexOf(year);
+  const region = data?.region ?? null, stations = data?.stations ?? [], norm = data?.norm ?? null;
   const ref = norm ? `Güttingen ${norm.from}–${norm.to}` : 'dem Bezug';
   const marker = (text: (s: StationBalance) => string, scale: ClimateScale, value: (s: StationBalance) => number | null): RegionMarker[] => stations.map(s => { const v = value(s); return { id: s.id, name: s.name, lat: s.lat, lon: s.lon, text: text(s), color: v === null ? TONE.neutral : classColor(scale, v) }; });
   const tempOf = (s: StationBalance) => s.tempDev, rainOf = (s: StationBalance) => s.rainRatio === null ? null : s.rainRatio * 100;
@@ -56,23 +73,17 @@ export function ClimateOverview({ data, pending, failed, selected, onStation, on
   }, [data?.stations]);
   const few = (n: number) => n < REGION_MIN_STATIONS ? `Nur ${num(n)} bewertbare ${n === 1 ? 'Station' : 'Stationen'}: Die Fläche bleibt ohne Einordnung.` : `Fläche: zwischen ${num(n)} Stationen rechnerisch verteilt.`;
   return <section aria-label="Der Oberthurgau im Überblick">
-    <div className="rounded-lg bg-card p-3 shadow-md sm:p-5">
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
-        <h2 className="min-w-0 text-lg font-semibold sm:text-xl">Das Wetterjahr im Oberthurgau</h2>
-        {year !== null && <div role="group" aria-label="Jahr"><Stepper label={String(year)} canPrev={index > 0} canNext={index >= 0 && index < years.length - 1} onPrev={() => { const y = years[index - 1]; if (y) onYear(y); }} onNext={() => { const y = years[index + 1]; if (y) onYear(y); }} /></div>}
+    {region && <div className="rounded-lg bg-card p-3 shadow-md sm:p-4" aria-live="polite" data-testid="climate-head">
+      <div className="flex flex-wrap gap-2" aria-label="Jahresbilanz der Region">
+        {([[region.temperature, region.tempDev === null ? '' : ` · ${signed(region.tempDev, 1)} °C`], [region.rain, region.rainRatio === null ? '' : ` · ${num(region.rainRatio * 100)} %`]] as const).map(([a, extra], i) =>
+          <span key={i} className="rounded-full px-3 py-1.5 text-base font-bold sm:text-lg" style={{ color: TONE[a.tone], background: `${TONE[a.tone]}20` }}>{a.label === NONE ? `${i === 0 ? 'Temperatur' : 'Niederschlag'}: ohne Einordnung` : a.label}{extra}</span>)}
       </div>
-      {region && <div className="mt-2" aria-live="polite" data-testid="climate-head">
-        <div className="flex flex-wrap gap-2" aria-label="Jahresbilanz der Region">
-          {([[region.temperature, region.tempDev === null ? '' : ` · ${signed(region.tempDev, 1)} °C`], [region.rain, region.rainRatio === null ? '' : ` · ${num(region.rainRatio * 100)} %`]] as const).map(([a, extra], i) =>
-            <span key={i} className="rounded-full px-2.5 py-1 text-sm font-semibold" style={{ color: TONE[a.tone], background: `${TONE[a.tone]}20` }}>{a.label === NONE ? `${i === 0 ? 'Temperatur' : 'Niederschlag'}: ohne Einordnung` : a.label}{extra}</span>)}
-        </div>
-        <p className="mt-2 flex flex-wrap gap-1.5 text-xs">
-          {data?.running && <span className="rounded-full bg-white/15 px-2 py-0.5 font-semibold">Bisheriger Jahresverlauf</span>}
-          <span className="rounded-full bg-white/10 px-2 py-0.5 text-muted-foreground">{num(stations.length)} {stations.length === 1 ? 'Station' : 'Stationen'} mit Messwerten</span>
-          {data?.through && <span className="rounded-full bg-white/10 px-2 py-0.5 text-muted-foreground">bis und mit {dateCH(data.through)}</span>}
-        </p>
-      </div>}
-    </div>
+      <p className="mt-2 flex flex-wrap gap-1.5 text-xs">
+        {data?.running && <span className="rounded-full bg-white/15 px-2 py-0.5 font-semibold">Bisheriger Jahresverlauf</span>}
+        <span className="rounded-full bg-white/10 px-2 py-0.5 text-muted-foreground">{num(stations.length)} {stations.length === 1 ? 'Station' : 'Stationen'} mit Messwerten</span>
+        {data?.through && <span className="rounded-full bg-white/10 px-2 py-0.5 text-muted-foreground">bis und mit {dateCH(data.through)}</span>}
+      </p>
+    </div>}
 
     {pending && !region ? <p role="status" className="py-10 text-center text-sm text-muted-foreground">Das Wetterjahr wird geladen …</p>
       : failed || !region ? <div role="status" className="py-10 text-center text-sm text-muted-foreground">Die Messreihen sind momentan nicht erreichbar.<Button variant="ghost" className="ml-2" onClick={onRetry}>Erneut laden</Button></div>

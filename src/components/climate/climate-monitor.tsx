@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { CalendarRange, CloudRain, Info, MapPin, Snowflake, Sun, Thermometer, ThermometerSnowflake, ThermometerSun, Wind, type LucideIcon } from 'lucide-react';
+import { CalendarRange, CloudRain, Info, MapPin, Thermometer, ThermometerSnowflake, ThermometerSun, type LucideIcon } from 'lucide-react';
+import { WindsockIcon } from '@/components/warnings/hazard-icons';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -50,7 +51,8 @@ function ClimateTile({ icon: Icon, title, label, color, value, unit, compare, ch
   </section>;
 }
 
-function Extreme({ icon: Icon, color, label, value, when }: { icon: LucideIcon; color: string; label: string; value: string; when: string }) {
+type IconType = LucideIcon | typeof WindsockIcon;
+function Extreme({ icon: Icon, color, label, value, when }: { icon: IconType; color: string; label: string; value: string; when: string }) {
   return <li className="flex min-w-0 items-center gap-2 border-white/10 px-3 py-2 sm:border-l"><Icon className="size-4 shrink-0" style={{ color }} aria-hidden /><div className="min-w-0"><p className="text-[11px] text-muted-foreground">{label}</p><p className="text-base font-semibold leading-tight tabular-nums">{value}</p><p className="mt-0.5 text-[10px] tabular-nums text-muted-foreground">{when}</p></div></li>;
 }
 
@@ -116,9 +118,9 @@ function Charts({ r, refName: ref }: { r: ClimateReport; refName: string | null 
   </div>;
 }
 
-/** Klimamonitor, Detail: das Wetterjahr einer gewählten Station; Jahr und Stationsliste kommen aus der Regionsübersicht. */
-export function ClimateMonitor({ data, stations, stationId, year, pending, failed, onStation, onRetry }: {
-  data: ClimateData | undefined; stations: { id: string; name: string }[]; stationId: string | undefined; year: number | null; pending: boolean; failed: boolean;
+/** Klimamonitor, Reiter «Stationen im Detail»: das Wetterjahr einer gewählten Station; Jahr und Stationsliste kommen aus der Regionsübersicht. */
+export function ClimateMonitor({ data, stations, stationId, pending, failed, onStation, onRetry }: {
+  data: ClimateData | undefined; stations: { id: string; name: string }[]; stationId: string | undefined; pending: boolean; failed: boolean;
   onStation: (id: string) => void; onRetry: () => void;
 }) {
   const r = stationId ? data?.report ?? null : null, norm = data?.norm ?? null;
@@ -130,20 +132,19 @@ export function ClimateMonitor({ data, stations, stationId, year, pending, faile
   const rain = r?.rainSum ?? null;
   const rainPercent = rain && rain.norm !== null && rain.norm > 0 ? rain.value / rain.norm * 100 : null;
   const extreme = (e: ClimateExtreme | null | undefined, digits: number, unit: string) => e ? { value: `${num(e.value, digits)} ${unit}`, when: dateCH(e.at) } : null;
-  const list: { icon: LucideIcon; color: string; label: string; e: { value: string; when: string } | null }[] = r && ex ? [
+  const list: { icon: IconType; color: string; label: string; e: { value: string; when: string } | null }[] = r && ex ? [
     { icon: ThermometerSun, color: C.hot, label: 'Höchste Temperatur', e: extreme(ex.tmax, 1, '°C') },
     { icon: ThermometerSnowflake, color: C.ice, label: 'Tiefste Temperatur', e: extreme(ex.tmin, 1, '°C') },
     { icon: Thermometer, color: C.warm, label: 'Wärmstes Tagesmittel', e: extreme(ex.warmest, 1, '°C') },
     { icon: Thermometer, color: C.frost, label: 'Kältestes Tagesmittel', e: extreme(ex.coldest, 1, '°C') },
     { icon: CloudRain, color: C.rain, label: 'Niederschlagsreichster Tag', e: extreme(ex.wettest, 1, 'mm') },
-    { icon: Wind, color: C.wind, label: 'Stärkste Windböe', e: extreme(ex.gust, 0, 'km/h') },
+    { icon: WindsockIcon, color: C.wind, label: 'Stärkste Windböe', e: extreme(ex.gust, 0, 'km/h') },
     { icon: CalendarRange, color: C.gold, label: 'Längste Trockenperiode', e: r.drySpell ? { value: plural(r.drySpell.days, 'Tag', 'Tage'), when: r.drySpell.days === 1 ? dateCH(r.drySpell.from) : `${dateCH(r.drySpell.from)} – ${dateCH(r.drySpell.to)}` } : null },
   ] : [];
   const c = r?.counts;
-  return <section aria-label="Einzelne Station" id="klima-station" className="mt-8 scroll-mt-4">
+  return <section aria-label="Einzelne Station">
     <div className="rounded-lg bg-card p-3 shadow-md sm:p-5">
-      <h2 className="text-lg font-semibold sm:text-xl">Einzelne Station{year !== null && <span className="font-normal text-muted-foreground"> · {year}</span>}</h2>
-      <div className="mt-3">
+      <div>
         <Select value={stationId ?? ''} onValueChange={onStation}>
           <SelectTrigger aria-label="Wetterstation" className="h-11 min-w-0 bg-transparent text-base font-semibold sm:max-w-80"><MapPin className="size-4 shrink-0 text-accent" /><SelectValue placeholder="Station wählen" /></SelectTrigger>
           <SelectContent className="weather-menu border-border">{stations.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent>
@@ -162,7 +163,7 @@ export function ClimateMonitor({ data, stations, stationId, year, pending, faile
       </div>}
     </div>
 
-    {!stationId ? <p className="px-1 py-6 text-center text-sm text-muted-foreground">Wähle eine Station oder tippe sie oben auf der Karte an, um ihr Jahr mit Kenntagen, Extremen und Grafiken zu sehen.</p>
+    {!stationId ? <p className="px-1 py-6 text-center text-sm text-muted-foreground">Wähle eine Station, um ihr Jahr mit Kenntagen, Extremen und Grafiken zu sehen.</p>
       : pending && !r ? <p role="status" className="py-10 text-center text-sm text-muted-foreground">Das Wetterjahr wird geladen …</p>
       : failed || !r ? <div role="status" className="py-10 text-center text-sm text-muted-foreground">Die Messreihe ist momentan nicht erreichbar.<Button variant="ghost" className="ml-2" onClick={onRetry}>Erneut laden</Button></div>
       : r.tempDays === 0 && r.rainDays === 0 ? <p role="status" className="py-10 text-center text-sm text-muted-foreground">Für dieses Jahr liegen an dieser Station keine Tageswerte vor.</p>
@@ -189,7 +190,7 @@ export function ClimateMonitor({ data, stations, stationId, year, pending, faile
         </ClimateTile>
       </div>
       {r.windDays > 0 && <section aria-label="Wind" className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-lg bg-card px-3 py-2.5 text-sm shadow-md">
-        <h3 className="flex items-center gap-2 font-semibold"><Wind className="size-4" style={{ color: C.wind }} aria-hidden />Wind</h3>
+        <h3 className="flex items-center gap-2 font-semibold"><WindsockIcon className="size-4" style={{ color: C.wind }} aria-hidden />Wind</h3>
         <p className="tabular-nums"><strong>{num(c.gust60.value)}</strong> Tage mit Böen ab 60 km/h</p><p className="tabular-nums"><strong>{num(c.gust75.value)}</strong> Sturmtage ab 75 km/h</p>
         <span className="text-xs text-muted-foreground">{num(r.windDays)} Messtage · ohne Bezugswert</span>
       </section>}
