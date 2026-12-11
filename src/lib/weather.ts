@@ -3,6 +3,7 @@
 import { resolvePlaceName } from "./place-name";
 import { fetchMosmix, type MosmixHourly } from "./mosmix.functions";
 import { FOG_LABELS, dailyFogCode, fogKindOfWmo } from "./fog-engine";
+import { dailySunShowers, significantDailyPrecipitation } from "./daily-weather";
 
 export interface GeoLocation {
   id: number;
@@ -503,11 +504,7 @@ export function aggregateDailyFromHourly(h: HourlyData, dayIso: string) {
   const sunshineRatio = sunSec / (15 * 3600);
   const mean = (a: number[]) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
 
-  // Tages-WMO-Code, dreistufig:
-  // 1) Trocken (sonnig/wolkig) – nur Bewölkung entscheidet (Code 0–3).
-  // 2) Schauertag – Niederschlag UND Sonne/Trockenphase → 80/81/82 (95 bei Gewitter).
-  // 3) Dauerregen – nur wenn Niederschlag den Tag wirklich dominiert.
-  const dryHours = idxs.length - precipHours;
+  // Significant precipitation takes precedence over the dry-hour majority.
   const maxHourlyPrecip = precipFinite.length ? Math.max(...precipFinite) : 0;
   // Gewitterstunden nur zählen, wenn dieselbe Stunde ein echtes Gewitter-
   // potenzial hat (Labilität + konvektiver Niederschlag). Sonst prägte eine
@@ -530,25 +527,24 @@ export function aggregateDailyFromHourly(h: HourlyData, dayIso: string) {
     return code;
   };
 
-  // Ein Niederschlagssymbol darf den Tag nur prägen, wenn mindestens die
-  // Hälfte der betrachteten Tagesstunden nass ist. Einzelne Schauer bleiben
-  // in der Stundenprognose und in der Niederschlagsmenge sichtbar.
-  const hasWetMajority = precipHours * 2 >= idxs.length;
-  const isDry = !hasWetMajority;
-  const isPersistentRain =
-    precipHours >= 8 || (precipHours >= 6 && sunshineRatio < 0.15);
-  const isShowerDay =
-    !isDry && !isPersistentRain &&
-    precipHours >= 1 &&
-    (dryHours >= 4 || sunshineRatio >= 0.20);
+  const isDry = !significantDailyPrecipitation(precipHours, precipSum);
+  const isShowerDay = dailySunShowers(sunshineRatio);
+  const wetCodes = idxs
+    .filter((i) => (h.precipitation?.[i] ?? 0) >= 0.1)
+    .map((i) => h.weathercode?.[i])
+    .filter((c): c is number => typeof c === "number" && Number.isFinite(c) && c >= 51 && c < 95);
+  const wetCode = representativeWeathercode(wetCodes);
+  const wetSnow = wetCode != null && ((wetCode >= 71 && wetCode <= 77) || wetCode === 85 || wetCode === 86);
 
   let weathercode: number | null;
-  if (isDry) {
+  if (thunderHours >= 2) {
+    weathercode = 95;
+  } else if (isDry) {
     const dryCodes = idxs
       .filter((i) => !((h.precipitation?.[i] ?? 0) >= 0.1))
       .map((i) => h.weathercode?.[i])
       .filter((v): v is number => typeof v === "number" && Number.isFinite(v))
-      // Bei trockener Mehrheit darf kein Niederschlagscode den Tag bestimmen.
+      // Insignificant short showers do not define the daily character.
       .filter((v) => v < 50);
     const allDryCodes = finite(h.weathercode).filter((v) => v < 50);
     weathercode = adjustForClouds(
@@ -556,11 +552,10 @@ export function aggregateDailyFromHourly(h: HourlyData, dayIso: string) {
     );
     // Nebel/Hochnebel mit sonnigen Stunden: «Sonne und Nebel» statt reinem Nebel- oder Sonnentag.
     weathercode = dailyFogCode(weathercode, dryCodes.filter((c) => fogKindOfWmo(c) !== null).length, sunshineRatio);
+  } else if (wetSnow) {
+    weathercode = wetCode;
   } else if (isShowerDay) {
-    // Gewitter als Tagessymbol erst ab zwei plausiblen Gewitterstunden.
-    if (thunderHours >= 2) {
-      weathercode = 95;
-    } else if (maxHourlyPrecip >= 7.5) {
+    if (maxHourlyPrecip >= 7.5) {
       weathercode = 82;
     } else if (maxHourlyPrecip >= 2.5 || precipSum >= 10) {
       weathercode = 81;
@@ -568,16 +563,11 @@ export function aggregateDailyFromHourly(h: HourlyData, dayIso: string) {
       weathercode = 80;
     }
   } else {
-    weathercode = representativeWeathercode(finite(h.weathercode), {
-      preferShower: false,
-    });
-    if (weathercode == null || weathercode < 50) {
-      weathercode = precipSum >= 15 ? 65 : precipSum >= 5 ? 63 : 61;
-    }
-    // Auch am Dauerregentag braucht das Blitzsymbol zwei plausible Stunden.
-    if (weathercode >= 95 && thunderHours < 2) {
-      weathercode = precipSum >= 15 ? 65 : precipSum >= 5 ? 63 : 61;
-    }
+    // Preserve liquid/freezing rain codes; do not let dry hours or a single
+    // thunder hour win the mode on a significant precipitation day.
+    weathercode = wetCode != null && wetCode <= 67
+      ? wetCode
+      : precipSum >= 15 ? 65 : precipSum >= 5 ? 63 : 61;
   }
 
   return {

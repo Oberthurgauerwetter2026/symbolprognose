@@ -1,5 +1,9 @@
 # Offene Aufgaben
 
+## Tageskarten und Stundenverlauf (11. Dez.)
+- [x] Gemeinsame Signifikanzregel: mindestens 2.5 Niederschlagsstunden oder 1.5 mm im bestehenden Tagesfenster; mit mindestens 1.5 Sonnenstunden Schauer, sonst Regen. Gewitterprüfung und stündliche Originalsymbole erhalten. Eigene Schwellen, kein belegter MeteoSchweiz-/SRF-Standard.
+- [x] 12 neue Grenzfall-/Aggregationstests plus 39 bestehende Symbol-, Nebel- und Phasentests bestanden. Echte Amriswil-Prognose auf 402/1624 px: heute Regen bei 4.3 mm statt trockenem Wolkensymbol, Stundenverlauf passend, Morgen-Auswahl funktioniert, keine Seitenfehler/Überbreite; Build OK. Noch nicht veröffentlicht.
+
 ## Sonnenauswahl C (11. Dez.)
 - [x] Brillanz-Strahlen für gemeinsame Wettersymbole übernehmen; bisherige Sonne im Vergleich erhalten, andere Zeichen unverändert.
 - [x] Gemeinsame Sonnenzeichnung und Vergleich auf 402/1624 px geprüft, keine Überbreite oder Seitenfehler; 15 bestehende Symbol-/Niederschlagstests bestanden, Build OK. Noch nicht veröffentlicht.

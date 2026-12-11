@@ -6,6 +6,7 @@ import { FOG_ENGINE_ENABLED, fogKindOfWmo, type FogKind } from "@/lib/fog-engine
 import { mchIconKind, surfacePrecip, type PhaseHint } from "@/lib/mch-codes";
 import { fogArt } from "./fog-art";
 import { PreviewSun, useSunArtworkPreview } from "./sun-artwork";
+import { dailySunShowers, significantDailyPrecipitation } from "@/lib/daily-weather";
 
 type IconProps = SVGProps<SVGSVGElement> & { size?: number };
 
@@ -502,10 +503,10 @@ function pickWetDailyIcon({
 }) {
   const props = { size, className };
   if (isSnow) return <IconSnow {...props} />;
-  if ((sunshineRatio ?? 0) >= 0.15 && (precipHours ?? 0) < 8) {
+  if (dailySunShowers(sunshineRatio)) {
     return <IconSunShower {...props} />;
   }
-  if ((precipHours ?? 0) >= 8 && (precip ?? 0) >= 15) {
+  if ((precip ?? 0) >= 15) {
     return <IconRain {...props} />;
   }
   return <IconDrizzle {...props} />;
@@ -667,16 +668,15 @@ export function WeatherIcon({
   // aber den weathercode auf „bedeckt/teils bewölkt" stehen lässt, das Niederschlags-Icon erzwingen.
   const wmoIsWet = (code >= 51 && code <= 67) || (code >= 71 && code <= 86) || code >= 95;
   const wmoIsThunder = code === 95 || code === 96 || code === 99;
-  const dailyHasDryMajority =
+  const dailyHasInsignificantRain =
     scope === "daily" &&
     typeof precipHours === "number" &&
     Number.isFinite(precipHours) &&
-    precipHours < 8;
+    !significantDailyPrecipitation(precipHours, precip) &&
+    !isSnow && (thunderHours ?? 0) < 2;
 
-  // 06–21 Uhr umfasst 15 Tagesstunden: Unter acht nassen Stunden ist der Tag
-  // mehrheitlich trocken. Ein widersprüchlicher Tagescode darf dann kein
-  // Regen-, Schnee- oder Gewittersymbol erzwingen.
-  if (dailyHasDryMajority && (wmoIsWet || isSnow || (thunderHours ?? 0) > 0)) {
+  // Use the same significance rule as the day code, never a second majority gate.
+  if (dailyHasInsignificantRain && (wmoIsWet || (thunderHours ?? 0) > 0)) {
     return pickDryDailyIcon({
       sunshineRatio,
       cloudLow,
@@ -698,7 +698,7 @@ export function WeatherIcon({
       (wmoIsThunder && (thunderHours == null || thunderHours >= 2)))
   ) {
     const th = thunderHours ?? 0;
-    const sunny = (sunshineRatio ?? 0) >= 0.10 && (precipHours ?? 0) < 10;
+    const sunny = dailySunShowers(sunshineRatio);
 
     // Vollgewitter nur, wenn das Gewitter den Tag wirklich prägt
     const heavyThunder =
@@ -719,12 +719,11 @@ export function WeatherIcon({
     }
     return isSnow ? <IconSnowThunder {...props} /> : <IconThunderstorm {...props} />;
   }
-  // Stündlich: kleine Mengen reichen. Täglich: nur überstimmen, wenn der Regen den Tag prägt
-  // (sonst macht ein kurzer Schauer aus einem teils-sonnigen Tag fälschlich „Regen").
+  // Hourly behaviour stays unchanged; daily uses the shared amount/duration rule.
   const wet =
     scope === "hourly"
       ? (precip ?? 0) >= 0.2 || (precipProb ?? 0) >= 60
-      : (precipHours ?? 0) >= 6 && ((precip ?? 0) >= 2 || (precipProb ?? 0) >= 70);
+      : significantDailyPrecipitation(precipHours, precip);
   if (wet && !wmoIsWet) {
     if (scope === "daily") {
       return pickWetDailyIcon({ sunshineRatio, precipHours, precip, isSnow, size, className });
@@ -736,21 +735,11 @@ export function WeatherIcon({
   // Schnee-Override (gilt für beide Scopes — robustes Tagessignal).
   if (isSnow && !wmoIsWet) return <IconSnow {...props} />;
 
-  // Tages-Override: Niederschlag im 06–21-Fenster soll sichtbar sein, auch
-  // wenn der Modus-Code trocken ist — ABER nur, solange keine trockene
-  // Mehrheit bekannt ist. Sind die Niederschlagsstunden bekannt und unter 8,
-  // hat die Mehrheitsregel oben bereits ein trockenes Symbol bestimmt; ein
-  // kurzer Abendschauer darf das Tagessymbol dann nicht überstimmen
-  // (Menge und Risiko bleiben in den Kacheln sichtbar).
-  const precipHoursKnown =
-    scope === "daily" &&
-    typeof precipHours === "number" &&
-    Number.isFinite(precipHours);
+  // Missing wet-hour counts may still be resolved by a significant amount.
   const dayHasRain =
     scope === "daily" &&
     !isSnow &&
-    !precipHoursKnown &&
-    ((precipHours ?? 0) >= 1 || (precip ?? 0) >= 0.5);
+    significantDailyPrecipitation(precipHours, precip);
   if (dayHasRain && !wmoIsWet) {
     return pickWetDailyIcon({ sunshineRatio, precipHours, precip, isSnow, size, className });
   }
