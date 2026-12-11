@@ -5,6 +5,7 @@
 - [x] Eigene Seite /klimamonitor: Jahresmittel, Kenntage, Niederschlag, Wind, Extreme, vier Grafiken; Bezug Güttingen 1991–2020 aus den offiziellen Tageswerten gerechnet; intern bis zur Freigabe (Vorschau ?preview=1).
 - [x] Regionsübersicht zuerst: Oberthurgau aus allen Stationen (zwei Karten, Stationsliste), Einzelstation darunter zur Auswahl.
 - [x] 7 Berechnungstests, Freigabetests und Menütests bestanden; Computer und Handy im Browser geprüft.
+- [x] Karten fliessend zwischen den Stationen eingefärbt, neue Farbstufen mit Farbleiste; Güttingen und Sitterdorf-Bischofszell ab 2013 nachgetragen (9’591 Tage, Lücke Sitterdorf 2026 geschlossen). Handy/Computer für 2026, 2022, 2015 geprüft.
 - [ ] Wartet auf den Nutzer: Freigabe; Sonnenstunden (keine Tageswerte vorhanden); Handy-Zugang (Kachel/Reiter) nach der Freigabe; Entscheid, ob der interne Reiter «Rekorde» entfällt.
 
 ## Mondauswahl A (11. Dez., 16:31 UTC)
