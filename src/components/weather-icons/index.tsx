@@ -6,7 +6,7 @@ import { FOG_ENGINE_ENABLED, fogKindOfWmo, type FogKind } from "@/lib/fog-engine
 import { mchIconKind, surfacePrecip, type PhaseHint } from "@/lib/mch-codes";
 import { fogArt } from "./fog-art";
 import { PreviewSun, useSunArtworkPreview } from "./sun-artwork";
-import { PreviewMoon, useMoonArtworkPreview } from "./moon-artwork";
+import { PhaseMoon, PreviewMoon, useCurrentMoonPhase, useMoonArtworkPreview } from "./moon-artwork";
 import { dailySunShowers, significantDailyPrecipitation } from "@/lib/daily-weather";
 
 type IconProps = SVGProps<SVGSVGElement> & { size?: number };
@@ -140,6 +140,9 @@ function Sun({
 
 function Moon({ cx = 32, cy = 32, r = 12 }: { cx?: number; cy?: number; r?: number }) {
   const preview = useMoonArtworkPreview();
+  const light = useCurrentMoonPhase();
+  if (light && !preview) return <PhaseMoon light={light} cx={cx} cy={cy} r={r} />;
+  if (!preview) return <g data-moon="forecast"><PreviewMoon variant="crescent" cx={cx} cy={cy} r={r} /></g>;
   if (preview && preview !== "previous") return <PreviewMoon variant={preview} cx={cx} cy={cy} r={r} />;
   // Crescent via two overlapping circles using mask
   const id = `moon-mask-${cx}-${cy}-${r}`;
@@ -369,7 +372,8 @@ export function IconFog({ size, ...rest }: IconProps) {
 export function IconFogKind({ kind, isDay = true, size, ...rest }: IconProps & { kind: FogKind; isDay?: boolean }) {
   return (
     <Svg size={size} {...rest}>
-      <g dangerouslySetInnerHTML={{ __html: fogArt(kind, isDay) }} />
+      {!isDay && <Moon {...(kind === 'stratus' ? { cx: 32, cy: 18, r: 11 } : kind === 'fog-patches' ? { cx: 22, cy: 20, r: 10 } : kind === 'freezing-fog' ? { cx: 27, cy: 22, r: 14 } : { cx: 27, cy: 24, r: 15 })} />}
+      <g dangerouslySetInnerHTML={{ __html: fogArt(kind, isDay, false) }} />
     </Svg>
   );
 }

@@ -1,5 +1,6 @@
 import { withErrorBoundary } from "@/components/app-error-boundary";
 import { SourceFooter } from "@/components/source-footer";
+import { MoonArtworkPreview } from "@/components/weather-icons/moon-artwork";
 import { ForeignReliefLayers } from "@/components/maps/foreign-relief-layers";
 import { RadarPageGradient } from "@/components/maps/radar-page-gradient";
 import { LAKE_FULL, REGION_HOLES } from "@/components/maps/radar-base-geo";
@@ -211,6 +212,7 @@ function SpotMarker({
   data,
   warnings,
   compact,
+  legacyMoon,
 }: {
   spot: Spot;
   mode: "hourly" | "daily";
@@ -219,6 +221,7 @@ function SpotMarker({
   data: ForecastResponse | undefined;
   warnings?: WarningDTO[];
   compact: boolean;
+  legacyMoon: boolean;
 }) {
 
 
@@ -262,12 +265,14 @@ function SpotMarker({
     }
     const html = wrap(
       renderToStaticMarkup(
+        <MoonArtworkPreview variant={legacyMoon ? "previous" : "crescent"}>
         <MarkerPill
           name={spot.name}
           {...pillValues(data, mode, dayIdx, absoluteHour, mode === "daily" ? true : computeIsDayFromSun(absoluteHour, dayIdx, data.daily))}
           warnings={warnings}
           compact={compact}
-        />,
+        />
+        </MoonArtworkPreview>,
       ),
     );
 
@@ -278,7 +283,7 @@ function SpotMarker({
       iconSize: [ICON_W, ICON_H],
       iconAnchor: [ICON_W / 2, ICON_H / 2],
     });
-  }, [data, mode, dayIdx, absoluteHour, spot, warnings, compact]);
+  }, [data, mode, dayIdx, absoluteHour, spot, warnings, compact, legacyMoon]);
 
 
 
@@ -831,6 +836,7 @@ function RegionMapInner({
               data={forecasts?.[s.id]}
               warnings={spotWarnings[s.id]}
               compact={compactMarkers}
+              legacyMoon={showWarnBanner || !timeControls}
 
             />
           ))}

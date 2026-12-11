@@ -1,4 +1,5 @@
 /** Nebel-Symbole als SVG-Inhalt (viewBox 0 0 64 64) in den Farben des Icon-Sets; Client und Server-Renderer teilen sie. */
+import { crescentPath } from './moon-shape';
 import type { FogKind } from '@/lib/fog-engine';
 
 const V = {
@@ -12,12 +13,9 @@ function sun(cx: number, cy: number, r: number): string {
   return `${rays}<circle cx="${cx}" cy="${cy}" r="${r}" fill="${V.sun}"/><circle cx="${cx}" cy="${cy}" r="${r * 0.7}" fill="${V.sunCore}"/>`;
 }
 
-/** Gold-orange Mondsichel wie im übrigen Set (Maske aus zwei Kreisen). */
+/** Shared borderless forecast crescent, also used by static fog renderers. */
 function moon(cx: number, cy: number, r: number): string {
-  const id = `wx-fog-moon-${cx}-${cy}-${r}`;
-  const disc = `cx="${cx}" cy="${cy}" r="${r}" mask="url(#${id})"`;
-  return `<defs><mask id="${id}"><rect width="64" height="64" fill="white"/><circle cx="${cx + r * 0.55}" cy="${cy - r * 0.25}" r="${r * 0.95}" fill="black"/></mask></defs>`
-    + `<circle ${disc} fill="${V.moon}"/><circle ${disc} fill="${V.moonShade}" opacity="0.5"/><circle ${disc} fill="none" stroke="${V.moonShade}" stroke-width="1.2"/>`;
+  return `<path d="${crescentPath(cx, cy, r)}" fill="${V.moon}"/>`;
 }
 
 function cloud(x: number, y: number, scale: number): string {
@@ -56,15 +54,16 @@ function crystal(x: number, y: number): string {
 const FULL: [number, number, number][] = [[38, 40, 44], [27, 48, 46], [36, 56, 34]];
 
 /** Sonne und Nebel gibt es nur am Tag; nachts steht dafür der Nebel mit Mondsichel. */
-export function fogArt(kind: FogKind, isDay: boolean): string {
+export function fogArt(kind: FogKind, isDay: boolean, includeMoon = true): string {
+  const nightMoon = (cx: number, cy: number, r: number) => includeMoon ? moon(cx, cy, r) : "";
   // Nachts liegt die grosse Mondsichel hinter den Schwaden, am Tag die Wolke darüber.
-  const night = moon(27, 24, 15) + bands([[41, 30, 40], [26, 40, 46], [37, 50, 34]]);
+  const night = nightMoon(27, 24, 15) + bands([[41, 30, 40], [26, 40, 46], [37, 50, 34]]);
   switch (kind) {
     // Am Tag ohne Sonne: sie gehört zu «Sonne und Nebel». Nachts steht die Mondsichel über der Decke.
-    case 'stratus': return (isDay ? '' : moon(32, 18, 11)) + deck() + bands([[35, 51, 44], [28, 58, 32]]);
+    case 'stratus': return (isDay ? '' : nightMoon(32, 18, 11)) + deck() + bands([[35, 51, 44], [28, 58, 32]]);
     case 'fog-sun': return isDay ? sun(32, 24, 10) + bands([[39, 32, 40], [26, 42, 46], [36, 52, 34]]) : night;
-    case 'fog-patches': return (isDay ? sun(22, 21, 8) : moon(22, 20, 10)) + bands([[43, 31, 30], [23, 43, 28], [44, 54, 26]]);
-    case 'freezing-fog': return (isDay ? cloud(32, 24, 1) + bands([[38, 40, 44], [27, 48, 46]]) : moon(27, 22, 14) + bands([[41, 29, 40], [26, 39, 46]])) + crystal(24, 58) + crystal(40, 58);
+    case 'fog-patches': return (isDay ? sun(22, 21, 8) : nightMoon(22, 20, 10)) + bands([[43, 31, 30], [23, 43, 28], [44, 54, 26]]);
+    case 'freezing-fog': return (isDay ? cloud(32, 24, 1) + bands([[38, 40, 44], [27, 48, 46]]) : nightMoon(27, 22, 14) + bands([[41, 29, 40], [26, 39, 46]])) + crystal(24, 58) + crystal(40, 58);
     case 'fog': return isDay ? cloud(32, 24, 1) + bands(FULL) : night;
   }
 }

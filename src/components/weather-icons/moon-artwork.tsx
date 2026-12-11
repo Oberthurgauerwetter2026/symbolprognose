@@ -1,33 +1,17 @@
 import { createContext, useContext, useId, type ReactNode } from "react";
 
+import { crescentPath, moonPhasePath, type MoonLight } from "./moon-shape";
+
 export type MoonArtwork = "previous" | "crescent" | "star" | "glow";
 const MoonPreviewContext = createContext<MoonArtwork | null>(null);
 
-/** Catalogue-only overrides; public weather symbols keep the previous moon until one is approved. */
+/** Catalogue-only overrides; the public default is the approved borderless artwork A. */
 export function MoonArtworkPreview({ variant, children }: { variant: MoonArtwork; children: ReactNode }) {
   return <MoonPreviewContext.Provider value={variant}>{children}</MoonPreviewContext.Provider>;
 }
 
 export function useMoonArtworkPreview() {
   return useContext(MoonPreviewContext);
-}
-
-/** Slim crescent outline: outer circle minus an offset inner circle, horns end in sharp points. */
-function crescentPath(cx: number, cy: number, r: number) {
-  const ox = r * 0.4;
-  const oy = -r * 0.26;
-  const r2 = r * 0.9;
-  const d = Math.hypot(ox, oy);
-  const ux = ox / d;
-  const uy = oy / d;
-  const a = (r * r - r2 * r2 + d * d) / (2 * d);
-  const h = Math.sqrt(Math.max(0, r * r - a * a));
-  const px = cx + a * ux;
-  const py = cy + a * uy;
-  const p1x = px - h * uy, p1y = py + h * ux;
-  const p2x = px + h * uy, p2y = py - h * ux;
-  const f = (n: number) => n.toFixed(3);
-  return `M ${f(p1x)} ${f(p1y)} A ${f(r)} ${f(r)} 0 1 1 ${f(p2x)} ${f(p2y)} A ${f(r2)} ${f(r2)} 0 0 0 ${f(p1x)} ${f(p1y)} Z`;
 }
 
 /** Four-point star in the same softly tapered shape as the brilliance sun rays. */
@@ -55,7 +39,7 @@ export function PreviewMoon({ variant, cx, cy, r }: { variant: Exclude<MoonArtwo
           <circle cx={cx - r * 0.12} cy={cy + r * 0.08} r={r * 1.55} fill={`url(#${glowId})`} />
         </>
       )}
-      <path d={body} fill={moon} stroke={shade} strokeWidth={r * 0.07} strokeOpacity="0.8" strokeLinejoin="miter" />
+      <path d={body} fill={moon} stroke={variant === "crescent" ? "none" : shade} strokeWidth={r * 0.07} strokeOpacity="0.8" strokeLinejoin="miter" />
       {variant === "star" && (
         <>
           <defs>
@@ -80,4 +64,31 @@ export function PreviewMoon({ variant, cx, cy, r }: { variant: Exclude<MoonArtwo
       )}
     </g>
   );
+}
+
+
+const CurrentMoonContext = createContext<MoonLight | null>(null);
+/** Only the current weather symbol opts into astronomical phases; forecast hours keep the fixed crescent. */
+export function CurrentMoonPhase({ light, children }: { light: MoonLight; children: ReactNode }) {
+  return <CurrentMoonContext.Provider value={light}>{children}</CurrentMoonContext.Provider>;
+}
+
+export function useCurrentMoonPhase() { return useContext(CurrentMoonContext); }
+
+export function PhaseMoon({ light, cx, cy, r }: { light: MoonLight; cx: number; cy: number; r: number }) {
+  const id = `phase-moon-${useId().replace(/:/g, "")}`;
+  const moon = "var(--wx-moon)";
+  return <g data-moon="current" data-illumination={light.fraction.toFixed(4)}>
+    <defs>
+      <radialGradient id={id}>
+        <stop offset="45%" stopColor={moon} stopOpacity="0.18" />
+        <stop offset="72%" stopColor={moon} stopOpacity="0.07" />
+        <stop offset="100%" stopColor={moon} stopOpacity="0" />
+      </radialGradient>
+    </defs>
+    <circle cx={cx} cy={cy} r={r * 1.55} fill={`url(#${id})`} />
+    {/* Faint earthshine keeps the dark disc legible at new moon without a false lit crescent. */}
+    <circle cx={cx} cy={cy} r={r} fill={moon} fillOpacity={0.08 + (1 - light.fraction) * 0.04} />
+    <path d={moonPhasePath(light, cx, cy, r)} fill={moon} />
+  </g>;
 }

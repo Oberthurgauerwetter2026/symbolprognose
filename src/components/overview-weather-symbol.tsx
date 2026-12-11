@@ -5,7 +5,7 @@ import { useOverviewForecast } from '@/components/use-overview-forecast';
 import { useMeasuredHourly } from '@/components/use-measured-hourly';
 import { currentWeatherSlot } from '@/lib/current-weather-slot';
 import { isDayAtIso, weatherLabel } from '@/lib/weather';
-import { IconClear, IconCloudy, IconFogKind, IconMostlyClear, IconPartlyCloudy, IconRain, IconSleet, IconSnow, IconThunderstorm, WeatherIcon } from '@/components/weather-icons';
+import { IconClear, IconClearNight, IconCloudy, IconFogKind, IconMostlyClear, IconPartlyCloudy, IconRain, IconSleet, IconSnow, IconThunderstorm, WeatherIcon } from '@/components/weather-icons';
 import { OverviewRadarOutlook, usePointRadarOutlook } from '@/components/overview-radar-outlook';
 import { getLayerStations, getSunStations } from '@/lib/current-conditions.functions';
 import { FOG_ENGINE_ENABLED, FOG_WMO, diagnoseFog, fogKindOfWmo } from '@/lib/fog-engine';
@@ -14,14 +14,16 @@ import { readHomeSymbol, saveHomeSymbol, selectHomeSymbol, type HomeSymbol, type
 import { getWebcamFog } from '@/lib/webcam-fog.functions';
 import { nearestFogObservation } from '@/lib/webcam-fog';
 import { useNearbyLightning, usePublishLiveNow } from '@/components/use-live-hours';
+import { CurrentMoonPhase } from '@/components/weather-icons/moon-artwork';
+import { currentMoonLight } from '@/components/weather-icons/moon-shape';
 import { lightningObserved } from '@/lib/lightning-observed';
 
 function ObservedIcon({ kind, isDay }: { kind: NowKind; isDay: boolean }) {
   const p = { size: 96 };
   switch (kind) {
-    case 'clear': return <IconClear {...p} />;
-    case 'mostly-clear': return <IconMostlyClear isDay {...p} />;
-    case 'partly-cloudy': return <IconPartlyCloudy isDay {...p} />;
+    case 'clear': return isDay ? <IconClear {...p} /> : <IconClearNight {...p} />;
+    case 'mostly-clear': return <IconMostlyClear isDay={isDay} {...p} />;
+    case 'partly-cloudy': return <IconPartlyCloudy isDay={isDay} {...p} />;
     case 'cloudy': return <IconCloudy {...p} />;
     case 'fog': case 'freezing-fog': case 'stratus': case 'fog-sun': case 'fog-patches': return <IconFogKind kind={kind} isDay={isDay} {...p} />;
     case 'sleet': return <IconSleet {...p} />;
@@ -115,9 +117,11 @@ export function OverviewWeatherSymbol({ location }: { location: { lat: number; l
   const label = !display ? null : display.condition.kind === 'model' ? mchSymbolLabel(display.mchCode) ?? (display.code !== null ? weatherLabel(display.code) : null) : NOW_LABELS[display.condition.kind];
   return <div className="flex w-28 shrink-0 flex-col items-center gap-1 text-foreground sm:w-40 [&_svg]:size-24 sm:[&_svg]:size-32" title={shown ? SOURCE_HINT[shown.source] : 'Aktuelles Wettersymbol'}>
     <div role="img" aria-label={label ? `Wetter aktuell: ${label}` : 'Wettersymbol nicht verfügbar'}>
+    <CurrentMoonPhase light={currentMoonLight(now)}>
     {shown && shown.kind !== 'model' ? <ObservedIcon kind={shown.kind} isDay={display?.isDay ?? true} />
       : display && display.code !== null ? <WeatherIcon code={display.code} {...(display.mchCode !== null ? { mchCode: display.mchCode } : {})} isDay={display.isDay} size={96} />
       : <span className="flex h-24 items-center text-2xl text-muted-foreground sm:h-32">—</span>}
+    </CurrentMoonPhase>
     </div>
     <span className="text-center text-xs text-muted-foreground">{label ?? (settling ? 'Wetter lädt …' : 'Nicht verfügbar')}</span>
     <OverviewRadarOutlook location={location} />

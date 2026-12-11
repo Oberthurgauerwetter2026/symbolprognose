@@ -1,5 +1,9 @@
 # Offene Aufgaben
 
+## Mondauswahl A (11. Dez., 16:31 UTC)
+- [x] Randlose feste Sichel in Prognosesymbolen; aktuelle Phase mit Glow nur im Ist-Symbol, Da-Vinci-Glow bei Neumond.
+- [x] 33 Mond-/Wettersymboltests bestanden; heutiger Ist-Mond und feste Stunden-Sicheln auf der Startseite und Lokalprognose, Neumond-/Vollmondbeispiele auf Computer/Handy sowie unveränderte Nachtzeichnung der Post-Einbettung geprüft. Build OK; nicht veröffentlicht.
+
 ## AROME entfernen (11. Dez.)
 - [x] Eigenen Import, Modellabfrage, Redaktionsauslöser und Zeitplan vollständig entfernt; ICON-Modelle unverändert. Alte öffentliche Auslöseadresse antwortet ohne Aktion mit 410.
 - [x] 20 TypeScript-Tests und 24 Python-Tests bestanden; alte Adresse im laufenden Projekt für GET/POST/OPTIONS mit 410 geprüft, Build OK. Veröffentlichung der Website und Bereitstellung des geänderten Zeitplans auf GitHub noch nicht bestätigt.

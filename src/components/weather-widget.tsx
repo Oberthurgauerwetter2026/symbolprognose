@@ -26,6 +26,7 @@ import { SITE_URL } from "@/lib/site-url";
 import { getPrecisePosition } from "@/lib/precise-geolocation";
 
 import { WeatherIcon } from "@/components/weather-icons";
+import { MoonArtworkPreview } from "@/components/weather-icons/moon-artwork";
 import { useMeasuredHourly } from "@/components/use-measured-hourly";
 import type { MeasuredHours } from "@/lib/measured-hourly";
 import { useLiveHours } from "@/components/use-live-hours";
@@ -1918,4 +1919,7 @@ function SkeletonWidget() {
 
 
 /** Öffentliche Variante mit Fehler-Auffangbereich (keine weisse Seite). */
-export const WeatherWidget = withErrorBoundary(WeatherWidgetInner, "Die Lokalprognose", 360);
+const SafeWeatherWidget = withErrorBoundary(WeatherWidgetInner, "Die Lokalprognose", 360);
+export function WeatherWidget(props: React.ComponentProps<typeof WeatherWidgetInner> = {}) {
+  return props.appView ? <SafeWeatherWidget {...props} /> : <MoonArtworkPreview variant="previous"><SafeWeatherWidget {...props} /></MoonArtworkPreview>;
+}
