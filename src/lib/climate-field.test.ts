@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'bun:test';
+import { describe, expect, it } from 'vitest';
 import { RAIN_SCALE, TEMP_SCALE, classColor, fieldValue, smoothColor, type FieldPoint } from './climate-field';
 
 const pts: FieldPoint[] = [{ lat: 47.50, lon: 9.20, value: 1 }, { lat: 47.60, lon: 9.30, value: 2 }, { lat: 47.50, lon: 9.45, value: 3 }];
