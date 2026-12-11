@@ -1,12 +1,18 @@
 // Instrumental Swiss weather icon set — monochrome line icons with red accent.
 // All icons share viewBox 0 0 64 64 and use currentColor for the stroke.
 
-import type { ReactNode, SVGProps } from "react";
+import { createContext, useContext, type ReactNode, type SVGProps } from "react";
 import { FOG_ENGINE_ENABLED, fogKindOfWmo, type FogKind } from "@/lib/fog-engine";
 import { mchIconKind, surfacePrecip, type PhaseHint } from "@/lib/mch-codes";
 import { fogArt } from "./fog-art";
 
 type IconProps = SVGProps<SVGSVGElement> & { size?: number };
+
+const PrecipPreviewContext = createContext(false);
+/** Only the internal comparison catalogue may request the previous artwork. */
+export function PreviousPrecipArtwork({ children }: { children: ReactNode }) {
+  return <PrecipPreviewContext.Provider value={true}>{children}</PrecipPreviewContext.Provider>;
+}
 
 const C = {
   sun: "var(--wx-sun)",
@@ -179,13 +185,12 @@ function Cloud({
 }
 
 function Drop({ x, y, size = 1, tilt = 0 }: { x: number; y: number; size?: number; tilt?: number }) {
-  // Wetterdienst-Tropfen (Variante C): schlanke Silhouette, oben spitz und lang
-  // auslaufend, unten rund. Helle Füllung mit weissem Kopf-Highlight und
-  // weichem blaugrauem Rand — kein cartooniger dunkler Kontur-Ring.
+  const previous = useContext(PrecipPreviewContext);
+  // Fine silhouette; the two-tone hairline stays legible on light and dark maps.
   // Einheitlich ruhige Neigung von 10°, unabhängig von der übergebenen Neigung.
   const t = tilt === 0 ? 0 : Math.sign(tilt) * 10;
   const sy = size * 0.82;
-  const sx = sy * 0.78; // voller: vollerer Tropfenquerschnitt, bleibt aber klar getrennt
+  const sx = sy * (previous ? 0.78 : 0.5);
   return (
     <g
       className="wx-drop-anim"
@@ -194,14 +199,14 @@ function Drop({ x, y, size = 1, tilt = 0 }: { x: number; y: number; size?: numbe
       <g transform={`translate(${x} ${y}) rotate(${t}) scale(${sx} ${sy})`}>
         <path
           d="M 0 -7.5 C 1.6 -3.4 2.9 -0.6 2.9 1.9 C 2.9 4.6 1.6 6.3 0 6.3 C -1.6 6.3 -2.9 4.6 -2.9 1.9 C -2.9 -0.6 -1.6 -3.4 0 -7.5 Z"
-          fill="var(--wx-drop, #38bdf8)"
-          stroke="var(--wx-drop-edge, #0b3a6b)"
-          strokeWidth="1"
+          fill="var(--wx-drop)"
+          stroke="var(--wx-drop-edge)"
+          strokeWidth={previous ? 1 : 0.4}
           strokeLinejoin="round"
         />
         <path
           d="M 0 -6.9 C 1.1 -3.6 2.0 -1.2 2.2 0.9 C 1.3 -0.6 0.6 -2.2 0 -3.4 C -0.6 -2.2 -1.3 -0.6 -2.2 0.9 C -2.0 -1.2 -1.1 -3.6 0 -6.9 Z"
-          fill="var(--wx-drop-hi, #ffffff)"
+          fill="var(--wx-drop-hi)"
           opacity="0.7"
         />
       </g>
@@ -211,38 +216,34 @@ function Drop({ x, y, size = 1, tilt = 0 }: { x: number; y: number; size?: numbe
 
 
 function Flake({ x, y, size = 1 }: { x: number; y: number; size?: number }) {
-  // 6-arm star with dark edge underneath for contrast
+  const previous = useContext(PrecipPreviewContext);
+  const crystal = "M -5 0 H 5 M -3.1 -1.3 L -1.8 0 L -3.1 1.3 M 3.1 -1.3 L 1.8 0 L 3.1 1.3";
   const arms = [0, 60, 120];
   return (
     <g className="wx-flake-anim" style={{ animationDelay: `${flakeDelay(x, y)}s` }}>
     <g transform={`translate(${x} ${y}) scale(${size})`}>
       {arms.map((deg) => (
-        <line
+        <path
           key={`e-${deg}`}
-          x1="-5"
-          y1="0"
-          x2="5"
-          y2="0"
+          d={previous ? "M -5 0 H 5" : crystal}
           stroke={C.snowEdge}
-          strokeWidth="3.6"
+          strokeWidth={previous ? 3.6 : 1.7}
+          strokeOpacity={previous ? 1 : 0.5}
           strokeLinecap="round"
           transform={`rotate(${deg})`}
         />
       ))}
       {arms.map((deg) => (
-        <line
+        <path
           key={deg}
-          x1="-5"
-          y1="0"
-          x2="5"
-          y2="0"
+          d={previous ? "M -5 0 H 5" : crystal}
           stroke={C.snow}
-          strokeWidth="2.4"
+          strokeWidth={previous ? 2.4 : 1.1}
           strokeLinecap="round"
           transform={`rotate(${deg})`}
         />
       ))}
-      <circle cx="0" cy="0" r="1.6" fill={C.snow} stroke={C.snowEdge} strokeWidth="0.6" />
+      <circle cx="0" cy="0" r={previous ? 1.6 : 0.65} fill={C.snow} />
     </g>
     </g>
   );

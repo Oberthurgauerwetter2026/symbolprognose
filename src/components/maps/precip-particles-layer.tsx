@@ -56,6 +56,11 @@ export function PrecipParticlesLayer({ store }: { store: PrecipMaskStore }) {
     attachCanvasZoomAnim(map, cv, () => {});
 
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const palette = getComputedStyle(cv);
+    const dropColor = palette.getPropertyValue("--wx-particle-drop").trim();
+    const dropEdge = palette.getPropertyValue("--wx-particle-drop-edge").trim();
+    const snowColor = palette.getPropertyValue("--wx-snow").trim();
+    const snowEdge = palette.getPropertyValue("--wx-particle-snow-edge").trim();
     let flakes: Flake[] = [];
     let drops: Drop[] = [];
     let viewW = 0;
@@ -112,12 +117,12 @@ export function PrecipParticlesLayer({ store }: { store: PrecipMaskStore }) {
         const y2 = d.y - d.len;
         // Weiches Wasserblau statt Reinweiss: Tropfen sollen nicht ins Auge stechen.
         ctx.globalAlpha = d.a * 0.34;
-        ctx.strokeStyle = "rgb(18,52,104)";
-        ctx.lineWidth = 2.3;
+        ctx.strokeStyle = dropEdge;
+        ctx.lineWidth = 1.35;
         ctx.beginPath(); ctx.moveTo(d.x, d.y); ctx.lineTo(x2, y2); ctx.stroke();
         ctx.globalAlpha = d.a * 0.78;
-        ctx.strokeStyle = "rgb(190,230,250)";
-        ctx.lineWidth = 1.15;
+        ctx.strokeStyle = dropColor;
+        ctx.lineWidth = 0.65;
         ctx.beginPath(); ctx.moveTo(d.x, d.y); ctx.lineTo(x2, y2); ctx.stroke();
       }
 
@@ -136,8 +141,8 @@ export function PrecipParticlesLayer({ store }: { store: PrecipMaskStore }) {
           const rot = f.ph + time * 0.35;
           for (let pass = 0; pass < 2; pass++) {
             ctx.globalAlpha = f.a * (pass === 0 ? 0.4 : 0.97);
-            ctx.strokeStyle = pass === 0 ? "rgb(78,56,140)" : "#ffffff";
-            ctx.lineWidth = pass === 0 ? 2.4 : 1.1;
+            ctx.strokeStyle = pass === 0 ? snowEdge : snowColor;
+            ctx.lineWidth = pass === 0 ? 1.3 : 0.65;
             ctx.beginPath();
             for (let k = 0; k < 3; k++) {
               const ang = rot + (k * Math.PI) / 3;
@@ -145,16 +150,25 @@ export function PrecipParticlesLayer({ store }: { store: PrecipMaskStore }) {
               const dy = Math.sin(ang) * arm;
               ctx.moveTo(x - dx, f.y - dy);
               ctx.lineTo(x + dx, f.y + dy);
+              for (const sign of [-1, 1]) {
+                const cx = x + dx * 0.55 * sign;
+                const cy = f.y + dy * 0.55 * sign;
+                for (const side of [-1, 1]) {
+                  const branch = ang + (side * Math.PI) / 4;
+                  ctx.moveTo(cx, cy);
+                  ctx.lineTo(cx + Math.cos(branch) * arm * 0.28 * sign, cy + Math.sin(branch) * arm * 0.28 * sign);
+                }
+              }
             }
             ctx.stroke();
           }
         } else {
           ctx.globalAlpha = f.a * 0.4;
-          ctx.fillStyle = "rgb(78,56,140)";
-          ctx.beginPath(); ctx.arc(x, f.y, f.r + 0.7, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = snowEdge;
+          ctx.beginPath(); ctx.arc(x, f.y, f.r * 0.65 + 0.35, 0, Math.PI * 2); ctx.fill();
           ctx.globalAlpha = f.a * 0.97;
-          ctx.fillStyle = "#ffffff";
-          ctx.beginPath(); ctx.arc(x, f.y, f.r, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = snowColor;
+          ctx.beginPath(); ctx.arc(x, f.y, f.r * 0.65, 0, Math.PI * 2); ctx.fill();
         }
       }
       ctx.globalAlpha = 1;

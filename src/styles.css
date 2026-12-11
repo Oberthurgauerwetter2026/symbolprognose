@@ -115,6 +115,9 @@
   --wx-drop: #38bdf8;
   --wx-drop-hi: #ffffff;
   --wx-drop-edge: #0b3a6b;
+  --wx-particle-drop: rgb(190,230,250);
+  --wx-particle-drop-edge: rgb(18,52,104);
+  --wx-particle-snow-edge: rgb(78,56,140);
 
   --wx-snow: #ffffff;
   --wx-snow-edge: #3b4a5c;

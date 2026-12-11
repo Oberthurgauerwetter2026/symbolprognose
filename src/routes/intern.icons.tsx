@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import {
   WeatherIcon,
+  PreviousPrecipArtwork,
   IconClear,
   IconClearNight,
   IconMostlyClear,
@@ -20,7 +21,7 @@ import {
 } from "@/components/weather-icons";
 import { MCH_CODE_COUNT, mchText as mchLabel } from "@/lib/mch-codes";
 import { FOG_LABELS } from "@/lib/fog-engine";
-import type { CSSProperties, ReactNode } from "react";
+import type { ReactNode } from "react";
 
 export const Route = createFileRoute("/intern/icons")({
   staticData: { sitemap: false },
@@ -51,8 +52,8 @@ function Tile({
   return (
     <div className="flex flex-col items-center gap-2 rounded-lg border border-border bg-card p-4">
       <div className="flex w-full items-end justify-around gap-3">
-        <div className="rounded-md bg-white p-3 shadow-sm">{children}</div>
-        <div className="rounded-md bg-slate-900 p-3 shadow-sm" style={{ "--wx-fog": "#e3e9f2", "--wx-fog-edge": "rgba(8,20,40,0.55)" } as CSSProperties}>{children}</div>
+        <div className="weather-surface rounded-md bg-background p-3 shadow-sm">{children}</div>
+        <div className="weather-dark rounded-md bg-background p-3 shadow-sm">{children}</div>
       </div>
       <div className="text-center">
         <div className="font-mono text-xs font-semibold text-foreground">{label}</div>
@@ -66,7 +67,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="space-y-3">
       <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
         {children}
       </div>
     </section>
@@ -85,6 +86,26 @@ function IconsPage() {
           auf hellem und dunklem Hintergrund.
         </p>
       </header>
+
+      <section className="space-y-3" aria-label="Niederschlagszeichen im Vergleich">
+        <h2 className="text-lg font-semibold">Tropfen & Schneekristalle</h2>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="space-y-3">
+            <h3 className="text-sm font-semibold">Bisher</h3>
+            <PreviousPrecipArtwork>
+              <Tile label="Regen · Schnee · Schneeregen">
+                <div className="flex flex-wrap justify-center"><IconRain size={56} /><IconSnow size={56} /><IconSleet size={56} /></div>
+              </Tile>
+            </PreviousPrecipArtwork>
+          </div>
+          <div className="space-y-3">
+            <h3 className="text-sm font-semibold">Feiner</h3>
+            <Tile label="Regen · Schnee · Schneeregen">
+              <div className="flex flex-wrap justify-center"><IconRain size={56} /><IconSnow size={56} /><IconSleet size={56} /></div>
+            </Tile>
+          </div>
+        </div>
+      </section>
 
       <Section title="Klar / wenig Wolken">
         <Tile label="IconClear" hint="WMO 0 · Tag">
