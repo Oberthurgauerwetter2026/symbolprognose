@@ -38,6 +38,7 @@ function starPath(cx: number, cy: number, s: number) {
 
 export function PreviewMoon({ variant, cx, cy, r }: { variant: Exclude<MoonArtwork, "previous">; cx: number; cy: number; r: number }) {
   const glowId = `moon-glow-${useId().replace(/:/g, "")}`;
+  const craterClipId = `${glowId}-craters`;
   const moon = "var(--wx-moon)";
   const shade = "var(--wx-moon-shade)";
   const body = crescentPath(cx, cy, r);
@@ -57,6 +58,22 @@ export function PreviewMoon({ variant, cx, cy, r }: { variant: Exclude<MoonArtwo
       <path d={body} fill={moon} stroke={shade} strokeWidth={r * 0.07} strokeOpacity="0.8" strokeLinejoin="miter" />
       {variant === "star" && (
         <>
+          <defs>
+            <clipPath id={craterClipId}><path d={body} /></clipPath>
+          </defs>
+          <g clipPath={`url(#${craterClipId})`}>
+            {[
+              [-0.61, -0.15, 0.15],
+              [-0.46, 0.42, 0.19],
+              [-0.18, 0.73, 0.1],
+              [-0.66, -0.47, 0.08],
+            ].map(([x = 0, y = 0, radius = 0], i) => (
+              <g key={i}>
+                <ellipse cx={cx + r * x} cy={cy + r * y} rx={r * radius * 0.8} ry={r * radius} fill={shade} fillOpacity="0.16" stroke={shade} strokeOpacity="0.22" strokeWidth={r * 0.025} />
+                <ellipse cx={cx + r * (x + 0.02)} cy={cy + r * (y + 0.025)} rx={r * radius * 0.57} ry={r * radius * 0.7} fill={moon} fillOpacity="0.5" />
+              </g>
+            ))}
+          </g>
           <path d={starPath(cx + r * 0.62, cy - r * 0.42, r * 0.38)} fill={moon} stroke={shade} strokeWidth={r * 0.04} strokeOpacity="0.5" />
           <path d={starPath(cx + r * 0.2, cy - r * 0.95, r * 0.18)} fill={moon} stroke={shade} strokeWidth={r * 0.03} strokeOpacity="0.45" />
         </>

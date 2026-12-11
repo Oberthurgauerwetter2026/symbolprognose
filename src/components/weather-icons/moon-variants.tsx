@@ -4,7 +4,7 @@ import { MoonArtworkPreview, type MoonArtwork } from "./moon-artwork";
 const VARIANTS: { variant: MoonArtwork; label: string }[] = [
   { variant: "previous", label: "Bisher" },
   { variant: "crescent", label: "A · Brillanz-Sichel" },
-  { variant: "star", label: "B · Sichel mit Sternchen" },
+  { variant: "star", label: "B · Sternchen & feine Krater" },
   { variant: "glow", label: "C · Sichel mit Lichtschein" },
 ];
 
