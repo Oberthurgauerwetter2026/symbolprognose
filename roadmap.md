@@ -1,5 +1,9 @@
 # Offene Aufgaben
 
+## Tropfen auf der Regionskarte (11. Dez.)
+- [x] App-Kartentropfen mit 0.85-Kontur, schlankem 0.62-Querschnitt und 3.5 px näher an der Wolke; Farbe und Fall unverändert. Post-Seite und /embed/region ausgenommen.
+- [x] Echte Regionskarte auf 402/1624 px geprüft: kräftigere Tropfen sichtbar, keine Seitenfehler; /embed/region ohne Anpassung. 15 Symbol-/Niederschlagstests bestanden, Build OK; noch nicht veröffentlicht.
+
 ## Tageskarten und Stundenverlauf (11. Dez.)
 - [x] Gemeinsame Signifikanzregel: mindestens 2.5 Niederschlagsstunden oder 1.5 mm im bestehenden Tagesfenster; mit mindestens 1.5 Sonnenstunden Schauer, sonst Regen. Gewitterprüfung und stündliche Originalsymbole erhalten. Eigene Schwellen, kein belegter MeteoSchweiz-/SRF-Standard.
 - [x] 12 neue Grenzfall-/Aggregationstests plus 39 bestehende Symbol-, Nebel- und Phasentests bestanden. Echte Amriswil-Prognose auf 402/1624 px: heute Regen bei 4.3 mm statt trockenem Wolkensymbol, Stundenverlauf passend, Morgen-Auswahl funktioniert, keine Seitenfehler/Überbreite; Build OK. Noch nicht veröffentlicht.

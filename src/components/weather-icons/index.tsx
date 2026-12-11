@@ -210,7 +210,9 @@ function Drop({ x, y, size = 1, tilt = 0 }: { x: number; y: number; size?: numbe
       className="wx-drop-anim"
       style={{ animationDelay: `${dropDelay(x, y)}s` }}
     >
+      <g className={previous ? undefined : "wx-drop-position"}>
       <g transform={`translate(${x} ${y}) rotate(${t}) scale(${sx} ${sy})`}>
+      <g className={previous ? undefined : "wx-drop-silhouette"}>
         <path
           d={previous ? "M 0 -7.5 C 1.6 -3.4 2.9 -0.6 2.9 1.9 C 2.9 4.6 1.6 6.3 0 6.3 C -1.6 6.3 -2.9 4.6 -2.9 1.9 C -2.9 -0.6 -1.6 -3.4 0 -7.5 Z" : "M 0 -8 C 0.6 -5.2 2.5 -1.6 2.5 1.8 C 2.5 4.4 1.4 6.2 0 6.2 C -1.4 6.2 -2.5 4.4 -2.5 1.8 C -2.5 -1.6 -0.6 -5.2 0 -8 Z"}
           fill="var(--wx-drop)"
@@ -226,6 +228,8 @@ function Drop({ x, y, size = 1, tilt = 0 }: { x: number; y: number; size?: numbe
           strokeLinecap="round"
           opacity={previous ? 0.7 : 0.6}
         />
+      </g>
+      </g>
       </g>
     </g>
   );

@@ -701,7 +701,7 @@ function RegionMapInner({
 
 
   return (
-    <div className={cn("@container", fill ? "flex h-full w-full flex-col" : "space-y-4")}>
+    <div className={cn("@container", timeControls && !showWarnBanner && "region-map-readable-drops", fill ? "flex h-full w-full flex-col" : "space-y-4")}>
       {/* Fester Slot: verhindert Layout-Sprung beim Ein-/Ausblenden des Banners */}
       {/* Startseite (search): ohne Warnung kein leerer Streifen über der randlosen Karte. */}
       <div className={cn("h-7 shrink-0 sm:h-8", (search || tightTop || !showWarnBanner) && !warnBanner && "hidden")} aria-hidden={warnBanner ? undefined : true}>

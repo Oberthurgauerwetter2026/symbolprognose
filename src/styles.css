@@ -54,6 +54,17 @@
   --color-zinc-900: var(--zinc-900);
 }
 
+/* App region markers only; Post and the protected region embed keep their artwork. */
+.region-map-readable-drops .region-map-pill .wx-drop-position {
+  transform: translateY(-3.5px);
+}
+.region-map-readable-drops .region-map-pill .wx-drop-silhouette {
+  transform: scaleX(1.24);
+}
+.region-map-readable-drops .region-map-pill .wx-drop-silhouette > path:first-child {
+  stroke-width: 0.85;
+}
+
 :root {
   --radius: 0.25rem;
 
