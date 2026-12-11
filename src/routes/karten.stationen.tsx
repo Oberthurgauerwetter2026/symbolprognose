@@ -13,18 +13,19 @@ import { SERIES_METRICS, SERIES_RANGES, SUM_PERIODS, type SeriesMetric, type Ser
 import { APP_MANIFEST_LINK } from '@/lib/pwa-links';
 import { initialSumMetric } from '@/lib/station-view';
 import { canonicalLink, ogUrl } from '@/lib/seo';
-import { recordsNew, recordsPublic } from '@/lib/station-records-release';
+import { recordsNew, recordsPreview, recordsPublic } from '@/lib/station-records-release';
 import { hasStoredAdminLogin } from '@/components/admin/use-admin-session';
 
 const stationsQuery = () => queryOptions({ queryKey: ['overview-stations'], queryFn: () => getStationExtremes(), staleTime: 60_000, refetchInterval: 120_000 });
 
 /** Auswahl lebt in der Adresse: so lässt sich eine Grafik oder Summe als Link weitergeben. */
-type Search = { tab?: 'grafiken' | 'summen' | 'rekorde'; rs?: string; rc?: string; rk?: 'warm' | 'cold'; ry?: number; st?: string; m?: SeriesMetric; r?: SeriesRange; a?: string; f?: string; t?: string; sm?: SumMetric; sp?: SumPeriod; sa?: string; sf?: string; su?: string; ss?: TempStat; sv?: 'map' | 'table' };
+type Search = { tab?: 'grafiken' | 'summen' | 'rekorde'; preview?: boolean; rs?: string; rc?: string; rk?: 'warm' | 'cold'; ry?: number; st?: string; m?: SeriesMetric; r?: SeriesRange; a?: string; f?: string; t?: string; sm?: SumMetric; sp?: SumPeriod; sa?: string; sf?: string; su?: string; ss?: TempStat; sv?: 'map' | 'table' };
 const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
 const oneOf = <T extends string>(v: unknown, list: readonly T[]): T | undefined => list.find(item => item === v);
 function parseSearch(raw: Record<string, unknown>): Search {
   const s: Search = {};
   const tab = oneOf(raw['tab'], ['grafiken', 'summen', 'rekorde'] as const); if (tab) s.tab = tab;
+  if (recordsPreview(raw['preview'])) s.preview = true;
   if (typeof raw['rs'] === 'string' && /^[0-9a-f-]{36}$/.test(raw['rs'])) s.rs = raw['rs'];
   if (typeof raw['rc'] === 'string' && /^[0-9a-f-]{36}$/.test(raw['rc'])) s.rc = raw['rc'];
   const rk = oneOf(raw['rk'], ['warm', 'cold'] as const); if (rk) s.rk = rk;
@@ -66,10 +67,11 @@ function StationDataPage() {
   const today = zurichDay(Date.now());
   const set = (patch: Search) => { void navigate({ to: '.', search: prev => ({ ...prev, ...patch }), replace: true, resetScroll: false }); };
   // Unbekannte Werte (alte Links) fallen auf die Grafiken: Suchparameter der Elternroute reichen sie ungeprüft durch.
-  // Rekorde: bis zur Freigabe nur auf Geräten der Redaktion, danach eine Zeit lang als «Neu».
+  // Rekorde: bis zur Freigabe nur in der Redaktion oder über ?preview=1, danach eine Zeit lang als «Neu».
   const [internal, setInternal] = useState(false);
   useEffect(() => { setInternal(hasStoredAdminLogin()); }, []);
-  const records = recordsPublic(Date.now()) || internal;
+  const preview = search.preview === true;
+  const records = recordsPublic(Date.now()) || internal || preview;
   const fresh = recordsNew(Date.now());
   const tab = search.tab === 'summen' || (search.tab === 'rekorde' && records) ? search.tab : 'grafiken';
   const fallback = stations.find(s => s.name === 'Amriswil') ?? stations[0];
@@ -81,7 +83,7 @@ function StationDataPage() {
         <TabsList aria-label="Ansicht" className={`mb-4 grid h-12 w-full gap-1 bg-accent/10 p-1 ${records ? 'grid-cols-3' : 'grid-cols-2'}`}>
           <TabsTrigger value="grafiken" className="h-10 gap-1.5 text-sm data-[state=active]:bg-accent data-[state=active]:text-accent-foreground"><ChartLine className="size-4" />Grafiken</TabsTrigger>
           <TabsTrigger value="summen" className="h-10 gap-1.5 text-sm data-[state=active]:bg-accent data-[state=active]:text-accent-foreground"><Sigma className="size-4" />Summen</TabsTrigger>
-          {records && <TabsTrigger value="rekorde" className="h-10 gap-1.5 text-sm data-[state=active]:bg-accent data-[state=active]:text-accent-foreground"><Trophy className="size-4" />Rekorde{fresh ? <span className="tile-new">Neu</span> : !recordsPublic(Date.now()) && <span className="rounded-full border border-current px-1.5 text-[10px] font-semibold opacity-80">intern</span>}</TabsTrigger>}
+          {records && <TabsTrigger value="rekorde" className="h-10 gap-1.5 text-sm data-[state=active]:bg-accent data-[state=active]:text-accent-foreground"><Trophy className="size-4" />Rekorde{fresh ? <span className="tile-new">Neu</span> : !recordsPublic(Date.now()) && <span className="rounded-full border border-current px-1.5 text-[10px] font-semibold opacity-80">{preview && !internal ? 'Vorschau' : 'intern'}</span>}</TabsTrigger>}
         </TabsList>
       </Tabs>
       {tab === 'rekorde' ? <StationRecords stations={stations} stationId={search.rs} view={search.rk ?? 'warm'} year={search.ry} chartStationId={search.rc} today={today} onView={rk => set({ rk })} onYear={ry => set({ ry })} onChartStation={rc => set({ rc })} onChange={id => { void navigate({ to: '.', search: prev => { const next = { ...prev }; if (id === 'region') delete next.rs; else next.rs = id; return next; }, replace: true, resetScroll: false }); }} /> : tab === 'grafiken'

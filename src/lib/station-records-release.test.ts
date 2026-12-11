@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { recordsNew, recordsPublic, RECORDS_RELEASE } from './station-records-release';
+import { recordsNew, recordsPreview, recordsPublic, RECORDS_RELEASE } from './station-records-release';
 
 const day = 86_400_000;
 const release = '2027-01-10T00:00:00.000Z';
@@ -26,5 +26,9 @@ describe('Freigabe des Reiters Rekorde', () => {
   });
   it('ist derzeit nicht freigegeben (Nutzerwunsch: erst fertig optimieren)', () => {
     assert.equal(RECORDS_RELEASE, null);
+  });
+  it('akzeptiert ausschliesslich den ausdrücklichen Vorschau-Schalter', () => {
+    for (const value of [true, 1, '1']) assert.equal(recordsPreview(value), true);
+    for (const value of [false, 0, '0', 'true', 'yes', 2, null, undefined]) assert.equal(recordsPreview(value), false);
   });
 });
