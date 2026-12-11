@@ -22,6 +22,7 @@ import {
 import { MCH_CODE_COUNT, mchText as mchLabel } from "@/lib/mch-codes";
 import { FOG_LABELS } from "@/lib/fog-engine";
 import type { ReactNode } from "react";
+import { RadarDropVariants } from "@/components/weather-icons/radar-drop-variants";
 
 export const Route = createFileRoute("/intern/icons")({
   staticData: { sitemap: false },
@@ -99,13 +100,15 @@ function IconsPage() {
             </PreviousPrecipArtwork>
           </div>
           <div className="space-y-3">
-            <h3 className="text-sm font-semibold">Feiner</h3>
+            <h3 className="text-sm font-semibold">Feiner · schwebende Flockenmischung</h3>
             <Tile label="Regen · Schnee · Schneeregen">
               <div className="flex flex-wrap justify-center"><IconRain size={56} /><IconSnow size={56} /><IconSleet size={56} /></div>
             </Tile>
           </div>
         </div>
       </section>
+
+      <RadarDropVariants />
 
       <Section title="Klar / wenig Wolken">
         <Tile label="IconClear" hint="WMO 0 · Tag">

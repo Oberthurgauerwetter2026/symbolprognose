@@ -1,5 +1,10 @@
 # Offene Aufgaben
 
+## Schwebeflocken und Radar-Tropfenvarianten (11. Dez.)
+- [x] Schneesymbole mit Kristallen und weichen Flöckchen, sanftes Schweben.
+- [x] Drei animierte Tropfenformen statt Radarstrichen auf der internen Vergleichsseite; Radar bleibt bis zur Auswahl unverändert.
+- [x] Handy/Computer ohne Überbreite oder Seitenfehler, Hintergründe geladen und reduzierte Bewegung geprüft; 15 bestehende Niederschlagstests bestanden. Nicht veröffentlicht; echte iPhone-Beurteilung durch den Nutzer.
+
 ## Feinere Niederschlagszeichen (11. Dez.)
 - [x] Schlanke Tropfen und filigrane Schneekristalle, Vergleich auf hellem/dunklem Grund unter /intern/icons; Radarzeichen aus denselben Farbrollen, ohne Daten- oder Ablaufänderung.
 - [x] Symbolübersicht und echte Radarkarte auf Handy und Computer fehlerfrei geprüft; Bewegung und Ausblenden bestätigt, keine Handy-Überbreite; 15 bestehende Niederschlags-/Symboltests bestanden. Noch nicht veröffentlicht; echtes iPhone nicht geprüft.

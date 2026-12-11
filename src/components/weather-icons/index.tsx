@@ -51,7 +51,17 @@ export const DROP_ANIM_CSS = `
   100% { transform: translate(0, 6px); opacity: 0; }
 }
 .wx-flake-anim { animation: wx-flake-fall 3s ease-in-out infinite; }
-@media (prefers-reduced-motion: reduce) { .wx-drop-anim, .wx-flake-anim { animation: none; } }
+@keyframes wx-flake-float {
+  0% { transform: translate(0, -1px); opacity: 0.32; }
+  20% { transform: translate(1.6px, 0.6px); opacity: 1; }
+  50% { transform: translate(-1.5px, 3px); opacity: 1; }
+  80% { transform: translate(1px, 5.4px); opacity: 1; }
+  100% { transform: translate(0, 7px); opacity: 0.32; }
+}
+@keyframes wx-flake-sway { from { transform: rotate(-12deg); } to { transform: rotate(12deg); } }
+.wx-flake-float { animation: wx-flake-float 3.8s linear infinite; }
+.wx-flake-sway { animation: wx-flake-sway 4s ease-in-out infinite alternate; }
+@media (prefers-reduced-motion: reduce) { .wx-drop-anim, .wx-flake-anim, .wx-flake-float, .wx-flake-sway { animation: none; } }
 `;
 
 // Deterministischer Startversatz pro Tropfenposition, damit sie versetzt fallen.
@@ -219,6 +229,23 @@ function Flake({ x, y, size = 1 }: { x: number; y: number; size?: number }) {
   const previous = useContext(PrecipPreviewContext);
   const crystal = "M -5 0 H 5 M -3.1 -1.3 L -1.8 0 L -3.1 1.3 M 3.1 -1.3 L 1.8 0 L 3.1 1.3";
   const arms = [0, 60, 120];
+  const soft = (x + y) % 3 !== 1;
+  if (!previous) return (
+    <g className="wx-flake-float" style={{ animationDelay: `${flakeDelay(x, y)}s`, animationDuration: `${3.6 + ((x + y) % 5) * 0.2}s` }}>
+      <g transform={`translate(${x} ${y}) scale(${size})`}>
+        {soft ? <>
+          <circle r="1.85" fill={C.snowEdge} opacity="0.3" />
+          <circle r="1.35" fill={C.snow} opacity="0.9" />
+        </> : <g className="wx-flake-sway" style={{ animationDelay: `${flakeDelay(y, x)}s` }}>
+          {arms.map((deg) => <g key={deg} transform={`rotate(${deg}) scale(0.72)`}>
+            <path d={crystal} stroke={C.snowEdge} strokeWidth="1.7" strokeOpacity="0.5" strokeLinecap="round" />
+            <path d={crystal} stroke={C.snow} strokeWidth="1.1" strokeLinecap="round" />
+          </g>)}
+          <circle r="0.5" fill={C.snow} />
+        </g>}
+      </g>
+    </g>
+  );
   return (
     <g className="wx-flake-anim" style={{ animationDelay: `${flakeDelay(x, y)}s` }}>
     <g transform={`translate(${x} ${y}) scale(${size})`}>
