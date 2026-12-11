@@ -1,5 +1,9 @@
 # Offene Aufgaben
 
+## Sonnenvarianten (11. Dez., 08:17)
+- [x] Bisherige Sonne und drei Alternativen auf /intern/icons, auf hellem/dunklem Grund, mit Wolken und in kleinen Symbolgrössen; öffentliche Symbole unverändert.
+- [x] Vergleich auf 320/402/1624 px ohne Seitenfehler geprüft; bestehende Niederschlagsregeln getestet, noch nicht veröffentlicht.
+
 ## Niederschlagszeichen – Auswahl (11. Dez., 08:02)
 - [x] Zwei zusätzliche Kristalle im Schneesymbol, stilisierte schlanke Tropfen; sanftes Schweben und Fall beibehalten.
 - [x] «Feine Nadel» im Radar, unveränderte Daten, Phasen, Dichte und Geschwindigkeit; Auswahl in der Symbolübersicht sichtbar.

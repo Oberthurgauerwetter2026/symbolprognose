@@ -5,6 +5,7 @@ import { createContext, useContext, type ReactNode, type SVGProps } from "react"
 import { FOG_ENGINE_ENABLED, fogKindOfWmo, type FogKind } from "@/lib/fog-engine";
 import { mchIconKind, surfacePrecip, type PhaseHint } from "@/lib/mch-codes";
 import { fogArt } from "./fog-art";
+import { PreviewSun, useSunArtworkPreview } from "./sun-artwork";
 
 type IconProps = SVGProps<SVGSVGElement> & { size?: number };
 
@@ -107,6 +108,8 @@ function Sun({
   r?: number;
   rays?: boolean;
 }) {
+  const preview = useSunArtworkPreview();
+  if (preview) return <PreviewSun variant={preview} cx={cx} cy={cy} r={r} rays={rays} />;
   const rayLen = r * 0.7;
   const rayGap = r * 0.4;
   const rayW = r * 0.35;

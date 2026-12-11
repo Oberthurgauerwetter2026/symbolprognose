@@ -23,6 +23,7 @@ import { MCH_CODE_COUNT, mchText as mchLabel } from "@/lib/mch-codes";
 import { FOG_LABELS } from "@/lib/fog-engine";
 import type { ReactNode } from "react";
 import { RadarDropVariants } from "@/components/weather-icons/radar-drop-variants";
+import { SunVariants } from "@/components/weather-icons/sun-variants";
 
 export const Route = createFileRoute("/intern/icons")({
   staticData: { sitemap: false },
@@ -87,6 +88,8 @@ function IconsPage() {
           auf hellem und dunklem Hintergrund.
         </p>
       </header>
+
+      <SunVariants />
 
       <section className="space-y-3" aria-label="Niederschlagszeichen im Vergleich">
         <h2 className="text-lg font-semibold">Tropfen & Schneekristalle</h2>
