@@ -1,9 +1,9 @@
 import { createContext, useContext, type ReactNode } from "react";
 
-export type SunArtwork = "needle" | "halo" | "brilliance";
+export type SunArtwork = "previous" | "needle" | "halo" | "brilliance";
 const SunPreviewContext = createContext<SunArtwork | null>(null);
 
-/** Catalogue-only scope: public weather symbols retain their approved sun. */
+/** Catalogue-only overrides; public weather symbols use the approved brilliance sun. */
 export function SunArtworkPreview({ variant, children }: { variant: SunArtwork; children: ReactNode }) {
   return <SunPreviewContext.Provider value={variant}>{children}</SunPreviewContext.Provider>;
 }

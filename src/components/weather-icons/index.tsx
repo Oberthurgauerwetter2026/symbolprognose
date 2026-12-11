@@ -109,7 +109,7 @@ function Sun({
   rays?: boolean;
 }) {
   const preview = useSunArtworkPreview();
-  if (preview) return <PreviewSun variant={preview} cx={cx} cy={cy} r={r} rays={rays} />;
+  if (preview !== "previous") return <PreviewSun variant={preview ?? "brilliance"} cx={cx} cy={cy} r={r} rays={rays} />;
   const rayLen = r * 0.7;
   const rayGap = r * 0.4;
   const rayW = r * 0.35;

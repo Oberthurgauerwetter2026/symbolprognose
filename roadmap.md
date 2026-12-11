@@ -1,5 +1,9 @@
 # Offene Aufgaben
 
+## Sonnenauswahl C (11. Dez.)
+- [x] Brillanz-Strahlen für gemeinsame Wettersymbole übernehmen; bisherige Sonne im Vergleich erhalten, andere Zeichen unverändert.
+- [x] Gemeinsame Sonnenzeichnung und Vergleich auf 402/1624 px geprüft, keine Überbreite oder Seitenfehler; 15 bestehende Symbol-/Niederschlagstests bestanden, Build OK. Noch nicht veröffentlicht.
+
 ## Sonnenvarianten (11. Dez., 08:17)
 - [x] Bisherige Sonne und drei Alternativen auf /intern/icons, auf hellem/dunklem Grund, mit Wolken und in kleinen Symbolgrössen; öffentliche Symbole unverändert.
 - [x] Vergleich auf 320/402/1624 px ohne Seitenfehler geprüft; bestehende Niederschlagsregeln getestet, noch nicht veröffentlicht.

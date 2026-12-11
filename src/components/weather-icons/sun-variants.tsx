@@ -2,10 +2,10 @@ import { IconClear, IconMostlyClear, IconPartlyCloudy, IconSunShower } from "@/c
 import { SunArtworkPreview, type SunArtwork } from "./sun-artwork";
 
 const VARIANTS: { variant: SunArtwork | null; label: string }[] = [
-  { variant: null, label: "Bisher" },
+  { variant: "previous", label: "Bisher" },
   { variant: "needle", label: "A · Filigrane Nadelstrahlen" },
   { variant: "halo", label: "B · Lichtring" },
-  { variant: "brilliance", label: "C · Brillanz-Strahlen" },
+  { variant: "brilliance", label: "C · Brillanz-Strahlen · Gewählt" },
 ];
 
 function Samples() {
