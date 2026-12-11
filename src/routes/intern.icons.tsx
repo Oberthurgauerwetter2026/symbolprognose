@@ -24,6 +24,7 @@ import { FOG_LABELS } from "@/lib/fog-engine";
 import type { ReactNode } from "react";
 import { RadarDropVariants } from "@/components/weather-icons/radar-drop-variants";
 import { SunVariants } from "@/components/weather-icons/sun-variants";
+import { MoonVariants } from "@/components/weather-icons/moon-variants";
 
 export const Route = createFileRoute("/intern/icons")({
   staticData: { sitemap: false },
@@ -90,6 +91,8 @@ function IconsPage() {
       </header>
 
       <SunVariants />
+
+      <MoonVariants />
 
       <section className="space-y-3" aria-label="Niederschlagszeichen im Vergleich">
         <h2 className="text-lg font-semibold">Tropfen & Schneekristalle</h2>

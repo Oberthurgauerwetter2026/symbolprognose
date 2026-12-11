@@ -6,6 +6,7 @@ import { FOG_ENGINE_ENABLED, fogKindOfWmo, type FogKind } from "@/lib/fog-engine
 import { mchIconKind, surfacePrecip, type PhaseHint } from "@/lib/mch-codes";
 import { fogArt } from "./fog-art";
 import { PreviewSun, useSunArtworkPreview } from "./sun-artwork";
+import { PreviewMoon, useMoonArtworkPreview } from "./moon-artwork";
 import { dailySunShowers, significantDailyPrecipitation } from "@/lib/daily-weather";
 
 type IconProps = SVGProps<SVGSVGElement> & { size?: number };
@@ -138,6 +139,8 @@ function Sun({
 }
 
 function Moon({ cx = 32, cy = 32, r = 12 }: { cx?: number; cy?: number; r?: number }) {
+  const preview = useMoonArtworkPreview();
+  if (preview && preview !== "previous") return <PreviewMoon variant={preview} cx={cx} cy={cy} r={r} />;
   // Crescent via two overlapping circles using mask
   const id = `moon-mask-${cx}-${cy}-${r}`;
   return (
