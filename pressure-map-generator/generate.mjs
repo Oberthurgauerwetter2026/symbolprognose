@@ -49,6 +49,17 @@ function gridToPixel(gx, gy, step = STEP) {
 }
 
 // ── Open-Meteo fetch ───────────────────────────────────────────────────────
+// Set once Open-Meteo reports an exhausted daily/hourly/monthly quota: waiting
+// minutes per batch cannot help, so every further request of this run is skipped.
+let omQuotaBlocked = null;
+function quotaBlockReason(body) {
+  const text = String(body ?? "").toLowerCase();
+  for (const word of ["daily", "hourly", "monthly"]) {
+    if (text.includes(`${word} api request limit`)) return word;
+  }
+  return null;
+}
+
 async function fetchGrids(targetUtcIso, model = "icon_seamless") {
   const lats = [], lons = [];
   for (let r = 0; r < ROWS; r++) {
@@ -63,6 +74,7 @@ async function fetchGrids(targetUtcIso, model = "icon_seamless") {
   const t850 = new Array(lats.length).fill(NaN);
   const precip = new Array(lats.length).fill(NaN);
   for (let i = 0; i < lats.length; i += BATCH) {
+    if (omQuotaBlocked) break;
     if (i > 0) await new Promise((r) => setTimeout(r, THROTTLE_MS));
     const la = lats.slice(i, i + BATCH).join(",");
     const lo = lons.slice(i, i + BATCH).join(",");
@@ -81,6 +93,11 @@ async function fetchGrids(targetUtcIso, model = "icon_seamless") {
         if (!res.ok) {
           const body = await res.text().catch(() => "");
           if (res.status === 429) {
+            omQuotaBlocked = quotaBlockReason(body);
+            if (omQuotaBlocked) {
+              console.warn(`[OM] ${omQuotaBlocked} quota exhausted — no further Open-Meteo requests in this run`);
+              break;
+            }
             const waitMs = 65_000;
             console.warn(`[OM] batch ${i} 429 (attempt ${attempt + 1}) — wait ${waitMs}ms`);
             await new Promise((r) => setTimeout(r, waitMs));

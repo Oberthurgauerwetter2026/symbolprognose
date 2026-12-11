@@ -39,6 +39,16 @@ def parse(value: str | None) -> datetime | None:
     return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt.astimezone(timezone.utc)
 
 
+def quota_block_reason(body: str) -> str | None:
+    """Erkennt in einer HTTP-429-Antwort eine Sperre, die Warten nicht löst
+    (Tages-/Stunden-/Monatskontingent). Das Minutenlimit liefert None."""
+    text = (body or "").lower()
+    for word, label in (("daily", "Tageskontingent"), ("hourly", "Stundenkontingent"), ("monthly", "Monatskontingent")):
+        if f"{word} api request limit" in text:
+            return label
+    return None
+
+
 def fetch_meta(model_id: str, get=None, timeout=(8.0, 15.0), attempts: int = 1, sleep=None) -> dict | None:
     """Official run metadata of one model, or None (soft fail, never raises).
 

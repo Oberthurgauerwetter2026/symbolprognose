@@ -163,14 +163,8 @@ QUOTA_BLOCKED: str | None = None
 _HTTP = threading.local()
 
 
-def quota_block_reason(body: str) -> str | None:
-    """Erkennt in einer HTTP-429-Antwort eine Sperre, die Warten nicht löst
-    (Tages-/Stunden-/Monatskontingent). Das Minutenlimit liefert None."""
-    text = (body or "").lower()
-    for word, label in (("daily", "Tageskontingent"), ("hourly", "Stundenkontingent"), ("monthly", "Monatskontingent")):
-        if f"{word} api request limit" in text:
-            return label
-    return None
+#: Gemeinsame Erkennung einer Kontingentsperre (auch für ingest_arome.py).
+quota_block_reason = mr.quota_block_reason
 
 
 @contextmanager

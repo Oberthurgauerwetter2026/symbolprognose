@@ -34,6 +34,8 @@ from datetime import datetime, timezone
 import boto3
 import numpy as np
 import requests
+
+from _model_runs import quota_block_reason
 from PIL import Image
 
 VERSION = "arome-hd-v1"
@@ -139,6 +141,11 @@ def fetch(label: str, params: dict) -> list:
             if r.status_code == 429:
                 last_err = RuntimeError(f"HTTP 429: {r.text[:200]}")
                 last_429 = True
+                blocked = quota_block_reason(r.text)
+                if blocked:
+                    # Erschöpftes Kontingent löst sich nicht in Minuten: sofort
+                    # aufgeben, die bisherige AROME-Prognose bleibt bestehen.
+                    sys.exit(f"open-meteo {label}: {blocked} erschöpft — bisherige Prognose bleibt bestehen")
             elif 400 <= r.status_code < 500:
                 sys.exit(f"open-meteo HTTP {r.status_code} ({label}): {r.text[:300]}")
             else:
