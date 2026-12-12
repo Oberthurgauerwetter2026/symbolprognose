@@ -1,4 +1,6 @@
 import type { NowCondition } from './current-conditions';
+import { forecastLocalNow } from './current-weather-slot';
+import { isDayAtIso } from './weather';
 
 export const HOME_SYMBOL_KEY = 'owt-home-symbol-v1';
 const MAX_AGE = 10 * 60_000;
@@ -12,12 +14,18 @@ export interface HomeSymbol {
 }
 export interface SavedHomeSymbol extends HomeSymbol, Position { savedAt: number }
 
+/** Current local minute, not the timestamp of the model's hourly slot. */
+export function homeSymbolDaylight(now: number, timezone: string, daily: { time?: string[]; sunrise?: string[]; sunset?: string[] }): boolean {
+  const iso = new Date(forecastLocalNow(timezone, new Date(now))).toISOString().slice(0, 16);
+  return isDayAtIso(iso, daily);
+}
+
 /** A short bridge for the same place only, never a substitute for completed measurements. */
-export function selectHomeSymbol(current: HomeSymbol | null, saved: SavedHomeSymbol | null, location: Position | null, settling: boolean, now: number): HomeSymbol | null {
+export function selectHomeSymbol(current: HomeSymbol | null, saved: SavedHomeSymbol | null, location: Position | null, settling: boolean, now: number, daylight?: boolean): HomeSymbol | null {
   if (!location) return null;
-  if (!settling) return current;
-  return saved && now >= saved.savedAt && now - saved.savedAt <= MAX_AGE &&
+  const selected = !settling ? current : saved && now >= saved.savedAt && now - saved.savedAt <= MAX_AGE &&
     Math.abs(saved.lat - location.lat) < 0.001 && Math.abs(saved.lon - location.lon) < 0.001 ? saved : null;
+  return selected && daylight !== undefined ? { ...selected, isDay: daylight } : selected;
 }
 
 export function readHomeSymbol(storage: Pick<Storage, 'getItem'>): SavedHomeSymbol | null {

@@ -4,13 +4,13 @@ import { useLayoutEffect, useMemo, useState } from 'react';
 import { useOverviewForecast } from '@/components/use-overview-forecast';
 import { useMeasuredHourly } from '@/components/use-measured-hourly';
 import { currentWeatherSlot } from '@/lib/current-weather-slot';
-import { isDayAtIso, weatherLabel } from '@/lib/weather';
+import { weatherLabel } from '@/lib/weather';
 import { IconClear, IconClearNight, IconCloudy, IconFogKind, IconMostlyClear, IconPartlyCloudy, IconRain, IconSleet, IconSnow, IconThunderstorm, WeatherIcon } from '@/components/weather-icons';
 import { OverviewRadarOutlook, usePointRadarOutlook } from '@/components/overview-radar-outlook';
 import { getLayerStations, getSunStations } from '@/lib/current-conditions.functions';
 import { FOG_ENGINE_ENABLED, FOG_WMO, diagnoseFog, fogKindOfWmo } from '@/lib/fog-engine';
 import { NOW_LABELS, mchSymbolLabel, nearestSunStation, observedCondition, radarPhaseNow, radiationOvercast, sunElevation, type NowKind } from '@/lib/current-conditions';
-import { readHomeSymbol, saveHomeSymbol, selectHomeSymbol, type HomeSymbol, type SavedHomeSymbol } from '@/lib/home-symbol';
+import { homeSymbolDaylight, readHomeSymbol, saveHomeSymbol, selectHomeSymbol, type HomeSymbol, type SavedHomeSymbol } from '@/lib/home-symbol';
 import { getWebcamFog } from '@/lib/webcam-fog.functions';
 import { nearestFogObservation } from '@/lib/webcam-fog';
 import { useNearbyLightning, usePublishLiveNow } from '@/components/use-live-hours';
@@ -86,7 +86,7 @@ export function OverviewWeatherSymbol({ location }: { location: { lat: number; l
   // Gleicher Messabgleich wie die Stundenvorschau: bei 1–2 °C entscheidet die gemessene Luftsäule über Regen oder Schnee.
   const measuredHour = useMeasuredHourly(data, location, new Date(now));
   const mchCode = index !== null ? measuredHour.get(index)?.mchCode ?? data?.hourly.weathercode_mch?.[index] : undefined;
-  const isDay = data && index !== null ? isDayAtIso(data.hourly.time[index] ?? '', data.daily) : false;
+  const isDay = data ? homeSymbolDaylight(now, data.timezone, data.daily) : elevation >= -0.833;
   const kind = condition?.kind;
   const source = condition?.source;
   const current = useMemo<HomeSymbol | null>(() => {
@@ -112,7 +112,7 @@ export function OverviewWeatherSymbol({ location }: { location: { lat: number; l
     const observedKind = current.condition.kind;
     publishLive({ lat, lon, t: snapshot.savedAt, fog: observedKind !== 'model' && observedKind in FOG_WMO ? fogKindOfWmo(FOG_WMO[observedKind as keyof typeof FOG_WMO]) : null });
   }, [current, settling, lat, lon, publishLive]);
-  const display = selectHomeSymbol(current, saved, location, settling, Date.now());
+  const display = selectHomeSymbol(current, saved, location, settling, Date.now(), isDay);
   const shown = display?.condition;
   const label = !display ? null : display.condition.kind === 'model' ? mchSymbolLabel(display.mchCode) ?? (display.code !== null ? weatherLabel(display.code) : null) : NOW_LABELS[display.condition.kind];
   return <div className="flex w-28 shrink-0 flex-col items-center gap-1 text-foreground sm:w-40 [&_svg]:size-24 sm:[&_svg]:size-32" title={shown ? SOURCE_HINT[shown.source] : 'Aktuelles Wettersymbol'}>
