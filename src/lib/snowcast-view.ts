@@ -309,3 +309,20 @@ export function dayPart(d: Date): string {
   if (h < 5) return `In der Nacht auf ${day}`;
   return `Am ${day}${h < 9 ? "morgen" : h < 12 ? "vormittag" : h < 18 ? "nachmittag" : "abend"}`;
 }
+
+/** Lage relativ zur Schneefallgrenze: 0 = klar darunter, 0.5 = auf der Linie, 1 = klar darüber; die Übergangszone (mind. ±`soft` m) verläuft weich. */
+export function zoneSide(z: number, line: number, low: number, high: number, soft = 120): number {
+  const ease = (f: number) => { const c = Math.max(0, Math.min(1, f)); return c * c * (3 - 2 * c); };
+  // Übergang höchstens ±3·soft breit: eine bis zum Boden reichende Mischzone darf die warme Fläche nicht verschlucken
+  const a = Math.min(Math.max(low, line - 3 * soft), line - soft), b = Math.max(Math.min(high, line + 3 * soft), line + soft);
+  return z <= line ? 0.5 * ease((z - a) / (line - a)) : 0.5 + 0.5 * ease((z - line) / (b - line));
+}
+/** Farbfläche der Standardansicht relativ zur Schneefallgrenze (nicht Lufttemperatur): darüber eisblau, darunter sand/bernstein,
+ * nahe der Linie am kräftigsten; `wetness` 0 (trocken, deutlich dezenter) bis 1 (Niederschlag). Rückgabe r, g, b, Deckkraft 0–1. */
+export function zoneRgba(z: number, line: number, low: number, high: number, wetness: number, span: number): [number, number, number, number] {
+  const s = zoneSide(z, line, low, high), near = Math.exp(-Math.abs(z - line) / Math.max(1, span));
+  const mix = (a: number, b: number, f: number) => a + (b - a) * f;
+  const cold = [mix(92, 170, near), mix(146, 220, near), mix(214, 250, near)], warm = [mix(198, 248, near), mix(170, 196, near), mix(134, 116, near)];
+  const alpha = (0.13 + 0.25 * Math.max(0, Math.min(1, wetness))) * (0.45 + 0.55 * near) * (0.55 + 0.45 * Math.abs(2 * s - 1));
+  return [Math.round(mix(warm[0]!, cold[0]!, s)), Math.round(mix(warm[1]!, cold[1]!, s)), Math.round(mix(warm[2]!, cold[2]!, s)), alpha];
+}

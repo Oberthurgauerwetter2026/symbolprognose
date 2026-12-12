@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import type { Level } from "./snowcast";
 import type { Column, SectionHour } from "./snowcast-data";
-import { autoTop, axisTicks, dayPart, blendHour, dryLine, groundPhase, hourPreview, inversionLayers, kmStep, lerpAngle, lineTrend, placeOutlook, monotonePath, phaseRgb, probeAt, routeSegments, sectionSummary, smoothPath, snowChance, strongestDrop, tempRgb } from "./snowcast-view";
+import { zoneRgba, zoneSide, autoTop, axisTicks, dayPart, blendHour, dryLine, groundPhase, hourPreview, inversionLayers, kmStep, lerpAngle, lineTrend, placeOutlook, monotonePath, phaseRgb, probeAt, routeSegments, sectionSummary, smoothPath, snowChance, strongestDrop, tempRgb } from "./snowcast-view";
 import { DISPLAY_SCALE, FZRA_SCALE, SLEET_SCALE, SNOW_SCALE } from "./radar-palette";
 
 const lv = (z: number, t: number, wd = 0): Level => ({ z, t, rh: 100, ws: 20, wd });
@@ -174,5 +174,19 @@ describe("snowcast-view", () => {
     expect(dayPart(new Date(2026, 11, 14, 14))).toBe("Am Montagnachmittag");
     expect(dayPart(new Date(2026, 11, 14, 2))).toBe("In der Nacht auf Montag");
     expect(dayPart(new Date(2026, 11, 14, 23))).toBe("In der Nacht auf Dienstag");
+  });
+  it("Farbflächen folgen der Schneefallgrenze: darüber eisblau, darunter warm, trocken deutlich dezenter", () => {
+    const up = zoneRgba(1600, 1000, 950, 1050, 1, 800), down = zoneRgba(500, 1000, 950, 1050, 1, 800);
+    expect(up[2]).toBeGreaterThan(up[0]);
+    expect(down[0]).toBeGreaterThan(down[2]);
+    expect(zoneSide(1000, 1000, 950, 1050)).toBe(0.5);
+    expect(zoneSide(700, 1000, 950, 1050)).toBe(0);
+    expect(zoneSide(1300, 1000, 950, 1050)).toBe(1);
+    // weicher Übergang statt Kante
+    expect(zoneSide(1060, 1000, 950, 1050)).toBeGreaterThan(0.5);
+    expect(zoneSide(1060, 1000, 950, 1050)).toBeLessThan(1);
+    // sinkt die Grenze, wird dieselbe Höhe eisblau
+    expect(zoneSide(800, 600, 550, 650)).toBe(1);
+    expect(zoneRgba(1600, 1000, 950, 1050, 0, 800)[3]).toBeLessThan(up[3] / 2);
   });
 });

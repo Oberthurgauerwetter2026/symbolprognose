@@ -2,16 +2,17 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { useAnalyses } from "@/components/snowcast/section-chart";
 import { interpAt, wetBulb, type Level } from "@/lib/snowcast";
 import type { Column, SectionHour } from "@/lib/snowcast-data";
-import { SC, WET_MM, axisTicks, dirName, dryLine, fmtM, groundPhase, hash01, inversionLayers, kmStep, monotonePath, phaseCss, probeAt, smoothPath, snowChance, tempRgb } from "@/lib/snowcast-view";
+import { SC, WET_MM, zoneRgba, type Phase, axisTicks, dirName, dryLine, fmtM, groundPhase, hash01, inversionLayers, kmStep, monotonePath, phaseCss, probeAt, smoothPath, snowChance, tempRgb } from "@/lib/snowcast-view";
 
 export type ProfileLayers = { temp: boolean; iso: boolean; wind: boolean; precip: boolean; freezing: boolean; band: boolean; inv: boolean; cool: boolean };
 export type Cursor = { km: number; z: number | null };
-type Mark = { km: number; name: string };
+type Mark = { km: number; name: string; /** Nächste winterlichere Art am Ort nach der gewählten Stunde, mit Uhrzeit. */ next?: { kind: Phase; when: string } | null };
+const SHORT: Record<Phase, string> = { snow: "Schnee", sleet: "Schneeregen", freezing: "Gefr. Regen", rain: "Regen" };
 type Pt = [number, number];
 
 const lerp = (a: number, b: number, f: number) => a + (b - a) * f;
-/** Standardansicht: nur Gelände, Schneefallgrenze und Niederschlag. */
-const SIMPLE: ProfileLayers = { temp: false, iso: false, wind: false, precip: true, freezing: false, band: true, inv: false, cool: false };
+/** Standardansicht: nur Gelände, Schneefallgrenze und Niederschlag; die Übergangszone steckt im weichen Verlauf der Farbflächen. */
+const SIMPLE: ProfileLayers = { temp: false, iso: false, wind: false, precip: true, freezing: false, band: false, inv: false, cool: false };
 const WARM = "#f2b56b", COLD = "#7fd0ff", DRYLINE = "#f0d3a8";
 
 function tAt(c: Column, z: number): number | null {
@@ -49,14 +50,14 @@ export function SnowProfile({ hour, marks, terrain, layers: chosen, cursor, onCu
   const [size, setSize] = useState({ w: 900, h: 468 });
   useEffect(() => {
     const el = wrap.current; if (!el) return;
-    const measure = () => { const w = Math.max(280, el.clientWidth); setSize({ w, h: fill ? Math.max(260, el.clientHeight) : Math.round(Math.max(simple ? 280 : 320, Math.min(simple ? 500 : 580, w * (simple ? 0.46 : 0.54)))) }); };
+    const measure = () => { const w = Math.max(280, el.clientWidth); setSize({ w, h: fill ? Math.max(260, el.clientHeight) : Math.round(Math.max(simple ? 300 : 320, Math.min(simple ? 560 : 580, w * (simple ? 0.52 : 0.54)))) }); };
     const ro = new ResizeObserver(measure); ro.observe(el); measure();
     return () => ro.disconnect();
   }, [fill, simple]);
   const an = useAnalyses(hour);
   const cols = hour.columns, last = cols.length - 1, kmMax = cols.at(-1)?.sample.km || 1;
   const W = size.w, H = size.h, small = W < 560;
-  const l = small ? 38 : 52, r = 12, t = 12, b = simple ? 46 : 62;
+  const l = small ? 38 : 52, r = 12, t = 12, b = simple ? 76 : 62;
   const pw = W - l - r, ph = H - t - b, base = H - b;
   const x = (km: number) => l + (km / kmMax) * pw, y = (z: number) => t + ph * (1 - Math.max(0, Math.min(z, top)) / top);
   const cx = (i: number) => x(cols[i]!.sample.km);
@@ -71,12 +72,28 @@ export function SnowProfile({ hour, marks, terrain, layers: chosen, cursor, onCu
     const ctx = cv.getContext("2d"); if (!ctx) return;
     ctx.clearRect(0, 0, cw, ch);
     if ((!layers.temp && !simple) || cols.length < 2) return;
-    const NX = 120, NY = 64, img = new ImageData(NX, NY);
+    const NX = simple ? 180 : 120, NY = simple ? 90 : 64, img = new ImageData(NX, NY), ease = (v: number) => v * v * (3 - 2 * v);
+    // Nässe über mehrere Stützpunkte geglättet: einzelne Schauer geben einen weichen Schein statt senkrechter Säulen
+    const KERNEL = [0.08, 0.2, 0.44, 0.75, 1, 0.75, 0.44, 0.2, 0.08];
+    const wetSm = cols.map((_, i) => { let sum = 0, n = 0; KERNEL.forEach((kw, d) => { const c = cols[i + d - 4]; if (c) { sum += kw * ((c.precip ?? 0) >= WET_MM ? 1 : 0); n += kw; } }); return n ? sum / n : 0; });
     for (let ix = 0; ix < NX; ix++) {
       const km = (kmMax * ix) / (NX - 1);
       let i = 0; while (i < cols.length - 2 && cols[i + 1]!.sample.km < km) i++;
       const a = cols[i]!, bb = cols[i + 1]!;
       const f = bb.sample.km > a.sample.km ? Math.max(0, Math.min(1, (km - a.sample.km) / (bb.sample.km - a.sample.km))) : 0;
+      // Standardansicht: Flächen relativ zur Schneefallgrenze (eisblau darüber, warm darunter), trocken deutlich dezenter
+      const a0 = an[i], a1 = an[i + 1];
+      if (simple) {
+        if (!a0 || !a1 || a0.snowLine == null || a1.snowLine == null) continue;
+        // Übergang überall gleich breit: die gerechnete Mischzone springt zwischen Nachbarpunkten und gäbe Kanten
+        const ln = lerp(a0.snowLine, a1.snowLine, ease(f));
+        const wetness = lerp(wetSm[i]!, wetSm[i + 1]!, f);
+        for (let iy = 0; iy < NY; iy++) {
+          const [cr, cg, cb, al] = zoneRgba(top * (1 - (iy + 0.5) / NY), ln, ln, ln, wetness, top * 0.4), k = (iy * NX + ix) * 4;
+          img.data[k] = cr; img.data[k + 1] = cg; img.data[k + 2] = cb; img.data[k + 3] = Math.round(al * 255);
+        }
+        continue;
+      }
       for (let iy = 0; iy < NY; iy++) {
         const z = top * (1 - (iy + 0.5) / NY), ta = tAt(a, z), tb = tAt(bb, z);
         const tv = ta != null && tb != null ? lerp(ta, tb, f) : ta ?? tb;
@@ -89,11 +106,8 @@ export function SnowProfile({ hour, marks, terrain, layers: chosen, cursor, onCu
     off.width = NX; off.height = NY;
     off.getContext("2d")?.putImageData(img, 0, 0);
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
-    // Standardansicht: nur ein Hauch Temperatur als Stimmung im Hintergrund
-    ctx.globalAlpha = layers.temp ? 1 : 0.22;
     ctx.drawImage(off, 0, 0, cw, ch);
-    ctx.globalAlpha = 1;
-  }, [hour, cols, kmMax, pw, ph, layers.temp, top, simple]);
+  }, [hour, an, cols, kmMax, pw, ph, layers.temp, top, simple]);
 
   // Grenzlinien laufen monoton von Säule zu Säule (kein Überschwingen zwischen den Modellpunkten)
   const line = (vals: (number | null)[]) => runs(vals).filter((s) => s.length > 1).map((s) => monotonePath(s.map(({ i, v }): Pt => [cx(i), y(v)])));
@@ -136,15 +150,15 @@ export function SnowProfile({ hour, marks, terrain, layers: chosen, cursor, onCu
   const caps = layers.precip ? (["snow", "sleet", "freezing"] as const).flatMap((kind) => runs(profile.map((p, k) => { const j = near(p.km / pScale); return wet[j] && phases[j] === kind ? tp[k]! : null; }))
     .filter((s) => s.length > 1).map((s) => ({ d: smoothPath(s.map(({ v }) => v)), color: kind === "snow" ? SC.white : phaseCss(kind, 2) }))) : [];
   const wetCount = wet.filter(Boolean).length;
-  const perCol = wetCount ? Math.max(3, Math.min(12, Math.floor((small ? 110 : 220) / wetCount))) : 0;
-  const particles: { k: string; px: number; py: number; flake: boolean; delay: number; s: number }[] = [];
+  const perCol = wetCount ? Math.max(4, Math.min(16, Math.floor((small ? 150 : 320) / wetCount))) : 0;
+  const particles: { k: string; px: number; py: number; flake: boolean; delay: number; s: number; o: number }[] = [];
   if (layers.precip) cols.forEach((c, i) => {
     if (!wet[i]) return;
-    const n = Math.max(2, Math.min(perCol, Math.round(2 + (c.precip ?? 0) * 5)));
+    const n = Math.max(3, Math.min(perCol, Math.round(3 + (c.precip ?? 0) * 7)));
     for (let k = 0; k < n; k++) {
       const z = c.ground + 40 + hash01(i * 17 + k * 13 + 5) * (cloudTop(i) - c.ground - 40);
       const flake = z > hi[i]! ? true : z >= lo[i]! ? k % 2 === 0 : false;
-      particles.push({ k: `${i}-${k}`, px: lerp(cell0(i), cell1(i), hash01(i * 31 + k * 7)), py: y(z), flake, delay: -hash01(i * 3 + k * 29) * 3.4, s: 0.8 + hash01(i * 11 + k) * 0.7 });
+      particles.push({ k: `${i}-${k}`, px: lerp(cell0(i), cell1(i), hash01(i * 31 + k * 7)), py: y(z), flake, delay: -hash01(i * 3 + k * 29) * 4.6, s: 0.45 + hash01(i * 11 + k) ** 2 * 1.15, o: 0.4 + hash01(i * 23 + k * 5) * 0.6 });
     }
   });
   const wetClip = wetRuns.map((s) => ({ x: cell0(s[0]!.i), w: cell1(s.at(-1)!.i) - cell0(s[0]!.i) }));
@@ -173,7 +187,8 @@ export function SnowProfile({ hour, marks, terrain, layers: chosen, cursor, onCu
     return { z, along: n ? sum / n : 0 };
   }).filter((f) => Math.abs(f.along) >= 5) : [];
 
-  const ticks = axisTicks(top).filter((_, i, all) => !simple || all.length <= 3 || (all.length - 1 - i) % 2 === 0);
+  // Standardansicht: Höhenmarken alle 500 m
+  const ticks = simple ? Array.from({ length: Math.floor(top / 500) }, (_, k) => (k + 1) * 500) : axisTicks(top);
   const step = kmStep(kmMax), kmTicks: number[] = [];
   if (!simple) for (let k = step; k < kmMax - step * 0.35; k += step) kmTicks.push(k);
   // Ortsangaben: mittig unter dem Ort, aber nie über den Rand oder in den Nachbarn hinein
@@ -187,8 +202,6 @@ export function SnowProfile({ hour, marks, terrain, layers: chosen, cursor, onCu
   // Höchster Punkt der Grenze nur, wenn er sich klar vom tiefsten abhebt und nicht direkt daneben liegt
   const highest = an.reduce<{ i: number; z: number } | null>((m, a, i) => (a.snowLine != null && (!m || a.snowLine > m.z) ? { i, z: a.snowLine } : m), null);
   const pills = [lowest, highest && lowest && highest.z - lowest.z >= 200 && Math.abs(cx(highest.i) - cx(lowest.i)) > 90 && highest.z > cols[highest.i]!.ground + 50 ? highest : null].filter((v): v is { i: number; z: number } => v != null && v.z < top);
-  // Standardansicht: Fläche über der Schneefallgrenze als «hier Schnee», darunter «hier Regen»
-  const snowZone = simple ? runs(an.map((a) => a.snowLine)).filter((s) => s.length > 1).map((s) => `${monotonePath(s.map(({ i, v }): Pt => [cx(i), y(v)]))} L${cx(s.at(-1)!.i).toFixed(1)},${t} L${cx(s[0]!.i).toFixed(1)},${t}Z`) : [];
   const zoneAt = simple && lowest ? (lowest.i < last / 2 ? last : 0) : -1, zoneZ = zoneAt >= 0 ? an[zoneAt]?.snowLine ?? null : null;
   const probe = cursor ? probeAt(hour, an, Math.max(0, Math.min(kmMax, cursor.km)), cursor.z) : null;
 
@@ -207,7 +220,6 @@ export function SnowProfile({ hour, marks, terrain, layers: chosen, cursor, onCu
         <defs>
           <linearGradient id="sc-terrain" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={SC.terrainTop} /><stop offset="1" stopColor={SC.terrainBottom} /></linearGradient>
           <linearGradient id="sc-band" gradientUnits="userSpaceOnUse" x1="0" y1={t} x2="0" y2={base}><stop offset="0" stopColor={SC.white} stopOpacity="0.16" /><stop offset="1" stopColor={SC.ice} stopOpacity="0.1" /></linearGradient>
-          <linearGradient id="sc-zone" gradientUnits="userSpaceOnUse" x1="0" y1={t} x2="0" y2={base}><stop offset="0" stopColor={SC.white} stopOpacity="0.2" /><stop offset="1" stopColor={SC.ice} stopOpacity="0.07" /></linearGradient>
           <filter id="sc-soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="6" /></filter>
           <filter id="sc-glow" x="-20%" y="-60%" width="140%" height="220%"><feGaussianBlur stdDeviation="4" /></filter>
           <clipPath id="sc-ground"><path d={ground} /></clipPath>
@@ -225,7 +237,6 @@ export function SnowProfile({ hour, marks, terrain, layers: chosen, cursor, onCu
             {paths.map((d, j) => <path key={j} d={d} fill="none" stroke={SC.white} strokeOpacity={0.24} strokeWidth={0.8} />)}
             {label && <text x={label.x} y={label.y - 4} fontSize={11} fontWeight={600} fill={SC.white} fillOpacity={0.85} textAnchor="middle" {...halo}>{v > 0 ? "+" : ""}{v}°</text>}
           </g>)}
-          {snowZone.map((d, j) => <path key={j} d={d} fill="url(#sc-zone)" />)}
           <g filter="url(#sc-soft)">{veils.map((v) => <path key={v.k} d={v.d} fill={v.fill} fillOpacity={0.3} />)}</g>
           {layers.band && band && <path d={band} fill="url(#sc-band)" />}
           {flows.map((f) => <line key={f.z} x1={l} x2={W - r} y1={y(f.z)} y2={y(f.z)} stroke={SC.white} strokeOpacity={0.3} strokeWidth={1.2} strokeLinecap="round" strokeDasharray="3 21" className="sc-flow"
@@ -241,10 +252,11 @@ export function SnowProfile({ hour, marks, terrain, layers: chosen, cursor, onCu
             <path d={d} fill="none" stroke={SC.ice} strokeOpacity={0.6} strokeWidth={9} filter="url(#sc-glow)" />
             <path d={d} fill="none" stroke={SC.white} strokeWidth={simple ? 3.6 : 2.8} strokeLinecap="round" strokeLinejoin="round" />
           </g>)}</g>
-          {particles.map((p) => <g key={p.k} transform={`translate(${p.px.toFixed(1)},${p.py.toFixed(1)})`}>
+          {/* Teilchen nur an Stützpunkten mit gerechnetem Niederschlag; Grösse, Deckkraft und Tempo streuen für Tiefe */}
+          {particles.map((p) => <g key={p.k} transform={`translate(${p.px.toFixed(1)},${p.py.toFixed(1)})`} opacity={p.o.toFixed(2)}>
             {p.flake
-              ? <circle r={1.1 * p.s + 0.4} fill={SC.white} className="sc-flake" style={{ animationDelay: `${p.delay}s` }} />
-              : <line y1={-3.2 * p.s} y2={3.2 * p.s} stroke={SC.drop} strokeWidth={1.1} strokeLinecap="round" className="sc-drop" style={{ animationDelay: `${p.delay / 2}s` }} />}
+              ? <circle r={1.25 * p.s + 0.35} fill={SC.white} className="sc-flake" style={{ animationDelay: `${p.delay}s`, animationDuration: `${(5.2 - p.s * 1.5).toFixed(2)}s` }} />
+              : <g transform="rotate(9)"><line y1={-3.4 * p.s - 1} y2={3.4 * p.s + 1} stroke={SC.drop} strokeWidth={0.6 + p.s * 0.45} strokeLinecap="round" className="sc-drop" style={{ animationDelay: `${p.delay / 2}s`, animationDuration: `${(2.3 - p.s * 0.5).toFixed(2)}s` }} /></g>}
           </g>)}
           {windCols.map((c) => rows.map((z) => {
             const w = windAt(c.levels, z, tol); if (!w || z < c.ground + 180) return null;
@@ -285,7 +297,13 @@ export function SnowProfile({ hour, marks, terrain, layers: chosen, cursor, onCu
         {marks.map((m, mi) => { const c = cols[near(m.km)]!, tw = c.t2 != null && c.rh2 != null ? wetBulb(c.t2, c.rh2) : null, chance = tw == null ? 0 : snowChance(tw); return <g key={m.name + m.km}>
           <circle cx={x(c.sample.km)} cy={y(c.ground)} r={3} fill={SC.white} stroke={SC.ink} strokeWidth={1} />
           <text x={labelX[mi]} y={base + 19} fontSize={small ? 12 : 13.5} fontWeight={700} fill={SC.white}>{m.name}</text>
-          <text x={labelX[mi]} y={base + 34} fontSize={10.5} fill={SC.muted}>{fmtM(c.ground)} m{c.t2 != null ? ` · ${c.t2.toFixed(0)}°` : ""}</text>
+          <text x={labelX[mi]} y={base + 34} fontSize={10.5} fill={SC.muted}>{fmtM(c.ground)} m{c.t2 != null ? ` · ${Math.round(c.t2) + 0}°` : ""}</text>
+          {/* Standardansicht: Niederschlagsart am Ort zur gewählten Stunde; Späteres immer mit Uhrzeit */}
+          {simple && (() => { const j = near(m.km), now = wet[j] ? phases[j]! : null, nx = m.next && m.next.kind !== now ? m.next : null, kind = now ?? nx?.kind ?? null;
+            return <g data-testid="snowcast-place">
+              <text x={labelX[mi]} y={base + 49} fontSize={11} fontWeight={600} fill={kind ? phaseCss(kind, 0.3) : SC.muted}>{kind ? SHORT[kind] : "trocken"}</text>
+              {nx && <text x={labelX[mi]} y={base + 63} fontSize={10.5} fill={SC.muted}>{now ? `${SHORT[nx.kind]} ${nx.when}` : nx.when}</text>}
+            </g>; })()}
           {!simple && chance > 0 && <text x={labelX[mi]} y={base + 48} fontSize={10.5} fontWeight={600} fill={phaseCss("snow", 0.1)}>Schnee {chance} %</text>}
         </g>; })}
         {probe && <g pointerEvents="none">
