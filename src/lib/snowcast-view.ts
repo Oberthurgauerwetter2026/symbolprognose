@@ -244,6 +244,34 @@ export function strongestDrop(lines: (number | null)[][], window = 3, minDrop = 
   return best;
 }
 
+/**
+ * Ortsangaben unter dem Profil: möglichst mittig unter dem Ort, nie über den Rand und nie ineinander.
+ * Reicht der Platz nicht, fällt die am engsten stehende Zwischenstation weg (null); Start und Ziel bleiben immer.
+ */
+export function fitLabels(centers: number[], widths: number[], min: number, max: number, gap = 8): (number | null)[] {
+  const out: (number | null)[] = centers.map(() => null);
+  let keep = centers.map((_, i) => i);
+  while (keep.length) {
+    const w = keep.map((i) => widths[i] ?? 0), c = keep.map((i) => centers[i] ?? 0);
+    const x = c.map((v, k) => Math.max(min, Math.min(max - w[k]!, v - w[k]! / 2)));
+    for (let k = 1; k < x.length; k++) x[k] = Math.max(x[k]!, x[k - 1]! + w[k - 1]! + gap);
+    const last = x.length - 1;
+    if (x[last]! + w[last]! > max) {
+      x[last] = max - w[last]!;
+      for (let k = last - 1; k >= 0; k--) x[k] = Math.min(x[k]!, x[k + 1]! - w[k]! - gap);
+    }
+    if (x[0]! >= min - 0.5 || keep.length <= 2) {
+      x[0] = Math.max(min, x[0]!);
+      keep.forEach((i, k) => { out[i] = x[k]!; });
+      return out;
+    }
+    let drop = 1, best = Infinity;
+    for (let k = 1; k < last; k++) { const d = Math.min(c[k]! - c[k - 1]!, c[k + 1]! - c[k]!); if (d < best) { best = d; drop = k; } }
+    keep = keep.filter((_, k) => k !== drop);
+  }
+  return out;
+}
+
 export function kmStep(total: number): number {
   return total <= 30 ? 5 : total <= 80 ? 10 : total <= 200 ? 25 : 50;
 }

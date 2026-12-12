@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { ArrowDownRight, ArrowUpRight, ChevronDown, Info, CloudOff, CloudSnow, Download, Maximize2, Minimize2, Save, Snowflake, TrendingDown, type LucideIcon } from "lucide-react";
+import { ChevronDown, Info, CloudOff, CloudSnow, Download, Maximize2, Minimize2, Save, Snowflake, TrendingDown, type LucideIcon } from "lucide-react";
 import { DashboardLayout } from "@/components/dashboard-layout";
 import { hasStoredAdminLogin } from "@/components/admin/use-admin-session";
 import { useAnalyses } from "@/components/snowcast/section-chart";
@@ -11,6 +11,7 @@ import { PHASE_ICON, SPEEDS, SnowTimeline } from "@/components/snowcast/snow-tim
 import { PRESET_ROUTES, analyseColumn, haversineKm, sampleRoute, type LatLon } from "@/lib/snowcast";
 import { loadSection, loadTerrain } from "@/lib/snowcast-data";
 import { AXIS_TOPS, DRY_COLOR, SC, WET_MM, autoTop, blendHour, dirName, fmtM, groundPhase, hourPreview, kmStep, phaseCss, placeOutlook, pointAtKm, probeAt, routeSegments, sectionSummary, strongestDrop, type Phase, type SummaryIcon } from "@/lib/snowcast-view";
+import { mobileProductHeight } from '@/lib/mobile-product-fit';
 import { canonicalLink, ogUrl } from '@/lib/seo';
 
 const RouteMap = lazy(() => import("@/components/snowcast/route-map"));
@@ -42,9 +43,6 @@ const hm = (iso: string) => { const d = new Date(iso); return `${d.toLocaleDateS
 const hourOf = (iso: string) => `${hm(iso)} Uhr`;
 /** Zeitraster der Anzeige: Viertelstunden zwischen zwei Modellstunden (wie im Radar). */
 const QUARTER = 0.25, STEP_MS = 300;
-const clock = (iso: string, frac: number) => `${hm(iso)}:${String(Math.round(frac * 60)).padStart(2, "0")}`;
-/** Schritte der Kurzvorschau in der Standardansicht (Stunden ab jetzt). */
-const STEPS = [0, 3, 6, 12];
 const PLACE_TEXT: Record<Phase | "dry", string> = { snow: "Schnee", sleet: "Schneeregen", freezing: "Gefrierender Regen", rain: "Regen", dry: "Trocken" };
 
 /** Läuft weich auf die gewählte Stunde zu; grosse Sprünge und «Bewegung reduzieren» wechseln sofort. */
@@ -93,6 +91,9 @@ function SnowcastPage() {
   const [mode, setMode] = useState<"standard" | "expert">("standard");
   const expert = mode === "expert";
   const [info, setInfo] = useState(false);
+  // Handy: Auswahl, Grafik und Zeitleiste passen zusammen auf den Bildschirm
+  const fitRef = useRef<HTMLDivElement>(null);
+  const [fitH, setFitH] = useState<number | null>(null);
 
   useEffect(() => {
     setEditor(hasStoredAdminLogin());
@@ -170,9 +171,6 @@ function SnowcastPage() {
     return out;
   }, [points, samples]);
   const dropPlace = drop && sameRoute ? (() => { const km = samples[drop.col]?.km ?? 0; return marks.reduce((b, m) => (Math.abs(m.km - km) < Math.abs(b.km - km) ? m : b), marks[0]!); })() : null;
-  // Standardansicht: Verlauf der Grenze, Kurzvorschau und Aussicht je Ort
-  const lows = useMemo(() => previews.map((p) => p.snowMin), [previews]);
-  const steps = STEPS.map((d) => nowIdx + d).filter((i) => i < hours.length);
   // Je Ort: was nach der gewählten Stunde als Nächstes fällt, mit Uhrzeit (steht im Profil unter dem Ortsnamen)
   const noted = useMemo(() => {
     if (hours[0]?.columns.length !== samples.length) return marks;
@@ -183,9 +181,6 @@ function SnowcastPage() {
       return { ...m, next: o.kind !== "dry" && o.at != null && o.at > idx ? { kind: o.kind, when: `ab ${hourOf(hours[o.at]!.time)}` } : null };
     });
   }, [hours, allAn, samples, marks, idx]);
-  const minGround = Math.min(...(hours[0]?.columns.map((c) => c.ground) ?? [0]));
-  const rangeText = !view || view.snowMin == null ? "–" : view.allToGround ? `unter ${fmtM(minGround)}` : view.snowMax != null && fmtM(view.snowMax) !== fmtM(view.snowMin) ? `${fmtM(view.snowMin)}–${fmtM(view.snowMax)}` : fmtM(view.snowMin);
-  const lineText = (p: (typeof previews)[number] | undefined) => (p?.snowMin == null ? "–" : p.allToGround ? `< ${fmtM(minGround)}` : fmtM(p.snowMin));
   const modeSwitch = (
     <div role="group" aria-label="Ansicht" className="flex shrink-0 rounded-full bg-foreground/8 p-0.5">
       {(["standard", "expert"] as const).map((m) => <button key={m} aria-pressed={mode === m} onClick={() => setMode(m)} className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${mode === m ? "bg-foreground/90 text-[var(--sc-ink)]" : "text-muted-foreground hover:text-foreground"}`}>{m === "standard" ? "Standard" : "Experte"}</button>)}
@@ -229,7 +224,7 @@ function SnowcastPage() {
           </button>
           {!hour && <div className="flex h-[320px] items-center justify-center text-sm text-muted-foreground">{q.error ? (q.error as Error).message : "Modelldaten werden geladen …"}</div>}
           {hour && <div key={hour.columns.length + ":" + (hour.columns[0]?.sample.lat ?? 0) + ":" + (hour.columns.at(-1)?.sample.lon ?? 0)} className={`sc-in transition-opacity duration-300 ${full ? "h-full" : ""} ${q.isPlaceholderData ? "opacity-40" : ""}`}>
-            <SnowProfile hour={hour} marks={sameRoute ? noted : []} terrain={sameRoute ? terrainQ.data ?? null : null} layers={layers} cursor={cursor} onCursor={setCursor} top={top} fill={full} simple={!expert} />
+            <SnowProfile hour={hour} marks={sameRoute ? noted : []} terrain={sameRoute ? terrainQ.data ?? null : null} layers={layers} cursor={cursor} onCursor={setCursor} top={top} fill={full} simple={!expert} height={expert ? null : fitH} />
           </div>}
         </div>
       </div>
@@ -237,30 +232,34 @@ function SnowcastPage() {
         speed={speed} onSpeed={(v) => { setSpeed(v); persist({ speed: v }); }} dropAt={expert ? drop?.to ?? null : null} simple={!expert} />
     </div>
   );
+  const ready = hour != null;
+  useEffect(() => {
+    const el = fitRef.current;
+    if (!el || expert || full) { setFitH(null); return; }
+    const media = window.matchMedia("(max-width: 639px)");
+    let frame = 0;
+    const measure = () => {
+      frame = 0;
+      if (!media.matches) { setFitH(null); return; }
+      const chart = el.querySelector<HTMLElement>("[data-snowcast-profile]"); if (!chart) return;
+      // Die aufgeklappte Legende darf nach unten wachsen, ohne die Grafik zu stauchen
+      const extra = el.querySelector<HTMLElement>('[data-testid="snowcast-info"]')?.getBoundingClientRect().height ?? 0;
+      const box = el.getBoundingClientRect();
+      const h = Math.min(480, mobileProductHeight(window.innerHeight, box.top + window.scrollY, box.height - (extra ? extra + 12 : 0), chart.getBoundingClientRect().height, 230));
+      setFitH((prev) => (prev != null && Math.abs(prev - h) < 2 ? prev : h));
+    };
+    const schedule = () => { if (!frame) frame = requestAnimationFrame(measure); };
+    const ro = new ResizeObserver(schedule); ro.observe(el);
+    window.addEventListener("resize", schedule); media.addEventListener("change", schedule);
+    schedule();
+    return () => { cancelAnimationFrame(frame); ro.disconnect(); window.removeEventListener("resize", schedule); media.removeEventListener("change", schedule); };
+  }, [expert, full, ready]);
 
   return (
     <DashboardLayout title="Bodensee SnowCast" subtitle="Wo schneit es? Schneefallgrenze entlang der Strecke">
-      <div className="snowcast mx-auto w-full max-w-[1500px] px-3 py-4 sm:px-4 sm:py-5">
+      <div ref={fitRef} className="snowcast mx-auto w-full max-w-[1500px] px-3 py-4 sm:px-4 sm:py-5">
         <div className="sc-shell space-y-3 rounded-3xl p-3 sm:space-y-5 sm:p-7">
-          {/* Lage und Kennzahlen */}
-          {!expert && <header className="space-y-2.5">
-            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
-              <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5">
-                <span data-testid="snowcast-line" className="whitespace-nowrap font-display text-2xl font-semibold leading-tight tabular-nums sm:text-3xl">{rangeText}{view?.snowMin != null && " m"}</span>
-                <span className="min-w-0 text-[13px] leading-snug text-muted-foreground sm:text-sm">
-                  {view && !view.phases.length ? "Mögliche Schneefallgrenze" : "Schneefallgrenze"} · <span data-testid="snowcast-time">{hours[idx] ? clock(hours[idx]!.time, frac) : "…"}</span> · <span data-testid="snowcast-summary" className="text-foreground">{view ? (view.phases.length ? view.phases.map((ph) => PLACE_TEXT[ph]).join(", ") : "trocken") : q.error ? "keine Modelldaten" : "lädt …"}</span>
-                </span>
-              </div>
-              {editor && modeSwitch}
-            </div>
-            {steps.length > 1 && <div className="flex rounded-2xl bg-foreground/6 p-0.5 sm:rounded-full" role="group" aria-label="Schneefallgrenze in den nächsten Stunden">
-              {steps.map((i, k) => { const prev = k ? lows[steps[k - 1]!] : null, z = lows[i], d = prev != null && z != null ? z - prev : 0, Arrow = d <= -100 ? ArrowDownRight : d >= 100 ? ArrowUpRight : null;
-                return <button key={i} data-testid="snowcast-step" aria-pressed={idx === i} onClick={() => { setPlaying(false); setHourIdx(i === nowIdx ? nowPos : i); }} className={`flex min-w-0 flex-1 flex-col items-center justify-center gap-x-2 rounded-[14px] px-1 py-1 text-xs transition-colors sm:flex-row sm:rounded-full sm:py-1.5 ${idx === i ? "bg-foreground/16 text-foreground" : "text-muted-foreground hover:bg-foreground/8"}`}>
-                  <span className="truncate">{i === nowIdx ? "Jetzt" : hourOf(hours[i]!.time)}</span>
-                  <span className="flex items-center gap-1 font-display text-sm font-semibold tabular-nums text-foreground">{lineText(previews[i])}{previews[i]?.snowMin != null && " m"}{Arrow && <Arrow className="h-3.5 w-3.5 text-[var(--sc-teal)]" />}</span>
-                </button>; })}
-            </div>}
-          </header>}
+          {/* Standard ohne Kopfzeile: Schneefallgrenze und Uhrzeit stehen in der Grafik und am Filmstreifen (Nutzerwunsch) */}
           {expert && <div className="flex justify-end">{modeSwitch}</div>}
           {expert && <header className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end lg:gap-10">
             <div className="flex min-w-0 items-start gap-4">
@@ -297,7 +296,8 @@ function SnowcastPage() {
               </select>
               <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-white" />
             </div>
-            {!expert && <button onClick={() => setInfo((v) => !v)} aria-expanded={info} aria-label="Legende und Datenquellen" className={`ml-auto inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors ${info ? "bg-foreground/90 text-[var(--sc-ink)]" : "sc-glass text-foreground"}`}><Info className="h-4 w-4" /></button>}
+            {!expert && editor && <div className="ml-auto">{modeSwitch}</div>}
+            {!expert && <button onClick={() => setInfo((v) => !v)} aria-expanded={info} aria-label="Legende und Datenquellen" className={`${editor ? "" : "ml-auto "}inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors ${info ? "bg-foreground/90 text-[var(--sc-ink)]" : "sc-glass text-foreground"}`}><Info className="h-4 w-4" /></button>}
             {expert && <div className="relative">
               <select aria-label="Höhenachse" className="sc-glass appearance-none rounded-full py-2 pl-4 pr-9 text-sm font-medium text-foreground outline-hidden focus-visible:ring-2 focus-visible:ring-ring" value={String(axis)} onChange={(e) => { const v = e.target.value === "auto" ? "auto" as const : +e.target.value; setAxis(v); persist({ axis: v }); }}>
                 <option value="auto">Höhe: automatisch</option>

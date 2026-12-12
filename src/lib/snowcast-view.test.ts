@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import type { Level } from "./snowcast";
 import type { Column, SectionHour } from "./snowcast-data";
-import { zoneRgba, zoneSide, autoTop, axisTicks, dayPart, blendHour, dryLine, groundPhase, hourPreview, inversionLayers, kmStep, lerpAngle, lineTrend, placeOutlook, monotonePath, phaseRgb, probeAt, routeSegments, sectionSummary, smoothPath, snowChance, strongestDrop, tempRgb } from "./snowcast-view";
+import { zoneRgba, zoneSide, autoTop, fitLabels, axisTicks, dayPart, blendHour, dryLine, groundPhase, hourPreview, inversionLayers, kmStep, lerpAngle, lineTrend, placeOutlook, monotonePath, phaseRgb, probeAt, routeSegments, sectionSummary, smoothPath, snowChance, strongestDrop, tempRgb } from "./snowcast-view";
 import { DISPLAY_SCALE, FZRA_SCALE, SLEET_SCALE, SNOW_SCALE } from "./radar-palette";
 
 const lv = (z: number, t: number, wd = 0): Level => ({ z, t, rh: 100, ws: 20, wd });
@@ -158,6 +158,19 @@ describe("snowcast-view", () => {
     // nur innerhalb des Zeitfensters
     expect(lineTrend([1000, 1000, 1000, 300], 0, 2)?.dir).toBe("steady");
     expect(lineTrend([null, 500], 0)).toBeNull();
+  });
+  it("Ortsangaben bleiben im Bild und überlappen nicht", () => {
+    // Start am linken Rand: nicht abgeschnitten, sondern an den Rand geschoben
+    expect(fitLabels([40, 200, 360], [100, 80, 100], 4, 398)).toEqual([4, 160, 298]);
+    // Enge Nachbarn rücken auseinander, bleiben aber alle im Bild
+    const tight = fitLabels([40, 90, 360], [100, 100, 100], 4, 398);
+    expect(tight[0]).toBe(4);
+    expect(tight[1]).toBe(112);
+    // Zu wenig Platz: die engste Zwischenstation fällt weg, Start und Ziel bleiben
+    const few = fitLabels([40, 80, 200, 360], [120, 120, 120, 120], 4, 398);
+    expect(few).toEqual([4, null, 140, 278]);
+    // Selbst zwei passen nicht: Start bleibt am Rand statt abgeschnitten
+    expect(fitLabels([40, 360], [250, 250], 4, 398)[0]).toBe(4);
   });
   it("placeOutlook nennt die winterlichste Art am Ort und ihre erste Stunde", () => {
     expect(placeOutlook([null, "rain", "snow", "snow"], 0)).toEqual({ kind: "snow", at: 2 });

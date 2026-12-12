@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { useAnalyses } from "@/components/snowcast/section-chart";
 import { interpAt, wetBulb, type Level } from "@/lib/snowcast";
 import type { Column, SectionHour } from "@/lib/snowcast-data";
-import { SC, WET_MM, zoneRgba, type Phase, axisTicks, dirName, dryLine, fmtM, groundPhase, hash01, inversionLayers, kmStep, monotonePath, phaseCss, probeAt, smoothPath, snowChance, tempRgb } from "@/lib/snowcast-view";
+import { SC, WET_MM, zoneRgba, type Phase, axisTicks, dirName, dryLine, fitLabels, fmtM, groundPhase, hash01, inversionLayers, kmStep, monotonePath, phaseCss, probeAt, smoothPath, snowChance, tempRgb } from "@/lib/snowcast-view";
 
 export type ProfileLayers = { temp: boolean; iso: boolean; wind: boolean; precip: boolean; freezing: boolean; band: boolean; inv: boolean; cool: boolean };
 export type Cursor = { km: number; z: number | null };
@@ -41,19 +41,19 @@ function runs<T>(vals: (T | null)[]): { i: number; v: T }[][] {
   return out.filter((r) => r.length > 0);
 }
 
-export function SnowProfile({ hour, marks, terrain, layers: chosen, cursor, onCursor, top, fill = false, simple = false }: {
+export function SnowProfile({ hour, marks, terrain, layers: chosen, cursor, onCursor, top, fill = false, simple = false, height }: {
   hour: SectionHour; marks: Mark[]; terrain: { km: number; z: number }[] | null; layers: ProfileLayers;
-  cursor: Cursor | null; onCursor: (c: Cursor | null) => void; /** Obere Grenze der Höhenachse in m. */ top: number; fill?: boolean; /** Vereinfachte Standardansicht. */ simple?: boolean;
+  cursor: Cursor | null; onCursor: (c: Cursor | null) => void; /** Obere Grenze der Höhenachse in m. */ top: number; fill?: boolean; /** Vereinfachte Standardansicht. */ simple?: boolean; /** Feste Höhe in px (Handy: Grafik samt Zeitleiste passt auf den Bildschirm). */ height?: number | null;
 }) {
   const layers = simple ? SIMPLE : chosen;
   const wrap = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), field = useRef<HTMLCanvasElement | null>(null);
   const [size, setSize] = useState({ w: 900, h: 468 });
   useEffect(() => {
     const el = wrap.current; if (!el) return;
-    const measure = () => { const w = Math.max(280, el.clientWidth); setSize({ w, h: fill ? Math.max(260, el.clientHeight) : simple && w < 520 ? Math.round(Math.max(360, Math.min(440, w * 1.15))) : Math.round(Math.max(simple ? 300 : 320, Math.min(simple ? 560 : 580, w * (simple ? 0.52 : 0.54)))) }); };
+    const measure = () => { const w = Math.max(280, el.clientWidth); setSize({ w, h: fill ? Math.max(260, el.clientHeight) : height ? Math.round(height) : simple && w < 520 ? Math.round(Math.max(360, Math.min(440, w * 1.15))) : Math.round(Math.max(simple ? 300 : 320, Math.min(simple ? 560 : 580, w * (simple ? 0.52 : 0.54)))) }); };
     const ro = new ResizeObserver(measure); ro.observe(el); measure();
     return () => ro.disconnect();
-  }, [fill, simple]);
+  }, [fill, simple, height]);
   const an = useAnalyses(hour);
   const cols = hour.columns, last = cols.length - 1, kmMax = cols.at(-1)?.sample.km || 1;
   const W = size.w, H = size.h, small = W < 560;
@@ -191,32 +191,43 @@ export function SnowProfile({ hour, marks, terrain, layers: chosen, cursor, onCu
   const ticks = simple ? Array.from({ length: Math.floor(top / 500) }, (_, k) => (k + 1) * 500) : axisTicks(top);
   const step = kmStep(kmMax), kmTicks: number[] = [];
   if (!simple) for (let k = step; k < kmMax - step * 0.35; k += step) kmTicks.push(k);
-  // Ortsangaben: mittig unter dem Ort, aber nie über den Rand oder in den Nachbarn hinein
-  const labelX = (() => {
-    const wd = marks.map((m) => Math.max(m.name.length * (small ? 7.4 : 8.4), 78));
-    const x0 = marks.map((m, i) => Math.max(l - 30, Math.min(W - r - wd[i]!, x(m.km) - wd[i]! / 2)));
-    for (let i = marks.length - 2; i >= 0; i--) x0[i] = Math.min(x0[i]!, x0[i + 1]! - wd[i]! - 8);
-    return x0;
-  })();
+  // Ortsangaben: mittig unter dem Ort, nie über den Rand oder in den Nachbarn hinein; passt nicht alles, fällt eine Zwischenstation weg
+  const places = marks.map((m) => {
+    const j = near(m.km), c = cols[j]!, now = wet[j] ? phases[j]! : null, nx = simple && m.next && m.next.kind !== now ? m.next : null, kind = now ?? nx?.kind ?? null;
+    const tw = c.t2 != null && c.rh2 != null ? wetBulb(c.t2, c.rh2) : null, chance = tw == null ? 0 : snowChance(tw);
+    const when = nx ? (small ? nx.when.replace(" Uhr", "") : nx.when) : "";
+    const lines = [m.name, `${fmtM(c.ground)} m${c.t2 != null ? ` · ${Math.round(c.t2) + 0}°` : ""}`, simple ? (kind ? SHORT[kind] : "trocken") : chance > 0 ? `Schnee ${chance} %` : "", nx ? (now ? `${SHORT[nx.kind]} ${when}` : when) : ""];
+    const width = Math.max(lines[0]!.length * (small ? 7.4 : 8.4), lines[1]!.length * 5.9, lines[2]!.length * 6.3, lines[3]!.length * 5.7) + 4;
+    return { m, c, kind, lines, width };
+  });
+  const labelX = fitLabels(places.map((p) => x(p.c.sample.km)), places.map((p) => p.width), 4, W - 4, 8);
   const lowest = an.reduce<{ i: number; z: number } | null>((m, a, i) => (a.snowLine != null && (!m || a.snowLine < m.z) ? { i, z: a.snowLine } : m), null);
   // Höchster Punkt der Grenze nur, wenn er sich klar vom tiefsten abhebt und nicht direkt daneben liegt
   const highest = an.reduce<{ i: number; z: number } | null>((m, a, i) => (a.snowLine != null && (!m || a.snowLine > m.z) ? { i, z: a.snowLine } : m), null);
   const pills = [lowest, highest && lowest && highest.z - lowest.z >= 200 && Math.abs(cx(highest.i) - cx(lowest.i)) > 90 && highest.z > cols[highest.i]!.ground + 50 ? highest : null].filter((v): v is { i: number; z: number } => v != null && v.z < top);
   const zoneAt = simple && lowest ? (lowest.i < last / 2 ? last : 0) : -1, zoneZ = zoneAt >= 0 ? an[zoneAt]?.snowLine ?? null : null;
-  const probe = cursor ? probeAt(hour, an, Math.max(0, Math.min(kmMax, cursor.km)), cursor.z) : null;
+  const probe = cursor ? probeAt(hour, an, Math.max(0, Math.min(kmMax, cursor.km)), simple ? null : cursor.z) : null;
+  // Finger: die Anzeige bleibt nach dem Loslassen kurz stehen, statt sofort zu verschwinden
+  const hide = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(hide.current), []);
 
   const move = (e: PointerEvent<SVGSVGElement>) => {
+    window.clearTimeout(hide.current);
     const box = e.currentTarget.getBoundingClientRect(), px = e.clientX - box.left, py = e.clientY - box.top;
     if (px < l - 8 || px > W - r + 8) { onCursor(null); return; }
     onCursor({ km: Math.max(0, Math.min(1, (px - l) / pw)) * kmMax, z: Math.max(0, Math.min(1, 1 - (py - t) / ph)) * top });
+  };
+  const leave = (e: PointerEvent<SVGSVGElement>) => {
+    window.clearTimeout(hide.current);
+    if (e.pointerType === "mouse") onCursor(null); else hide.current = window.setTimeout(() => onCursor(null), 3500);
   };
   const halo = { paintOrder: "stroke" as const, stroke: SC.ink, strokeOpacity: 0.6, strokeWidth: 3 };
   const tipLeft = probe ? x(probe.km) : 0, tipRight = tipLeft > W * 0.58;
 
   return (
-    <div ref={wrap} className={`relative w-full select-none ${fill ? "h-full" : ""}`} style={fill ? undefined : { height: H }}>
+    <div ref={wrap} data-snowcast-profile className={`relative w-full select-none ${fill ? "h-full" : ""}`} style={fill ? undefined : { height: H }}>
       <canvas ref={canvas} data-x={l} data-y={t} data-w={pw} data-h={ph} className="pointer-events-none absolute" style={{ left: l, top: t, width: pw, height: ph }} aria-hidden />
-      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="absolute inset-0 touch-pan-y" role="img" aria-label={simple ? "Höhenprofil der Strecke mit Schneefallgrenze" : "Vertikalschnitt mit Temperatur, Wind, Nullgradgrenze und Schneefallgrenze"} fontFamily="SF Pro Text, -apple-system, system-ui, sans-serif" onPointerMove={move} onPointerDown={move} onPointerLeave={() => onCursor(null)}>
+      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="absolute inset-0 touch-pan-y" role="img" aria-label={simple ? "Höhenprofil der Strecke mit Schneefallgrenze" : "Vertikalschnitt mit Temperatur, Wind, Nullgradgrenze und Schneefallgrenze"} fontFamily="SF Pro Text, -apple-system, system-ui, sans-serif" onPointerMove={move} onPointerDown={move} onPointerLeave={leave}>
         <defs>
           <linearGradient id="sc-terrain" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={SC.terrainTop} /><stop offset="1" stopColor={SC.terrainBottom} /></linearGradient>
           <linearGradient id="sc-band" gradientUnits="userSpaceOnUse" x1="0" y1={t} x2="0" y2={base}><stop offset="0" stopColor={SC.white} stopOpacity="0.16" /><stop offset="1" stopColor={SC.ice} stopOpacity="0.1" /></linearGradient>
@@ -294,17 +305,15 @@ export function SnowProfile({ hour, marks, terrain, layers: chosen, cursor, onCu
         {layers.freezing && an[last]?.freezing != null && an[last]!.freezing! < top && <text x={W - r - 6} y={y(an[last]!.freezing!) - 6} textAnchor="end" fontSize={11} fontWeight={600} fill={SC.teal} {...halo}>0 °C</text>}
         {pills.map((pl) => { const label = `${fmtM(pl.z)} m`, wd = label.length * 6.6 + 18, px = Math.min(Math.max(cx(pl.i), l + wd / 2 + 2), W - r - wd / 2 - 2), py = Math.max(t + 24, y(pl.z));
           return <g key={pl.i}><rect x={px - wd / 2} y={py - 26} width={wd} height={18} rx={9} fill={SC.white} /><text x={px} y={py - 13.2} textAnchor="middle" fontSize={11} fontWeight={700} fill={SC.ink}>{label}</text></g>; })}
-        {marks.map((m, mi) => { const c = cols[near(m.km)]!, tw = c.t2 != null && c.rh2 != null ? wetBulb(c.t2, c.rh2) : null, chance = tw == null ? 0 : snowChance(tw); return <g key={m.name + m.km}>
-          <circle cx={x(c.sample.km)} cy={y(c.ground)} r={3} fill={SC.white} stroke={SC.ink} strokeWidth={1} />
-          <text x={labelX[mi]} y={base + 19} fontSize={small ? 12 : 13.5} fontWeight={700} fill={SC.white}>{m.name}</text>
-          <text x={labelX[mi]} y={base + 34} fontSize={10.5} fill={SC.muted}>{fmtM(c.ground)} m{c.t2 != null ? ` · ${Math.round(c.t2) + 0}°` : ""}</text>
-          {/* Standardansicht: Niederschlagsart am Ort zur gewählten Stunde; Späteres immer mit Uhrzeit */}
-          {simple && (() => { const j = near(m.km), now = wet[j] ? phases[j]! : null, nx = m.next && m.next.kind !== now ? m.next : null, kind = now ?? nx?.kind ?? null;
-            return <g data-testid="snowcast-place">
-              <text x={labelX[mi]} y={base + 49} fontSize={11} fontWeight={600} fill={kind ? phaseCss(kind, 0.3) : SC.muted}>{kind ? SHORT[kind] : "trocken"}</text>
-              {nx && <text x={labelX[mi]} y={base + 63} fontSize={10.5} fill={SC.muted}>{now ? `${SHORT[nx.kind]} ${nx.when}` : nx.when}</text>}
-            </g>; })()}
-          {!simple && chance > 0 && <text x={labelX[mi]} y={base + 48} fontSize={10.5} fontWeight={600} fill={phaseCss("snow", 0.1)}>Schnee {chance} %</text>}
+        {places.map((p, mi) => { const lx = labelX[mi]; return <g key={p.m.name + p.m.km}>
+          <circle cx={x(p.c.sample.km)} cy={y(p.c.ground)} r={3} fill={SC.white} stroke={SC.ink} strokeWidth={1} />
+          {lx != null && <g data-testid="snowcast-place">
+            <text x={lx} y={base + 19} fontSize={small ? 12 : 13.5} fontWeight={700} fill={SC.white}>{p.lines[0]}</text>
+            <text x={lx} y={base + 34} fontSize={10.5} fill={SC.muted}>{p.lines[1]}</text>
+            {/* Standardansicht: Niederschlagsart am Ort zur gewählten Stunde; Späteres immer mit Uhrzeit */}
+            {p.lines[2] && <text x={lx} y={base + (simple ? 49 : 48)} fontSize={simple ? 11 : 10.5} fontWeight={600} fill={simple ? (p.kind ? phaseCss(p.kind, 0.3) : SC.muted) : phaseCss("snow", 0.1)}>{p.lines[2]}</text>}
+            {p.lines[3] && <text x={lx} y={base + 63} fontSize={10.5} fill={SC.muted}>{p.lines[3]}</text>}
+          </g>}
         </g>; })}
         {probe && <g pointerEvents="none">
           <line x1={x(probe.km)} x2={x(probe.km)} y1={t} y2={base} stroke={SC.white} strokeOpacity={0.5} strokeDasharray="2 3" />
@@ -312,7 +321,14 @@ export function SnowProfile({ hour, marks, terrain, layers: chosen, cursor, onCu
           {probe.z != null && <circle cx={x(probe.km)} cy={y(probe.z)} r={4} fill={SC.white} stroke={SC.ink} strokeWidth={1.5} />}
         </g>}
       </svg>
-      {probe && <div data-testid="snowcast-tooltip" className="sc-glass sc-tip pointer-events-none absolute z-10 w-48 rounded-xl px-3 py-2 text-xs text-foreground" style={{ left: tipRight ? undefined : tipLeft + 12, right: tipRight ? W - tipLeft + 12 : undefined, top: Math.max(4, Math.min(H - 176, probe.z != null ? y(probe.z) - 40 : t + 8)) }}>
+      {/* Standardansicht: schmale Anzeige am oberen Rand, fährt waagrecht mit und liegt nie unter dem Finger */}
+      {probe && simple && (() => { const j = near(probe.km), kind = wet[j] ? phases[j]! : null, tw = 168;
+        return <div data-testid="snowcast-tooltip" className="sc-glass sc-tip pointer-events-none absolute z-10 rounded-xl px-2.5 py-1.5 text-[11px] leading-tight text-foreground" style={{ width: tw, top: 2, left: Math.max(2, Math.min(W - tw - (fill ? 2 : 46), tipLeft - tw / 2)) }}>
+          <div className="flex items-baseline justify-between gap-2"><span className="text-muted-foreground">km {probe.km.toFixed(0)} · {fmtM(probe.ground)} m</span><span className="font-display text-sm font-semibold tabular-nums">{probe.t != null ? `${Math.round(probe.t) + 0}°` : "–"}</span></div>
+          <div className="mt-0.5 flex items-baseline justify-between gap-2"><span className="text-muted-foreground">Schneefallgrenze</span><span className="font-semibold tabular-nums">{probe.snowLine != null ? `${fmtM(probe.snowLine)} m` : "–"}</span></div>
+          <div className="mt-0.5 font-semibold" style={{ color: kind ? phaseCss(kind, 0.3) : SC.muted }}>{kind ? `${SHORT[kind]} · ${probe.precip.toFixed(1)} mm/h` : "trocken"}</div>
+        </div>; })()}
+      {probe && !simple && <div data-testid="snowcast-tooltip" className="sc-glass sc-tip pointer-events-none absolute z-10 w-48 rounded-xl px-3 py-2 text-xs text-foreground" style={{ left: tipRight ? undefined : tipLeft + 12, right: tipRight ? W - tipLeft + 12 : undefined, top: Math.max(4, Math.min(H - 176, probe.z != null ? y(probe.z) - 40 : t + 8)) }}>
         <div className="text-muted-foreground">km {probe.km.toFixed(1)} · {fmtM(probe.z ?? probe.ground)} m</div>
         <div className="mt-0.5 font-display text-2xl font-semibold leading-none">{probe.t != null ? `${probe.t.toFixed(1)}°` : "–"}</div>
         <dl className="mt-1.5 grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-[11px]">
