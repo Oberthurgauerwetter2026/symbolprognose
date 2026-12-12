@@ -1,5 +1,5 @@
 /** Holt Modelldaten im Browser direkt bei Open-Meteo (keine geteilten Server-IPs). */
-import { PRESSURE_LEVELS, type Level, type Sample } from "./snowcast";
+import { PRESSURE_LEVELS, sampleRoute, type LatLon, type Level, type Sample } from "./snowcast";
 
 export type Column = { sample: Sample; ground: number; t2: number | null; rh2: number | null; precip: number | null; snow: number | null; levels: Level[] };
 export type SectionHour = { time: string; columns: Column[] };
@@ -48,4 +48,13 @@ export async function loadSection(samples: Sample[], hours = 48): Promise<Sectio
   }));
   if (!out.length || out.every((h) => h.columns.every((c) => c.levels.length < 3))) throw new Error("Für diese Strecke liefert das Modell keine Höhendaten.");
   return { hours: out, upperModel: "ICON-D2 (DWD, 2,2 km)", surfaceModel: surf ? "ICON-CH1 (MeteoSchweiz, 1 km)" : "–" };
+}
+
+/** Feines Geländeprofil der Strecke (nur für die Zeichnung; die Modellsäulen bleiben unverändert). */
+export async function loadTerrain(points: LatLon[]): Promise<{ km: number; z: number }[]> {
+  const s = sampleRoute(points, 0.4, 100);
+  const r = await fetch(`https://api.open-meteo.com/v1/elevation?latitude=${s.map((p) => p.lat.toFixed(4)).join(",")}&longitude=${s.map((p) => p.lon.toFixed(4)).join(",")}`);
+  if (!r.ok) throw new Error(`Geländeprofil nicht verfügbar (${r.status})`);
+  const j = (await r.json()) as { elevation?: number[] };
+  return s.map((p, i) => ({ km: p.km, z: j.elevation?.[i] ?? 0 }));
 }
