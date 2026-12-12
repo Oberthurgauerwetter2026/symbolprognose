@@ -1,6 +1,6 @@
 """Erzeugt die statischen Kartengrundlagen der Startseiten-Kacheln.
 
-Fotografiert die Originalkarten (/embed/*?clean=1) des laufenden Dev-Servers
+Fotografiert die Originalkarten (/vorschau/*?clean=1, Regionskarte /embed/region) des laufenden Dev-Servers
 einmal ohne ihre Live-Ebenen und schreibt Bild plus exakten Web-Mercator-
 Ausschnitt nach public/previews/ bzw. src/data/preview-bases.json. Die Kacheln
 legen darauf nur noch die aktuellen Daten – ohne eigene Karten-Instanz.
@@ -19,12 +19,12 @@ OUT = ROOT / "public" / "previews"
 ORIGIN = "http://localhost:8080"
 R = 20037508.342789244
 VIEWS = {
-    "radar": ("/embed/radar?clean=1", 440, 304 + 44, True, True),
-    "wind": ("/embed/wind?clean=1", 440, 304 + 44, True, True),
-    "warn": ("/embed/warnungen?clean=1", 440, 304 + 44, True, True),
-    "stations": ("/embed/stationen-extrem?stat=current&clean=1&region=1", 760, 330 + 44, True, False),
-    "satellite": ("/embed/satellit-loop?clean=1", 440, 304 + 44, False, True),
-    "sums": ("/embed/niederschlag?clean=1", 440, 304 + 44, True, True),
+    "radar": ("/vorschau/radar?clean=1", 440, 304 + 44, True, True),
+    "wind": ("/vorschau/wind?clean=1", 440, 304 + 44, True, True),
+    "warn": ("/vorschau/warnungen?clean=1", 440, 304 + 44, True, True),
+    "stations": ("/vorschau/stationen-extrem?stat=current&clean=1&region=1", 760, 330 + 44, True, False),
+    "satellite": ("/vorschau/satellit-loop?clean=1", 440, 304 + 44, False, True),
+    "sums": ("/vorschau/niederschlag?clean=1", 440, 304 + 44, True, True),
     "region": ("/embed/region", 440, 304 + 44, True, False),
 }
 ONLY = set(sys.argv[1:])

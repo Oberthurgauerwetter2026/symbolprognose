@@ -5,7 +5,7 @@ import { EmbedShell } from "@/components/embed-shell";
 import { LazySatelliteMap, preloadSatelliteMap } from "@/components/maps/lazy-maps";
 import { satelliteManifestQuery } from "@/lib/map-queries";
 
-export const Route = createFileRoute("/embed/satellit-loop")({
+export const Route = createFileRoute("/vorschau/satellit-loop")({
   staticData: { sitemap: false },
   component: EmbedSatellitLoop,
   loader: ({ context }) => {
@@ -17,12 +17,12 @@ export const Route = createFileRoute("/embed/satellit-loop")({
   },
   head: () => ({
     meta: [
-      { name: "description", content: "Satellit Loop (Embed) für den Oberthurgau von Oberthurgauer Wetter." },
-      { property: "og:title", content: "Satellit Loop (Embed) · Oberthurgauer Wetter" },
-      { property: "og:description", content: "Satellit Loop (Embed) für den Oberthurgau von Oberthurgauer Wetter." },
+      { name: "description", content: "Satellit Loop (Vorschau) für den Oberthurgau von Oberthurgauer Wetter." },
+      { property: "og:title", content: "Satellit Loop (Vorschau) · Oberthurgauer Wetter" },
+      { property: "og:description", content: "Satellit Loop (Vorschau) für den Oberthurgau von Oberthurgauer Wetter." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
-      { title: "Satellit Loop (Embed) · Oberthurgauer Wetter" },
+      { title: "Satellit Loop (Vorschau) · Oberthurgauer Wetter" },
       { name: "robots", content: "noindex" },
     ],
   }),

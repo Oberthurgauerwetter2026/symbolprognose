@@ -1,21 +1,11 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
+import { legacyEmbedTarget } from "@/lib/embed-redirects";
 
-// Frühere WordPress-Einbettungen gibt es nicht mehr: alte Adressen führen auf die passende Seite der Webseite.
-const TARGETS = {
-  lokal: "/karten/lokal",
-  "lokal-suche": "/karten/lokal",
-  "region-lokal": "/karten/region",
-  satellit: "/karten/satellit",
-  ticker: "/ticker",
-  "widget-radar": "/karten/radar",
-  "widget-warnungen": "/karten/warnungen",
-  "widget-wind": "/karten/wind",
-} as const;
-
+// Frühere Einbettungen gibt es nicht mehr: alte Adressen führen auf die passende Seite der Webseite.
+// /embed/region (Post) und /embed/ranglisten haben eigene Dateien und bleiben unberührt.
 export const Route = createFileRoute("/embed/$")({
   staticData: { sitemap: false },
   beforeLoad: ({ params }) => {
-    const key = (params._splat ?? "").replace(/\/+$/, "");
-    throw redirect({ to: key in TARGETS ? TARGETS[key as keyof typeof TARGETS] : "/", statusCode: 301 });
+    throw redirect({ to: legacyEmbedTarget(params._splat), statusCode: 301 });
   },
 });

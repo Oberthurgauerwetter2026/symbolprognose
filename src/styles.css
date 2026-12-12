@@ -301,16 +301,6 @@
   will-change: transform, opacity;
 }
 
-/* Embed-Fallback: server-gerenderter statischer Inhalt bleibt sichtbar,
-   solange das JS-Bundle nicht hydratisiert hat (z. B. Proxy/Signage-Display).
-   Sobald EmbedShell mounted und Inhalt vorhanden ist, wird .js-ok auf <html>
-   gesetzt → Live-Widget übernimmt, Fallback wird ausgeblendet. Bei einem
-   Chunk-Fehler entfernt EmbedShell die Klasse wieder. */
-.embed-fallback { display: block; background: transparent; min-height: 100%; }
-.embed-live { display: none; background: transparent; min-height: 100%; }
-html.js-ok .embed-fallback { display: none; }
-html.js-ok .embed-live { display: block; }
-
 .sums-model-header {
   background-color: color-mix(in srgb, var(--accent) 7%, var(--card));
   background-image: repeating-linear-gradient(135deg, transparent 0 8px, color-mix(in srgb, var(--accent) 5%, transparent) 8px 10px);
@@ -363,12 +353,10 @@ html.js-ok .embed-live { display: block; }
   .weather-mobile-product .sums-optimized [data-sums-map-frame] { min-height: 260px !important; }
 }
 
-/* Embed-Kontext: kein eigener Seitenhintergrund, damit die Host-Seite
-   (z. B. WordPress) durchscheint und kein grauer Rahmen entsteht. */
+/* Eingebettete Ansichten (Post-Karte, interne Vorschauen): kein eigener Seitenhintergrund,
+   damit die umgebende Seite durchscheint und kein grauer Rahmen entsteht. */
 html.embed,
-html.embed body,
-html.embed .embed-live,
-html.embed .embed-fallback {
+html.embed body {
   background: transparent;
 }
 

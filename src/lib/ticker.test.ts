@@ -39,7 +39,7 @@ describe("ticker catalog", () => {
     for (const phase of ["rain", "snow"]) for (const period of ["past", "future"]) for (const h of [12, 24, 48, 72]) {
       const p = _pb(`${phase}-${period}-${h}`);
       assert.ok(p);
-      assert.equal(productPreview(p)?.src, `/embed/niederschlag?p=${period}&m=${phase}&h=${h}&clean=1`);
+      assert.equal(productPreview(p)?.src, `/vorschau/niederschlag?p=${period}&m=${phase}&h=${h}&clean=1`);
     }
   });
   it("uses map-only previews for every local map", () => {

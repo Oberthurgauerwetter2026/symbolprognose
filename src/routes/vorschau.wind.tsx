@@ -6,7 +6,7 @@ import { LazyWindMap, preloadWindMap } from "@/components/maps/lazy-maps";
 import { MapSkeleton } from "@/components/maps/map-skeleton";
 import { windFramesQuery } from "@/lib/map-queries";
 
-export const Route = createFileRoute("/embed/wind")({
+export const Route = createFileRoute("/vorschau/wind")({
   staticData: { sitemap: false },
   component: EmbedWind,
   loader: ({ context }) => {
@@ -18,12 +18,12 @@ export const Route = createFileRoute("/embed/wind")({
   },
   head: () => ({
     meta: [
-      { name: "description", content: "Windprognose (Embed) für den Oberthurgau von Oberthurgauer Wetter." },
-      { property: "og:title", content: "Windprognose (Embed) · Oberthurgauer Wetter" },
-      { property: "og:description", content: "Windprognose (Embed) für den Oberthurgau von Oberthurgauer Wetter." },
+      { name: "description", content: "Windprognose (Vorschau) für den Oberthurgau von Oberthurgauer Wetter." },
+      { property: "og:title", content: "Windprognose (Vorschau) · Oberthurgauer Wetter" },
+      { property: "og:description", content: "Windprognose (Vorschau) für den Oberthurgau von Oberthurgauer Wetter." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
-      { title: "Windprognose (Embed) · Oberthurgauer Wetter" },
+      { title: "Windprognose (Vorschau) · Oberthurgauer Wetter" },
       { name: "robots", content: "noindex" },
     ],
   }),

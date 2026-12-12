@@ -18,7 +18,8 @@ describe('visit stats', () => {
     expect(countedPath('/karten/radar')).toBe(true);
     expect(countedPath('/admin')).toBe(false);
     expect(countedPath('/admin-ticker')).toBe(false);
-    expect(countedPath('/embed/radar')).toBe(false);
+    expect(countedPath('/embed/region')).toBe(false);
+    expect(countedPath('/vorschau/radar')).toBe(false);
     expect(countedPath('/embed-info')).toBe(false);
   });
   it('fills days without visits with zero and keeps them in order', () => {

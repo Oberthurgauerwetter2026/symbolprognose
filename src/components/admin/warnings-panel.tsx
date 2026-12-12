@@ -103,7 +103,7 @@ interface FormState {
   regionIds: string[];
   active: boolean;
   advisory: boolean;
-  /** Nur auf der neuen Seite sichtbar, nie in WordPress, kein Push. */
+  /** Nur auf den App-Seiten sichtbar, nie in Einbettungen, kein Push. */
   test: boolean;
 }
 
@@ -723,7 +723,7 @@ export function WarnAdminPanel({ password }: { password: string }) {
                 checked={form.test}
                 onChange={(e) => setForm((f) => ({ ...f, test: e.target.checked }))}
               />
-              Test – nur auf der neuen Seite (nicht in WordPress, ohne Push)
+              Test – nur zum Prüfen sichtbar (ohne Push)
             </label>
             <button
               type="submit"

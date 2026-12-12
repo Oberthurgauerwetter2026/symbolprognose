@@ -36,8 +36,8 @@ describe("Stations-Extremwerte", () => {
     assert.deepEqual(rankExtremes(stations, "max"), []);
   });
   it("Ticker bietet Tmin und Tmax als eigene Karten", () => {
-    assert.equal(productById("temp-min")?.embed, "/embed/stationen-extrem?stat=min&clean=1");
-    assert.equal(productById("temp-max")?.embed, "/embed/stationen-extrem?stat=max&clean=1");
+    assert.equal(productById("temp-min")?.embed, "/vorschau/stationen-extrem?stat=min&clean=1");
+    assert.equal(productById("temp-max")?.embed, "/vorschau/stationen-extrem?stat=max&clean=1");
   });
 });
 
@@ -64,12 +64,12 @@ describe("Neue Stationskarten", () => {
   });
   it("alle drei Ansichten sind einzeln im Ticker auswählbar", () => {
     for (const [product, stat] of [["temp-current", "current"], ["gust-today", "gust"], ["rain-today", "rain"]]) {
-      assert.equal(productById(product)?.embed, `/embed/stationen-extrem?stat=${stat}&clean=1`);
+      assert.equal(productById(product)?.embed, `/vorschau/stationen-extrem?stat=${stat}&clean=1`);
       assert.equal(parseStat(stat), stat);
     }
   });
   it("Live-Stationskarte nutzt die eigene Karte statt des alten Hubs", () => {
-    assert.equal(productById("hub-karte")?.embed, "/embed/stationen-extrem?stat=current&clean=1");
+    assert.equal(productById("hub-karte")?.embed, "/vorschau/stationen-extrem?stat=current&clean=1");
   });
   it("aktueller Wind: Böe in km/h mit Richtung, sonst Mittelwind; Regenrate in mm/h", () => {
     const live = { station_id: id, measured_at: "2026-11-14T22:40:00Z", temperature: 2, wind_speed: 2, wind_gust: 5, wind_dir: 82, rain_rate: 1.2 };

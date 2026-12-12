@@ -125,7 +125,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: React.ReactNode }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const isEmbed = pathname.startsWith("/embed");
+  const isEmbed = pathname.startsWith("/embed") || pathname.startsWith("/vorschau");
   return (
     <html lang="de-CH" className={isEmbed ? "embed" : undefined} suppressHydrationWarning>
 

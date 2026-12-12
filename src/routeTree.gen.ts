@@ -33,15 +33,8 @@ import { Route as AdminBerichtRouteImport } from './routes/admin_.bericht'
 import { Route as AdminFrontenRouteImport } from './routes/admin_.fronten'
 import { Route as AdminRanglistenRouteImport } from './routes/admin_.ranglisten'
 import { Route as EmbedSplatRouteImport } from './routes/embed.$'
-import { Route as EmbedLokalprognoseRouteImport } from './routes/embed.lokalprognose'
-import { Route as EmbedNiederschlagRouteImport } from './routes/embed.niederschlag'
-import { Route as EmbedRadarRouteImport } from './routes/embed.radar'
 import { Route as EmbedRanglistenRouteImport } from './routes/embed.ranglisten'
 import { Route as EmbedRegionRouteImport } from './routes/embed.region'
-import { Route as EmbedSatellitLoopRouteImport } from './routes/embed.satellit-loop'
-import { Route as EmbedStationenExtremRouteImport } from './routes/embed.stationen-extrem'
-import { Route as EmbedWarnungenRouteImport } from './routes/embed.warnungen'
-import { Route as EmbedWindRouteImport } from './routes/embed.wind'
 import { Route as InternIconsRouteImport } from './routes/intern.icons'
 import { Route as KartenBodendruckRouteImport } from './routes/karten.bodendruck'
 import { Route as KartenLokalRouteImport } from './routes/karten.lokal'
@@ -55,6 +48,13 @@ import { Route as KartenWarnungenRouteImport } from './routes/karten.warnungen'
 import { Route as KartenWindRouteImport } from './routes/karten.wind'
 import { Route as NewsIndexRouteImport } from './routes/news.index'
 import { Route as NewsSlugRouteImport } from './routes/news.$slug'
+import { Route as VorschauLokalprognoseRouteImport } from './routes/vorschau.lokalprognose'
+import { Route as VorschauNiederschlagRouteImport } from './routes/vorschau.niederschlag'
+import { Route as VorschauRadarRouteImport } from './routes/vorschau.radar'
+import { Route as VorschauSatellitLoopRouteImport } from './routes/vorschau.satellit-loop'
+import { Route as VorschauStationenExtremRouteImport } from './routes/vorschau.stationen-extrem'
+import { Route as VorschauWarnungenRouteImport } from './routes/vorschau.warnungen'
+import { Route as VorschauWindRouteImport } from './routes/vorschau.wind'
 import { Route as WissenswertesIndexRouteImport } from './routes/wissenswertes.index'
 import { Route as WissenswertesSlugRouteImport } from './routes/wissenswertes.$slug'
 import { Route as ApiPublicAdminManifestRouteImport } from './routes/api/public/admin-manifest'
@@ -198,21 +198,6 @@ const EmbedSplatRoute = EmbedSplatRouteImport.update({
   path: '/embed/$',
   getParentRoute: () => rootRouteImport,
 } as any)
-const EmbedLokalprognoseRoute = EmbedLokalprognoseRouteImport.update({
-  id: '/embed/lokalprognose',
-  path: '/embed/lokalprognose',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const EmbedNiederschlagRoute = EmbedNiederschlagRouteImport.update({
-  id: '/embed/niederschlag',
-  path: '/embed/niederschlag',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const EmbedRadarRoute = EmbedRadarRouteImport.update({
-  id: '/embed/radar',
-  path: '/embed/radar',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const EmbedRanglistenRoute = EmbedRanglistenRouteImport.update({
   id: '/embed/ranglisten',
   path: '/embed/ranglisten',
@@ -221,26 +206,6 @@ const EmbedRanglistenRoute = EmbedRanglistenRouteImport.update({
 const EmbedRegionRoute = EmbedRegionRouteImport.update({
   id: '/embed/region',
   path: '/embed/region',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const EmbedSatellitLoopRoute = EmbedSatellitLoopRouteImport.update({
-  id: '/embed/satellit-loop',
-  path: '/embed/satellit-loop',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const EmbedStationenExtremRoute = EmbedStationenExtremRouteImport.update({
-  id: '/embed/stationen-extrem',
-  path: '/embed/stationen-extrem',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const EmbedWarnungenRoute = EmbedWarnungenRouteImport.update({
-  id: '/embed/warnungen',
-  path: '/embed/warnungen',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const EmbedWindRoute = EmbedWindRouteImport.update({
-  id: '/embed/wind',
-  path: '/embed/wind',
   getParentRoute: () => rootRouteImport,
 } as any)
 const InternIconsRoute = InternIconsRouteImport.update({
@@ -306,6 +271,41 @@ const NewsIndexRoute = NewsIndexRouteImport.update({
 const NewsSlugRoute = NewsSlugRouteImport.update({
   id: '/news/$slug',
   path: '/news/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VorschauLokalprognoseRoute = VorschauLokalprognoseRouteImport.update({
+  id: '/vorschau/lokalprognose',
+  path: '/vorschau/lokalprognose',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VorschauNiederschlagRoute = VorschauNiederschlagRouteImport.update({
+  id: '/vorschau/niederschlag',
+  path: '/vorschau/niederschlag',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VorschauRadarRoute = VorschauRadarRouteImport.update({
+  id: '/vorschau/radar',
+  path: '/vorschau/radar',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VorschauSatellitLoopRoute = VorschauSatellitLoopRouteImport.update({
+  id: '/vorschau/satellit-loop',
+  path: '/vorschau/satellit-loop',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VorschauStationenExtremRoute = VorschauStationenExtremRouteImport.update({
+  id: '/vorschau/stationen-extrem',
+  path: '/vorschau/stationen-extrem',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VorschauWarnungenRoute = VorschauWarnungenRouteImport.update({
+  id: '/vorschau/warnungen',
+  path: '/vorschau/warnungen',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VorschauWindRoute = VorschauWindRouteImport.update({
+  id: '/vorschau/wind',
+  path: '/vorschau/wind',
   getParentRoute: () => rootRouteImport,
 } as any)
 const WissenswertesIndexRoute = WissenswertesIndexRouteImport.update({
@@ -456,15 +456,8 @@ export interface FileRoutesByFullPath {
   '/admin/fronten': typeof AdminFrontenRoute
   '/admin/ranglisten': typeof AdminRanglistenRoute
   '/embed/$': typeof EmbedSplatRoute
-  '/embed/lokalprognose': typeof EmbedLokalprognoseRoute
-  '/embed/niederschlag': typeof EmbedNiederschlagRoute
-  '/embed/radar': typeof EmbedRadarRoute
   '/embed/ranglisten': typeof EmbedRanglistenRoute
   '/embed/region': typeof EmbedRegionRoute
-  '/embed/satellit-loop': typeof EmbedSatellitLoopRoute
-  '/embed/stationen-extrem': typeof EmbedStationenExtremRoute
-  '/embed/warnungen': typeof EmbedWarnungenRoute
-  '/embed/wind': typeof EmbedWindRoute
   '/intern/icons': typeof InternIconsRoute
   '/karten/bodendruck': typeof KartenBodendruckRoute
   '/karten/lokal': typeof KartenLokalRoute
@@ -477,6 +470,13 @@ export interface FileRoutesByFullPath {
   '/karten/warnungen': typeof KartenWarnungenRoute
   '/karten/wind': typeof KartenWindRoute
   '/news/$slug': typeof NewsSlugRoute
+  '/vorschau/lokalprognose': typeof VorschauLokalprognoseRoute
+  '/vorschau/niederschlag': typeof VorschauNiederschlagRoute
+  '/vorschau/radar': typeof VorschauRadarRoute
+  '/vorschau/satellit-loop': typeof VorschauSatellitLoopRoute
+  '/vorschau/stationen-extrem': typeof VorschauStationenExtremRoute
+  '/vorschau/warnungen': typeof VorschauWarnungenRoute
+  '/vorschau/wind': typeof VorschauWindRoute
   '/wissenswertes/$slug': typeof WissenswertesSlugRoute
   '/news/': typeof NewsIndexRoute
   '/wissenswertes/': typeof WissenswertesIndexRoute
@@ -526,15 +526,8 @@ export interface FileRoutesByTo {
   '/admin/fronten': typeof AdminFrontenRoute
   '/admin/ranglisten': typeof AdminRanglistenRoute
   '/embed/$': typeof EmbedSplatRoute
-  '/embed/lokalprognose': typeof EmbedLokalprognoseRoute
-  '/embed/niederschlag': typeof EmbedNiederschlagRoute
-  '/embed/radar': typeof EmbedRadarRoute
   '/embed/ranglisten': typeof EmbedRanglistenRoute
   '/embed/region': typeof EmbedRegionRoute
-  '/embed/satellit-loop': typeof EmbedSatellitLoopRoute
-  '/embed/stationen-extrem': typeof EmbedStationenExtremRoute
-  '/embed/warnungen': typeof EmbedWarnungenRoute
-  '/embed/wind': typeof EmbedWindRoute
   '/intern/icons': typeof InternIconsRoute
   '/karten/bodendruck': typeof KartenBodendruckRoute
   '/karten/lokal': typeof KartenLokalRoute
@@ -547,6 +540,13 @@ export interface FileRoutesByTo {
   '/karten/warnungen': typeof KartenWarnungenRoute
   '/karten/wind': typeof KartenWindRoute
   '/news/$slug': typeof NewsSlugRoute
+  '/vorschau/lokalprognose': typeof VorschauLokalprognoseRoute
+  '/vorschau/niederschlag': typeof VorschauNiederschlagRoute
+  '/vorschau/radar': typeof VorschauRadarRoute
+  '/vorschau/satellit-loop': typeof VorschauSatellitLoopRoute
+  '/vorschau/stationen-extrem': typeof VorschauStationenExtremRoute
+  '/vorschau/warnungen': typeof VorschauWarnungenRoute
+  '/vorschau/wind': typeof VorschauWindRoute
   '/wissenswertes/$slug': typeof WissenswertesSlugRoute
   '/news': typeof NewsIndexRoute
   '/wissenswertes': typeof WissenswertesIndexRoute
@@ -597,15 +597,8 @@ export interface FileRoutesById {
   '/admin_/fronten': typeof AdminFrontenRoute
   '/admin_/ranglisten': typeof AdminRanglistenRoute
   '/embed/$': typeof EmbedSplatRoute
-  '/embed/lokalprognose': typeof EmbedLokalprognoseRoute
-  '/embed/niederschlag': typeof EmbedNiederschlagRoute
-  '/embed/radar': typeof EmbedRadarRoute
   '/embed/ranglisten': typeof EmbedRanglistenRoute
   '/embed/region': typeof EmbedRegionRoute
-  '/embed/satellit-loop': typeof EmbedSatellitLoopRoute
-  '/embed/stationen-extrem': typeof EmbedStationenExtremRoute
-  '/embed/warnungen': typeof EmbedWarnungenRoute
-  '/embed/wind': typeof EmbedWindRoute
   '/intern/icons': typeof InternIconsRoute
   '/karten/bodendruck': typeof KartenBodendruckRoute
   '/karten/lokal': typeof KartenLokalRoute
@@ -618,6 +611,13 @@ export interface FileRoutesById {
   '/karten/warnungen': typeof KartenWarnungenRoute
   '/karten/wind': typeof KartenWindRoute
   '/news/$slug': typeof NewsSlugRoute
+  '/vorschau/lokalprognose': typeof VorschauLokalprognoseRoute
+  '/vorschau/niederschlag': typeof VorschauNiederschlagRoute
+  '/vorschau/radar': typeof VorschauRadarRoute
+  '/vorschau/satellit-loop': typeof VorschauSatellitLoopRoute
+  '/vorschau/stationen-extrem': typeof VorschauStationenExtremRoute
+  '/vorschau/warnungen': typeof VorschauWarnungenRoute
+  '/vorschau/wind': typeof VorschauWindRoute
   '/wissenswertes/$slug': typeof WissenswertesSlugRoute
   '/news/': typeof NewsIndexRoute
   '/wissenswertes/': typeof WissenswertesIndexRoute
@@ -669,15 +669,8 @@ export interface FileRouteTypes {
     | '/admin/fronten'
     | '/admin/ranglisten'
     | '/embed/$'
-    | '/embed/lokalprognose'
-    | '/embed/niederschlag'
-    | '/embed/radar'
     | '/embed/ranglisten'
     | '/embed/region'
-    | '/embed/satellit-loop'
-    | '/embed/stationen-extrem'
-    | '/embed/warnungen'
-    | '/embed/wind'
     | '/intern/icons'
     | '/karten/bodendruck'
     | '/karten/lokal'
@@ -690,6 +683,13 @@ export interface FileRouteTypes {
     | '/karten/warnungen'
     | '/karten/wind'
     | '/news/$slug'
+    | '/vorschau/lokalprognose'
+    | '/vorschau/niederschlag'
+    | '/vorschau/radar'
+    | '/vorschau/satellit-loop'
+    | '/vorschau/stationen-extrem'
+    | '/vorschau/warnungen'
+    | '/vorschau/wind'
     | '/wissenswertes/$slug'
     | '/news/'
     | '/wissenswertes/'
@@ -739,15 +739,8 @@ export interface FileRouteTypes {
     | '/admin/fronten'
     | '/admin/ranglisten'
     | '/embed/$'
-    | '/embed/lokalprognose'
-    | '/embed/niederschlag'
-    | '/embed/radar'
     | '/embed/ranglisten'
     | '/embed/region'
-    | '/embed/satellit-loop'
-    | '/embed/stationen-extrem'
-    | '/embed/warnungen'
-    | '/embed/wind'
     | '/intern/icons'
     | '/karten/bodendruck'
     | '/karten/lokal'
@@ -760,6 +753,13 @@ export interface FileRouteTypes {
     | '/karten/warnungen'
     | '/karten/wind'
     | '/news/$slug'
+    | '/vorschau/lokalprognose'
+    | '/vorschau/niederschlag'
+    | '/vorschau/radar'
+    | '/vorschau/satellit-loop'
+    | '/vorschau/stationen-extrem'
+    | '/vorschau/warnungen'
+    | '/vorschau/wind'
     | '/wissenswertes/$slug'
     | '/news'
     | '/wissenswertes'
@@ -809,15 +809,8 @@ export interface FileRouteTypes {
     | '/admin_/fronten'
     | '/admin_/ranglisten'
     | '/embed/$'
-    | '/embed/lokalprognose'
-    | '/embed/niederschlag'
-    | '/embed/radar'
     | '/embed/ranglisten'
     | '/embed/region'
-    | '/embed/satellit-loop'
-    | '/embed/stationen-extrem'
-    | '/embed/warnungen'
-    | '/embed/wind'
     | '/intern/icons'
     | '/karten/bodendruck'
     | '/karten/lokal'
@@ -830,6 +823,13 @@ export interface FileRouteTypes {
     | '/karten/warnungen'
     | '/karten/wind'
     | '/news/$slug'
+    | '/vorschau/lokalprognose'
+    | '/vorschau/niederschlag'
+    | '/vorschau/radar'
+    | '/vorschau/satellit-loop'
+    | '/vorschau/stationen-extrem'
+    | '/vorschau/warnungen'
+    | '/vorschau/wind'
     | '/wissenswertes/$slug'
     | '/news/'
     | '/wissenswertes/'
@@ -880,15 +880,8 @@ export interface RootRouteChildren {
   AdminFrontenRoute: typeof AdminFrontenRoute
   AdminRanglistenRoute: typeof AdminRanglistenRoute
   EmbedSplatRoute: typeof EmbedSplatRoute
-  EmbedLokalprognoseRoute: typeof EmbedLokalprognoseRoute
-  EmbedNiederschlagRoute: typeof EmbedNiederschlagRoute
-  EmbedRadarRoute: typeof EmbedRadarRoute
   EmbedRanglistenRoute: typeof EmbedRanglistenRoute
   EmbedRegionRoute: typeof EmbedRegionRoute
-  EmbedSatellitLoopRoute: typeof EmbedSatellitLoopRoute
-  EmbedStationenExtremRoute: typeof EmbedStationenExtremRoute
-  EmbedWarnungenRoute: typeof EmbedWarnungenRoute
-  EmbedWindRoute: typeof EmbedWindRoute
   InternIconsRoute: typeof InternIconsRoute
   KartenBodendruckRoute: typeof KartenBodendruckRoute
   KartenLokalRoute: typeof KartenLokalRoute
@@ -901,6 +894,13 @@ export interface RootRouteChildren {
   KartenWarnungenRoute: typeof KartenWarnungenRoute
   KartenWindRoute: typeof KartenWindRoute
   NewsSlugRoute: typeof NewsSlugRoute
+  VorschauLokalprognoseRoute: typeof VorschauLokalprognoseRoute
+  VorschauNiederschlagRoute: typeof VorschauNiederschlagRoute
+  VorschauRadarRoute: typeof VorschauRadarRoute
+  VorschauSatellitLoopRoute: typeof VorschauSatellitLoopRoute
+  VorschauStationenExtremRoute: typeof VorschauStationenExtremRoute
+  VorschauWarnungenRoute: typeof VorschauWarnungenRoute
+  VorschauWindRoute: typeof VorschauWindRoute
   WissenswertesSlugRoute: typeof WissenswertesSlugRoute
   NewsIndexRoute: typeof NewsIndexRoute
   WissenswertesIndexRoute: typeof WissenswertesIndexRoute
@@ -1096,27 +1096,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EmbedSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/embed/lokalprognose': {
-      id: '/embed/lokalprognose'
-      path: '/embed/lokalprognose'
-      fullPath: '/embed/lokalprognose'
-      preLoaderRoute: typeof EmbedLokalprognoseRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/embed/niederschlag': {
-      id: '/embed/niederschlag'
-      path: '/embed/niederschlag'
-      fullPath: '/embed/niederschlag'
-      preLoaderRoute: typeof EmbedNiederschlagRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/embed/radar': {
-      id: '/embed/radar'
-      path: '/embed/radar'
-      fullPath: '/embed/radar'
-      preLoaderRoute: typeof EmbedRadarRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/embed/ranglisten': {
       id: '/embed/ranglisten'
       path: '/embed/ranglisten'
@@ -1129,34 +1108,6 @@ declare module '@tanstack/react-router' {
       path: '/embed/region'
       fullPath: '/embed/region'
       preLoaderRoute: typeof EmbedRegionRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/embed/satellit-loop': {
-      id: '/embed/satellit-loop'
-      path: '/embed/satellit-loop'
-      fullPath: '/embed/satellit-loop'
-      preLoaderRoute: typeof EmbedSatellitLoopRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/embed/stationen-extrem': {
-      id: '/embed/stationen-extrem'
-      path: '/embed/stationen-extrem'
-      fullPath: '/embed/stationen-extrem'
-      preLoaderRoute: typeof EmbedStationenExtremRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/embed/warnungen': {
-      id: '/embed/warnungen'
-      path: '/embed/warnungen'
-      fullPath: '/embed/warnungen'
-      preLoaderRoute: typeof EmbedWarnungenRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/embed/wind': {
-      id: '/embed/wind'
-      path: '/embed/wind'
-      fullPath: '/embed/wind'
-      preLoaderRoute: typeof EmbedWindRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/intern/icons': {
@@ -1248,6 +1199,55 @@ declare module '@tanstack/react-router' {
       path: '/news/$slug'
       fullPath: '/news/$slug'
       preLoaderRoute: typeof NewsSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/vorschau/lokalprognose': {
+      id: '/vorschau/lokalprognose'
+      path: '/vorschau/lokalprognose'
+      fullPath: '/vorschau/lokalprognose'
+      preLoaderRoute: typeof VorschauLokalprognoseRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/vorschau/niederschlag': {
+      id: '/vorschau/niederschlag'
+      path: '/vorschau/niederschlag'
+      fullPath: '/vorschau/niederschlag'
+      preLoaderRoute: typeof VorschauNiederschlagRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/vorschau/radar': {
+      id: '/vorschau/radar'
+      path: '/vorschau/radar'
+      fullPath: '/vorschau/radar'
+      preLoaderRoute: typeof VorschauRadarRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/vorschau/satellit-loop': {
+      id: '/vorschau/satellit-loop'
+      path: '/vorschau/satellit-loop'
+      fullPath: '/vorschau/satellit-loop'
+      preLoaderRoute: typeof VorschauSatellitLoopRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/vorschau/stationen-extrem': {
+      id: '/vorschau/stationen-extrem'
+      path: '/vorschau/stationen-extrem'
+      fullPath: '/vorschau/stationen-extrem'
+      preLoaderRoute: typeof VorschauStationenExtremRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/vorschau/warnungen': {
+      id: '/vorschau/warnungen'
+      path: '/vorschau/warnungen'
+      fullPath: '/vorschau/warnungen'
+      preLoaderRoute: typeof VorschauWarnungenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/vorschau/wind': {
+      id: '/vorschau/wind'
+      path: '/vorschau/wind'
+      fullPath: '/vorschau/wind'
+      preLoaderRoute: typeof VorschauWindRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/wissenswertes/': {
@@ -1432,15 +1432,8 @@ const rootRouteChildren: RootRouteChildren = {
   AdminFrontenRoute: AdminFrontenRoute,
   AdminRanglistenRoute: AdminRanglistenRoute,
   EmbedSplatRoute: EmbedSplatRoute,
-  EmbedLokalprognoseRoute: EmbedLokalprognoseRoute,
-  EmbedNiederschlagRoute: EmbedNiederschlagRoute,
-  EmbedRadarRoute: EmbedRadarRoute,
   EmbedRanglistenRoute: EmbedRanglistenRoute,
   EmbedRegionRoute: EmbedRegionRoute,
-  EmbedSatellitLoopRoute: EmbedSatellitLoopRoute,
-  EmbedStationenExtremRoute: EmbedStationenExtremRoute,
-  EmbedWarnungenRoute: EmbedWarnungenRoute,
-  EmbedWindRoute: EmbedWindRoute,
   InternIconsRoute: InternIconsRoute,
   KartenBodendruckRoute: KartenBodendruckRoute,
   KartenLokalRoute: KartenLokalRoute,
@@ -1453,6 +1446,13 @@ const rootRouteChildren: RootRouteChildren = {
   KartenWarnungenRoute: KartenWarnungenRoute,
   KartenWindRoute: KartenWindRoute,
   NewsSlugRoute: NewsSlugRoute,
+  VorschauLokalprognoseRoute: VorschauLokalprognoseRoute,
+  VorschauNiederschlagRoute: VorschauNiederschlagRoute,
+  VorschauRadarRoute: VorschauRadarRoute,
+  VorschauSatellitLoopRoute: VorschauSatellitLoopRoute,
+  VorschauStationenExtremRoute: VorschauStationenExtremRoute,
+  VorschauWarnungenRoute: VorschauWarnungenRoute,
+  VorschauWindRoute: VorschauWindRoute,
   WissenswertesSlugRoute: WissenswertesSlugRoute,
   NewsIndexRoute: NewsIndexRoute,
   WissenswertesIndexRoute: WissenswertesIndexRoute,

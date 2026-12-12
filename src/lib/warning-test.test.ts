@@ -8,9 +8,8 @@ describe("test warnings stay on the new site", () => {
     expect(showsTestWarnings("/karten/region")).toBe(true);
     expect(showsTestWarnings("/karten/lokal")).toBe(true);
   });
-  it("never shows them in WordPress embeds or legacy pages", () => {
-    expect(showsTestWarnings("/embed/warnungen")).toBe(false);
-    expect(showsTestWarnings("/embed/widget-warnungen")).toBe(false);
+  it("never shows them in embeds, internal previews or legacy pages", () => {
+    expect(showsTestWarnings("/vorschau/warnungen")).toBe(false);
     expect(showsTestWarnings("/embed/region")).toBe(false);
     expect(showsTestWarnings("/embed/all")).toBe(false);
     expect(showsTestWarnings("/warnkarte")).toBe(false);

@@ -12,9 +12,9 @@ export function zurichDay(at: Date): string {
   return `${pick('year')}-${pick('month')}-${pick('day')}`;
 }
 
-/** Redaktion, Einbettungen und interne Adressen zählen nicht als Besuch. */
+/** Redaktion, Einbettungen, interne Vorschauen und interne Adressen zählen nicht als Besuch. */
 export function countedPath(pathname: string): boolean {
-  return !/^\/(admin|embed|api|intern|_)/.test(pathname);
+  return !/^\/(admin|embed|vorschau|api|intern|_)/.test(pathname);
 }
 
 /** Ein Gerät zählt pro Tag einmal als Besucher; jeder weitere Aufruf nur als Seitenaufruf. */

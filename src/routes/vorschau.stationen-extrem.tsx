@@ -18,10 +18,10 @@ const q = () => queryOptions({
   placeholderData: cached, refetchInterval: 300_000, staleTime: 120_000,
 });
 
-export const Route = createFileRoute("/embed/stationen-extrem")({
+export const Route = createFileRoute("/vorschau/stationen-extrem")({
   staticData: { sitemap: false },
   ssr: false,
-  // region=1: Kartenbild der App (nur für die Kachel-Standbilder); bestehende Einbettungen ohne den Parameter bleiben unverändert.
+  // region=1: Kartenbild der App (nur für die Kachel-Standbilder); die Ticker-Vorschau ohne den Parameter bleibt unverändert.
   validateSearch: (s: Record<string, unknown>) => ({ stat: parseStat(s.stat), ...(s.region === 1 || s.region === "1" || s.region === true ? { region: true } : {}) }),
   component: Page,
   head: () => ({
