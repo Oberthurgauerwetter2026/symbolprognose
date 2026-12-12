@@ -1,11 +1,14 @@
-import { MapContainer, TileLayer, Polyline, CircleMarker, Marker, useMapEvents, useMap } from "react-leaflet";
+import { GeoJSON, MapContainer, TileLayer, Polyline, CircleMarker, Marker, Tooltip, useMapEvents, useMap } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { memo, useEffect, useMemo } from "react";
 import type { LatLon, Sample } from "@/lib/snowcast";
 import { DRY_COLOR } from "@/lib/snowcast-view";
+import { LAKE_FULL, SWITZERLAND } from "@/components/maps/radar-base-geo";
 
 const icon = L.divIcon({ className: "", html: '<div style="width:14px;height:14px;border-radius:9999px;background:#0b1a30;border:2.5px solid #f4faff;box-shadow:0 0 10px 2px rgba(191,227,247,.55)"></div>', iconSize: [14, 14], iconAnchor: [7, 7] });
+/** Grosszügiger Zeichenrand, damit See und Landesgrenze nach einem Grössenwechsel nicht abgeschnitten bleiben. */
+const renderer = L.svg({ padding: 1.5 });
 const kmIcon = (label: string) => L.divIcon({ className: "", html: `<div class="sc-km">${label}</div>`, iconSize: [0, 0] });
 
 export type RouteSegment = { positions: [number, number][]; color: string };
@@ -51,11 +54,13 @@ const RouteLine = memo(function RouteLine({ line, segments, kmMarks }: { line: [
   </>;
 });
 
-export function SnowcastRouteMap({ points, samples, fitKey, onChange, editable, cursor, onHover, segments, kmMarks }: {
+export function SnowcastRouteMap({ points, samples, fitKey, onChange, editable, cursor, onHover, segments, kmMarks, calm = false }: {
   points: LatLon[]; samples: Sample[]; fitKey: string; editable: boolean; onChange: (p: LatLon[]) => void;
   /** Stelle, die im Höhenprofil gerade markiert ist. */
   cursor?: LatLon | null; onHover?: (km: number | null) => void;
   segments: RouteSegment[]; kmMarks: KmMark[];
+  /** Ruhige Karte der Standardansicht: nur Relief und See, Orte der Strecke beschriftet. */
+  calm?: boolean;
 }) {
   const line = useMemo(() => points.map((p) => [p.lat, p.lon] as [number, number]), [points]);
   const nearest = (lat: number, lon: number) => {
@@ -64,8 +69,12 @@ export function SnowcastRouteMap({ points, samples, fitKey, onChange, editable, 
     return best;
   };
   return (
-    <MapContainer center={[47.55, 9.2]} zoom={10} className="sc-map h-full w-full" scrollWheelZoom attributionControl={false}>
-      <TileLayer className="sc-tiles" url="https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-grau/default/current/3857/{z}/{x}/{y}.jpeg" maxZoom={17} />
+    <MapContainer center={[47.55, 9.2]} zoom={10} className="sc-map h-full w-full" scrollWheelZoom attributionControl={false} renderer={renderer}>
+      {calm
+        ? <><TileLayer key="relief" className="sc-relief" url="https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.leichte-basiskarte_reliefschattierung/default/current/3857/{z}/{x}/{y}.png" maxZoom={17} />
+          <GeoJSON data={SWITZERLAND} interactive={false} style={{ color: "#8fc4e6", weight: 1, opacity: 0.35, fill: false }} />
+          <GeoJSON data={LAKE_FULL} interactive={false} style={{ color: "#8fc4e6", weight: 1, opacity: 0.55, fillColor: "#1d4368", fillOpacity: 0.85 }} /></>
+        : <TileLayer key="detail" className="sc-tiles" url="https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-grau/default/current/3857/{z}/{x}/{y}.jpeg" maxZoom={17} />}
       <Fit points={points} fitKey={fitKey} />
       <Resize points={points} />
       {editable && <Clicks onAdd={(p) => onChange([...points, p])} />}
@@ -78,7 +87,9 @@ export function SnowcastRouteMap({ points, samples, fitKey, onChange, editable, 
             dragend: (e) => { const ll = (e.target as L.Marker).getLatLng(); onChange(points.map((q, j) => (j === i ? { ...q, lat: ll.lat, lon: ll.lng } : q))); },
             contextmenu: () => { if (editable && points.length > 2) onChange(points.filter((_, j) => j !== i)); },
             dblclick: () => { if (editable && points.length > 2) onChange(points.filter((_, j) => j !== i)); },
-          }} />
+          }}>
+          {calm && p.name && <Tooltip permanent direction="top" offset={[0, -8]} className="sc-place" interactive={false}>{p.name}</Tooltip>}
+        </Marker>
       ))}
       {cursor && <>
         <CircleMarker center={[cursor.lat, cursor.lon]} radius={15} pathOptions={{ color: "#5fd4c8", weight: 0, fillColor: "#5fd4c8", fillOpacity: 0.28, interactive: false }} />

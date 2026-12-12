@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import type { Level } from "./snowcast";
 import type { Column, SectionHour } from "./snowcast-data";
-import { autoTop, axisTicks, blendHour, dryLine, groundPhase, hourPreview, inversionLayers, kmStep, lerpAngle, lineTrend, placeOutlook, monotonePath, phaseRgb, probeAt, routeSegments, sectionSummary, smoothPath, snowChance, strongestDrop, tempRgb } from "./snowcast-view";
+import { autoTop, axisTicks, dayPart, blendHour, dryLine, groundPhase, hourPreview, inversionLayers, kmStep, lerpAngle, lineTrend, placeOutlook, monotonePath, phaseRgb, probeAt, routeSegments, sectionSummary, smoothPath, snowChance, strongestDrop, tempRgb } from "./snowcast-view";
 import { DISPLAY_SCALE, FZRA_SCALE, SLEET_SCALE, SNOW_SCALE } from "./radar-palette";
 
 const lv = (z: number, t: number, wd = 0): Level => ({ z, t, rh: 100, ws: 20, wd });
@@ -166,5 +166,13 @@ describe("snowcast-view", () => {
     expect(placeOutlook([null, null], 0)).toEqual({ kind: "dry", at: null });
     // Schnee vor dem Startzeitpunkt oder nach dem Zeitfenster zählt nicht
     expect(placeOutlook(["snow", null, "rain", "snow"], 1, 1)).toEqual({ kind: "rain", at: 2 });
+  });
+  it("dayPart benennt Tagesabschnitte in Alltagssprache", () => {
+    // 14.12.2026 ist ein Montag
+    expect(dayPart(new Date(2026, 11, 14, 19))).toBe("Am Montagabend");
+    expect(dayPart(new Date(2026, 11, 14, 7))).toBe("Am Montagmorgen");
+    expect(dayPart(new Date(2026, 11, 14, 14))).toBe("Am Montagnachmittag");
+    expect(dayPart(new Date(2026, 11, 14, 2))).toBe("In der Nacht auf Montag");
+    expect(dayPart(new Date(2026, 11, 14, 23))).toBe("In der Nacht auf Dienstag");
   });
 });

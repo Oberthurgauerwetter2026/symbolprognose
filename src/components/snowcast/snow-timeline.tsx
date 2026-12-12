@@ -19,10 +19,12 @@ export function SnowTimeline({ hours, previews, idx, pos, nowIdx, playing, onTog
   const lines = previews.map((p) => p.snowMin).filter((v): v is number => v != null);
   const zMin = lines.length ? Math.min(...lines) : 0, zMax = lines.length ? Math.max(...lines) : 1;
   const ly = (z: number) => 78 - ((z - zMin) / Math.max(200, zMax - zMin)) * 62;
+  const lowIdx = previews.reduce((m, p, i) => (p.snowMin != null && (m < 0 || p.snowMin < (previews[m]?.snowMin ?? Infinity)) ? i : m), -1), low = lowIdx >= 0 ? previews[lowIdx]?.snowMin ?? null : null;
   const rel = idx - nowIdx, left = (i: number) => `${((i + 0.5) / n) * 100}%`;
   const hp = hover != null ? previews[hover] : undefined, hh = hover != null ? hours[hover] : undefined;
   return (
-    <div className="sc-glass flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl px-3 py-2.5 sm:flex-nowrap">
+    <div className="sc-glass rounded-2xl px-3 py-2.5">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:flex-nowrap">
       <button onClick={onToggle} disabled={!hours.length} aria-label={playing ? "Pause" : "Abspielen"} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-foreground text-background shadow-lg transition-transform active:scale-95 disabled:opacity-40">
         {playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4 translate-x-px" />}
       </button>
@@ -47,7 +49,7 @@ export function SnowTimeline({ hours, previews, idx, pos, nowIdx, playing, onTog
         </div>
         <svg viewBox={`0 0 ${n} 100`} preserveAspectRatio="none" className="absolute inset-x-0 top-[18px] h-[40px] w-full overflow-visible" aria-hidden>
           {hours.map((h, i) => new Date(h.time).getHours() === 0 && i > 0 ? <line key={`d${i}`} x1={i} x2={i} y1={0} y2={100} stroke={SC.white} strokeOpacity={0.22} vectorEffect="non-scaling-stroke" /> : null)}
-          {previews.map((p, i) => { if (p.precipMax < WET_MM || !p.phases.length) return null;
+          {!simple && previews.map((p, i) => { if (p.precipMax < WET_MM || !p.phases.length) return null;
             const hgt = 14 + Math.min(1, p.precipMax / 4) * 62, part = hgt / p.phases.length;
             // Unten Regen, darüber Schneeregen und Schnee, wenn die Strecke mehrere Arten hat
             return [...p.phases].reverse().map((ph, k) => <rect key={`${i}-${ph}`} x={i + 0.14} width={0.72} y={100 - part * (k + 1)} height={part} fill={phaseCss(ph, p.precipMax)} />); })}
@@ -58,6 +60,7 @@ export function SnowTimeline({ hours, previews, idx, pos, nowIdx, playing, onTog
           {hours.map((h, i) => { const hr = new Date(h.time).getHours(); if (hr % 3 !== 0) return null;
             return <span key={i} className={`absolute -translate-x-1/2 tabular-nums ${hr === 0 ? "font-semibold text-foreground" : hr % 6 !== 0 ? "hidden md:inline" : ""}`} style={{ left: left(i) }}>{hr === 0 ? day(h.time) : String(hr).padStart(2, "0")}</span>; })}
         </div>
+        {low != null && lines.length > 1 && <div className="absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[var(--sc-ink)] bg-[var(--sc-ice)]" style={{ left: left(lowIdx), top: 18 + (ly(low) / 100) * 40 }} aria-hidden />}
         {dropAt != null && dropAt < n && <div className="absolute top-[52px] h-0 w-0 -translate-x-1/2 border-x-[5px] border-t-[7px] border-x-transparent border-t-[var(--sc-teal)]" style={{ left: left(dropAt) }} aria-hidden />}
         {nowIdx >= 0 && nowIdx < n && <div className="absolute top-[14px] -translate-x-1/2" style={{ left: left(nowIdx) }} aria-hidden>
           <div className="mx-auto h-[46px] w-0.5 rounded-full bg-[var(--sc-teal)] opacity-70" />
@@ -75,6 +78,11 @@ export function SnowTimeline({ hours, previews, idx, pos, nowIdx, playing, onTog
         </div>}
         <input type="range" min={0} max={Math.max(0, hours.length - 1)} value={idx} onChange={(e) => onChange(+e.target.value)} aria-label="Prognosezeit" className="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
       </div>
+    </div>
+    {low != null && lines.length > 1 && hours[lowIdx] && <div data-testid="snowcast-curve" className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-0.5 text-[11px] text-muted-foreground">
+      <span className="flex items-center gap-1.5"><span className="h-0.5 w-4 rounded-full bg-[var(--sc-white)]" />Tiefste Schneefallgrenze entlang der Strecke</span>
+      <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-[var(--sc-ice)]" />Tiefststand {fmtTime(hours[lowIdx]!.time)}: {fmtM(low)} m</span>
+    </div>}
     </div>
   );
 }

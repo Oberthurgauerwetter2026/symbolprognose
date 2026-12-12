@@ -300,3 +300,12 @@ export function placeOutlook(states: (Phase | null)[], from: number, horizon = 2
   for (const kind of WINTRY) for (let i = Math.max(0, from); i <= end; i++) if (states[i] === kind) return { kind, at: i };
   return { kind: "dry", at: null };
 }
+
+const WEEKDAYS = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"] as const;
+/** Tagesabschnitt in Alltagssprache, z. B. «Am Montagabend» oder «In der Nacht auf Dienstag» (ab 23 Uhr zählt die Nacht zum Folgetag). */
+export function dayPart(d: Date): string {
+  const h = d.getHours(), day = WEEKDAYS[d.getDay()]!;
+  if (h >= 23) return `In der Nacht auf ${WEEKDAYS[(d.getDay() + 1) % 7]!}`;
+  if (h < 5) return `In der Nacht auf ${day}`;
+  return `Am ${day}${h < 9 ? "morgen" : h < 12 ? "vormittag" : h < 18 ? "nachmittag" : "abend"}`;
+}

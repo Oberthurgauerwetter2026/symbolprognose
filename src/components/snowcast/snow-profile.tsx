@@ -11,7 +11,7 @@ type Pt = [number, number];
 
 const lerp = (a: number, b: number, f: number) => a + (b - a) * f;
 /** Standardansicht: nur Gelände, Schneefallgrenze und Niederschlag. */
-const SIMPLE: ProfileLayers = { temp: false, iso: false, wind: false, precip: true, freezing: false, band: false, inv: false, cool: false };
+const SIMPLE: ProfileLayers = { temp: false, iso: false, wind: false, precip: true, freezing: false, band: true, inv: false, cool: false };
 const WARM = "#f2b56b", COLD = "#7fd0ff", DRYLINE = "#f0d3a8";
 
 function tAt(c: Column, z: number): number | null {
@@ -70,7 +70,7 @@ export function SnowProfile({ hour, marks, terrain, layers: chosen, cursor, onCu
     if (cv.height !== ch) cv.height = ch;
     const ctx = cv.getContext("2d"); if (!ctx) return;
     ctx.clearRect(0, 0, cw, ch);
-    if (!layers.temp || cols.length < 2) return;
+    if ((!layers.temp && !simple) || cols.length < 2) return;
     const NX = 120, NY = 64, img = new ImageData(NX, NY);
     for (let ix = 0; ix < NX; ix++) {
       const km = (kmMax * ix) / (NX - 1);
@@ -89,8 +89,11 @@ export function SnowProfile({ hour, marks, terrain, layers: chosen, cursor, onCu
     off.width = NX; off.height = NY;
     off.getContext("2d")?.putImageData(img, 0, 0);
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+    // Standardansicht: nur ein Hauch Temperatur als Stimmung im Hintergrund
+    ctx.globalAlpha = layers.temp ? 1 : 0.22;
     ctx.drawImage(off, 0, 0, cw, ch);
-  }, [hour, cols, kmMax, pw, ph, layers.temp, top]);
+    ctx.globalAlpha = 1;
+  }, [hour, cols, kmMax, pw, ph, layers.temp, top, simple]);
 
   // Grenzlinien laufen monoton von Säule zu Säule (kein Überschwingen zwischen den Modellpunkten)
   const line = (vals: (number | null)[]) => runs(vals).filter((s) => s.length > 1).map((s) => monotonePath(s.map(({ i, v }): Pt => [cx(i), y(v)])));
@@ -170,7 +173,7 @@ export function SnowProfile({ hour, marks, terrain, layers: chosen, cursor, onCu
     return { z, along: n ? sum / n : 0 };
   }).filter((f) => Math.abs(f.along) >= 5) : [];
 
-  const ticks = axisTicks(top);
+  const ticks = axisTicks(top).filter((_, i, all) => !simple || all.length <= 3 || (all.length - 1 - i) % 2 === 0);
   const step = kmStep(kmMax), kmTicks: number[] = [];
   if (!simple) for (let k = step; k < kmMax - step * 0.35; k += step) kmTicks.push(k);
   // Ortsangaben: mittig unter dem Ort, aber nie über den Rand oder in den Nachbarn hinein
@@ -181,6 +184,9 @@ export function SnowProfile({ hour, marks, terrain, layers: chosen, cursor, onCu
     return x0;
   })();
   const lowest = an.reduce<{ i: number; z: number } | null>((m, a, i) => (a.snowLine != null && (!m || a.snowLine < m.z) ? { i, z: a.snowLine } : m), null);
+  // Höchster Punkt der Grenze nur, wenn er sich klar vom tiefsten abhebt und nicht direkt daneben liegt
+  const highest = an.reduce<{ i: number; z: number } | null>((m, a, i) => (a.snowLine != null && (!m || a.snowLine > m.z) ? { i, z: a.snowLine } : m), null);
+  const pills = [lowest, highest && lowest && highest.z - lowest.z >= 200 && Math.abs(cx(highest.i) - cx(lowest.i)) > 90 && highest.z > cols[highest.i]!.ground + 50 ? highest : null].filter((v): v is { i: number; z: number } => v != null && v.z < top);
   // Standardansicht: Fläche über der Schneefallgrenze als «hier Schnee», darunter «hier Regen»
   const snowZone = simple ? runs(an.map((a) => a.snowLine)).filter((s) => s.length > 1).map((s) => `${monotonePath(s.map(({ i, v }): Pt => [cx(i), y(v)]))} L${cx(s.at(-1)!.i).toFixed(1)},${t} L${cx(s[0]!.i).toFixed(1)},${t}Z`) : [];
   const zoneAt = simple && lowest ? (lowest.i < last / 2 ? last : 0) : -1, zoneZ = zoneAt >= 0 ? an[zoneAt]?.snowLine ?? null : null;
@@ -230,10 +236,10 @@ export function SnowProfile({ hour, marks, terrain, layers: chosen, cursor, onCu
             {cols.map((_, i) => (gap[i]! >= 80 && i !== coolMax && i % 2 === coolMax % 2 ? <path key={i} d={`M${cx(i).toFixed(1)},${(y(dl[i]!) + 3).toFixed(1)} V${(y(an[i]!.snowLine!) - 5).toFixed(1)} m-2.6,-3.4 l2.6,3.4 l2.6,-3.4`} fill="none" stroke={DRYLINE} strokeOpacity={0.45} strokeWidth={1} strokeLinecap="round" strokeLinejoin="round" /> : null))}
           </g>}
           {/* Ohne Niederschlag ist es nur die mögliche Schneefallgrenze: gestrichelt; wo es nass ist, leuchtend durchgezogen */}
-          {snow.map((d, j) => <path key={`p${j}`} d={d} fill="none" stroke={SC.white} strokeOpacity={0.75} strokeWidth={1.6} strokeDasharray="7 6" strokeLinecap="round" />)}
+          {snow.map((d, j) => <path key={`p${j}`} d={d} fill="none" stroke={SC.white} strokeOpacity={simple ? 0.9 : 0.75} strokeWidth={simple ? 2.2 : 1.6} strokeDasharray="7 6" strokeLinecap="round" />)}
           <g clipPath="url(#sc-wet)">{snow.map((d, j) => <g key={j}>
             <path d={d} fill="none" stroke={SC.ice} strokeOpacity={0.6} strokeWidth={9} filter="url(#sc-glow)" />
-            <path d={d} fill="none" stroke={SC.white} strokeWidth={2.8} strokeLinecap="round" strokeLinejoin="round" />
+            <path d={d} fill="none" stroke={SC.white} strokeWidth={simple ? 3.6 : 2.8} strokeLinecap="round" strokeLinejoin="round" />
           </g>)}</g>
           {particles.map((p) => <g key={p.k} transform={`translate(${p.px.toFixed(1)},${p.py.toFixed(1)})`}>
             {p.flake
@@ -274,8 +280,8 @@ export function SnowProfile({ hour, marks, terrain, layers: chosen, cursor, onCu
           <text x={x(k)} y={base - 7} textAnchor="middle" fontSize={9.5} fill={SC.muted} fillOpacity={0.85}>{k} km</text>
         </g>)}
         {layers.freezing && an[last]?.freezing != null && an[last]!.freezing! < top && <text x={W - r - 6} y={y(an[last]!.freezing!) - 6} textAnchor="end" fontSize={11} fontWeight={600} fill={SC.teal} {...halo}>0 °C</text>}
-        {lowest && lowest.z < top && (() => { const label = `${fmtM(lowest.z)} m`, wd = label.length * 6.6 + 18, px = Math.min(Math.max(cx(lowest.i), l + wd / 2 + 2), W - r - wd / 2 - 2), py = Math.max(t + 24, y(lowest.z));
-          return <g><rect x={px - wd / 2} y={py - 26} width={wd} height={18} rx={9} fill={SC.white} /><text x={px} y={py - 13.2} textAnchor="middle" fontSize={11} fontWeight={700} fill={SC.ink}>{label}</text></g>; })()}
+        {pills.map((pl) => { const label = `${fmtM(pl.z)} m`, wd = label.length * 6.6 + 18, px = Math.min(Math.max(cx(pl.i), l + wd / 2 + 2), W - r - wd / 2 - 2), py = Math.max(t + 24, y(pl.z));
+          return <g key={pl.i}><rect x={px - wd / 2} y={py - 26} width={wd} height={18} rx={9} fill={SC.white} /><text x={px} y={py - 13.2} textAnchor="middle" fontSize={11} fontWeight={700} fill={SC.ink}>{label}</text></g>; })}
         {marks.map((m, mi) => { const c = cols[near(m.km)]!, tw = c.t2 != null && c.rh2 != null ? wetBulb(c.t2, c.rh2) : null, chance = tw == null ? 0 : snowChance(tw); return <g key={m.name + m.km}>
           <circle cx={x(c.sample.km)} cy={y(c.ground)} r={3} fill={SC.white} stroke={SC.ink} strokeWidth={1} />
           <text x={labelX[mi]} y={base + 19} fontSize={small ? 12 : 13.5} fontWeight={700} fill={SC.white}>{m.name}</text>

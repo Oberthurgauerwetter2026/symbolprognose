@@ -890,5 +890,8 @@ html.home-return::view-transition-new(product-card) { width: 100%; height: auto;
 .sc-map.leaflet-container { background: #0a1626; }
 /* Dunkle, kontrastarme Grundkarte: Ortsnamen treten zurück, die Strecke leuchtet */
 .sc-tiles { filter: invert(1) sepia(0.7) hue-rotate(175deg) saturate(0.8) brightness(0.68) contrast(0.74); }
+.sc-relief { filter: invert(1) hue-rotate(180deg) brightness(1.25) contrast(1.05); opacity: 0.8; }
+.leaflet-tooltip.sc-place { background: transparent; border: 0; box-shadow: none; padding: 0; color: #f4faff; font: 600 11px/14px "SF Pro Text", -apple-system, system-ui, sans-serif; text-shadow: 0 0 4px #0b1a30, 0 0 2px #0b1a30; }
+.leaflet-tooltip.sc-place::before { display: none; }
 .sc-km { position: absolute; transform: translate(-50%, -150%); padding: 0 5px; border-radius: 9999px; background: rgb(11 26 48 / 0.85); color: #dbe8f5; font: 600 10px/15px "SF Pro Text", -apple-system, system-ui, sans-serif; white-space: nowrap; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .sc-flake, .sc-drop, .sc-wind, .sc-in, .sc-flow { animation: none; } }

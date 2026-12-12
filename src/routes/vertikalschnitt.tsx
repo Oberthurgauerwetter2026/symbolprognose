@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { ArrowDownRight, ArrowRight, ArrowUpRight, ChevronDown, CloudOff, CloudSnow, Download, Maximize2, Minimize2, Save, Snowflake, TrendingDown, type LucideIcon } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, ChevronDown, Map as MapIcon, PanelLeftClose, CloudOff, CloudSnow, Download, Maximize2, Minimize2, Save, Snowflake, TrendingDown, type LucideIcon } from "lucide-react";
 import { DashboardLayout } from "@/components/dashboard-layout";
 import { hasStoredAdminLogin } from "@/components/admin/use-admin-session";
 import { useAnalyses } from "@/components/snowcast/section-chart";
@@ -10,7 +10,7 @@ import { SnowProfile, type Cursor, type ProfileLayers } from "@/components/snowc
 import { PHASE_ICON, SPEEDS, SnowTimeline } from "@/components/snowcast/snow-timeline";
 import { PRESET_ROUTES, analyseColumn, haversineKm, sampleRoute, type LatLon } from "@/lib/snowcast";
 import { loadSection, loadTerrain } from "@/lib/snowcast-data";
-import { AXIS_TOPS, DRY_COLOR, SC, WET_MM, autoTop, blendHour, dirName, fmtM, groundPhase, hourPreview, kmStep, lineTrend, phaseCss, placeOutlook, pointAtKm, probeAt, routeSegments, sectionSummary, strongestDrop, type Phase, type SummaryIcon } from "@/lib/snowcast-view";
+import { AXIS_TOPS, DRY_COLOR, SC, WET_MM, autoTop, blendHour, dayPart, dirName, fmtM, groundPhase, hourPreview, kmStep, lineTrend, phaseCss, placeOutlook, pointAtKm, probeAt, routeSegments, sectionSummary, strongestDrop, type Phase, type SummaryIcon } from "@/lib/snowcast-view";
 import { canonicalLink, ogUrl } from '@/lib/seo';
 
 const RouteMap = lazy(() => import("@/components/snowcast/route-map"));
@@ -42,7 +42,6 @@ const hm = (iso: string) => { const d = new Date(iso); return `${d.toLocaleDateS
 const hourOf = (iso: string) => `${hm(iso)} Uhr`;
 /** Schritte der Kurzvorschau in der Standardansicht (Stunden ab jetzt). */
 const STEPS = [0, 3, 6, 12];
-const TREND_ICON = { down: ArrowDownRight, up: ArrowUpRight, steady: ArrowRight } as const;
 const PLACE_TEXT: Record<Phase | "dry", string> = { snow: "Schnee", sleet: "Schneeregen", freezing: "Gefrierender Regen", rain: "Regen", dry: "Trocken" };
 
 /** Läuft weich auf die gewählte Stunde zu; grosse Sprünge und «Bewegung reduzieren» wechseln sofort. */
@@ -90,6 +89,7 @@ function SnowcastPage() {
   // Öffnet immer in der Standardansicht (Nutzerwunsch), die Wahl wird nicht gespeichert
   const [mode, setMode] = useState<"standard" | "expert">("standard");
   const expert = mode === "expert";
+  const [mapOpen, setMapOpen] = useState(true);
 
   useEffect(() => {
     setEditor(hasStoredAdminLogin());
@@ -164,16 +164,18 @@ function SnowcastPage() {
   // Standardansicht: Verlauf der Grenze, Kurzvorschau und Aussicht je Ort
   const lows = useMemo(() => previews.map((p) => p.snowMin), [previews]);
   const trend = lineTrend(lows, idx);
-  const TrendIcon = TREND_ICON[trend?.dir ?? "steady"];
   const steps = STEPS.map((d) => nowIdx + d).filter((i) => i < hours.length);
   const places = useMemo(() => {
     if (hours[0]?.columns.length !== samples.length) return [];
     return marks.slice(0, 6).map((m) => {
       const col = samples.reduce((b, s, i) => (Math.abs(s.km - m.km) < Math.abs(samples[b]!.km - m.km) ? i : b), 0);
       const states = hours.map((h, i) => { const c = h.columns[col], a = allAn[i]?.[col]; return c && a && (c.precip ?? 0) >= WET_MM ? groundPhase(a, c.ground, c.t2) : null; });
-      return { name: m.name, ground: hours[0]?.columns[col]?.ground ?? 0, ...placeOutlook(states, nowIdx) };
+      const c0 = hours[nowIdx]?.columns[col], a0 = allAn[nowIdx]?.[col];
+      // Ohne Niederschlag nur die Art, die fiele – keine Wahrscheinlichkeit
+      return { name: m.name, ground: c0?.ground ?? 0, t2: c0?.t2 ?? null, potential: c0 && a0 ? groundPhase(a0, c0.ground, c0.t2) : null, ...placeOutlook(states, nowIdx) };
     });
   }, [hours, allAn, samples, marks, nowIdx]);
+  const rangeText = !view || view.snowMin == null ? "–" : view.allToGround ? "am Boden" : view.snowMax != null && fmtM(view.snowMax) !== fmtM(view.snowMin) ? `${fmtM(view.snowMin)}–${fmtM(view.snowMax)}` : fmtM(view.snowMin);
   const lineText = (p: (typeof previews)[number] | undefined) => (p?.snowMin == null ? "–" : p.allToGround ? "Boden" : fmtM(p.snowMin));
   const modeSwitch = (
     <div role="group" aria-label="Ansicht" className="flex shrink-0 rounded-full bg-foreground/8 p-0.5">
@@ -201,17 +203,19 @@ function SnowcastPage() {
 
   const stage = (
     <div className={full ? "weather-detail snowcast sc-shell fixed inset-0 z-[3000] flex flex-col gap-3 p-3 sm:p-5" : "space-y-3"}>
-      <div className={`sc-stage relative overflow-hidden rounded-2xl ${full ? "min-h-0 flex-1" : "grid lg:grid-cols-[minmax(260px,30%)_minmax(0,1fr)]"}`}>
-        {!full && <div className="weather-light relative h-56 lg:h-auto">
+      <div className={`sc-stage relative overflow-hidden rounded-2xl ${full ? "min-h-0 flex-1" : mapOpen ? "grid lg:grid-cols-[minmax(220px,23%)_minmax(0,1fr)]" : ""}`}>
+        {!full && mapOpen && <div className="weather-light relative h-44 lg:h-auto">
+          <button onClick={() => setMapOpen(false)} aria-label="Karte ausblenden" className="sc-glass absolute bottom-3 left-3 z-[500] inline-flex h-8 w-8 items-center justify-center rounded-full text-[var(--sc-white)]"><PanelLeftClose className="h-4 w-4" /></button>
           <div className="absolute inset-0">
             <Suspense fallback={<div className="h-full animate-pulse bg-muted" />}>
               <RouteMap points={points} samples={samples} fitKey={fitKey} editable onChange={(p) => { setPoints(p); setPresetId("custom"); }}
-                segments={segments} kmMarks={expert ? kmMarks : []}
+                segments={segments} kmMarks={expert ? kmMarks : []} calm={!expert}
                 cursor={sameRoute && spot ? { lat: spot.lat, lon: spot.lon } : null} onHover={(km) => setCursor(km == null ? null : { km, z: null })} />
             </Suspense>
           </div>
         </div>}
         <div id="snowcast-chart" className={`relative min-w-0 p-2 sm:p-3 ${full ? "h-full" : ""}`}>
+          {!full && !mapOpen && <button onClick={() => setMapOpen(true)} className="sc-glass absolute right-14 top-3 z-20 inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-medium text-foreground"><MapIcon className="h-4 w-4" />Karte</button>}
           <button onClick={() => setFull((f) => !f)} aria-label={full ? "Vollbild schliessen" : "Höhenprofil im Vollbild"} className="sc-glass absolute right-3 top-3 z-20 inline-flex h-9 w-9 items-center justify-center rounded-full text-foreground">
             {full ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
           </button>
@@ -234,17 +238,17 @@ function SnowcastPage() {
           {!expert && <header className="space-y-5">
             <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
               <div className="min-w-0">
-                <div className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">Schneefallgrenze · {hours[idx] ? (idx === nowIdx ? "jetzt" : hourOf(hours[idx]!.time)) : "…"}</div>
-                <div data-testid="snowcast-line" className="mt-1 flex items-baseline gap-2 whitespace-nowrap font-display text-4xl font-semibold leading-none tabular-nums sm:text-6xl">{view ? (view.snowMin != null && view.allToGround ? "am Boden" : lineText(view)) : "–"}{view?.snowMin != null && !view.allToGround && <span className="text-xl font-medium text-muted-foreground sm:text-2xl">m</span>}</div>
+                <div className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">{view && !view.phases.length ? "Mögliche Schneefallgrenze" : "Schneefallgrenze"} · {hours[idx] ? (idx === nowIdx ? "jetzt" : hourOf(hours[idx]!.time)) : "…"}</div>
+                <div data-testid="snowcast-line" className="mt-1 flex items-baseline gap-2 whitespace-nowrap font-display text-4xl font-semibold leading-none tabular-nums sm:text-6xl">{rangeText}{view?.snowMin != null && !view.allToGround && <span className="text-xl font-medium text-muted-foreground sm:text-2xl">m</span>}</div>
               </div>
               {modeSwitch}
             </div>
-            <div className="space-y-1">
-              {trend && <div data-testid="snowcast-trend" className="flex items-center gap-2 text-base font-medium text-foreground">
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--sc-teal)] text-[var(--sc-ink)]"><TrendIcon className="h-4 w-4" /></span>
-                <span className="min-w-0">{trend.dir === "steady" ? "Bleibt in den nächsten 12 Stunden etwa gleich" : `${trend.dir === "down" ? "Sinkt" : "Steigt"} bis ${hourOf(hours[trend.at]!.time)} auf ${fmtM(trend.to)} m`}</span>
-              </div>}
-              <p data-testid="snowcast-summary" className="text-sm text-muted-foreground">{summary?.title ?? (q.error ? "Keine Modelldaten" : "Modelldaten werden geladen …")}</p>
+            <div className="max-w-2xl space-y-1 text-base leading-snug text-foreground">
+              <p><span data-testid="snowcast-summary">{summary ? (summary.icon === "dry" ? `${idx === nowIdx ? "Aktuell trocken" : "Trocken"} entlang der Strecke.` : `${summary.title}.`) : q.error ? "Keine Modelldaten." : "Modelldaten werden geladen …"}</span>{" "}
+                {trend && <span data-testid="snowcast-trend">{trend.dir === "steady" ? "In den nächsten 12 Stunden bleibt die Schneefallgrenze etwa gleich." : `Bis ${hourOf(hours[trend.at]!.time)} ${trend.dir === "down" ? "sinkt" : "steigt"} sie auf ${fmtM(trend.to)} m.`}</span>}</p>
+              {drop && drop.to > nowIdx && hours[drop.to] && <button data-testid="snowcast-drop" onClick={() => { setPlaying(false); setHourIdx(drop.to); }} className="text-left text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
+                {dayPart(new Date(hours[drop.to]!.time))} sinkt die Schneefallgrenze{dropPlace ? ` bei ${dropPlace.name}` : ""} voraussichtlich um {fmtM(drop.drop)} Meter.
+              </button>}
             </div>
             {steps.length > 1 && <div className="grid grid-cols-4 gap-2" role="group" aria-label="Schneefallgrenze in den nächsten Stunden">
               {steps.map((i, k) => { const prev = k ? lows[steps[k - 1]!] : null, z = lows[i], d = prev != null && z != null ? z - prev : 0, Arrow = d <= -100 ? ArrowDownRight : d >= 100 ? ArrowUpRight : null;
@@ -257,10 +261,10 @@ function SnowcastPage() {
               <div className="mb-2 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">Schnee an den Orten · nächste 24 Stunden</div>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-[repeat(auto-fit,minmax(170px,1fr))]">
                 {places.map((p) => { const PIcon = p.kind === "dry" ? CloudOff : PHASE_ICON[p.kind], color = p.kind === "dry" ? DRY_COLOR : phaseCss(p.kind, 0.3), when = p.at == null ? null : p.at === nowIdx ? "jetzt" : `ab ${hourOf(hours[p.at]!.time)}`;
-                  return <button key={p.name} data-testid="snowcast-place" disabled={p.at == null} onClick={() => { if (p.at != null) { setPlaying(false); setHourIdx(p.at); } }} className="sc-glass min-w-0 rounded-2xl px-3 py-2.5 text-left transition-colors enabled:hover:bg-foreground/12">
-                    <div className="truncate text-xs text-muted-foreground">{p.name} · {fmtM(p.ground)} m</div>
+                  return <button key={p.name} data-testid="snowcast-place" disabled={p.at == null} onClick={() => { if (p.at != null) { setPlaying(false); setHourIdx(p.at); } }} className="min-w-0 rounded-2xl bg-foreground/6 px-3 py-2.5 text-left transition-colors enabled:hover:bg-foreground/12">
+                    <div className="truncate text-xs text-muted-foreground">{p.name} · {fmtM(p.ground)} m{p.t2 != null ? ` · ${Math.round(p.t2) + 0}°` : ""}</div>
                     <div className="mt-1 flex items-center gap-2"><PIcon className="h-5 w-5 shrink-0" style={{ color }} /><span className="truncate font-display text-base font-semibold">{PLACE_TEXT[p.kind]}</span></div>
-                    <div className="mt-0.5 truncate text-xs text-muted-foreground">{p.kind === "dry" ? "kein Schnee in Sicht" : p.kind === "rain" || p.kind === "freezing" ? `${when}, kein Schnee` : when}</div>
+                    <div className="mt-0.5 truncate text-xs text-muted-foreground">{p.kind === "dry" ? (p.potential ? `Bei Niederschlag: ${PLACE_TEXT[p.potential]}` : "kein Niederschlag in Sicht") : p.kind === "rain" || p.kind === "freezing" ? `${when}, kein Schnee` : when}</div>
                   </button>; })}
               </div>
             </div>}
