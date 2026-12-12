@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { ArrowDownRight, ArrowUpRight, ChevronDown, Info, Map as MapIcon, PanelLeftClose, CloudOff, CloudSnow, Download, Maximize2, Minimize2, Save, Snowflake, TrendingDown, type LucideIcon } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, ChevronDown, Info, CloudOff, CloudSnow, Download, Maximize2, Minimize2, Save, Snowflake, TrendingDown, type LucideIcon } from "lucide-react";
 import { DashboardLayout } from "@/components/dashboard-layout";
 import { hasStoredAdminLogin } from "@/components/admin/use-admin-session";
 import { useAnalyses } from "@/components/snowcast/section-chart";
@@ -92,7 +92,6 @@ function SnowcastPage() {
   // Öffnet immer in der Standardansicht (Nutzerwunsch), die Wahl wird nicht gespeichert
   const [mode, setMode] = useState<"standard" | "expert">("standard");
   const expert = mode === "expert";
-  const [mapOpen, setMapOpen] = useState(true);
   const [info, setInfo] = useState(false);
 
   useEffect(() => {
@@ -213,19 +212,18 @@ function SnowcastPage() {
 
   const stage = (
     <div className={full ? "weather-detail snowcast sc-shell fixed inset-0 z-[3000] flex flex-col gap-3 p-3 sm:p-5" : "space-y-3"}>
-      <div className={`sc-stage relative overflow-hidden rounded-2xl ${full ? "min-h-0 flex-1" : mapOpen ? "grid lg:grid-cols-[minmax(170px,17%)_minmax(0,1fr)]" : ""}`}>
-        {!full && mapOpen && <div className={`weather-light relative lg:h-auto ${expert ? "h-44" : "h-24 [&_.leaflet-control-zoom]:hidden lg:[&_.leaflet-control-zoom]:block"}`}>
-          <button onClick={() => setMapOpen(false)} aria-label="Karte ausblenden" className="sc-glass absolute bottom-3 left-3 z-[500] inline-flex h-8 w-8 items-center justify-center rounded-full text-[var(--sc-white)]"><PanelLeftClose className="h-4 w-4" /></button>
+      <div className={`sc-stage relative overflow-hidden rounded-2xl ${full ? "min-h-0 flex-1" : expert ? "grid lg:grid-cols-[minmax(220px,22%)_minmax(0,1fr)]" : ""}`}>
+        {/* Karte nur zum Bearbeiten der Strecke in «Experte»; Besucher sehen keine Karte (Nutzerwunsch) */}
+        {!full && expert && <div className="weather-light relative h-44 lg:h-auto">
           <div className="absolute inset-0">
             <Suspense fallback={<div className="h-full animate-pulse bg-muted" />}>
-              <RouteMap points={points} samples={samples} fitKey={fitKey} editable={expert} onChange={(p) => { setPoints(p); setPresetId("custom"); }}
-                segments={segments} kmMarks={expert ? kmMarks : []} calm={!expert}
+              <RouteMap points={points} samples={samples} fitKey={fitKey} editable onChange={(p) => { setPoints(p); setPresetId("custom"); }}
+                segments={segments} kmMarks={kmMarks}
                 cursor={sameRoute && spot ? { lat: spot.lat, lon: spot.lon } : null} onHover={(km) => setCursor(km == null ? null : { km, z: null })} />
             </Suspense>
           </div>
         </div>}
         <div id="snowcast-chart" className={`relative min-w-0 p-2 sm:p-3 ${full ? "h-full" : ""}`}>
-          {!full && !mapOpen && <button onClick={() => setMapOpen(true)} className="sc-glass absolute right-14 top-3 z-20 inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-medium text-foreground"><MapIcon className="h-4 w-4" />Karte</button>}
           <button onClick={() => setFull((f) => !f)} aria-label={full ? "Vollbild schliessen" : "Höhenprofil im Vollbild"} className="sc-glass absolute right-3 top-3 z-20 inline-flex h-9 w-9 items-center justify-center rounded-full text-foreground">
             {full ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
           </button>
@@ -250,7 +248,7 @@ function SnowcastPage() {
               <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5">
                 <span data-testid="snowcast-line" className="whitespace-nowrap font-display text-2xl font-semibold leading-tight tabular-nums sm:text-3xl">{rangeText}{view?.snowMin != null && " m"}</span>
                 <span className="min-w-0 text-[13px] leading-snug text-muted-foreground sm:text-sm">
-                  {view && !view.phases.length ? "Mögliche Schneefallgrenze" : "Schneefallgrenze"} · {hours[idx] ? clock(hours[idx]!.time, frac) : "…"} · <span data-testid="snowcast-summary" className="text-foreground">{view ? (view.phases.length ? view.phases.map((ph) => PLACE_TEXT[ph]).join(", ") : "trocken") : q.error ? "keine Modelldaten" : "lädt …"}</span>
+                  {view && !view.phases.length ? "Mögliche Schneefallgrenze" : "Schneefallgrenze"} · <span data-testid="snowcast-time">{hours[idx] ? clock(hours[idx]!.time, frac) : "…"}</span> · <span data-testid="snowcast-summary" className="text-foreground">{view ? (view.phases.length ? view.phases.map((ph) => PLACE_TEXT[ph]).join(", ") : "trocken") : q.error ? "keine Modelldaten" : "lädt …"}</span>
                 </span>
               </div>
               {editor && modeSwitch}
@@ -288,7 +286,7 @@ function SnowcastPage() {
           {/* Strecke und Ebenen */}
           <div className={`flex items-center gap-2 ${expert ? "flex-wrap" : ""}`}>
             <div className={`relative min-w-0 max-w-full ${expert ? "" : "flex-1 sm:flex-none"}`}>
-              <select aria-label="Strecke" className="sc-glass w-full max-w-full appearance-none truncate rounded-full py-2 pl-4 pr-9 text-sm font-medium text-foreground outline-hidden focus-visible:ring-2 focus-visible:ring-ring" value={presetId} onChange={(e) => {
+              <select aria-label="Strecke" className="w-full max-w-full appearance-none truncate rounded-full bg-[#2561a1] py-2 pl-4 pr-9 text-sm font-semibold text-white shadow-md outline-hidden [&>option]:bg-white [&>option]:text-[#0b1a30] focus-visible:ring-2 focus-visible:ring-ring" value={presetId} onChange={(e) => {
                 const id = e.target.value; setPresetId(id);
                 const p = PRESET_ROUTES.find((r) => r.id === id)?.points ?? saved.find((s) => `s:${s.name}` === id)?.points;
                 if (p) { setPoints(p); setFitKey(id + Date.now()); }
@@ -297,7 +295,7 @@ function SnowcastPage() {
                 {expert && saved.map((s) => <option key={s.name} value={`s:${s.name}`}>★ {s.name}</option>)}
                 {presetId === "custom" && <option value="custom">Eigene Strecke</option>}
               </select>
-              <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-white" />
             </div>
             {!expert && <button onClick={() => setInfo((v) => !v)} aria-expanded={info} aria-label="Legende und Datenquellen" className={`ml-auto inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors ${info ? "bg-foreground/90 text-[var(--sc-ink)]" : "sc-glass text-foreground"}`}><Info className="h-4 w-4" /></button>}
             {expert && <div className="relative">
@@ -324,7 +322,7 @@ function SnowcastPage() {
               <span className="flex items-center gap-2"><span className="h-2.5 w-7 shrink-0 rounded-full bg-linear-to-r from-[#e9b064] to-[#a4d8f8] opacity-70" />Farbflächen: unterhalb warm, oberhalb eisblau (Lage zur Schneefallgrenze, keine Temperatur)</span>
               {(["rain", "sleet", "snow"] as const).map((ph) => <span key={ph} className="flex items-center gap-2"><span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: phaseCss(ph, 0.3) }} />{PLACE_TEXT[ph]}</span>)}
             </div>
-            <p className="text-[11px] leading-snug">Modellschätzung aus {q.data?.upperModel ?? "ICON-D2 (DWD)"} und {q.data?.surfaceModel ?? "ICON-CH1 (MeteoSchweiz)"}; zwischen den Modellstunden fliessend in Viertelstunden. Daten: Open-Meteo, Karte © swisstopo.</p>
+            <p className="text-[11px] leading-snug">Modellschätzung aus {q.data?.upperModel ?? "ICON-D2 (DWD)"} und {q.data?.surfaceModel ?? "ICON-CH1 (MeteoSchweiz)"}; zwischen den Modellstunden fliessend in Viertelstunden. Daten: Open-Meteo.</p>
           </div>}
 
           {expert && <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
