@@ -20,7 +20,7 @@ function Clicks({ onAdd }: { onAdd: (p: LatLon) => void }) {
 }
 function Fit({ points, fitKey }: { points: LatLon[]; fitKey: string }) {
   const map = useMap();
-  useEffect(() => { if (points.length >= 2) map.flyToBounds(L.latLngBounds(points.map((p) => [p.lat, p.lon] as [number, number])), { padding: [28, 28], duration: 0.6 }); // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (points.length >= 2) map.flyToBounds(L.latLngBounds(points.map((p) => [p.lat, p.lon] as [number, number])), { padding: [44, 28], duration: 0.6 }); // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fitKey, map]);
   return null;
 }
@@ -33,7 +33,7 @@ function Resize({ points }: { points: LatLon[] }) {
       map.invalidateSize();
       const w = map.getContainer().clientWidth;
       // Neue Breite (Layoutwechsel): Strecke wieder ganz zeigen
-      if (Math.abs(w - width) > 40 && points.length >= 2) map.fitBounds(L.latLngBounds(points.map((p) => [p.lat, p.lon] as [number, number])), { padding: [28, 28] });
+      if (Math.abs(w - width) > 40 && points.length >= 2) map.fitBounds(L.latLngBounds(points.map((p) => [p.lat, p.lon] as [number, number])), { padding: [44, 28] });
       width = w;
     });
     ro.observe(map.getContainer());

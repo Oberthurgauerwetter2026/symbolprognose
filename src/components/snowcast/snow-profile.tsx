@@ -50,7 +50,7 @@ export function SnowProfile({ hour, marks, terrain, layers: chosen, cursor, onCu
   const [size, setSize] = useState({ w: 900, h: 468 });
   useEffect(() => {
     const el = wrap.current; if (!el) return;
-    const measure = () => { const w = Math.max(280, el.clientWidth); setSize({ w, h: fill ? Math.max(260, el.clientHeight) : Math.round(Math.max(simple ? 300 : 320, Math.min(simple ? 560 : 580, w * (simple ? 0.52 : 0.54)))) }); };
+    const measure = () => { const w = Math.max(280, el.clientWidth); setSize({ w, h: fill ? Math.max(260, el.clientHeight) : simple && w < 520 ? Math.round(Math.max(360, Math.min(440, w * 1.15))) : Math.round(Math.max(simple ? 300 : 320, Math.min(simple ? 560 : 580, w * (simple ? 0.52 : 0.54)))) }); };
     const ro = new ResizeObserver(measure); ro.observe(el); measure();
     return () => ro.disconnect();
   }, [fill, simple]);

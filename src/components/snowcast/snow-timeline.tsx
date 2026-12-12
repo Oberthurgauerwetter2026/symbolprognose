@@ -10,8 +10,8 @@ export const PHASE_ICON: Record<Phase, LucideIcon> = { freezing: CloudDrizzle, s
 export const SPEEDS = [0.5, 1, 2] as const;
 
 /** Zeitleiste mit Wetterzeichen, Niederschlagsbalken in den Radarfarben und dem Verlauf der tiefsten Schneefallgrenze. */
-export function SnowTimeline({ hours, previews, idx, pos, nowIdx, playing, onToggle, onChange, speed, onSpeed, dropAt, simple = false }: {
-  hours: SectionHour[]; previews: HourPreview[]; idx: number; pos: number; nowIdx: number; playing: boolean; onToggle: () => void; onChange: (i: number) => void;
+export function SnowTimeline({ hours, previews, idx, frac = 0, nowPos, pos, nowIdx, playing, onToggle, onChange, speed, onSpeed, dropAt, simple = false }: {
+  hours: SectionHour[]; previews: HourPreview[]; idx: number; /** Anteil der laufenden Stunde (Viertelstunden). */ frac?: number; /** «Jetzt» auf dem Viertelstundenraster. */ nowPos?: number; pos: number; nowIdx: number; playing: boolean; onToggle: () => void; onChange: (i: number) => void;
   speed: number; onSpeed: (s: number) => void; /** Stunde, in der das stärkste Absinken endet. */ dropAt: number | null; /** Standardansicht: ohne Tempowahl. */ simple?: boolean;
 }) {
   const [hover, setHover] = useState<number | null>(null);
@@ -20,7 +20,7 @@ export function SnowTimeline({ hours, previews, idx, pos, nowIdx, playing, onTog
   const zMin = lines.length ? Math.min(...lines) : 0, zMax = lines.length ? Math.max(...lines) : 1;
   const ly = (z: number) => 78 - ((z - zMin) / Math.max(200, zMax - zMin)) * 62;
   const lowIdx = previews.reduce((m, p, i) => (p.snowMin != null && (m < 0 || p.snowMin < (previews[m]?.snowMin ?? Infinity)) ? i : m), -1), low = lowIdx >= 0 ? previews[lowIdx]?.snowMin ?? null : null;
-  const rel = idx - nowIdx, left = (i: number) => `${((i + 0.5) / n) * 100}%`;
+  const relMin = Math.round((idx + frac - (nowPos ?? nowIdx)) * 60), relH = Math.floor(Math.abs(relMin) / 60), relM = Math.abs(relMin) % 60, left = (i: number) => `${((i + 0.5) / n) * 100}%`;
   const hp = hover != null ? previews[hover] : undefined, hh = hover != null ? hours[hover] : undefined;
   return (
     <div className="sc-glass rounded-2xl px-3 py-2.5">
@@ -29,8 +29,8 @@ export function SnowTimeline({ hours, previews, idx, pos, nowIdx, playing, onTog
         {playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4 translate-x-px" />}
       </button>
       <div className="min-w-0 flex-1 sm:w-40 sm:flex-none">
-        <div data-testid="snowcast-time" className="font-display text-base font-semibold leading-tight">{hour ? fmtTime(hour.time) : "–"}</div>
-        <div className="text-xs text-muted-foreground">{hour ? (rel === 0 ? "jetzt" : `${rel > 0 ? "+" : "−"}${Math.abs(rel)} h ab jetzt`) : ""}</div>
+        <div data-testid="snowcast-time" className="font-display text-base font-semibold leading-tight">{hour ? fmtTime(new Date(new Date(hour.time).getTime() + frac * 3600_000).toISOString()) : "–"}</div>
+        <div className="text-xs text-muted-foreground">{hour ? (relMin === 0 ? "jetzt" : `${relMin > 0 ? "+" : "−"}${relH ? `${relH} h ` : ""}${relM ? `${relM} min ` : ""}ab jetzt`) : ""}</div>
       </div>
       {!simple && <div className="flex shrink-0 rounded-full bg-foreground/8 p-0.5" role="group" aria-label="Abspieltempo">
         {SPEEDS.map((s) => <button key={s} aria-pressed={speed === s} onClick={() => onSpeed(s)} className={`rounded-full px-2 py-1 text-[11px] font-semibold tabular-nums transition-colors ${speed === s ? "bg-[var(--sc-ice)] text-[var(--sc-ink)]" : "text-muted-foreground hover:text-foreground"}`}>{s === 0.5 ? "½" : s}×</button>)}
@@ -76,11 +76,11 @@ export function SnowTimeline({ hours, previews, idx, pos, nowIdx, playing, onTog
           </div>
           <div className="mt-0.5 text-muted-foreground">Schneefallgrenze {hp.snowMin == null ? "–" : hp.allToGround ? "am Boden" : `ab ${fmtM(hp.snowMin)} m`}</div>
         </div>}
-        <input type="range" min={0} max={Math.max(0, hours.length - 1)} value={idx} onChange={(e) => onChange(+e.target.value)} aria-label="Prognosezeit" className="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
+        <input type="range" min={0} max={Math.max(0, hours.length - 1)} step={0.25} value={idx + frac} onChange={(e) => onChange(+e.target.value)} aria-label="Prognosezeit" className="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
       </div>
     </div>
     {low != null && lines.length > 1 && hours[lowIdx] && <div data-testid="snowcast-curve" className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-0.5 text-[11px] text-muted-foreground">
-      <span className="flex items-center gap-1.5"><span className="h-0.5 w-4 rounded-full bg-[var(--sc-white)]" />Tiefste Schneefallgrenze entlang der Strecke</span>
+      <span className={`items-center gap-1.5 ${simple ? "hidden sm:flex" : "flex"}`}><span className="h-0.5 w-4 rounded-full bg-[var(--sc-white)]" />Tiefste Schneefallgrenze entlang der Strecke</span>
       <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-[var(--sc-ice)]" />Tiefststand {fmtTime(hours[lowIdx]!.time)}: {fmtM(low)} m</span>
     </div>}
     </div>
