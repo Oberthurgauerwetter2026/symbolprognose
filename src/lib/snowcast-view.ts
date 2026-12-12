@@ -279,3 +279,24 @@ export function routeSegments(points: LatLon[], samples: Sample[], colors: strin
   }
   return out;
 }
+
+export type LineTrend = { dir: "down" | "up" | "steady"; /** Stunde der grössten Änderung. */ at: number; to: number };
+/** Verlauf der Schneefallgrenze ab Stunde `from`: grösste Änderung innert `horizon` Stunden; unter `minChange` Metern gilt sie als gleichbleibend. */
+export function lineTrend(lines: (number | null)[], from: number, horizon = 12, minChange = 150): LineTrend | null {
+  const z0 = lines[from]; if (z0 == null) return null;
+  let at = from, to = z0;
+  for (let i = from + 1; i <= Math.min(lines.length - 1, from + horizon); i++) {
+    const z = lines[i]; if (z == null) continue;
+    if (Math.abs(z - z0) > Math.abs(to - z0)) { at = i; to = z; }
+  }
+  return Math.abs(to - z0) < minChange ? { dir: "steady", at: from, to: z0 } : { dir: to < z0 ? "down" : "up", at, to };
+}
+
+export type PlaceOutlook = { kind: Phase | "dry"; /** Erste Stunde, in der diese Art fällt. */ at: number | null };
+const WINTRY: Phase[] = ["snow", "sleet", "freezing", "rain"];
+/** Aussicht für einen Ort: die winterlichste Niederschlagsart am Boden innert `horizon` Stunden ab `from` (states[Stunde] = Art, null = trocken). */
+export function placeOutlook(states: (Phase | null)[], from: number, horizon = 24): PlaceOutlook {
+  const end = Math.min(states.length - 1, from + horizon);
+  for (const kind of WINTRY) for (let i = Math.max(0, from); i <= end; i++) if (states[i] === kind) return { kind, at: i };
+  return { kind: "dry", at: null };
+}

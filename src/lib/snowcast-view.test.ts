@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import type { Level } from "./snowcast";
 import type { Column, SectionHour } from "./snowcast-data";
-import { autoTop, axisTicks, blendHour, dryLine, groundPhase, hourPreview, inversionLayers, kmStep, lerpAngle, monotonePath, phaseRgb, probeAt, routeSegments, sectionSummary, smoothPath, snowChance, strongestDrop, tempRgb } from "./snowcast-view";
+import { autoTop, axisTicks, blendHour, dryLine, groundPhase, hourPreview, inversionLayers, kmStep, lerpAngle, lineTrend, placeOutlook, monotonePath, phaseRgb, probeAt, routeSegments, sectionSummary, smoothPath, snowChance, strongestDrop, tempRgb } from "./snowcast-view";
 import { DISPLAY_SCALE, FZRA_SCALE, SLEET_SCALE, SNOW_SCALE } from "./radar-palette";
 
 const lv = (z: number, t: number, wd = 0): Level => ({ z, t, rh: 100, ws: 20, wd });
@@ -150,5 +150,21 @@ describe("snowcast-view", () => {
     expect(kmStep(25)).toBe(5);
     expect(kmStep(60)).toBe(10);
     expect(kmStep(300)).toBe(50);
+  });
+  it("lineTrend meldet Sinken, Steigen und Gleichbleiben der Schneefallgrenze", () => {
+    expect(lineTrend([1200, 1100, 700, 900], 0)).toEqual({ dir: "down", at: 2, to: 700 });
+    expect(lineTrend([600, 700, 1300], 0)).toEqual({ dir: "up", at: 2, to: 1300 });
+    expect(lineTrend([800, 850, 900], 0)).toEqual({ dir: "steady", at: 0, to: 800 });
+    // nur innerhalb des Zeitfensters
+    expect(lineTrend([1000, 1000, 1000, 300], 0, 2)?.dir).toBe("steady");
+    expect(lineTrend([null, 500], 0)).toBeNull();
+  });
+  it("placeOutlook nennt die winterlichste Art am Ort und ihre erste Stunde", () => {
+    expect(placeOutlook([null, "rain", "snow", "snow"], 0)).toEqual({ kind: "snow", at: 2 });
+    expect(placeOutlook(["rain", "sleet", null], 0)).toEqual({ kind: "sleet", at: 1 });
+    expect(placeOutlook([null, "rain"], 0)).toEqual({ kind: "rain", at: 1 });
+    expect(placeOutlook([null, null], 0)).toEqual({ kind: "dry", at: null });
+    // Schnee vor dem Startzeitpunkt oder nach dem Zeitfenster zählt nicht
+    expect(placeOutlook(["snow", null, "rain", "snow"], 1, 1)).toEqual({ kind: "rain", at: 2 });
   });
 });

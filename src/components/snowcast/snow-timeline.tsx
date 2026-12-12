@@ -10,9 +10,9 @@ export const PHASE_ICON: Record<Phase, LucideIcon> = { freezing: CloudDrizzle, s
 export const SPEEDS = [0.5, 1, 2] as const;
 
 /** Zeitleiste mit Wetterzeichen, Niederschlagsbalken in den Radarfarben und dem Verlauf der tiefsten Schneefallgrenze. */
-export function SnowTimeline({ hours, previews, idx, pos, nowIdx, playing, onToggle, onChange, speed, onSpeed, dropAt }: {
+export function SnowTimeline({ hours, previews, idx, pos, nowIdx, playing, onToggle, onChange, speed, onSpeed, dropAt, simple = false }: {
   hours: SectionHour[]; previews: HourPreview[]; idx: number; pos: number; nowIdx: number; playing: boolean; onToggle: () => void; onChange: (i: number) => void;
-  speed: number; onSpeed: (s: number) => void; /** Stunde, in der das stärkste Absinken endet. */ dropAt: number | null;
+  speed: number; onSpeed: (s: number) => void; /** Stunde, in der das stärkste Absinken endet. */ dropAt: number | null; /** Standardansicht: ohne Tempowahl. */ simple?: boolean;
 }) {
   const [hover, setHover] = useState<number | null>(null);
   const n = Math.max(1, hours.length), hour = hours[Math.min(idx, hours.length - 1)];
@@ -30,9 +30,9 @@ export function SnowTimeline({ hours, previews, idx, pos, nowIdx, playing, onTog
         <div data-testid="snowcast-time" className="font-display text-base font-semibold leading-tight">{hour ? fmtTime(hour.time) : "–"}</div>
         <div className="text-xs text-muted-foreground">{hour ? (rel === 0 ? "jetzt" : `${rel > 0 ? "+" : "−"}${Math.abs(rel)} h ab jetzt`) : ""}</div>
       </div>
-      <div className="flex shrink-0 rounded-full bg-foreground/8 p-0.5" role="group" aria-label="Abspieltempo">
+      {!simple && <div className="flex shrink-0 rounded-full bg-foreground/8 p-0.5" role="group" aria-label="Abspieltempo">
         {SPEEDS.map((s) => <button key={s} aria-pressed={speed === s} onClick={() => onSpeed(s)} className={`rounded-full px-2 py-1 text-[11px] font-semibold tabular-nums transition-colors ${speed === s ? "bg-[var(--sc-ice)] text-[var(--sc-ink)]" : "text-muted-foreground hover:text-foreground"}`}>{s === 0.5 ? "½" : s}×</button>)}
-      </div>
+      </div>}
       <div className="relative h-[76px] min-w-0 basis-full sm:basis-0 sm:flex-1"
         onPointerMove={(e) => { if (e.pointerType !== "mouse") return; const box = e.currentTarget.getBoundingClientRect(); setHover(Math.max(0, Math.min(hours.length - 1, Math.floor(((e.clientX - box.left) / box.width) * n)))); }}
         onPointerLeave={() => setHover(null)}>
