@@ -60,8 +60,8 @@ export function tempRgb(t: number): [number, number, number] {
 
 /** Feste Farben des Diagramms (literal, damit der Bildexport sie behält). */
 export const SC = {
-  ink: "#0b1a30", ice: "#bfe3f7", iceSoft: "#8fc4e6", teal: "#5fd4c8", white: "#f4faff", muted: "#9db4cf", drop: "#bee6fa",
-  terrainTop: "#3a4f6b", terrainBottom: "#101d33", terrainEdge: "#8ea6c4",
+  ink: "#122d4d", ice: "#bfe3f7", iceSoft: "#8fc4e6", teal: "#5fd4c8", white: "#f4faff", muted: "#9db4cf", drop: "#bee6fa",
+  terrainTop: "#3a4f6b", terrainBottom: "#0c2038", terrainEdge: "#8ea6c4",
 } as const;
 
 export type Phase = "freezing" | "snow" | "sleet" | "rain";

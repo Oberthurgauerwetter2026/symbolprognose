@@ -6,7 +6,7 @@ import type { LatLon, Sample } from "@/lib/snowcast";
 import { DRY_COLOR } from "@/lib/snowcast-view";
 import { LAKE_FULL, SWITZERLAND } from "@/components/maps/radar-base-geo";
 
-const icon = L.divIcon({ className: "", html: '<div style="width:14px;height:14px;border-radius:9999px;background:#0b1a30;border:2.5px solid #f4faff;box-shadow:0 0 10px 2px rgba(191,227,247,.55)"></div>', iconSize: [14, 14], iconAnchor: [7, 7] });
+const icon = L.divIcon({ className: "", html: '<div style="width:14px;height:14px;border-radius:9999px;background:#122d4d;border:2.5px solid #f4faff;box-shadow:0 0 10px 2px rgba(191,227,247,.55)"></div>', iconSize: [14, 14], iconAnchor: [7, 7] });
 /** Grosszügiger Zeichenrand, damit See und Landesgrenze nach einem Grössenwechsel nicht abgeschnitten bleiben. */
 const renderer = L.svg({ padding: 1.5 });
 const kmIcon = (label: string) => L.divIcon({ className: "", html: `<div class="sc-km">${label}</div>`, iconSize: [0, 0] });
@@ -93,7 +93,7 @@ export function SnowcastRouteMap({ points, samples, fitKey, onChange, editable, 
       ))}
       {cursor && <>
         <CircleMarker center={[cursor.lat, cursor.lon]} radius={15} pathOptions={{ color: "#5fd4c8", weight: 0, fillColor: "#5fd4c8", fillOpacity: 0.28, interactive: false }} />
-        <CircleMarker center={[cursor.lat, cursor.lon]} radius={6} pathOptions={{ color: "#0b1a30", weight: 2, fillColor: "#5fd4c8", fillOpacity: 1, interactive: false }} />
+        <CircleMarker center={[cursor.lat, cursor.lon]} radius={6} pathOptions={{ color: "#122d4d", weight: 2, fillColor: "#5fd4c8", fillOpacity: 1, interactive: false }} />
       </>}
     </MapContainer>
   );

@@ -304,7 +304,7 @@ export function SnowProfile({ hour, marks, terrain, layers: chosen, cursor, onCu
         </g>)}
         {layers.freezing && an[last]?.freezing != null && an[last]!.freezing! < top && <text x={W - r - 6} y={y(an[last]!.freezing!) - 6} textAnchor="end" fontSize={11} fontWeight={600} fill={SC.teal} {...halo}>0 °C</text>}
         {pills.map((pl) => { const label = `${fmtM(pl.z)} m`, wd = label.length * 6.6 + 18, px = Math.min(Math.max(cx(pl.i), l + wd / 2 + 2), W - r - wd / 2 - 2), py = Math.max(t + 24, y(pl.z));
-          return <g key={pl.i}><rect x={px - wd / 2} y={py - 26} width={wd} height={18} rx={9} fill={SC.white} /><text x={px} y={py - 13.2} textAnchor="middle" fontSize={11} fontWeight={700} fill={SC.ink}>{label}</text></g>; })}
+          return <g key={pl.i}><rect x={px - wd / 2} y={py - 26} width={wd} height={18} rx={4} fill={SC.white} /><text x={px} y={py - 13.2} textAnchor="middle" fontSize={11} fontWeight={700} fill={SC.ink}>{label}</text></g>; })}
         {places.map((p, mi) => { const lx = labelX[mi]; return <g key={p.m.name + p.m.km}>
           <circle cx={x(p.c.sample.km)} cy={y(p.c.ground)} r={3} fill={SC.white} stroke={SC.ink} strokeWidth={1} />
           {lx != null && <g data-testid="snowcast-place">
@@ -323,12 +323,12 @@ export function SnowProfile({ hour, marks, terrain, layers: chosen, cursor, onCu
       </svg>
       {/* Standardansicht: schmale Anzeige am oberen Rand, fährt waagrecht mit und liegt nie unter dem Finger */}
       {probe && simple && (() => { const j = near(probe.km), kind = wet[j] ? phases[j]! : null, tw = 168;
-        return <div data-testid="snowcast-tooltip" className="sc-glass sc-tip pointer-events-none absolute z-10 rounded-xl px-2.5 py-1.5 text-[11px] leading-tight text-foreground" style={{ width: tw, top: 2, left: Math.max(2, Math.min(W - tw - (fill ? 2 : 46), tipLeft - tw / 2)) }}>
+        return <div data-testid="snowcast-tooltip" className="sc-glass sc-tip pointer-events-none absolute z-10 rounded-md px-2.5 py-1.5 text-[11px] leading-tight text-foreground" style={{ width: tw, top: 2, left: Math.max(2, Math.min(W - tw - (fill ? 2 : 46), tipLeft - tw / 2)) }}>
           <div className="flex items-baseline justify-between gap-2"><span className="text-muted-foreground">km {probe.km.toFixed(0)} · {fmtM(probe.ground)} m</span><span className="font-display text-sm font-semibold tabular-nums">{probe.t != null ? `${Math.round(probe.t) + 0}°` : "–"}</span></div>
           <div className="mt-0.5 flex items-baseline justify-between gap-2"><span className="text-muted-foreground">Schneefallgrenze</span><span className="font-semibold tabular-nums">{probe.snowLine != null ? `${fmtM(probe.snowLine)} m` : "–"}</span></div>
           <div className="mt-0.5 font-semibold" style={{ color: kind ? phaseCss(kind, 0.3) : SC.muted }}>{kind ? `${SHORT[kind]} · ${probe.precip.toFixed(1)} mm/h` : "trocken"}</div>
         </div>; })()}
-      {probe && !simple && <div data-testid="snowcast-tooltip" className="sc-glass sc-tip pointer-events-none absolute z-10 w-48 rounded-xl px-3 py-2 text-xs text-foreground" style={{ left: tipRight ? undefined : tipLeft + 12, right: tipRight ? W - tipLeft + 12 : undefined, top: Math.max(4, Math.min(H - 176, probe.z != null ? y(probe.z) - 40 : t + 8)) }}>
+      {probe && !simple && <div data-testid="snowcast-tooltip" className="sc-glass sc-tip pointer-events-none absolute z-10 w-48 rounded-md px-3 py-2 text-xs text-foreground" style={{ left: tipRight ? undefined : tipLeft + 12, right: tipRight ? W - tipLeft + 12 : undefined, top: Math.max(4, Math.min(H - 176, probe.z != null ? y(probe.z) - 40 : t + 8)) }}>
         <div className="text-muted-foreground">km {probe.km.toFixed(1)} · {fmtM(probe.z ?? probe.ground)} m</div>
         <div className="mt-0.5 font-display text-2xl font-semibold leading-none">{probe.t != null ? `${probe.t.toFixed(1)}°` : "–"}</div>
         <dl className="mt-1.5 grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-[11px]">

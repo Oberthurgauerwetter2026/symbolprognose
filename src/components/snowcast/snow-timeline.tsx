@@ -41,13 +41,13 @@ export function SnowTimeline({ hours, previews, idx, frac = 0, nowPos, pos, nowI
   const playhead = useMemo<Playhead>(() => ({ get: () => posMs.current, set: () => {}, subscribe: () => () => {} }), []);
   const hp = hover != null ? previews[hover] : undefined, hh = hover != null ? hours[hover] : undefined;
   return (
-    <div className="sc-glass rounded-2xl px-3 py-2.5">
+    <div className="sc-glass rounded-md px-3 py-2.5">
     <div className="flex items-end gap-3">
-      <button onClick={onToggle} disabled={!hours.length} aria-label={playing ? "Pause" : "Abspielen"} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-foreground text-background shadow-lg transition-transform active:scale-95 disabled:opacity-40">
+      <button onClick={onToggle} disabled={!hours.length} aria-label={playing ? "Pause" : "Abspielen"} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent text-accent-foreground shadow-sm transition-transform active:scale-95 disabled:opacity-40">
         {playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4 translate-x-px" />}
       </button>
-      {!simple && <div className="flex shrink-0 rounded-full bg-foreground/8 p-0.5" role="group" aria-label="Abspieltempo">
-        {SPEEDS.map((s) => <button key={s} aria-pressed={speed === s} onClick={() => onSpeed(s)} className={`rounded-full px-2 py-1 text-[11px] font-semibold tabular-nums transition-colors ${speed === s ? "bg-[var(--sc-ice)] text-[var(--sc-ink)]" : "text-muted-foreground hover:text-foreground"}`}>{s === 0.5 ? "½" : s}×</button>)}
+      {!simple && <div className="flex shrink-0 rounded-md bg-accent/10 p-0.5" role="group" aria-label="Abspieltempo">
+        {SPEEDS.map((s) => <button key={s} aria-pressed={speed === s} onClick={() => onSpeed(s)} className={`rounded-sm px-2 py-1 text-[11px] font-semibold tabular-nums transition-colors ${speed === s ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:text-foreground"}`}>{s === 0.5 ? "½" : s}×</button>)}
       </div>}
       <div className="min-w-0 flex-1">
         {frames.length > 1 && <FilmstripTimeline frames={frames} idx={Math.round((idx + frac) * 4)} onChange={(i) => onChange(i / 4)} isMobile={isMobile} playing={playing} playhead={playhead}
@@ -85,11 +85,11 @@ export function SnowTimeline({ hours, previews, idx, frac = 0, nowPos, pos, nowI
         {dropAt != null && dropAt < n && <div className="absolute top-[52px] h-0 w-0 -translate-x-1/2 border-x-[5px] border-t-[7px] border-x-transparent border-t-[var(--sc-teal)]" style={{ left: left(dropAt) }} aria-hidden />}
         {nowIdx >= 0 && nowIdx < n && <div className="absolute -translate-x-1/2" style={{ left: `${(((nowPos ?? nowIdx) + 0.5) / n) * 100}%`, top: top0 - 4 }} aria-hidden>
           <div className="mx-auto h-[46px] w-0.5 rounded-full bg-[var(--sc-teal)] opacity-70" />
-          <div className="absolute -top-px left-1/2 -translate-x-1/2 rounded-full bg-[var(--sc-teal)] px-1.5 text-[9px] font-bold uppercase leading-[13px] tracking-wide text-[var(--sc-ink)]">Jetzt</div>
+          <div className="absolute -top-px left-1/2 -translate-x-1/2 rounded-sm bg-[var(--sc-teal)] px-1.5 text-[9px] font-bold uppercase leading-[13px] tracking-wide text-[var(--sc-ink)]">Jetzt</div>
         </div>}
         <div data-testid="snowcast-trend-cursor" className="absolute h-[44px] w-[3px] -translate-x-1/2 rounded-full bg-foreground shadow-[0_0_12px_2px_rgb(191_227_247/0.55)]" style={{ left: `${((pos + 0.5) / n) * 100}%`, top: top0 - 2 }} aria-hidden />
         {hover != null && hover !== idx && <div className="absolute h-[40px] -translate-x-1/2 rounded-sm bg-foreground/15" style={{ left: left(hover), width: `${100 / n}%`, top: top0 }} aria-hidden />}
-        {hp && hh && <div data-testid="snowcast-hover" className="sc-glass sc-tip pointer-events-none absolute bottom-full z-20 mb-2 w-48 rounded-xl px-3 py-2 text-xs text-foreground" style={{ left: `clamp(0px, calc(${left(hover!)} - 6rem), calc(100% - 12rem))` }}>
+        {hp && hh && <div data-testid="snowcast-hover" className="sc-glass sc-tip pointer-events-none absolute bottom-full z-20 mb-2 w-48 rounded-md px-3 py-2 text-xs text-foreground" style={{ left: `clamp(0px, calc(${left(hover!)} - 6rem), calc(100% - 12rem))` }}>
           <div className="font-semibold">{fmtTime(hh.time)}</div>
           <div className="mt-1 flex items-center gap-1.5">
             {hp.phases.length ? hp.phases.map((ph) => { const Icon = PHASE_ICON[ph]; return <Icon key={ph} className="h-3.5 w-3.5 shrink-0" style={{ color: phaseCss(ph, Math.max(hp.precipMax, 0.3)) }} />; }) : null}

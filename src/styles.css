@@ -870,11 +870,12 @@ html.home-return::view-transition-new(product-card) { width: 100%; height: auto;
 @media (prefers-reduced-motion: reduce) { .live-location-dot.is-pulsing::before { animation: none; } }
 
 /* Bodensee SnowCast: Mitternachtsblau mit Eisblau, Weiss und Türkis */
-.snowcast { --sc-ink: #0b1a30; --sc-ice: #bfe3f7; --sc-teal: #5fd4c8; --sc-white: #f4faff; --muted-foreground: #9db4cf; }
-.sc-shell { background: radial-gradient(120% 90% at 0% 0%, #16304f 0%, transparent 60%), linear-gradient(165deg, #0e2038 0%, #0a172b 60%, #0c2236 100%); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07), 0 30px 60px -28px rgba(2, 10, 24, 0.85); }
-.sc-stage { background: var(--sc-ink); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.05), 0 18px 40px -22px rgba(2, 10, 24, 0.9); }
-.sc-glass { background: rgb(255 255 255 / 0.07); border: 1px solid rgb(255 255 255 / 0.09); backdrop-filter: blur(16px) saturate(1.3); box-shadow: 0 10px 30px -18px rgba(2, 10, 24, 0.9); }
-.sc-glass option { color: #0b1a30; }
+/* SnowCast nutzt Seitenblau und Nachtblau der übrigen Wetterseiten (Nutzerwunsch: keine eigene Farbwelt, dezente Ecken) */
+.snowcast { --sc-ink: var(--tile-dark); --sc-ice: #bfe3f7; --sc-teal: #5fd4c8; --sc-white: #f4faff; }
+.sc-shell { background: var(--brand-blue); background: linear-gradient(0deg, var(--brand-blue) 0%, var(--brand-blue-deep) 100%); }
+.sc-stage { background: var(--tile-dark); border: 1px solid var(--border); }
+.sc-glass { background: var(--tile-dark); border: 1px solid var(--border); }
+.sc-glass option { color: #122d4d; }
 .sc-temp-scale { background: linear-gradient(90deg, rgb(34 52 112), rgb(70 120 166), rgb(112 156 184), rgb(176 140 98), rgb(176 106 76)); }
 .sc-flake { opacity: 0.85; animation: sc-flake 3.4s ease-in-out infinite; }
 .sc-drop { opacity: 0.8; animation: sc-drop 1.8s ease-in-out infinite; }
@@ -886,12 +887,12 @@ html.home-return::view-transition-new(product-card) { width: 100%; height: auto;
 @keyframes sc-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 .sc-flow { animation: sc-flow 2s linear infinite; }
 @keyframes sc-flow { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -24; } }
-.sc-tip { background: rgb(14 32 56 / 0.9); }
+.sc-tip { background: color-mix(in srgb, var(--tile-dark) 94%, transparent); box-shadow: var(--tile-dark-shadow); }
 .sc-map.leaflet-container { background: #0a1626; }
 /* Dunkle, kontrastarme Grundkarte: Ortsnamen treten zurück, die Strecke leuchtet */
 .sc-tiles { filter: invert(1) sepia(0.7) hue-rotate(175deg) saturate(0.8) brightness(0.68) contrast(0.74); }
 .sc-relief { filter: invert(1) hue-rotate(180deg) brightness(1.25) contrast(1.05); opacity: 0.8; }
-.leaflet-tooltip.sc-place { background: transparent; border: 0; box-shadow: none; padding: 0; color: #f4faff; font: 600 11px/14px "SF Pro Text", -apple-system, system-ui, sans-serif; text-shadow: 0 0 4px #0b1a30, 0 0 2px #0b1a30; }
+.leaflet-tooltip.sc-place { background: transparent; border: 0; box-shadow: none; padding: 0; color: #f4faff; font: 600 11px/14px "SF Pro Text", -apple-system, system-ui, sans-serif; text-shadow: 0 0 4px #122d4d, 0 0 2px #122d4d; }
 .leaflet-tooltip.sc-place::before { display: none; }
-.sc-km { position: absolute; transform: translate(-50%, -150%); padding: 0 5px; border-radius: 9999px; background: rgb(11 26 48 / 0.85); color: #dbe8f5; font: 600 10px/15px "SF Pro Text", -apple-system, system-ui, sans-serif; white-space: nowrap; pointer-events: none; }
+.sc-km { position: absolute; transform: translate(-50%, -150%); padding: 0 5px; border-radius: 4px; background: rgb(18 45 77 / 0.9); color: #dbe8f5; font: 600 10px/15px "SF Pro Text", -apple-system, system-ui, sans-serif; white-space: nowrap; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .sc-flake, .sc-drop, .sc-wind, .sc-in, .sc-flow { animation: none; } }
