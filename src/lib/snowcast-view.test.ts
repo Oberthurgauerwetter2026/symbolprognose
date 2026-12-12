@@ -1,7 +1,8 @@
 import { describe, it, expect } from "vitest";
 import type { Level } from "./snowcast";
 import type { Column, SectionHour } from "./snowcast-data";
-import { blendHour, groundPhase, hourPreview, lerpAngle, probeAt, sectionSummary, smoothPath, tempRgb } from "./snowcast-view";
+import { autoTop, axisTicks, blendHour, dryLine, groundPhase, hourPreview, inversionLayers, kmStep, lerpAngle, monotonePath, phaseRgb, probeAt, routeSegments, sectionSummary, smoothPath, snowChance, strongestDrop, tempRgb } from "./snowcast-view";
+import { DISPLAY_SCALE, FZRA_SCALE, SLEET_SCALE, SNOW_SCALE } from "./radar-palette";
 
 const lv = (z: number, t: number, wd = 0): Level => ({ z, t, rh: 100, ws: 20, wd });
 const col = (km: number, ground: number, t0: number, precip: number, wd = 0): Column => ({
@@ -78,5 +79,76 @@ describe("snowcast-view", () => {
     const g = probeAt(h, an, 0, null)!;
     expect(g.t).toBeCloseTo(6, 5);
     expect(g.snowLine).toBe(800);
+  });
+  it("Phasenfarben sind die Radar-Farben", () => {
+    expect(phaseRgb("rain", 0.1)).toEqual(DISPLAY_SCALE[0]!.rgb);
+    expect(phaseRgb("rain", 1)).toEqual(DISPLAY_SCALE[2]!.rgb);
+    expect(phaseRgb("snow", 0.5)).toEqual(SNOW_SCALE[0]!.rgb);
+    expect(phaseRgb("snow", 3)).toEqual(SNOW_SCALE[1]!.rgb);
+    expect(phaseRgb("sleet", 0.5)).toEqual(SLEET_SCALE[0]!.rgb);
+    expect(phaseRgb("freezing", 2)).toEqual(FZRA_SCALE[1]!.rgb);
+  });
+  it("Regen auf Frost am Boden gilt als gefrierender Regen, aber nur bis 800 m", () => {
+    const a = { freezing: 1500, wetBulbZero: 1300, snowLine: 1200, snowLow: 1100, snowHigh: 1300, inversion: true };
+    expect(groundPhase(a, 400, -1)).toBe("freezing");
+    expect(groundPhase(a, 400, 0.5)).toBe("rain");
+    expect(groundPhase(a, 900, -1)).toBe("rain");
+  });
+  it("monotonePath trifft die Stützpunkte und schwingt nicht über", () => {
+    const d = monotonePath([[0, 0], [10, 0], [20, 10], [30, 10]]);
+    expect(d.startsWith("M0.0,0.0")).toBe(true);
+    expect(d.endsWith("30.0,10.0")).toBe(true);
+    const ys = [...d.matchAll(/,(-?[\d.]+)/g)].map((m) => +m[1]!);
+    expect(Math.min(...ys)).toBeGreaterThanOrEqual(0);
+    expect(Math.max(...ys)).toBeLessThanOrEqual(10);
+    expect(monotonePath([])).toBe("");
+  });
+  it("Höhenachse passt sich Gelände und Schneefallgrenze an", () => {
+    expect(autoTop(600, 700)).toBe(1500);
+    expect(autoTop(600, 1900)).toBe(2500);
+    expect(autoTop(2500, 1000)).toBe(3000);
+    expect(autoTop(2500, 3900)).toBe(4000);
+    expect(axisTicks(1500)).toEqual([250, 500, 750, 1000, 1250, 1500]);
+    expect(axisTicks(4000)).toEqual([1000, 2000, 3000, 4000]);
+  });
+  it("erkennt Inversionen und Kaltluftseen", () => {
+    const normal = [lv(400, 5), lv(900, 2), lv(1500, -2)];
+    expect(inversionLayers(normal, 400)).toEqual([]);
+    const lake = inversionLayers([lv(400, -3), lv(700, 1), lv(1500, -3)], 400);
+    expect(lake).toHaveLength(1);
+    expect(lake[0]).toMatchObject({ base: 400, top: 700, groundBased: true });
+    expect(lake[0]!.dT).toBeCloseTo(4, 5);
+    const aloft = inversionLayers([lv(400, 4), lv(900, 1), lv(1300, 3), lv(2000, -2)], 400);
+    expect(aloft).toHaveLength(1);
+    expect(aloft[0]).toMatchObject({ base: 900, top: 1300, groundBased: false });
+  });
+  it("Schneeanteil aus der Feuchtkugeltemperatur", () => {
+    expect(snowChance(-1)).toBe(100);
+    expect(snowChance(0)).toBe(100);
+    expect(snowChance(1)).toBe(50);
+    expect(snowChance(2)).toBe(0);
+    expect(snowChance(5)).toBe(0);
+  });
+  it("dryLine liegt bei +1 °C Lufttemperatur", () => {
+    // 6.5 K/km ab 400 m mit 6 °C: +1 °C nach 769 m
+    expect(dryLine(col(0, 400, 6, 0).levels, 400)).toBeCloseTo(400 + 5 / 0.0065, 0);
+    expect(dryLine(col(0, 400, -2, 0).levels, 400)).toBe(400);
+  });
+  it("findet das stärkste Absinken der Schneefallgrenze", () => {
+    const lines = [[1200, 1200], [1150, 1100], [1100, 900], [1100, 600], [1100, 600]];
+    expect(strongestDrop(lines)).toEqual({ from: 0, to: 3, col: 1, drop: 600 });
+    expect(strongestDrop([[1200], [1150], [1100], [1100]])).toBeNull();
+  });
+  it("teilt die Strecke nach Farben und legt gleiche Nachbarn zusammen", () => {
+    const pts = [{ lat: 47.5, lon: 9 }, { lat: 47.5, lon: 9.4 }];
+    const smp = [0, 10, 20, 30].map((km) => ({ lat: 47.5, lon: 9 + (0.4 * km) / 30, km }));
+    const segs = routeSegments(pts, smp, ["a", "a", "b", "a"]);
+    expect(segs.map((s) => s.color)).toEqual(["a", "b", "a"]);
+    expect(segs[0]!.positions[0]).toEqual([47.5, 9]);
+    expect(segs[0]!.positions.at(-1)).toEqual(segs[1]!.positions[0]);
+    expect(segs[2]!.positions.at(-1)![1]).toBeCloseTo(9.4, 2);
+    expect(kmStep(25)).toBe(5);
+    expect(kmStep(60)).toBe(10);
+    expect(kmStep(300)).toBe(50);
   });
 });

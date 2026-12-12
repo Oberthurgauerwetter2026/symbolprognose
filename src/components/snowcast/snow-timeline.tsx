@@ -1,43 +1,78 @@
-import { Pause, Play } from "lucide-react";
+import { useState } from "react";
+import { CloudDrizzle, CloudRain, CloudSnow, Pause, Play, Snowflake, type LucideIcon } from "lucide-react";
 import type { SectionHour } from "@/lib/snowcast-data";
-import { SC, WET_MM, type HourPreview } from "@/lib/snowcast-view";
+import { PHASE_LABEL, SC, WET_MM, fmtM, phaseCss, type HourPreview, type Phase } from "@/lib/snowcast-view";
 
 const day = (iso: string) => new Date(iso).toLocaleDateString("de-CH", { weekday: "short" }).replace(".", "");
 const fmtTime = (iso: string) => new Date(iso).toLocaleString("de-CH", { weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
-const PHASE_FILL = { snow: SC.white, sleet: "#9fb6d0", rain: "#5fa8e0" } as const;
+/** Ein Zeichensatz für alle Niederschlagsarten im SnowCast. */
+export const PHASE_ICON: Record<Phase, LucideIcon> = { freezing: CloudDrizzle, snow: Snowflake, sleet: CloudSnow, rain: CloudRain };
+export const SPEEDS = [0.5, 1, 2] as const;
 
-/** Zeitleiste mit Stundenmarken, Niederschlagsbalken und dem Verlauf der tiefsten Schneefallgrenze. */
-export function SnowTimeline({ hours, previews, idx, pos, nowIdx, playing, onToggle, onChange }: {
+/** Zeitleiste mit Wetterzeichen, Niederschlagsbalken in den Radarfarben und dem Verlauf der tiefsten Schneefallgrenze. */
+export function SnowTimeline({ hours, previews, idx, pos, nowIdx, playing, onToggle, onChange, speed, onSpeed, dropAt }: {
   hours: SectionHour[]; previews: HourPreview[]; idx: number; pos: number; nowIdx: number; playing: boolean; onToggle: () => void; onChange: (i: number) => void;
+  speed: number; onSpeed: (s: number) => void; /** Stunde, in der das stärkste Absinken endet. */ dropAt: number | null;
 }) {
+  const [hover, setHover] = useState<number | null>(null);
   const n = Math.max(1, hours.length), hour = hours[Math.min(idx, hours.length - 1)];
   const lines = previews.map((p) => p.snowMin).filter((v): v is number => v != null);
   const zMin = lines.length ? Math.min(...lines) : 0, zMax = lines.length ? Math.max(...lines) : 1;
   const ly = (z: number) => 78 - ((z - zMin) / Math.max(200, zMax - zMin)) * 62;
-  const rel = idx - nowIdx;
+  const rel = idx - nowIdx, left = (i: number) => `${((i + 0.5) / n) * 100}%`;
+  const hp = hover != null ? previews[hover] : undefined, hh = hover != null ? hours[hover] : undefined;
   return (
-    <div className="sc-glass flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl p-3 sm:flex-nowrap">
+    <div className="sc-glass flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl px-3 py-2.5 sm:flex-nowrap">
       <button onClick={onToggle} disabled={!hours.length} aria-label={playing ? "Pause" : "Abspielen"} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-foreground text-background shadow-lg transition-transform active:scale-95 disabled:opacity-40">
         {playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4 translate-x-px" />}
       </button>
-      <div className="min-w-0 shrink-0 sm:w-40">
+      <div className="min-w-0 flex-1 sm:w-40 sm:flex-none">
         <div data-testid="snowcast-time" className="font-display text-base font-semibold leading-tight">{hour ? fmtTime(hour.time) : "–"}</div>
         <div className="text-xs text-muted-foreground">{hour ? (rel === 0 ? "jetzt" : `${rel > 0 ? "+" : "−"}${Math.abs(rel)} h ab jetzt`) : ""}</div>
       </div>
-      <div className="relative h-[70px] min-w-0 basis-full sm:basis-0 sm:flex-1">
-        <svg viewBox={`0 0 ${n} 100`} preserveAspectRatio="none" className="absolute inset-x-0 top-0 h-[50px] w-full overflow-visible" aria-hidden>
+      <div className="flex shrink-0 rounded-full bg-foreground/8 p-0.5" role="group" aria-label="Abspieltempo">
+        {SPEEDS.map((s) => <button key={s} aria-pressed={speed === s} onClick={() => onSpeed(s)} className={`rounded-full px-2 py-1 text-[11px] font-semibold tabular-nums transition-colors ${speed === s ? "bg-[var(--sc-ice)] text-[var(--sc-ink)]" : "text-muted-foreground hover:text-foreground"}`}>{s === 0.5 ? "½" : s}×</button>)}
+      </div>
+      <div className="relative h-[76px] min-w-0 basis-full sm:basis-0 sm:flex-1"
+        onPointerMove={(e) => { if (e.pointerType !== "mouse") return; const box = e.currentTarget.getBoundingClientRect(); setHover(Math.max(0, Math.min(hours.length - 1, Math.floor(((e.clientX - box.left) / box.width) * n)))); }}
+        onPointerLeave={() => setHover(null)}>
+        {/* Wetterzeichen alle drei Stunden */}
+        <div className="absolute inset-x-0 top-0 h-4" aria-hidden>
+          {hours.map((h, i) => { const hr = new Date(h.time).getHours(); if (hr % 3 !== 0) return null;
+            const slot = previews.slice(i, i + 3), ph = slot.flatMap((p) => p.phases)[0] ?? null, mm = Math.max(0, ...slot.map((p) => p.precipMax));
+            const wet = ph != null && mm >= WET_MM, Icon = wet ? PHASE_ICON[ph] : null;
+            return <span key={i} className={`absolute top-0 flex h-4 w-4 -translate-x-1/2 items-center justify-center ${hr % 6 !== 0 ? "hidden md:flex" : ""}`} style={{ left: `${((i + 1.5) / n) * 100}%` }}>
+              {Icon && wet ? <Icon className="h-3.5 w-3.5" strokeWidth={2} style={{ color: phaseCss(ph, Math.max(mm, 0.3)) }} /> : <span className="h-1 w-1 rounded-full bg-foreground/25" />}
+            </span>; })}
+        </div>
+        <svg viewBox={`0 0 ${n} 100`} preserveAspectRatio="none" className="absolute inset-x-0 top-[18px] h-[40px] w-full overflow-visible" aria-hidden>
           {hours.map((h, i) => new Date(h.time).getHours() === 0 && i > 0 ? <line key={`d${i}`} x1={i} x2={i} y1={0} y2={100} stroke={SC.white} strokeOpacity={0.22} vectorEffect="non-scaling-stroke" /> : null)}
-          {previews.map((p, i) => { if (p.precipMax < WET_MM) return null; const hgt = 10 + Math.min(1, p.precipMax / 4) * 58; const ph = p.phases.includes("snow") ? "snow" : p.phases.includes("sleet") ? "sleet" : "rain";
-            return <rect key={i} x={i + 0.18} width={0.64} y={100 - hgt} height={hgt} rx={0.2} fill={PHASE_FILL[ph]} fillOpacity={0.55} />; })}
+          {previews.map((p, i) => { if (p.precipMax < WET_MM || !p.phases.length) return null;
+            const hgt = 14 + Math.min(1, p.precipMax / 4) * 62, part = hgt / p.phases.length;
+            // Unten Regen, darüber Schneeregen und Schnee, wenn die Strecke mehrere Arten hat
+            return [...p.phases].reverse().map((ph, k) => <rect key={`${i}-${ph}`} x={i + 0.14} width={0.72} y={100 - part * (k + 1)} height={part} fill={phaseCss(ph, p.precipMax)} />); })}
           <line x1={0} x2={n} y1={100} y2={100} stroke={SC.white} strokeOpacity={0.18} vectorEffect="non-scaling-stroke" />
-          {lines.length > 1 && <polyline points={previews.map((p, i) => (p.snowMin == null ? "" : `${i + 0.5},${ly(p.snowMin).toFixed(1)}`)).join(" ")} fill="none" stroke={SC.ice} strokeWidth={1.6} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />}
+          {lines.length > 1 && <polyline points={previews.map((p, i) => (p.snowMin == null ? "" : `${i + 0.5},${ly(p.snowMin).toFixed(1)}`)).join(" ")} fill="none" stroke={SC.white} strokeOpacity={0.9} strokeWidth={1.6} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />}
         </svg>
         <div className="absolute inset-x-0 bottom-0 h-4 text-[10px] leading-4 text-muted-foreground" aria-hidden>
           {hours.map((h, i) => { const hr = new Date(h.time).getHours(); if (hr % 3 !== 0) return null;
-            return <span key={i} className={`absolute -translate-x-1/2 tabular-nums ${hr === 0 ? "font-semibold text-foreground" : hr % 6 !== 0 ? "hidden md:inline" : ""}`} style={{ left: `${((i + 0.5) / n) * 100}%` }}>{hr === 0 ? day(h.time) : String(hr).padStart(2, "0")}</span>; })}
+            return <span key={i} className={`absolute -translate-x-1/2 tabular-nums ${hr === 0 ? "font-semibold text-foreground" : hr % 6 !== 0 ? "hidden md:inline" : ""}`} style={{ left: left(i) }}>{hr === 0 ? day(h.time) : String(hr).padStart(2, "0")}</span>; })}
         </div>
-        {nowIdx >= 0 && nowIdx < n && <div className="absolute top-0 h-[50px] w-px bg-foreground/35" style={{ left: `${((nowIdx + 0.5) / n) * 100}%` }} aria-hidden />}
-        <div className="absolute top-[-3px] h-[56px] w-[3px] -translate-x-1/2 rounded-full bg-foreground shadow-[0_0_12px_2px_rgb(191_227_247/0.55)]" style={{ left: `${((pos + 0.5) / n) * 100}%` }} aria-hidden />
+        {dropAt != null && dropAt < n && <div className="absolute top-[52px] h-0 w-0 -translate-x-1/2 border-x-[5px] border-t-[7px] border-x-transparent border-t-[var(--sc-teal)]" style={{ left: left(dropAt) }} aria-hidden />}
+        {nowIdx >= 0 && nowIdx < n && <div className="absolute top-[14px] -translate-x-1/2" style={{ left: left(nowIdx) }} aria-hidden>
+          <div className="mx-auto h-[46px] w-0.5 rounded-full bg-[var(--sc-teal)] opacity-70" />
+          <div className="absolute -top-px left-1/2 -translate-x-1/2 rounded-full bg-[var(--sc-teal)] px-1.5 text-[9px] font-bold uppercase leading-[13px] tracking-wide text-[var(--sc-ink)]">Jetzt</div>
+        </div>}
+        <div className="absolute top-[28px] h-[34px] w-[3px] -translate-x-1/2 rounded-full bg-foreground shadow-[0_0_12px_2px_rgb(191_227_247/0.55)]" style={{ left: `${((pos + 0.5) / n) * 100}%` }} aria-hidden />
+        {hover != null && hover !== idx && <div className="absolute top-[18px] h-[40px] -translate-x-1/2 rounded-sm bg-foreground/15" style={{ left: left(hover), width: `${100 / n}%` }} aria-hidden />}
+        {hp && hh && <div data-testid="snowcast-hover" className="sc-glass sc-tip pointer-events-none absolute bottom-full z-20 mb-2 w-48 rounded-xl px-3 py-2 text-xs text-foreground" style={{ left: `clamp(0px, calc(${left(hover!)} - 6rem), calc(100% - 12rem))` }}>
+          <div className="font-semibold">{fmtTime(hh.time)}</div>
+          <div className="mt-1 flex items-center gap-1.5">
+            {hp.phases.length ? hp.phases.map((ph) => { const Icon = PHASE_ICON[ph]; return <Icon key={ph} className="h-3.5 w-3.5 shrink-0" style={{ color: phaseCss(ph, Math.max(hp.precipMax, 0.3)) }} />; }) : null}
+            <span className="truncate">{hp.phases.length ? `${hp.phases.map((ph) => PHASE_LABEL[ph]).join(", ")} · bis ${hp.precipMax.toFixed(1)} mm/h` : "Trocken"}</span>
+          </div>
+          <div className="mt-0.5 text-muted-foreground">Schneefallgrenze {hp.snowMin == null ? "–" : hp.allToGround ? "am Boden" : `ab ${fmtM(hp.snowMin)} m`}</div>
+        </div>}
         <input type="range" min={0} max={Math.max(0, hours.length - 1)} value={idx} onChange={(e) => onChange(+e.target.value)} aria-label="Prognosezeit" className="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
       </div>
     </div>

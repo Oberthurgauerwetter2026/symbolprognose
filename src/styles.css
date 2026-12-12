@@ -884,4 +884,11 @@ html.home-return::view-transition-new(product-card) { width: 100%; height: auto;
 @keyframes sc-drop { 0% { transform: translateY(-9px); opacity: 0.32; } 45% { opacity: 0.9; } 100% { transform: translateY(12px); opacity: 0.32; } }
 @keyframes sc-sway { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
 @keyframes sc-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .sc-flake, .sc-drop, .sc-wind, .sc-in { animation: none; } }
+.sc-flow { animation: sc-flow 2s linear infinite; }
+@keyframes sc-flow { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -24; } }
+.sc-tip { background: rgb(14 32 56 / 0.9); }
+.sc-map.leaflet-container { background: #0a1626; }
+/* Dunkle, kontrastarme Grundkarte: Ortsnamen treten zurück, die Strecke leuchtet */
+.sc-tiles { filter: invert(1) sepia(0.7) hue-rotate(175deg) saturate(0.8) brightness(0.68) contrast(0.74); }
+.sc-km { position: absolute; transform: translate(-50%, -150%); padding: 0 5px; border-radius: 9999px; background: rgb(11 26 48 / 0.85); color: #dbe8f5; font: 600 10px/15px "SF Pro Text", -apple-system, system-ui, sans-serif; white-space: nowrap; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .sc-flake, .sc-drop, .sc-wind, .sc-in, .sc-flow { animation: none; } }

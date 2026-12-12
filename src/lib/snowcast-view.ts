@@ -1,5 +1,6 @@
 /** Reine Darstellungslogik des SnowCast (Überblendung, Glättung, Farben, Zusammenfassung). Getestet in snowcast-view.test.ts. */
-import { analyseColumn, interpAt, type ColumnAnalysis, type Level } from "./snowcast";
+import { analyseColumn, crossingFromTop, haversineKm, interpAt, wetBulb, type ColumnAnalysis, type LatLon, type Level, type Sample } from "./snowcast";
+import { DISPLAY_SCALE, FZRA_SCALE, SLEET_SCALE, SNOW_SCALE } from "./radar-palette";
 import type { Column, SectionHour } from "./snowcast-data";
 
 const lerp = (a: number, b: number, f: number) => a + (b - a) * f;
@@ -63,15 +64,30 @@ export const SC = {
   terrainTop: "#3a4f6b", terrainBottom: "#101d33", terrainEdge: "#8ea6c4",
 } as const;
 
-export type Phase = "snow" | "sleet" | "rain";
+export type Phase = "freezing" | "snow" | "sleet" | "rain";
+export const PHASE_ORDER = ["freezing", "snow", "sleet", "rain"] as const;
+export const PHASE_LABEL: Record<Phase, string> = { freezing: "Gefrierender Regen", snow: "Schnee", sleet: "Schneeregen", rain: "Regen" };
 export const WET_MM = 0.1;
+/** Glatteisregen zeigt die App nur bis 800 m ü. M. (wie im Radar). */
+const FREEZING_MAX_M = 800;
 
-/** Niederschlagsart am Boden einer Säule. */
-export function groundPhase(a: ColumnAnalysis, ground: number): Phase {
+/** Niederschlagsart am Boden einer Säule; Regen auf Frost am Boden (Warmschicht darüber) ist gefrierender Regen. */
+export function groundPhase(a: ColumnAnalysis, ground: number, t2: number | null = null): Phase {
   if ((a.snowLine ?? Infinity) <= ground + 30) return "snow";
   if ((a.snowLow ?? Infinity) <= ground + 30) return "sleet";
-  return "rain";
+  return t2 != null && t2 <= 0 && ground <= FREEZING_MAX_M ? "freezing" : "rain";
 }
+
+/** Phasenfarben exakt aus der Radar-Palette, nach Intensität gestuft. */
+export function phaseRgb(phase: Phase, mm: number): [number, number, number] {
+  const scale = phase === "snow" ? SNOW_SCALE : phase === "sleet" ? SLEET_SCALE : phase === "freezing" ? FZRA_SCALE : DISPLAY_SCALE;
+  let rgb = scale[0]!.rgb;
+  for (const s of scale) if (mm >= s.mmh) rgb = s.rgb;
+  return rgb;
+}
+export const phaseCss = (phase: Phase, mm: number, alpha = 1) => { const [r, g, b] = phaseRgb(phase, mm); return alpha >= 1 ? `rgb(${r},${g},${b})` : `rgba(${r},${g},${b},${alpha})`; };
+/** Trockene Streckenabschnitte: ruhiges Grau. */
+export const DRY_COLOR = "#aebbcb";
 
 export type HourPreview = {
   snowMin: number | null; snowMax: number | null; freezeMin: number | null; precipMax: number;
@@ -88,20 +104,21 @@ export function hourPreview(hour: SectionHour, an: ColumnAnalysis[] = hour.colum
   let precipMax = 0, toGround = 0;
   hour.columns.forEach((c, i) => {
     const a = an[i]; if (!a) return;
-    if (groundPhase(a, c.ground) === "snow") toGround++;
+    const ph = groundPhase(a, c.ground, c.t2);
+    if (ph === "snow") toGround++;
     const p = c.precip ?? 0; if (p > precipMax) precipMax = p;
-    if (p >= WET_MM) phases.add(groundPhase(a, c.ground));
+    if (p >= WET_MM) phases.add(ph);
   });
   return {
     snowMin: snow.length ? Math.min(...snow) : null, snowMax: snow.length ? Math.max(...snow) : null,
-    freezeMin: fr.length ? Math.min(...fr) : null, precipMax, phases: (["snow", "sleet", "rain"] as const).filter((p) => phases.has(p)),
+    freezeMin: fr.length ? Math.min(...fr) : null, precipMax, phases: PHASE_ORDER.filter((p) => phases.has(p)),
     allToGround: hour.columns.length > 0 && toGround === hour.columns.length,
   };
 }
 
 export const fmtM = (m: number) => `${Math.round(m / 50) * 50}`.replace(/\B(?=(\d{3})+(?!\d))/g, "'");
 
-export type SummaryIcon = "dry" | "snow" | "sleet" | "rain" | "mixed";
+export type SummaryIcon = "dry" | "snow" | "sleet" | "rain" | "mixed" | "freezing";
 /** Ein Satz zur Lage entlang der Strecke, mit passendem Zeichen. */
 export function sectionSummary(p: HourPreview): { icon: SummaryIcon; title: string; detail: string } {
   const line = p.snowMin == null ? null : p.snowMax != null && fmtM(p.snowMax) !== fmtM(p.snowMin) ? `${fmtM(p.snowMin)} bis ${fmtM(p.snowMax)} m` : `rund ${fmtM(p.snowMin)} m`;
@@ -109,6 +126,7 @@ export function sectionSummary(p: HourPreview): { icon: SummaryIcon; title: stri
     icon: "dry", title: "Trocken entlang der Strecke",
     detail: p.allToGround ? "Fiele Niederschlag, schneite es bis in tiefe Lagen." : line ? `Fiele Niederschlag, läge die Schneefallgrenze bei ${line}.` : "Keine Angabe zur Schneefallgrenze.",
   };
+  if (p.phases.includes("freezing")) return { icon: "freezing", title: "Gefrierender Regen möglich", detail: `Regen fällt auf gefrorenen Boden, es kann glatt werden. Schneefallgrenze ${line ?? "–"}.` };
   const only = p.phases.length === 1 ? p.phases[0]! : null;
   if (only === "snow") return { icon: "snow", title: "Schneefall bis in tiefe Lagen", detail: p.allToGround ? "Auf der ganzen Strecke fällt Schnee bis zum Boden." : `Wo es schneit, reicht der Schnee bis zum Boden; Schneefallgrenze ${line ?? "–"}.` };
   if (only === "rain") return { icon: "rain", title: "Regen entlang der Strecke", detail: `Schnee erst oberhalb von ${line ?? "–"}.` };
@@ -121,7 +139,7 @@ export const dirName = (d: number) => DIRS[Math.round((((d % 360) + 360) % 360) 
 
 export type Probe = {
   km: number; z: number | null; lat: number; lon: number; ground: number;
-  t: number | null; rh: number | null; ws: number | null; wd: number | null;
+  t: number | null; rh: number | null; tw: number | null; ws: number | null; wd: number | null;
   snowLine: number | null; freezing: number | null; precip: number;
 };
 /** Werte an einer Stelle des Schnitts (Strecken-km, Höhe); ohne Höhe gelten die Bodenwerte. */
@@ -136,9 +154,10 @@ export function probeAt(hour: SectionHour, an: ColumnAnalysis[], km: number, z: 
   const at = (c: Column, key: "t" | "rh") => (zz == null ? (key === "t" ? c.t2 : c.rh2) ?? c.levels[0]?.[key] ?? null : interpAt(c.levels, Math.max(zz, c.levels[0]?.z ?? zz), key));
   let wind: Level | null = null;
   for (const l of near.levels) if (!wind || Math.abs(l.z - (zz ?? ground)) < Math.abs(wind.z - (zz ?? ground))) wind = l;
+  const tv = lerpN(at(a, "t"), at(b, "t"), f), rhv = lerpN(at(a, "rh"), at(b, "rh"), f);
   return {
     km, z: zz, lat: lerp(a.sample.lat, b.sample.lat, f), lon: lerp(a.sample.lon, b.sample.lon, f), ground,
-    t: lerpN(at(a, "t"), at(b, "t"), f), rh: lerpN(at(a, "rh"), at(b, "rh"), f), ws: wind?.ws ?? null, wd: wind?.wd ?? null,
+    t: tv, rh: rhv, tw: tv != null && rhv != null ? wetBulb(tv, rhv) : null, ws: wind?.ws ?? null, wd: wind?.wd ?? null,
     snowLine: nearAn?.snowLine ?? null, freezing: nearAn?.freezing ?? null, precip: near.precip ?? 0,
   };
 }
@@ -147,4 +166,116 @@ export function probeAt(hour: SectionHour, an: ColumnAnalysis[], km: number, z: 
 export function hash01(n: number): number {
   const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
   return x - Math.floor(x);
+}
+
+/**
+ * Monotone kubische Kurve (Fritsch–Carlson): läuft durch alle Stützpunkte und schwingt dazwischen nie über,
+ * damit Grenzlinien zwischen zwei Modellsäulen keine Höhen zeigen, die keine der beiden Säulen rechnet.
+ */
+export function monotonePath(pts: [number, number][], lead: "M" | "L" = "M"): string {
+  const n = pts.length; if (!n) return "";
+  const f = (v: number) => v.toFixed(1);
+  let d = `${lead}${f(pts[0]![0])},${f(pts[0]![1])}`;
+  if (n === 1) return d;
+  const dx: number[] = [], s: number[] = [];
+  for (let i = 0; i < n - 1; i++) { const h = pts[i + 1]![0] - pts[i]![0]; dx.push(h); s.push(h ? (pts[i + 1]![1] - pts[i]![1]) / h : 0); }
+  const m: number[] = [s[0]!];
+  for (let i = 1; i < n - 1; i++) { const a = s[i - 1]!, b = s[i]!; m.push(a * b <= 0 ? 0 : (2 * a * b) / (a + b)); }
+  m.push(s[n - 2]!);
+  for (let i = 0; i < n - 1; i++) {
+    const [x1, y1] = pts[i]!, [x2, y2] = pts[i + 1]!, h = dx[i]! / 3;
+    d += ` C${f(x1 + h)},${f(y1 + m[i]! * h)} ${f(x2 - h)},${f(y2 - m[i + 1]! * h)} ${f(x2)},${f(y2)}`;
+  }
+  return d;
+}
+
+export const AXIS_TOPS = [1500, 2000, 2500, 3000, 4000] as const;
+/** Kleinste Achsenhöhe, die Gelände und höchste Schneefallgrenze der ganzen Prognose mit Reserve zeigt. */
+export function autoTop(maxGround: number, maxSnowLine: number | null): number {
+  const need = Math.max(maxGround + 450, (maxSnowLine ?? 0) + 300);
+  return AXIS_TOPS.find((t) => t >= need) ?? 4000;
+}
+export function axisTicks(top: number): number[] {
+  const step = top <= 1500 ? 250 : top <= 3000 ? 500 : 1000, out: number[] = [];
+  for (let z = step; z <= top; z += step) out.push(z);
+  return out;
+}
+
+export type Inversion = { base: number; top: number; dT: number; /** Beginnt am Boden: Kaltluftsee. */ groundBased: boolean };
+/** Schichten, in denen die Temperatur mit der Höhe zunimmt. */
+export function inversionLayers(levels: Level[], ground: number, minDT = 0.5): Inversion[] {
+  const a = levels.filter((l) => l.z >= ground - 1), out: Inversion[] = [];
+  let start = -1;
+  for (let i = 1; i <= a.length; i++) {
+    const rising = i < a.length && a[i]!.t > a[i - 1]!.t + 0.1;
+    if (rising && start < 0) start = i - 1;
+    if (!rising && start >= 0) {
+      const b = a[start]!, t = a[i - 1]!;
+      if (t.t - b.t >= minDT) out.push({ base: b.z, top: t.z, dT: t.t - b.t, groundBased: b.z <= ground + 60 });
+      start = -1;
+    }
+  }
+  return out;
+}
+
+/** Schneeanteil am Boden aus der Feuchtkugeltemperatur: 100 % bei 0 °C, 50 % bei 1 °C, 0 % ab 2 °C; in 5er-Schritten. */
+export function snowChance(tw: number): number {
+  return Math.round(Math.max(0, Math.min(1, (2 - tw) / 2)) * 20) * 5;
+}
+
+/** Schneefallgrenze allein nach der Lufttemperatur (+1 °C), also ohne Verdunstungskühlung. */
+export function dryLine(levels: Level[], ground: number): number {
+  const z = crossingFromTop(levels.filter((l) => l.z >= ground - 1), (l) => l.t, 1);
+  return z === null ? ground : Math.max(ground, z);
+}
+
+export type Drop = { from: number; to: number; col: number; drop: number };
+/** Stärkstes Absinken der Schneefallgrenze an einer Stelle innerhalb von `window` Stunden (lines[Stunde][Säule]). */
+export function strongestDrop(lines: (number | null)[][], window = 3, minDrop = 200): Drop | null {
+  let best: Drop | null = null;
+  for (let h = 0; h + window < lines.length; h++) {
+    const a = lines[h]!, b = lines[h + window]!;
+    for (let i = 0; i < a.length; i++) {
+      const za = a[i], zb = b[i]; if (za == null || zb == null) continue;
+      const d = za - zb;
+      if (d >= minDrop && (!best || d > best.drop)) best = { from: h, to: h + window, col: i, drop: d };
+    }
+  }
+  return best;
+}
+
+export function kmStep(total: number): number {
+  return total <= 30 ? 5 : total <= 80 ? 10 : total <= 200 ? 25 : 50;
+}
+
+/** Punkt auf dem Linienzug nach `km` Wegstrecke. */
+export function pointAtKm(points: LatLon[], km: number): [number, number] {
+  let acc = 0;
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1]!, b = points[i]!, len = haversineKm(a, b);
+    if (km <= acc + len || i === points.length - 1) { const f = len > 0 ? Math.max(0, Math.min(1, (km - acc) / len)) : 0; return [a.lat + (b.lat - a.lat) * f, a.lon + (b.lon - a.lon) * f]; }
+    acc += len;
+  }
+  const p = points[0]; return p ? [p.lat, p.lon] : [0, 0];
+}
+
+/**
+ * Teilt die Strecke in farbige Abschnitte: jede Modellsäule färbt ihr Stück bis zur Mitte zum Nachbarn,
+ * gleichfarbige Nachbarn werden zusammengelegt; Wegpunkte bleiben als Ecken erhalten.
+ */
+export function routeSegments(points: LatLon[], samples: Sample[], colors: string[]): { positions: [number, number][]; color: string }[] {
+  if (points.length < 2 || samples.length < 2) return [];
+  const corners: number[] = []; let acc = 0;
+  for (let i = 1; i < points.length - 1; i++) { acc += haversineKm(points[i - 1]!, points[i]!); corners.push(acc); }
+  const total = samples.at(-1)!.km, out: { positions: [number, number][]; color: string }[] = [];
+  let i = 0;
+  while (i < samples.length) {
+    const color = colors[i] ?? DRY_COLOR; let j = i;
+    while (j + 1 < samples.length && (colors[j + 1] ?? DRY_COLOR) === color) j++;
+    const from = i === 0 ? 0 : (samples[i - 1]!.km + samples[i]!.km) / 2, to = j === samples.length - 1 ? total : (samples[j]!.km + samples[j + 1]!.km) / 2;
+    const kms = [from, ...corners.filter((k) => k > from && k < to), to];
+    out.push({ color, positions: kms.map((k) => pointAtKm(points, k)) });
+    i = j + 1;
+  }
+  return out;
 }
