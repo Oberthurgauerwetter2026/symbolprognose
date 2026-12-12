@@ -1,8 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { pointOutlook, pointOutlookLabel, pointPhase, approachSpeedKmh, radarDryRadiusKm, regionalDryOutlook, type PointSample } from './point-nowcast';
+import { pointOutlook, pointOutlookLabel, pointPhase, approachSpeedKmh, radarDryRadiusKm, regionalDryOutlook, showHomeRadarOutlook, type PointSample } from './point-nowcast';
 const now = Date.parse('2026-11-27T22:05:00Z');
 const minute = 60_000;
 const dry = (): PointSample[] => Array.from({ length: 13 }, (_, i) => ({ t: now + i * 5 * minute, phase: 'dry' }));
+describe('home radar outlook visibility', () => {
+  it.each([30, 60])('hides a confirmed %s-minute dry outlook', horizon => {
+    expect(showHomeRadarOutlook({ phase: 'dry', minutes: 0, horizon })).toBe(false);
+  });
+  it.each(['rain', 'sleet', 'snow', 'freezing-rain'] as const)('keeps current and approaching %s visible', phase => {
+    expect(showHomeRadarOutlook({ phase, minutes: 0, horizon: 60 })).toBe(true);
+    expect(showHomeRadarOutlook({ phase, minutes: 25, horizon: 60 })).toBe(true);
+  });
+  it('keeps precipitation ending and continuing visible', () => {
+    expect(showHomeRadarOutlook({ phase: 'rain', minutes: 15, horizon: 60, trend: 'ending' })).toBe(true);
+    expect(showHomeRadarOutlook({ phase: 'rain', minutes: 0, horizon: 60, trend: 'continuing' })).toBe(true);
+  });
+  it('does not hide unavailable data as if it were dry', () => {
+    expect(showHomeRadarOutlook(null)).toBe(true);
+  });
+});
 describe('point radar outlook', () => {
   it('reports 60 minutes dry only with continuous coverage', () => {
     expect(pointOutlook(dry(), now, now)).toEqual({ phase: 'dry', minutes: 0, horizon: 60 });

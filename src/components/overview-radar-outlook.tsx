@@ -5,7 +5,7 @@ import { getPointRadarFrames } from '@/lib/point-nowcast.functions';
 import { useMeasuredColumn } from '@/components/use-measured-column';
 import { groundPhase } from '@/lib/ground-phase';
 import { dryLayerBelow, firstWetRate, rateFromRgb } from '@/lib/dry-layer';
-import { pointOutlook, pointOutlookLabel, pointPhase, radarDryRadiusKm, regionalDryOutlook, type PointRadarData, type PointSample } from '@/lib/point-nowcast';
+import { pointOutlook, pointOutlookLabel, pointPhase, radarDryRadiusKm, regionalDryOutlook, showHomeRadarOutlook, type PointRadarData, type PointSample } from '@/lib/point-nowcast';
 
 async function samplePoint(data: PointRadarData, location: { lat: number; lon: number }, signal: AbortSignal): Promise<{ samples: PointSample[]; dryRadiusKm: number | null }> {
   const b = data.bbox;
@@ -104,5 +104,6 @@ export function usePointRadarOutlook(location: { lat: number; lon: number } | nu
 
 export function OverviewRadarOutlook({ location }: { location: { lat: number; lon: number } | null }) {
   const { outlook, loading, aloft, checking, drizzle, ice } = usePointRadarOutlook(location);
+  if (!showHomeRadarOutlook(outlook)) return null;
   return <p role="status" className="mt-1 text-center text-xs font-medium leading-snug" title={aloft ? 'Radar misst Niederschlag in der Höhe · darunter liegt trockene Luft, er erreicht den Boden nur vielleicht' : 'Radar-Nowcast · ungefähre Ankunft, keine Garantie für neu entstehende Schauer · Niederschlagsart aus den Temperaturen der Stationen bis 1500 m'}>{outlook && !checking ? pointOutlookLabel(outlook, { aloft, drizzle, ice }) : loading || checking ? 'Radar-Ausblick lädt …' : pointOutlookLabel(null)}</p>;
 }

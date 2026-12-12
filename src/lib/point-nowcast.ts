@@ -62,6 +62,11 @@ export function pointOutlook(samples: PointSample[], sourceT: number, now: numbe
   return null;
 }
 
+/** Hide only a confirmed dry outlook on home; unavailable data is not a dry claim. */
+export function showHomeRadarOutlook(outlook: PointOutlook | null): boolean {
+  return outlook?.phase !== 'dry';
+}
+
 /** `aloft`: trockene Luft unter dem Niederschlag, er erreicht den Boden nur vielleicht; gefrierender Regen wird nie abgeschwächt. `ice`: Regen auf Frost, Untergrund aber nicht sicher gefroren. */
 export function pointOutlookLabel(outlook: PointOutlook | null, hint: { aloft?: boolean; drizzle?: boolean; ice?: boolean } = {}): string {
   if (!outlook) return 'Radar-Ausblick nicht verfügbar';
