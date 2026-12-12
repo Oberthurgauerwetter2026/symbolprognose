@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { analyseColumn, sampleRoute, wetBulb, PRESET_ROUTES, type Level } from "./snowcast";
+import { analyseColumn, columnStepKm, haversineKm, sampleRoute, sampleStops, wetBulb, PRESET_ROUTES, type Level } from "./snowcast";
 
 const lv = (z: number, t: number, rh = 95): Level => ({ z, t, rh, ws: 0, wd: 0 });
 
@@ -31,5 +31,16 @@ describe("snowcast", () => {
     const s = sampleRoute(PRESET_ROUTES[0]!.points);
     expect(s.at(-1)!.km).toBeGreaterThan(33);
     expect(s.at(-1)!.km).toBeLessThan(40);
+  });
+  it("Modellsäulen stehen genau auf den Orten und sind sparsam gesetzt", () => {
+    for (const r of PRESET_ROUTES) {
+      const s = sampleStops(r.points, columnStepKm(r.points));
+      for (const p of r.points) expect(Math.min(...s.map((q) => haversineKm(p, q)))).toBeLessThan(0.05);
+      for (let i = 1; i < s.length; i++) expect(s[i]!.km).toBeGreaterThan(s[i - 1]!.km);
+      expect(s.length).toBeLessThanOrEqual(40);
+    }
+    const fwr = PRESET_ROUTES[0]!.points;
+    expect(sampleStops(fwr, columnStepKm(fwr)).length).toBe(7);
+    expect(sampleStops(fwr, columnStepKm(fwr)).length).toBeLessThan(sampleRoute(fwr, 3).length);
   });
 });

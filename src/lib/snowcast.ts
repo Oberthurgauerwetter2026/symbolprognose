@@ -43,6 +43,31 @@ export function sampleRoute(points: LatLon[], stepKm = 3, maxSamples = 40): Samp
   return out;
 }
 
+/** Abstand der Modellsäulen: dicht genug für die Zeichnung, sparsam bei den Abfragen (jeder Punkt zählt bei Open-Meteo einzeln). */
+export function columnStepKm(points: LatLon[]): number {
+  return points.length > 3 || haversineKm(points[0]!, points.at(-1)!) > 100 ? 8 : 6;
+}
+
+/**
+ * Stützpunkte für die Modellsäulen: jeder Ort der Strecke ist selbst ein Stützpunkt,
+ * dazwischen liegen die Punkte je Abschnitt gleichmässig mit höchstens rund `stepKm` Abstand.
+ */
+export function sampleStops(points: LatLon[], stepKm = 6, maxSamples = 40): Sample[] {
+  if (points.length < 2 || points.length > maxSamples) return sampleRoute(points, stepKm, maxSamples);
+  const segs: number[] = [];
+  for (let i = 1; i < points.length; i++) segs.push(haversineKm(points[i - 1]!, points[i]!));
+  let step = Math.max(0.1, stepKm), parts = segs.map((d) => Math.max(1, Math.round(d / step)));
+  while (parts.reduce((a, b) => a + b, 1) > maxSamples) { step *= 1.25; parts = segs.map((d) => Math.max(1, Math.round(d / step))); }
+  const out: Sample[] = [{ lat: points[0]!.lat, lon: points[0]!.lon, km: 0 }];
+  let acc = 0;
+  segs.forEach((d, i) => {
+    const a = points[i]!, b = points[i + 1]!, n = parts[i]!;
+    for (let k = 1; k <= n; k++) { const f = k / n; out.push({ lat: a.lat + (b.lat - a.lat) * f, lon: a.lon + (b.lon - a.lon) * f, km: acc + d * f }); }
+    acc += d;
+  });
+  return out;
+}
+
 /** Feuchtkugeltemperatur nach Stull (2011), T in °C, RH in %. */
 export function wetBulb(t: number, rh: number): number {
   const r = Math.max(1, Math.min(100, rh));

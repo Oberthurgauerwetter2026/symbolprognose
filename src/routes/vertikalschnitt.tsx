@@ -8,7 +8,8 @@ import { hasStoredAdminLogin } from "@/components/admin/use-admin-session";
 import { useAnalyses } from "@/components/snowcast/section-chart";
 import { SnowProfile, type Cursor, type ProfileLayers } from "@/components/snowcast/snow-profile";
 import { PHASE_ICON, SPEEDS, SnowTimeline } from "@/components/snowcast/snow-timeline";
-import { PRESET_ROUTES, analyseColumn, haversineKm, sampleRoute, type LatLon } from "@/lib/snowcast";
+import { PRESET_ROUTES, analyseColumn, columnStepKm, haversineKm, sampleStops, type LatLon } from "@/lib/snowcast";
+import { SECTION_CACHE, TERRAIN_CACHE, cachedLoad, deviceStore } from "@/lib/snowcast-cache";
 import { loadSection, loadTerrain } from "@/lib/snowcast-data";
 import { AXIS_TOPS, DRY_COLOR, SC, WET_MM, autoTop, blendHour, dirName, fmtM, groundPhase, hourPreview, kmStep, phaseCss, placeOutlook, pointAtKm, probeAt, routeSegments, sectionSummary, strongestDrop, type Phase, type SummaryIcon } from "@/lib/snowcast-view";
 import { mobileProductHeight } from '@/lib/mobile-product-fit';
@@ -114,13 +115,13 @@ function SnowcastPage() {
     return () => window.removeEventListener("keydown", onKey);
   }, [full]);
 
-  const samples = useMemo(() => sampleRoute(points, points.length > 3 || haversineKm(points[0]!, points.at(-1)!) > 100 ? 8 : 3), [points]);
+  const samples = useMemo(() => sampleStops(points, columnStepKm(points)), [points]);
   const marks = useMemo(() => {
     let acc = 0; return points.map((p, i) => { if (i) acc += haversineKm(points[i - 1]!, p); return { km: acc, name: p.name ?? `P${i + 1}` }; });
   }, [points]);
   const key = samples.map((s) => `${s.lat.toFixed(3)},${s.lon.toFixed(3)}`).join(";");
-  const q = useQuery({ queryKey: ["snowcast", key], queryFn: () => loadSection(samples), staleTime: 15 * 60_000, placeholderData: keepPreviousData });
-  const terrainQ = useQuery({ queryKey: ["snowcast-terrain", key], queryFn: () => loadTerrain(points), staleTime: Infinity, retry: 1 });
+  const q = useQuery({ queryKey: ["snowcast", key], queryFn: () => cachedLoad(deviceStore(), SECTION_CACHE, key, () => loadSection(samples)), staleTime: 15 * 60_000, placeholderData: keepPreviousData });
+  const terrainQ = useQuery({ queryKey: ["snowcast-terrain", key], queryFn: () => cachedLoad(deviceStore(), TERRAIN_CACHE, key, () => loadTerrain(points)), staleTime: Infinity, retry: 1 });
   const hours = q.data?.hours ?? [];
   const nowIdx = useMemo(() => { const n = Date.now(); const i = hours.findIndex((h) => new Date(h.time).getTime() > n); return Math.max(0, i - 1); }, [hours]);
   // «Jetzt» liegt auf der laufenden Viertelstunde, nicht auf der vollen Modellstunde
