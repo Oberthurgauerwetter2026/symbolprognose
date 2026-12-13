@@ -1,5 +1,10 @@
 # Offene Aufgaben
 
+## Redaktionswerkzeuge strukturieren
+- [x] Vier aufklappbare Themen, Werkzeugöffnung, Sortierpfeile und Gruppenwechsel; bestehende Werkzeuge erhalten.
+- [x] Private, passwortgeprüfte Speicherung in Lovable Cloud; vier Tests für Vollständigkeit, Sortieren, Gruppenwechsel und gespeicherte Anordnung.
+- [x] Bedienung, Gruppenwechsel, Sortieren, Abbrechen sowie Speichern/Neuladen auf 402/1280 px mit nachgebildeter Anmeldung und Speicherung geprüft; vier Tests grün, Build OK. Echte Speicherung mit Redaktionspasswort nicht geprüft; keine produktive Anordnung überschrieben.
+
 ## Neue Adresse der Schneefallgrenze
 - [x] Seite, Kachel, Navigation, Layout und Suchmaschinenadresse auf `/schneefallgrenze` umgestellt; `/vertikalschnitt` leitet dauerhaft weiter.
 - [x] 35 Tests grün; 402/1280 px: neue Adresse, dauerhafte Weiterleitung mit Suchparametern/Fragment, Metadaten und Kachel/X-Rückkehr geprüft. Sitemap enthält nur die neue Adresse. Build OK; noch nicht veröffentlicht.
