@@ -877,16 +877,16 @@ html.home-return::view-transition-new(product-card) { width: 100%; height: auto;
 .sc-glass { background: var(--tile-dark); border: 1px solid var(--border); }
 .sc-glass option { color: #122d4d; }
 .sc-temp-scale { background: linear-gradient(90deg, rgb(34 52 112), rgb(70 120 166), rgb(112 156 184), rgb(176 140 98), rgb(176 106 76)); }
-.sc-flake { opacity: 0.85; animation: sc-flake 3.4s ease-in-out infinite; }
-.sc-drop { opacity: 0.8; animation: sc-drop 1.8s ease-in-out infinite; }
+.sc-flake { opacity: 0.95; filter: drop-shadow(0 0 1.5px rgb(220 240 255 / 0.65)); animation: sc-flake 3.4s ease-in-out infinite; }
+.sc-drop { opacity: 0.95; filter: drop-shadow(0 0 1px rgb(140 215 255 / 0.55)); animation: sc-drop 1.8s ease-in-out infinite; }
 .sc-wind { transform-box: fill-box; transform-origin: center; animation: sc-sway 3.8s ease-in-out infinite; }
 .sc-in { animation: sc-in 420ms ease-out both; }
 @keyframes sc-flake { 0% { transform: translate(calc(var(--sc-drift, 0px) * -0.5 - 2px), -9px); opacity: 0; } 25% { opacity: 0.9; } 50% { transform: translate(2.5px, 1px); } 80% { opacity: 0.85; } 100% { transform: translate(calc(var(--sc-drift, 0px) * 0.5 - 1.5px), 11px); opacity: 0; } }
-@keyframes sc-drop { 0% { transform: translate(calc(var(--sc-drift, 0px) * -0.5), -9px); opacity: 0.32; } 45% { opacity: 0.9; } 100% { transform: translate(calc(var(--sc-drift, 0px) * 0.5), 12px); opacity: 0.32; } }
+@keyframes sc-drop { 0% { transform: translate(calc(var(--sc-drift, 0px) * -0.5), -9px); opacity: 0.62; } 45% { opacity: 1; } 100% { transform: translate(calc(var(--sc-drift, 0px) * 0.5), 12px); opacity: 0.62; } }
 @keyframes sc-sway { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
 @keyframes sc-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-.sc-flow { animation: sc-flow 2s linear infinite; }
-@keyframes sc-flow { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -24; } }
+.sc-flow { opacity: 0.8; animation: sc-flow 3s linear infinite; }
+@keyframes sc-flow { 0% { transform: translateX(calc(var(--sc-travel) * -0.5)); opacity: 0; } 18%, 78% { opacity: 0.85; } 100% { transform: translateX(calc(var(--sc-travel) * 0.5)); opacity: 0; } }
 .sc-tip { background: color-mix(in srgb, var(--tile-dark) 94%, transparent); box-shadow: var(--tile-dark-shadow); }
 .sc-map.leaflet-container { background: #0a1626; }
 /* Dunkle, kontrastarme Grundkarte: Ortsnamen treten zurück, die Strecke leuchtet */
