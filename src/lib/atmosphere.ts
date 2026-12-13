@@ -1,3 +1,5 @@
+import type { LayerStation } from './dry-layer';
+import { distanceKm } from './weather-overview';
 /** Model sounding; pressure in hPa, temperatures in °C, wind in km/h. */
 export type AirLevel = { p: number; z: number; t: number; rh: number; ws: number | null; wd: number | null };
 export type AirHour = { time: number; levels: AirLevel[] };
@@ -85,4 +87,10 @@ export async function loadAtmosphere(place: typeof AIR_PLACES[number]): Promise<
   });
   if(!hours.length) throw new Error('Für diesen Ort fehlen vollständige Höhendaten.');
   return {hours,fetched:Date.now()};
+}
+
+/** Nearby valid measurements, never a reconstructed radiosonde profile. */
+export function airObservations(stations: LayerStation[], place: {lat:number;lon:number}, now:number) {
+ return stations.filter(s=>s.temperature!=null && Number.isFinite(s.temperature) && dewpoint(s.temperature,s.humidity)!==null && s.t<=now && now-s.t<=45*60000)
+  .map(station=>({station,distance:distanceKm(place.lat,place.lon,station)})).filter(s=>s.distance<=50).sort((a,b)=>a.distance-b.distance);
 }

@@ -1,5 +1,10 @@
 # Offene Aufgaben
 
+## Schneefallgrenze veröffentlichen und Messaktualität
+- [x] Grünen Jetzt-Marker entfernt; Play und Jetzt auf 402/1280 px geprüft.
+- [x] Letzte lokale Messungen mit Zeit/Alter getrennt vom unveränderten Modellprofil; 46 Tests grün und echte Mess-/Modelldaten auf 402/1280 px geprüft (Redaktionsprüfung nachgebildet).
+- [x] 46 Tests und Build OK; Mess-/Modellanzeige mit echten Daten auf 402/1280 px geprüft, Schneefall-Bedienung zuletzt mit nachgebildeten Wetterdaten (Open-Meteo begrenzte wiederholte Abrufe). Veröffentlichung angefordert; Abschluss der Bereitstellung noch nicht bestätigt.
+
 ## Atmosphärenanalyse und Name
 - [x] Internes Werkzeug: Momentaufnahme, Zeit-Höhen-Schnitt bis 48 h, Temperatur/Taupunkt/Wind und θe/θw auf 850 hPa; Güttingen und drei weitere Orte. Fehlendes Modellende wird ausdrücklich angezeigt, keine erfundenen Stunden.
 - [x] Öffentlicher Name «Schneefallgrenze» auf Seite, Kachel und Navigation.

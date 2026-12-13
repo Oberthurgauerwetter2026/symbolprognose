@@ -16,7 +16,7 @@ const WD = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
 const bubble = (d: Date) => { const r = new Date(Math.round(d.getTime() / 300_000) * 300_000); return `${WD[r.getDay()]}, ${String(r.getHours()).padStart(2, "0")}:${String(r.getMinutes()).padStart(2, "0")}`; };
 
 /** Zeitleiste: Filmstreifen wie im Radar (Viertelstunden), darunter der Verlauf der tiefsten Schneefallgrenze über die ganze Prognose; Niederschlagsbalken in beiden Ansichten, Wetterzeichen nur in «Experte». */
-export function SnowTimeline({ hours, previews, idx, frac = 0, nowPos, pos, nowIdx, playing, onToggle, onNow, atNow = false, onChange, speed, onSpeed, dropAt, simple = false }: {
+export function SnowTimeline({ hours, previews, idx, frac = 0, pos, playing, onToggle, onNow, atNow = false, onChange, speed, onSpeed, dropAt, simple = false }: {
   hours: SectionHour[]; previews: HourPreview[]; idx: number; /** Anteil der laufenden Stunde (Viertelstunden). */ frac?: number; /** «Jetzt» am Beginn der Zeitachse. */ nowPos?: number; pos: number; nowIdx: number; playing: boolean; onToggle: () => void; /** Zurück auf den aktuellen Zustand. */ onNow?: () => void; atNow?: boolean; onChange: (i: number) => void;
   speed: number; onSpeed: (s: number) => void; /** Stunde, in der das stärkste Absinken endet. */ dropAt: number | null; /** Standardansicht: ohne Tempowahl. */ simple?: boolean;
 }) {
@@ -87,10 +87,6 @@ export function SnowTimeline({ hours, previews, idx, frac = 0, nowPos, pos, nowI
         </div>
         {low != null && lines.length > 1 && <div className="absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[var(--sc-ink)] bg-[var(--sc-ice)]" style={{ left: left(lowIdx), top: top0 + (ly(low) / 100) * curveH }} aria-hidden />}
         {dropAt != null && dropAt < n && <div className="absolute h-0 w-0 -translate-x-1/2 border-x-[5px] border-t-[7px] border-x-transparent border-t-[var(--sc-teal)]" style={{ left: left(dropAt), top: top0 + curveH - 2 }} aria-hidden />}
-        {nowIdx >= 0 && nowIdx < n && <div className="absolute -translate-x-1/2" style={{ left: `${(((nowPos ?? nowIdx) + 0.5) / n) * 100}%`, top: top0 - 4 }} aria-hidden>
-          <div className="mx-auto h-[34px] w-0.5 rounded-full bg-[var(--sc-teal)] opacity-70" />
-          <div className="absolute -top-px left-1/2 -translate-x-1/2 rounded-sm bg-[var(--sc-teal)] px-1.5 text-[9px] font-bold uppercase leading-[13px] tracking-wide text-[var(--sc-ink)]">Jetzt</div>
-        </div>}
         <div data-testid="snowcast-trend-cursor" className="absolute h-[32px] w-[3px] -translate-x-1/2 rounded-full bg-foreground shadow-[0_0_12px_2px_rgb(191_227_247/0.55)]" style={{ left: `${((pos + 0.5) / n) * 100}%`, top: top0 - 2 }} aria-hidden />
         {hover != null && hover !== idx && <div className="absolute h-[28px] -translate-x-1/2 rounded-sm bg-foreground/15" style={{ left: left(hover), width: `${100 / n}%`, top: top0 }} aria-hidden />}
         {hp && hh && <div data-testid="snowcast-hover" className="sc-glass sc-tip pointer-events-none absolute bottom-full z-20 mb-2 w-48 rounded-md px-3 py-2 text-xs text-foreground" style={{ left: `clamp(0px, calc(${left(hover!)} - 6rem), calc(100% - 12rem))` }}>
