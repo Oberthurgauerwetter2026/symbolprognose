@@ -4,7 +4,7 @@ import { Fragment, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { flushSync } from 'react-dom';
 import { getMorphCard, setMorphCard } from '@/lib/card-morph';
 import { describeHomeClick, notifyHomeShown, rememberHomeAnchor, rememberHomeTab, restoreHomePosition, takeHomeReturn, type HomeAnchor } from '@/lib/home-return';
-import { BookOpen, Camera, Ellipsis, Heart, House, Images, Map as MapIcon, Mail, MessageSquareText, Newspaper, Scale, MapPin, LocateFixed, Search, Share2, Smartphone, Droplets, Snowflake, TriangleAlert } from 'lucide-react';
+import { BookOpen, Camera, Ellipsis, Heart, House, Images, Map as MapIcon, Mail, MessageSquareText, Newspaper, Scale, MapPin, LocateFixed, Search, Share2, Smartphone, Droplets, TriangleAlert } from 'lucide-react';
 import { toast } from 'sonner';
 import { SITE_URL } from '@/lib/site-url';
 import { DashboardLayout } from '@/components/dashboard-layout';
@@ -44,6 +44,7 @@ import { SPOTS } from '@/data/spots';
 import { APP_MANIFEST_LINK } from '@/lib/pwa-links';
 import { SeriesPreview } from '@/components/stations/series-preview';
 import { RadarPreview, RegionPreview, SatellitePreview, StationPreview, SumsPreview, WarningPreview, WindPreview } from '@/components/tile-previews';
+import { SnowPreview } from '@/components/snowcast/snow-preview';
 import { canonicalLink, ogUrl } from '@/lib/seo';
 
 const stationsQuery = () => queryOptions({ queryKey: ['overview-stations'], queryFn: () => getStationExtremes(), staleTime: 60000, refetchInterval: 120000 });
@@ -323,7 +324,6 @@ function WeatherOverview() {
   const newBadge = <span className="tile-new">Neu</span>;
   const titleBase = (text: string, hint: string, mark?: ReactNode) => <div className="p-3 sm:p-4"><h2 className="flex items-center justify-between gap-1 font-semibold"><span className="min-w-0">{text}</span>{mark}</h2><p className="mt-1 text-xs text-muted-foreground">{hint}</p></div>;
   const image = (preview: ReactNode) => <div className="weather-product-image">{preview}</div>;
-  const iconPreview = (icon: ReactNode) => <div className="weather-product-image grid place-items-center bg-(--overview-station) text-accent [&_svg]:size-10">{icon}</div>;
   const radarTile = (extra = '', mark?: ReactNode) => <Link to="/karten/radar" viewTransition onClick={() => openCard('/karten/radar')} className={tile('/karten/radar', extra)} aria-label="Radar und Nowcast öffnen">
     {image(<RadarPreview />)}
     {titleBase('Radar', 'Messung & Nowcast', mark)}
@@ -344,7 +344,6 @@ function WeatherOverview() {
       ? (width === 'full' && id !== 'radar' ? ' [&_.weather-product-image]:aspect-[2.6]!' : '')
       : span === 1 ? ' [&_.weather-product-image]:aspect-[1.5]!' : span === 2 ? ' flex flex-col [&_.weather-product-image]:aspect-[3.08]! [&_.weather-product-image]:flex-1' : ' [&_.weather-product-image]:aspect-[4.2]!';
     const x = cols + shape;
-    const simple = mode === 'mobile';
     // «Neu» trägt eine Kachel nur bis zum Datum, das die Redaktion gesetzt hat.
     const fresh = isNewTile(layout.newUntil, id, now) ? newBadge : undefined;
     const title = (text: string, hint: string, mark: ReactNode = fresh) => titleBase(text, hint, mark);
@@ -359,7 +358,7 @@ function WeatherOverview() {
       case 'satellit': return <Link to="/karten/satellit" viewTransition onClick={() => openCard('/karten/satellit')} className={tile('/karten/satellit', x)}>{image(<SatellitePreview />)}{title('Satellit', 'Wolken über der Schweiz')}</Link>;
       // Eingebettete Vorschau nur auf dem Desktop: auf dem Handy wäre sie zu schwer.
       case 'summen': return <Link to="/karten/niederschlag" viewTransition onClick={() => openCard('/karten/niederschlag')} className={tile('/karten/niederschlag', x)}>{image(<SumsPreview />)}{title('Regen & Schnee', 'Summen: gefallen und erwartet')}</Link>;
-      case 'snowcast': return <Link to="/vertikalschnitt" viewTransition onClick={() => openCard('/vertikalschnitt')} className={tile('/vertikalschnitt', x)}>{simple ? plain(<Snowflake />, 'Schneefallgrenze', 'Schneefallgrenze im Schnitt') : <>{iconPreview(<Snowflake />)}{title('Schneefallgrenze', 'Schneefallgrenze im Schnitt')}</>}</Link>;
+      case 'snowcast': return <Link to="/vertikalschnitt" viewTransition onClick={() => openCard('/vertikalschnitt')} className={tile('/vertikalschnitt', x)}>{image(<SnowPreview />)}{title('Schneefallgrenze', 'Schneefallgrenze im Schnitt')}</Link>;
       case 'region': return <Link to="/karten/region" viewTransition onClick={() => openCard('/karten/region')} className={tile('/karten/region', x)}>{image(<RegionPreview />)}{title('Regionsprognose', 'Symbolkarte der Region')}</Link>;
       // Kachel als Fläche mit darübergelegtem Link: so bleibt «Foto / Video einsenden» ein eigener Link ohne verschachteltes <a>.
       case 'ticker': return <div className={tile('/ticker', ` ticker-tile relative flex flex-col${cols}`)}>

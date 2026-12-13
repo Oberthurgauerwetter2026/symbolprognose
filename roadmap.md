@@ -1,8 +1,9 @@
 # Offene Aufgaben
 
-## Aktuelle Kartenbilder für Seite und Teilen (13. Dez., 11:51 UTC)
-- [ ] Jede veröffentlichte Karte erhält automatisch ein aktuelles 1200×630-Titelbild; kompakt auf der Seite und als Linkvorschau beim Teilen. Allgemeine Startseiten-Empfehlungen behalten das Markenlogo.
-- [ ] Automatische Aktualisierung über bestehenden Zeitplan; bei fehlgeschlagenem Bildlauf bleibt das letzte gültige Bild erhalten. Browserprüfung und Metadatenkontrolle.
+## Aktuelle Kachel-Vorschau der Schneefallgrenze
+- [x] Aktuelles leichtes Standbild auf Handy und Computer: gemeinsame Modell-/Messdaten, Gelände und Schneefallgrenze wie auf der Detailseite; keine interaktive Grafik pro Kachel.
+- [x] 36 Tests bestanden; 402/1280 px mit echten Modell-/Messdaten: Kachelbild, Öffnen und X-Rückkehr geprüft; simulierte Datenstörung zeigt keine erfundene Vorschau. Build OK. Nicht veröffentlicht.
+- [ ] Gesonderter Wunsch: aktuelle Teilen-Vorschaubilder je öffentlicher Karte. Nicht Teil dieser Kacheländerung; die früher angelegte Adressliste ist noch nicht angebunden. Keine zusätzlichen Miniaturen neben den Seitentiteln (Missverständnis korrigiert).
 
 ## Schneefallgrenze veröffentlichen und Messaktualität
 - [x] Grünen Jetzt-Marker entfernt; Play und Jetzt auf 402/1280 px geprüft.
