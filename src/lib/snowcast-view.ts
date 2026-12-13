@@ -77,6 +77,18 @@ export function precipParticleCount(mm: number | null, width: number): number {
 export function sectionWind(ws: number, wd: number, bearing: number): number {
   return ws * Math.cos((wd + 180 - bearing) * Math.PI / 180);
 }
+/** Windteilchen: px je Sekunde pro km/h und Obergrenze, damit Sturm nicht über das Bild schiesst. */
+const FLOW_PX = 2.2, FLOW_MAX = 120, FLOW_LIFT_M = 900;
+/**
+ * Bildschirmschritt eines Windteilchens. Waagrecht der Wind entlang der Strecke; senkrecht nur das
+ * Mitführen über das Gelände (slope = Bildschirmneigung, klingt mit der Höhe über Grund ab) –
+ * keine gerechnete Vertikalgeschwindigkeit.
+ */
+export function flowStep(along: number, slope: number, above: number, dt: number): { dx: number; dy: number } {
+  if (!Number.isFinite(along) || !Number.isFinite(dt) || above < 0) return { dx: 0, dy: 0 };
+  const dx = Math.max(-FLOW_MAX, Math.min(FLOW_MAX, along * FLOW_PX)) * dt;
+  return { dx, dy: dx * Math.max(-1.2, Math.min(1.2, slope || 0)) * Math.exp(-above / FLOW_LIFT_M) || 0 };
+}
 /** Glatteisregen zeigt die App nur bis 800 m ü. M. (wie im Radar). */
 const FREEZING_MAX_M = 800;
 

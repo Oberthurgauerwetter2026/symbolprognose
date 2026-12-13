@@ -1,5 +1,6 @@
-import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { useAnalyses } from "@/components/snowcast/section-chart";
+import { WindFlow, type FlowField } from "@/components/snowcast/wind-flow";
 import { interpAt, wetBulb, type Level } from "@/lib/snowcast";
 import type { Column, SectionHour } from "@/lib/snowcast-data";
 import { SC, WET_MM, zoneRgba, type Phase, axisTicks, dirName, dryLine, fitLabels, fmtM, groundPhase, hash01, inversionLayers, kmStep, monotonePath, phaseCss, precipParticleCount, sectionWind, probeAt, smoothPath, snowChance, tempRgb } from "@/lib/snowcast-view";
@@ -46,7 +47,6 @@ export function SnowProfile({ hour, marks, terrain, layers: chosen, cursor, onCu
   cursor: Cursor | null; onCursor: (c: Cursor | null) => void; /** Obere Grenze der Höhenachse in m. */ top: number; fill?: boolean; /** Vereinfachte Standardansicht. */ simple?: boolean; /** Feste Höhe in px (Handy: Grafik samt Zeitleiste passt auf den Bildschirm). */ height?: number | null;
 }) {
   const layers = simple ? SIMPLE : chosen;
-  const flowId = useId().replace(/:/g, "");
   const wrap = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), field = useRef<HTMLCanvasElement | null>(null);
   const [size, setSize] = useState({ w: 900, h: 468 });
   useEffect(() => {
@@ -181,25 +181,44 @@ export function SnowProfile({ hour, marks, terrain, layers: chosen, cursor, onCu
   const strongest = (cold: boolean) => inv.reduce<{ i: number; base: number; top: number; dT: number } | null>((m, list, i) => { for (const v of list) if (v.groundBased === cold && v.dT >= 1 && v.base < top && (!m || v.dT > m.dT)) m = { i, ...v }; return m; }, null);
   const invLabel = strongest(false), lakeLabel = strongest(true);
 
-  // Windpfeile bleiben in drei Höhen; frei versetzte Schweife decken den ganzen Luftraum ab.
+  // Windpfeile bleiben in drei Höhen (Experte); die Strömung selbst zeichnen frei ziehende Windteilchen.
   const rows = [0.3, 0.55, 0.8].map((f) => Math.round((top * f) / 100) * 100), tol = top <= 2000 ? 220 : 400;
   const windStep = Math.max(1, Math.round(cols.length / (small ? 4 : 7)));
   const windCols = layers.wind ? cols.filter((_, i) => i % windStep === Math.floor(windStep / 2)) : [];
-  const flowRows = Math.max(6, Math.floor(ph / 28)), flowCols = Math.max(3, Math.ceil(pw / 85));
-  const flows = layers.wind ? Array.from({ length: flowRows * flowCols }, (_, k) => {
-    const row = Math.floor(k / flowCols), column = k % flowCols;
-    const px = l + (column + 0.15 + hash01(k * 17 + 9) * 0.7) / flowCols * pw;
-    const z = top * (1 - (row + 0.25 + hash01(k * 13 + 2) * 0.5) / flowRows);
-    const i = near((px - l) / pw * kmMax), c = cols[i]!;
-    const w = z > c.ground + 60 ? windAt(c.levels, z, tol) : null;
-    if (!w) return null;
-    const along = sectionWind(w.ws, w.wd, bearingAt(i));
-    if (Math.abs(along) < 2) return null;
-    // Standardflächen zeigen die Lage zur Schneefallgrenze, keine exakte Temperatur.
-    const boundary = an[i]?.snowLine;
-    const cold = simple && boundary != null ? z >= boundary : w.t < 0;
-    return { k, px, z, along, cold, delay: -hash01(k * 29 + 3) * 7 };
-  }).filter((f) => f != null) : [];
+  // Windfeld für die Teilchen: Wind entlang der Strecke zwischen Säulen und Höhen linear, Gelände aus dem feinen Profil
+  let flow: FlowField | null = null;
+  if (layers.wind && cols.length > 1 && pw > 0 && ph > 0) {
+    const NX = 64, NY = 40, along = new Float32Array(NX * NY), cold = new Uint8Array(NX * NY), groundY = new Float32Array(NX), slope = new Float32Array(NX);
+    const us = cols.map((c, i) => { const br = bearingAt(i); return c.levels.map((lv) => sectionWind(lv.ws, lv.wd, br)); });
+    const uAt = (i: number, z: number) => {
+      const lv = cols[i]!.levels, u = us[i]!;
+      if (!lv.length) return NaN;
+      if (z <= lv[0]!.z) return u[0]!;
+      for (let k = 1; k < lv.length; k++) if (z <= lv[k]!.z) { const a = lv[k - 1]!, bb = lv[k]!; return lerp(u[k - 1]!, u[k]!, bb.z > a.z ? (z - a.z) / (bb.z - a.z) : 0); }
+      return u[u.length - 1]!;
+    };
+    let i = 0, k = 0;
+    for (let ix = 0; ix < NX; ix++) {
+      const km = (kmMax * ix) / (NX - 1), sx = l + (pw * ix) / (NX - 1);
+      while (i < cols.length - 2 && cols[i + 1]!.sample.km < km) i++;
+      while (k < tp.length - 2 && tp[k + 1]![0] < sx) k++;
+      const a = cols[i]!, bb = cols[i + 1]!, f = bb.sample.km > a.sample.km ? Math.max(0, Math.min(1, (km - a.sample.km) / (bb.sample.km - a.sample.km))) : 0;
+      const g0 = tp[k]!, g1 = tp[k + 1] ?? g0;
+      groundY[ix] = lerp(g0[1], g1[1], g1[0] > g0[0] ? Math.max(0, Math.min(1, (sx - g0[0]) / (g1[0] - g0[0]))) : 0) - t;
+      // Standardflächen zeigen die Lage zur Schneefallgrenze, Experte die Lufttemperatur
+      const s0 = an[i]?.snowLine, s1 = an[i + 1]?.snowLine, boundary = simple && s0 != null && s1 != null ? lerp(s0, s1, f) : null;
+      for (let iy = 0; iy < NY; iy++) {
+        const z = top * (1 - iy / (NY - 1)), n = iy * NX + ix;
+        along[n] = lerp(uAt(i, z), uAt(i + 1, z), f);
+        if (boundary != null) cold[n] = z >= boundary ? 1 : 0;
+        else { const ta = tAt(a, z), tb = tAt(bb, z), tv = ta != null && tb != null ? lerp(ta, tb, f) : ta ?? tb; cold[n] = tv != null && tv < 0 ? 1 : 0; }
+      }
+    }
+    // Geglättete Neigung: die Strömung zeichnet den Bergrücken nach, nicht jede Geländezacke
+    const dxp = pw / (NX - 1);
+    for (let ix = 0; ix < NX; ix++) { const a = Math.max(0, ix - 3), bb = Math.min(NX - 1, ix + 3); slope[ix] = (groundY[bb]! - groundY[a]!) / ((bb - a) * dxp); }
+    flow = { nx: NX, ny: NY, along, cold, groundY, slope, mPerPx: top / ph };
+  }
 
   // Standardansicht: Höhenmarken alle 500 m
   const ticks = simple ? Array.from({ length: Math.floor(top / 500) }, (_, k) => (k + 1) * 500) : axisTicks(top);
@@ -241,15 +260,11 @@ export function SnowProfile({ hour, marks, terrain, layers: chosen, cursor, onCu
   return (
     <div ref={wrap} data-snowcast-profile className={`relative w-full select-none ${fill ? "h-full" : ""}`} style={fill ? undefined : { height: H }}>
       <canvas ref={canvas} data-x={l} data-y={t} data-w={pw} data-h={ph} className="pointer-events-none absolute" style={{ left: l, top: t, width: pw, height: ph }} aria-hidden />
+      {flow && <WindFlow field={flow} left={l} top={t} width={pw} height={ph} />}
       <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="absolute inset-0 touch-pan-y" role="img" aria-label={simple ? "Höhenprofil der Strecke mit Schneefallgrenze" : "Vertikalschnitt mit Temperatur, Wind, Nullgradgrenze und Schneefallgrenze"} fontFamily="SF Pro Text, -apple-system, system-ui, sans-serif" onPointerMove={move} onPointerDown={move} onPointerLeave={leave}>
         <defs>
           <linearGradient id="sc-terrain" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={SC.terrainTop} /><stop offset="1" stopColor={SC.terrainBottom} /></linearGradient>
           <linearGradient id="sc-band" gradientUnits="userSpaceOnUse" x1="0" y1={t} x2="0" y2={base}><stop offset="0" stopColor={SC.white} stopOpacity="0.16" /><stop offset="1" stopColor={SC.ice} stopOpacity="0.1" /></linearGradient>
-          {([true, false] as const).map((cold) => <linearGradient key={String(cold)} id={`${flowId}-${cold ? "cold" : "warm"}`} gradientUnits="userSpaceOnUse" x1={-38} y1={0} x2={0} y2={0}>
-            <stop offset="0" stopColor={cold ? COLD : WARM} stopOpacity="0" />
-            <stop offset="0.45" stopColor={cold ? COLD : WARM} stopOpacity="0.5" />
-            <stop offset="1" stopColor={cold ? "#c6efff" : "#ffe1ad"} stopOpacity="0.95" />
-          </linearGradient>)}
           <filter id="sc-soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="6" /></filter>
           <filter id="sc-glow" x="-20%" y="-60%" width="140%" height="220%"><feGaussianBlur stdDeviation="4" /></filter>
           <clipPath id="sc-ground"><path d={ground} /></clipPath>
@@ -269,16 +284,6 @@ export function SnowProfile({ hour, marks, terrain, layers: chosen, cursor, onCu
           </g>)}
           <g filter="url(#sc-soft)">{veils.map((v) => <path key={v.k} d={v.d} fill={v.fill} fillOpacity={0.3} />)}</g>
           {layers.band && band && <path d={band} fill="url(#sc-band)" />}
-          {flows.map((f) => <g key={f.k} transform={`translate(${f.px.toFixed(1)},${y(f.z).toFixed(1)})`}>
-            <g data-testid="snowcast-flow" data-height={Math.round(f.z)} data-direction={f.along > 0 ? "right" : "left"} className="sc-flow" style={{
-              "--sc-travel": `${f.along > 0 ? 72 : -72}px`,
-              animationDuration: `${Math.max(1.5, Math.min(7, 125 / Math.abs(f.along))).toFixed(2)}s`, animationDelay: `${f.delay}s`,
-            } as CSSProperties}>
-              <g transform={`scale(${f.along > 0 ? 1 : -1},1)`}>
-                <path d="M-38,0 Q-20,-0.3 -1,-1.1 Q2,0 -1,1.1 Q-20,0.3 -38,0Z" fill={`url(#${flowId}-${f.cold ? "cold" : "warm"})`} />
-              </g>
-            </g>
-          </g>)}
           {layers.freezing && freezing.map((d, j) => <path key={j} d={d} fill="none" stroke={SC.teal} strokeWidth={1.4} strokeDasharray="6 5" strokeLinecap="round" />)}
           {showCool && <g clipPath="url(#sc-wet)">
             {line(dl).map((d, j) => <path key={j} d={d} fill="none" stroke={DRYLINE} strokeOpacity={0.8} strokeWidth={1.1} strokeDasharray="1.5 4" strokeLinecap="round" />)}

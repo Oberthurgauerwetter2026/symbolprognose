@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import type { Level } from "./snowcast";
 import type { Column, SectionHour } from "./snowcast-data";
-import { precipParticleCount, sectionWind, zoneRgba, zoneSide, autoTop, fitLabels, axisTicks, dayPart, blendHour, dryLine, groundPhase, hourPreview, inversionLayers, kmStep, lerpAngle, lineTrend, placeOutlook, monotonePath, phaseRgb, probeAt, routeSegments, sectionSummary, smoothPath, snowChance, strongestDrop, tempRgb } from "./snowcast-view";
+import { flowStep, precipParticleCount, sectionWind, zoneRgba, zoneSide, autoTop, fitLabels, axisTicks, dayPart, blendHour, dryLine, groundPhase, hourPreview, inversionLayers, kmStep, lerpAngle, lineTrend, placeOutlook, monotonePath, phaseRgb, probeAt, routeSegments, sectionSummary, smoothPath, snowChance, strongestDrop, tempRgb } from "./snowcast-view";
 import { DISPLAY_SCALE, FZRA_SCALE, SLEET_SCALE, SNOW_SCALE } from "./radar-palette";
 
 const lv = (z: number, t: number, wd = 0): Level => ({ z, t, rh: 100, ws: 20, wd });
@@ -23,6 +23,18 @@ describe("snowcast-view", () => {
     expect(sectionWind(20, 270, 90)).toBeCloseTo(20);
     expect(sectionWind(20, 90, 90)).toBeCloseTo(-20);
     expect(sectionWind(20, 0, 90)).toBeCloseTo(0);
+  });
+  it("Windteilchen ziehen mit dem Wind und gleiten nur bodennah am Hang mit", () => {
+    // Bildschirm: y wächst nach unten, slope < 0 = Gelände steigt nach rechts an
+    const up = flowStep(20, -0.5, 0, 1), high = flowStep(20, -0.5, 3000, 1), back = flowStep(-20, -0.5, 0, 1);
+    expect(up.dx).toBeGreaterThan(0);
+    expect(up.dy).toBeLessThan(0);
+    expect(Math.abs(high.dy)).toBeLessThan(Math.abs(up.dy) * 0.1);
+    expect(back.dx).toBeCloseTo(-up.dx);
+    expect(back.dy).toBeGreaterThan(0);
+    expect(flowStep(0, -0.5, 0, 1)).toEqual({ dx: 0, dy: 0 });
+    expect(flowStep(NaN, 0, 100, 1)).toEqual({ dx: 0, dy: 0 });
+    expect(flowStep(400, 0, 100, 1).dx).toBe(flowStep(200, 0, 100, 1).dx);
   });
   it("überblendet Windrichtungen über den kürzeren Bogen", () => {
     expect(lerpAngle(350, 10, 0.5)).toBeCloseTo(0, 5);

@@ -5,6 +5,7 @@
 - [x] Handy (375/402 px) und Computer (1280 px) mit nachgebildeten Wetterdaten geprüft: Fäden über mehrere Höhen, Niederschlag sichtbar, Zeitwechsel, reduzierte Bewegung und Handyhöhe.
 - [x] Dichtere Flocken/Tropfen, Niederschlagsbalken in Radarfarben, lokale Windströmung und Drift ohne zusätzliche Höhe.
 - [x] 37 SnowCast-Tests bestanden; Standardansicht auf 375/402/1280 px mit nachgebildeten Wetterdaten geprüft: Balken, lokale Strömung, Drift, Zeitwechsel, reduzierte Bewegung und Handyhöhe.
+- [x] Windströmung auf ziehende Windpixel wie auf der Windkarte umgestellt (bleiben beim Zeitwechsel bestehen, folgen bodennah dem Gelände); 38 Tests, 375/402/1280 px und reduzierte Bewegung mit nachgebildeten Daten geprüft. Echtes Handy nicht geprüft, nicht veröffentlicht.
 
 ## Radar direkt vom DWD (13. Dez.)
 - [x] DWD-Import unabhängig von Open-Meteo; vollständige native Viertelstunden nur bis ICON-D2-Laufende (Lauf +48 h), kein CH2-Anschluss; Messung/Nowcast unverändert.
