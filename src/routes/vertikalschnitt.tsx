@@ -333,13 +333,13 @@ function SnowcastPage() {
           {!expert && info && <div data-testid="snowcast-info" className="space-y-2 text-xs text-muted-foreground">
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
               <span className="flex items-center gap-2"><span className="h-0.5 w-7 shrink-0 rounded-full bg-[var(--sc-white)] shadow-[0_0_8px_1px_var(--sc-ice)]" />Schneefallgrenze</span>
-              <span className="flex items-center gap-2"><span className="w-7 shrink-0 border-t-2 border-dashed border-[var(--sc-white)]" />mögliche Grenze, solange es trocken ist</span>
-              <span className="flex items-center gap-2"><span className="h-2.5 w-7 shrink-0 rounded-full bg-linear-to-r from-[#e9b064] to-[#a4d8f8] opacity-70" />Farbflächen: unterhalb warm, oberhalb eisblau (Lage zur Schneefallgrenze, keine Temperatur)</span>
-              <span className="flex items-center gap-2"><span className="sc-wind-scale h-2.5 w-7 shrink-0 rounded-full" />Windfarben: sehr kalt eisweiss, kalt hellblau, um 0 °C türkis, mild goldgelb, warm orange</span>
+              <span className="flex items-center gap-2"><span className="w-7 shrink-0 border-t-2 border-dashed border-[var(--sc-white)]" />Mögliche Grenze bei Trockenheit</span>
+              <span className="flex items-center gap-2"><span className="h-2.5 w-7 shrink-0 rounded-full bg-linear-to-r from-[#e9b064] to-[#a4d8f8] opacity-70" />Flächen: unten sandfarben, oben eisblau – keine Temperatur</span>
+              <span className="flex items-center gap-2"><span className="sc-wind-scale h-2.5 w-7 shrink-0 rounded-full" />Windfarben: kalt eisweiss/blau → warm orange</span>
               {(["rain", "sleet", "snow"] as const).map((ph) => <span key={ph} className="flex items-center gap-2"><span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: phaseCss(ph, 0.3) }} />{PLACE_TEXT[ph]}</span>)}
             </div>
-            <p>Windteilchen ziehen mit dem gerechneten Wind entlang der Strecke durch alle Höhen; nahe am Boden gleiten sie dem Gelände nach (keine gerechnete Auf- oder Abwindstärke). Ihre Farben folgen in jeder Höhe der lokalen Lufttemperatur gemäss Temperaturskala, unabhängig von den Schneefallgrenzenflächen; kein Nachweis von Kalt- oder Warmluftzufuhr. Querwind erscheint kaum. Mehr Flocken/Tropfen bedeuten stärkeren Niederschlag. Balken: stündlicher Höchstwert entlang der Strecke, keine Summe über alle Orte.</p>
-            <p className="text-[11px] leading-snug">Modellschätzung aus {q.data?.upperModel ?? "ICON-D2 (DWD)"} und {q.data?.surfaceModel ?? "ICON-CH1 (MeteoSchweiz)"}; zwischen den Modellstunden fliessend in Viertelstunden. Bei «Jetzt» ist die Schneefallgrenze mit den aktuellen Messwerten der Stationen in der Ostschweiz (Tal bis Säntis) abgeglichen{observed.info ? ` (${observed.info.count} Stationen)` : ""}; dieser Abgleich klingt über drei Stunden ab, danach gilt das Modell. Daten: Open-Meteo, MeteoSchweiz, eigene Stationen.</p>
+            <p>Windpixel: Strömung entlang der Strecke, Farbe nach Lufttemperatur; kein Auf-/Abwind oder Nachweis von Luftzufuhr. Querwind kaum sichtbar. Mehr Tropfen/Flocken = stärkerer Niederschlag. Balken = stündliches Maximum entlang der Strecke, keine Ortssumme.</p>
+            <p className="text-[11px] leading-snug">Modell: {q.data?.upperModel ?? "ICON-D2 (DWD)"} + {q.data?.surfaceModel ?? "ICON-CH1 (MeteoSchweiz)"}. Messabgleich{observed.info ? ` (${observed.info.count} Stationen)` : ""} klingt über 3 Stunden ab. Daten: Open-Meteo, MeteoSchweiz, eigene Stationen.</p>
           </div>}
 
           {expert && <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
@@ -357,21 +357,21 @@ function SnowcastPage() {
               <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" />Legende und Datenquellen
             </summary>
             <div className="mt-4 grid gap-x-8 gap-y-3 text-xs text-muted-foreground sm:grid-cols-2 lg:grid-cols-3">
-              <div className="flex items-center gap-3"><span className="h-0.5 w-8 shrink-0 rounded-full bg-[var(--sc-white)] shadow-[0_0_8px_1px_var(--sc-ice)]" />Schneefallgrenze, wo Niederschlag fällt (Modellschätzung aus der Feuchtkugeltemperatur)</div>
-              <div className="flex items-center gap-3"><span className="w-8 shrink-0 border-t-2 border-dashed border-[var(--sc-white)]" />Mögliche Schneefallgrenze bei trockenem Wetter</div>
-              <div className="flex items-center gap-3"><span className="h-2.5 w-8 shrink-0 rounded-full bg-[var(--sc-ice)] opacity-35" />Übergangszone zwischen Schnee und Regen</div>
+              <div className="flex items-center gap-3"><span className="h-0.5 w-8 shrink-0 rounded-full bg-[var(--sc-white)] shadow-[0_0_8px_1px_var(--sc-ice)]" />Schneefallgrenze bei Niederschlag</div>
+              <div className="flex items-center gap-3"><span className="w-8 shrink-0 border-t-2 border-dashed border-[var(--sc-white)]" />Mögliche Grenze bei Trockenheit</div>
+              <div className="flex items-center gap-3"><span className="h-2.5 w-8 shrink-0 rounded-full bg-[var(--sc-ice)] opacity-35" />Übergang Schnee/Regen</div>
               <div className="flex items-center gap-3"><span className="w-8 shrink-0 border-t-2 border-dashed border-[var(--sc-teal)]" />Nullgradgrenze</div>
-              <div className="flex items-center gap-3"><span className="flex w-8 shrink-0 gap-0.5">{(["rain", "sleet", "snow", "freezing"] as const).map((ph) => <span key={ph} className="h-2.5 flex-1 rounded-sm" style={{ background: phaseCss(ph, 0.3) }} />)}</span>Regen, Schneeregen, Schnee, gefrierender Regen: Farben wie im Radar, auf Karte, Profil und Zeitleiste</div>
-              <div className="flex items-center gap-3"><span className="sc-temp-scale h-2.5 w-8 shrink-0 rounded-full" />Lufttemperatur: kalt blau, um 0 °C eisgrau, mild sandfarben, warm terrakotta; feine Linien gleicher Temperatur. Windpixel in der helleren Fassung derselben Farbfolge (sehr kalt eisweiss, warm orange)</div>
-              <div className="flex items-center gap-3"><span className="w-8 shrink-0 text-center text-foreground">↗ 45</span>Windrichtung und -stärke in km/h in drei Höhen; ziehende Windteilchen zeigen die Strömung entlang der Strecke in allen Höhen</div>
-              <div className="flex items-center gap-3"><span className="h-2.5 w-8 shrink-0 rounded-full bg-[#f2b56b] opacity-60" />Inversion: wärmere Luft liegt über kälterer</div>
-              <div className="flex items-center gap-3"><span className="h-2.5 w-8 shrink-0 rounded-full bg-[#7fd0ff] opacity-60" />Kaltluftsee: die Inversion beginnt am Boden</div>
-              <div className="flex items-center gap-3"><span className="w-8 shrink-0 border-t-2 border-dotted border-[#f0d3a8]" />Abkühlung: so weit drückt Niederschlag die Schneefallgrenze durch Verdunstungskühlung unter die Grenze nach reiner Lufttemperatur</div>
-              <div className="flex items-center gap-3"><span className="w-8 shrink-0 text-center font-semibold" style={{ color: phaseCss("snow", 0.1) }}>80 %</span>Schneeanteil am Ort, falls Niederschlag fällt (aus der Feuchtkugeltemperatur am Boden)</div>
-              <div className="flex items-center gap-3"><span className="mx-auto h-0 w-0 shrink-0 border-x-[5px] border-t-[7px] border-x-transparent border-t-[var(--sc-teal)]" /><span>Zeitleiste: stärkstes Absinken der Schneefallgrenze innert drei Stunden</span></div>
+              <div className="flex items-center gap-3"><span className="flex w-8 shrink-0 gap-0.5">{(["rain", "sleet", "snow", "freezing"] as const).map((ph) => <span key={ph} className="h-2.5 flex-1 rounded-sm" style={{ background: phaseCss(ph, 0.3) }} />)}</span>Regen · Schneeregen · Schnee · gefrierender Regen</div>
+              <div className="flex items-center gap-3"><span className="sc-temp-scale h-2.5 w-8 shrink-0 rounded-full" />Temperatur: kalt blau → warm terrakotta. Linien: gleiche Temperatur. Windpixel: hellere Farbfolge.</div>
+              <div className="flex items-center gap-3"><span className="w-8 shrink-0 text-center text-foreground">↗ 45</span>Wind in km/h; Pixel: Strömung entlang der Strecke</div>
+              <div className="flex items-center gap-3"><span className="h-2.5 w-8 shrink-0 rounded-full bg-[#f2b56b] opacity-60" />Inversion: warm über kalt</div>
+              <div className="flex items-center gap-3"><span className="h-2.5 w-8 shrink-0 rounded-full bg-[#7fd0ff] opacity-60" />Kaltluftsee: Inversion am Boden</div>
+              <div className="flex items-center gap-3"><span className="w-8 shrink-0 border-t-2 border-dotted border-[#f0d3a8]" />Absenkung der Schneefallgrenze durch Verdunstungskühlung</div>
+              <div className="flex items-center gap-3"><span className="w-8 shrink-0 text-center font-semibold" style={{ color: phaseCss("snow", 0.1) }}>80 %</span>Schneeanteil bei Niederschlag</div>
+              <div className="flex items-center gap-3"><span className="mx-auto h-0 w-0 shrink-0 border-x-[5px] border-t-[7px] border-x-transparent border-t-[var(--sc-teal)]" /><span>Stärkstes Absinken innert 3 Stunden</span></div>
             </div>
             <p className="mt-4 text-[11px] leading-snug text-muted-foreground">
-              Höhen: {q.data?.upperModel ?? "ICON-D2 (DWD)"}, Boden: {q.data?.surfaceModel ?? "ICON-CH1 (MeteoSchweiz)"}. Zwischen zwei Modellstunden blendet die Anzeige nur für den Übergang über. Die ersten drei Stunden sind mit aktuellen Stationsmessungen abgeglichen (abklingend). Daten: Open-Meteo, Karte © swisstopo.
+              Höhen: {q.data?.upperModel ?? "ICON-D2 (DWD)"}, Boden: {q.data?.surfaceModel ?? "ICON-CH1 (MeteoSchweiz)"}. Fliessende Übergänge zwischen Modellstunden. Messabgleich klingt über 3 Stunden ab. Daten: Open-Meteo, Karte © swisstopo.
             </p>
           </details>}
         </div>
