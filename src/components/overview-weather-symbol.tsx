@@ -120,7 +120,7 @@ export function OverviewWeatherSymbol({ location, onNightShareChange }: { locati
   const shown = display?.condition;
   const label = !display ? null : display.condition.kind === 'model' ? mchSymbolLabel(display.mchCode) ?? (display.code !== null ? weatherLabel(display.code) : null) : NOW_LABELS[display.condition.kind];
   return <div className="flex w-28 shrink-0 flex-col items-center gap-1 text-foreground sm:w-40 [&_svg]:size-24 sm:[&_svg]:size-32" title={shown ? SOURCE_HINT[shown.source] : 'Aktuelles Wettersymbol'}>
-    <div role="img" aria-label={label ? `Wetter aktuell: ${label}` : 'Wettersymbol nicht verfügbar'}>
+    <div className="home-symbol-aura" data-home-aura={display && nightShare !== null ? '' : undefined} role="img" aria-label={label ? `Wetter aktuell: ${label}` : 'Wettersymbol nicht verfügbar'}>
     <CurrentMoonPhase light={currentMoonLight(now)}>
     {shown && shown.kind !== 'model' ? <ObservedIcon kind={shown.kind} isDay={display?.isDay ?? true} />
       : display && display.code !== null ? <WeatherIcon code={display.code} {...(display.mchCode !== null ? { mchCode: display.mchCode } : {})} isDay={display.isDay} size={96} />

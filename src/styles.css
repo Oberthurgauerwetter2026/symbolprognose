@@ -453,6 +453,16 @@ html:has(.weather-page)::view-transition { background-color: var(--brand-blue); 
   html:has(.home-current-surface[data-home-sky]) .weather-page { background-color: var(--home-sky-bottom); }
   html:has(.home-current-surface[data-home-sky]) .weather-main { background: linear-gradient(0deg, var(--home-sky-bottom), var(--home-sky-top)); }
   html:has(.home-current-surface[data-home-sky]) .weather-header { background-color: var(--home-sky-header); }
+  /* Nur das aktuelle Symbol erhält einen randlosen Lichtschein, ohne Schrift oder Symbol weichzuzeichnen. */
+  .home-symbol-aura[data-home-aura] { position: relative; isolation: isolate; }
+  .home-symbol-aura[data-home-aura]::before {
+    content: "";
+    position: absolute;
+    inset: -22%;
+    z-index: -1;
+    pointer-events: none;
+    background: radial-gradient(ellipse at 50% 45%, color-mix(in srgb, rgb(174 203 247 / 0.24) var(--home-night, 0%), rgb(255 225 163 / 0.22)) 0%, color-mix(in srgb, rgb(112 159 220 / 0.1) var(--home-night, 0%), rgb(255 239 199 / 0.08)) 36%, transparent 70%);
+  }
 }
 /* Gläserne Reiterleiste der Handy-Startseite: schwebt über dem Inhalt, Desktop hat sie nicht. */
 .home-tabbar { position: fixed; left: 50%; bottom: calc(max(env(safe-area-inset-bottom), 0.5rem) + 0.25rem); translate: -50% 0; z-index: 500; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; width: min(calc(100% - 1.5rem), 26rem); padding: 0.3rem; border: 1px solid rgb(255 255 255 / 0.28); border-radius: 9999px; background: color-mix(in srgb, var(--tile-dark) 52%, transparent); backdrop-filter: blur(18px) saturate(1.6); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.22), 0 14px 32px -10px rgba(3, 14, 32, 0.75); }

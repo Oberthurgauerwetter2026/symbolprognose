@@ -72,3 +72,4 @@
 
 - Desktop weather products share weather-wide width (up to 1800px with outer margins) and data-desktop-map height in styles.css; SFG measures spare height for its profile while preserving the phone cap and fullscreen, because large desktop screens should show useful larger maps without changing home or embeds.
 - Phone home sky: `homeNightShare` (lib/home-symbol.ts, tested) turns sun elevation into a night percentage that index.tsx writes to `--home-night` on the root element, and styles.css mixes page, header and gradient blues from it below `lg`, because the page colour sits above the location block and must fade continuously instead of switching at sunrise/sunset.
+- Phone current-symbol aura uses a pointer-transparent radial-gradient pseudo-element and the same `--home-night` blend; never blur the icon or text, because the light must stay decorative, continuous and isolated from desktop and other products.
