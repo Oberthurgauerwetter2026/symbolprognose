@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { compass, speedRgb, type AirLevel } from '@/lib/atmosphere';
 import { hash01 } from '@/lib/snowcast-view';
+import { Zoom } from './atmosphere-charts';
 
 const CALM = 2, TRAIL = 18, TICK = 0.03;
 /** Wide and phone geometry in drawing units; the phone one keeps the labels readable. */
@@ -55,7 +56,7 @@ export function WindLevels({ profile, hasSurface }: { profile: AirLevel[]; hasSu
   }, []);
   useEffect(() => {
     const cv = canvas.current; if (!cv || width <= 0 || !count) return;
-    const k = width / W, dpr = Math.min(2, window.devicePixelRatio || 1);
+    const k = width / W, dpr = Math.max(2, Math.min(3, window.devicePixelRatio || 1)); // drawn at least double so the zoomed column stays sharp
     cv.width = Math.round(width * dpr); cv.height = Math.round(HT * k * dpr);
     const ctx = cv.getContext('2d'); if (!ctx) return;
     ctx.setTransform(dpr * k, 0, 0, dpr * k, 0, 0); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -106,7 +107,7 @@ export function WindLevels({ profile, hasSurface }: { profile: AirLevel[]; hasSu
   useEffect(() => { still.current?.(); }, [rows]);
   if (!count) return <p role="status" className="text-sm text-muted-foreground">Für diese Stunde fehlen Winddaten.</p>;
   const tx = CX + RX + gap + 26;
-  return <div ref={wrap} className="relative w-full" data-testid="air-wind-levels">
+  return <Zoom><div ref={wrap} className="relative w-full" data-testid="air-wind-levels">
     <svg role="img" aria-label="Wind über das ganze Höhenprofil: Stärke und Himmelsrichtung je Höhe" viewBox={`0 0 ${W} ${HT}`} className="block w-full">
       <defs><linearGradient id="air-wind-column" x1="0" x2="0" y1="0" y2="1">
         {rows.map((row, i) => <stop key={row.key} offset={(i + 0.5) / count} stopColor={row.ws === null ? 'rgb(51,65,85)' : `rgb(${speedRgb(row.ws).join(',')})`} />)}
@@ -129,5 +130,5 @@ export function WindLevels({ profile, hasSurface }: { profile: AirLevel[]; hasSu
       })}
     </svg>
     <canvas ref={canvas} className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden />
-  </div>;
+  </div></Zoom>;
 }

@@ -11,7 +11,7 @@ const ticks = [1000, 925, 850, 700, 600, 500, 400, 300, 200];
 export const airTime = (n: number) => new Intl.DateTimeFormat('de-CH', { timeZone: 'Europe/Zurich', weekday: 'short', hour: '2-digit', minute: '2-digit' }).format(n);
 export type SectionMode = 'temp' | 'wind' | 'moist';
 
-function Zoom({ children }: { children: ReactNode }) {
+export function Zoom({ children }: { children: ReactNode }) {
   return <TransformWrapper minScale={1} maxScale={4} wheel={{ step: 0.05 }} doubleClick={{ disabled: true }} panning={{ velocityDisabled: true }}>
     {({ zoomIn, zoomOut, resetTransform }) => <>
       <div className="mb-2 flex justify-end gap-1">
