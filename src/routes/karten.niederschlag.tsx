@@ -36,7 +36,7 @@ function KartenNiederschlagPage() {
   const def = getMap("niederschlag");
   return (
     <DashboardLayout title={def.label} subtitle={def.description}>
-      <div className="mx-auto w-full max-w-6xl px-4 py-6">
+      <div data-precip-product className="mx-auto w-full max-w-6xl px-4 py-6">
         <MapTabs active="niederschlag" />
         <PastSumsView />
       </div>

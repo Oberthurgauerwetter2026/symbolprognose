@@ -2558,7 +2558,7 @@ function RadarMapInner({
   void frameMaxMmh;
 
   return (
-    <div className={cn("@container", bare ? "relative flex h-full w-full flex-col" : "space-y-3")}>
+    <div data-radar-product={animatedPrecip && !bare || undefined} className={cn("@container", bare ? "relative flex h-full w-full flex-col" : "space-y-3")}>
       <div
         data-desktop-map={!bare || undefined}
         className={cn(

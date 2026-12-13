@@ -1,3 +1,7 @@
+## Seitliche Niederschlagskanten
+- [x] Desktopbreite von App-Radar und Niederschlagssummen auf die projizierte Datenbreite begrenzen; Karte und Bedienung zusammen zentrieren, Handy und Home unverändert.
+- [x] Laufende Karten auf 1651×1241, 1920×1080, 1280×1800, 1366×768 und 402×725 geprüft: seitliche Datenabdeckung, Quellen und Regen/Schnee/Prognose/72 h; kein Desktop-Seitenscrollen. Screenshots geprüft, Build OK; noch nicht veröffentlicht.
+
 ## Karten vollständig sichtbar
 - [x] Desktop-Kartenhöhe bei Bedarf auf den gemessenen freien Platz begrenzen; Zeitleisten, Legenden und Quellen mitzählen, Warnseitenleiste gleich hoch halten. Handy und geschützte Einbettung unverändert.
 - [x] Sieben Karten auf 1280×1800, 1651×1241, 1366×768 und 402×725 geprüft: ganze Kartenrahmen und Quellen sichtbar, Desktop ohne Seitenscrollen; Regen/Neuschnee, Prognose und 72 h bedienbar. Screenshots geprüft; Build OK. Noch nicht veröffentlicht.
