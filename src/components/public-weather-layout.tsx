@@ -1,5 +1,6 @@
 import { useRef, type ReactNode } from 'react';
 import { useMobileProductFit } from '@/hooks/use-mobile-product-fit';
+import { useDesktopMapFit } from '@/hooks/use-desktop-map-fit';
 import { useClearAppBadge } from '@/hooks/use-clear-app-badge';
 import { ClientOnly, Link, useRouter } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
@@ -15,6 +16,7 @@ import { ScrollTopButton } from '@/components/site/scroll-top-button';
 export function PublicWeatherLayout({ title, home = false, showNavigation = true, wide = false, mobileFit = false, titleContainerClassName, headerAction, onRefresh, children }: { title?: string; home?: boolean; showNavigation?: boolean; wide?: boolean; mobileFit?: boolean; titleContainerClassName?: string; headerAction?: ReactNode; onRefresh?: () => void; children: ReactNode }) {
   const mainRef = useRef<HTMLElement>(null);
   useMobileProductFit(mainRef, mobileFit);
+  useDesktopMapFit(mainRef, wide && !home);
   useClearAppBadge();
   const router = useRouter();
   const queryClient = useQueryClient();
