@@ -45,7 +45,7 @@ export function checkD2Manifest(manifest: unknown, nowMs: number): { frames: D2F
     stationPhase: m?.["stationPhase"] === true,
   };
   const fail = (reason: D2Reason) => ({ frames: [], status: { ...status, reason } });
-  if (!m || m["experimental"] !== true || m["model"] !== "icon-d2" || m["runStatus"] !== "confirmed") return fail("no-manifest");
+  if (!m || m["model"] !== "icon-d2" || m["runStatus"] !== "confirmed") return fail("no-manifest");
   const run = status.run ? Date.parse(status.run) : NaN;
   if (!Number.isFinite(run)) return fail("no-manifest");
   if (nowMs - run > D2_MAX_RUN_AGE_MS) return fail("stale-run");
@@ -65,7 +65,7 @@ export function checkD2Manifest(manifest: unknown, nowMs: number): { frames: D2F
 }
 
 type FrameLike = { t: string; source: string; precipUrl?: string };
-const isModel = (source: string) => source === "icon-ch1" || source === "icon-ch2";
+const isModel = (source: string) => source === "icon-ch1" || source === "icon-ch2" || source === "icon-d2";
 
 /**
  * Setzt die ICON-D2-Bilder in die Zeitleiste ein. Übernommen wird ab dem ersten
@@ -95,7 +95,7 @@ export type NowcastTest = { sourceT: string; factor: number; lookbackMin: number
 
 export function checkNowcastTest(manifest: unknown): NowcastTest | null {
   const m = record(manifest);
-  if (!m || m["experimental"] !== true || m["method"] !== "speed-lookback") return null;
+  if (!m || m["method"] !== "speed-lookback") return null;
   const sourceT = m["sourceT"];
   const factor = m["factor"];
   if (typeof sourceT !== "string" || !Number.isFinite(Date.parse(sourceT))) return null;
@@ -142,4 +142,12 @@ export function nowcastMethodText(test: NowcastTest | null, applied: boolean): s
   if (test.factor === 1) return "Nowcast: Radarzug mit vollem Vektor (Rückblick bestätigt), 5 Minuten";
   if (test.factor === 0) return "Nowcast: Niederschlag ortsfest (Rückblick: kein Zug), 5 Minuten";
   return `Nowcast: Radarzug mit ${Math.round(test.factor * 100)} % der Geschwindigkeit (Rückblick), 5 Minuten`;
+}
+
+/** Keep native D2 quarter hours and source identity in the shared radar payload. */
+export function radarModelSource(source: string | undefined): "icon-ch1" | "icon-ch2" | "icon-d2" {
+  return source === "icon-d2" ? "icon-d2" : source === undefined || source === "icon-ch1" ? "icon-ch1" : "icon-ch2";
+}
+export function radarModelSlot(tMs: number, nativeD2: boolean): boolean {
+  return new Date(tMs).getUTCMinutes() % (nativeD2 ? 15 : 60) === 0;
 }

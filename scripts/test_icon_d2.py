@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 import numpy as np
 
 import _icon_d2 as d2
+from ingest_icon_d2 import radar_manifest
 
 UTC = timezone.utc
 RUN = datetime(2026, 12, 10, 18, tzinfo=UTC)
@@ -65,6 +66,21 @@ class IconD2Test(unittest.TestCase):
         self.assertEqual(list(d2.reusable_frames(prev, d2.iso(RUN), "v", now)), [far["t"]])
         self.assertEqual(d2.reusable_frames(prev, d2.iso(RUN - timedelta(hours=3)), "v", now), {})
         self.assertEqual(d2.reusable_frames(prev, d2.iso(RUN), "w", now), {})
+
+    def test_standard_manifest_has_only_d2_and_full_48_hour_run(self):
+        end = d2.iso(RUN + timedelta(hours=48))
+        frames = [{"t": d2.iso(RUN + timedelta(minutes=15 * k)), "url": f"png-{k}"}
+                  for k in range(1, 193)]
+        manifest = {"frames": frames, "runEnd": end, "run": d2.iso(RUN), "generatedAt": d2.iso(RUN)}
+        out = radar_manifest(manifest, {"minLat": 46.6})
+        self.assertEqual(out["horizon"]["end"], end)
+        self.assertEqual(set(out["models"]), {"icon-d2"})
+        self.assertEqual({f["source"] for f in out["frames"]}, {"icon-d2"})
+        self.assertEqual(out["frames"][-1]["precipUrl"], "png-192")
+        with self.assertRaises(ValueError):
+            radar_manifest({**manifest, "frames": frames[:-1]}, {})
+        with self.assertRaises(ValueError):
+            radar_manifest({**manifest, "frames": frames[:10] + frames[11:]}, {})
 
     def test_gapless(self):
         f = [{"t": d2.iso(RUN + timedelta(minutes=15 * k))} for k in range(4)]

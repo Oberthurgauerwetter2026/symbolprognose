@@ -1886,7 +1886,7 @@ function forecastAnimationStatus(
     if (d2.shown && d2.status.run && d2.status.end) {
       const end = new Date(d2.status.end);
       const wd = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"][end.getDay()];
-      return `Aktiv: originale 15-Minuten-Felder, ICON-D2-Lauf ${d2.status.run.slice(11, 13)} UTC, bis ${wd} ${String(end.getHours()).padStart(2, "0")}:${String(end.getMinutes()).padStart(2, "0")} (Quelle DWD); danach ICON-CH2 stündlich. ${NOWCAST_STANDARD_TEXT}.`;
+      return `Aktiv: originale 15-Minuten-Felder, ICON-D2-Lauf ${d2.status.run.slice(11, 13)} UTC, bis ${wd} ${String(end.getHours()).padStart(2, "0")}:${String(end.getMinutes()).padStart(2, "0")} (Quelle DWD), ohne Anschlussmodell. ${NOWCAST_STANDARD_TEXT}.`;
     }
     const why = d2.status.reason ? D2_REASON_TEXT[d2.status.reason] : "ICON-D2 passt nicht an die Übergabe des Nowcasts";
     return `Aktiv: Hybrid (Rückfall) – ${why}.`;
@@ -2065,11 +2065,12 @@ function RadarMapInner({
     initialDataUpdatedAt: initialFrames ? Date.now() : undefined,
   });
 
+  const nativeForecast = !!data && "forecastInfo" in data && data.forecastInfo?.models.some((m) => m.id === "icon-d2" && m.from !== null) === true;
   const [animMode, setAnimMode] = useState<ForecastAnimationMode>(FORECAST_ANIMATION_DEFAULT);
   // Testbildfolge nur laden, wenn die Testvariante im App-Radar gewählt ist.
   const { data: advectData } = useQuery({
     ...advectFramesQuery(animMode === "hybrid-local" ? "local" : "standard"),
-    enabled: animatedPrecip && !snapshot && (animMode === "advect" || animMode === "hybrid" || animMode === "hybrid-local" || animMode === "d2"),
+    enabled: animatedPrecip && !snapshot && !nativeForecast && (animMode === "advect" || animMode === "hybrid" || animMode === "hybrid-local" || animMode === "d2"),
   });
   // Testvariante «ICON-D2 – Native 15 Minuten»: eigene Bildfolge, nur bei gewählter Variante geladen.
   const { data: d2Data } = useQuery({
@@ -2107,12 +2108,13 @@ function RadarMapInner({
     // Testvarianten «Hybrid» und «Advektion»: nur ICON-CH1-Modellstunden,
     // Messung, Nowcast und ICON-CH2 bleiben unberührt.
     // «ICON-D2 – Native 15 Minuten»: ersetzt nur den Modellteil; fehlt die Bildfolge, gilt Hybrid.
-    if (animatedPrecip && animMode === "d2" && d2Data?.status.active) {
+    if (animatedPrecip && animMode === "d2" && d2Data?.status.active && !kept.some((f) => f.source === "icon-d2")) {
       const merged = mergeD2Frames(kept, d2Data.frames);
       // Nowcast bleibt das freigegebene messgestützte Standardverfahren (radar/nowcast/);
       // die Testbilder (radar/nowcast-test*) werden bewusst nicht eingesetzt (Nutzerentscheid 10.12.2026).
       if (merged.some((f) => f.source === "icon-d2")) return merged;
     }
+    if (kept.some((f) => f.source === "icon-d2")) return kept;
     return advectFrames && advectFrames.length > 0 ? mergeAdvectFrames(kept, advectFrames) : kept;
   }, [data, snapshot, animatedPrecip, advectFrames, animMode, d2Data]);
 
@@ -3019,7 +3021,7 @@ function RadarMapInner({
                     >
                       {animatedPrecip ? (
                         <div role="radiogroup" aria-label="Prognoseanimation" className="flex flex-col gap-1">
-                          {FORECAST_ANIMATION_OPTIONS.map((option) => (
+                          {FORECAST_ANIMATION_OPTIONS.filter((option) => !nativeForecast || option.value !== "hybrid").map((option) => (
                             <Button
                               key={option.value}
                               type="button"
@@ -3033,7 +3035,9 @@ function RadarMapInner({
                             </Button>
                           ))}
                           <p className="mt-1 text-[11px] leading-snug text-neutral-600" data-testid="forecast-animation-status">
-                            {forecastAnimationStatus(animMode, advectData?.status, advectData?.variant, { status: d2Data?.status, shown: frames.some((f) => f.source === "icon-d2") })}
+                            {nativeForecast
+                              ? `Aktiv: ${animMode === "original" ? "unveränderte Modellstunden" : "originale 15-Minuten-Felder"}, ICON-D2 direkt vom DWD, bis zum verfügbaren Laufende. ${NOWCAST_STANDARD_TEXT}.`
+                              : forecastAnimationStatus(animMode, advectData?.status, advectData?.variant, { status: d2Data?.status, shown: frames.some((f) => f.source === "icon-d2") })}
                           </p>
                         </div>
                       ) : (
@@ -3248,7 +3252,7 @@ function RadarMapInner({
 
       {/* Footnote unter der Karte */}
       {data && (
-        <SourceFooter minimal data={frames.some((f) => f.source === "icon-d2") ? "MeteoSchweiz, DWD, Open-Meteo" : "MeteoSchweiz, Open-Meteo"} map className="px-3 sm:px-0">
+        <SourceFooter minimal data={nativeForecast ? "MeteoSchweiz, DWD" : frames.some((f) => f.source === "icon-d2") ? "MeteoSchweiz, DWD, Open-Meteo" : "MeteoSchweiz, Open-Meteo"} map className="px-3 sm:px-0">
           {LIGHTNING_ENABLED && (
             <>
               {" · "}

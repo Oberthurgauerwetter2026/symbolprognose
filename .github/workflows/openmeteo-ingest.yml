@@ -1,4 +1,4 @@
-name: Open-Meteo Cache Ingest
+name: DWD Radar and Model Cache Ingest
 
 on:
   # Schedule entfernt — der Cloudflare-Worker (cron-worker/) triggert
@@ -10,247 +10,79 @@ concurrency:
   group: openmeteo-ingest
   cancel-in-progress: false
 
-# Gemeinsame Gitter-/Abrufparameter. MÜSSEN in fetch und publish identisch
-# sein, sonst passen die Shards nicht zum Raster (merge bricht dann ab).
-env:
-  CHUNK_PHASE1: "60"
-  CHUNK_PHASEC: "60"
-  CHUNK_PHASE2: "60"
-  BATCH_SLEEP_S: "6"
-  # Kurz halten: ein hängender Verbindungsaufbau erholt sich nicht, der zweite Anlauf schon.
-  OM_CONNECT_TIMEOUT: "10"
-  OM_READ_TIMEOUT: "40"
-  FETCH_WORKERS: "1"
-  BBOX_MIN_LAT: "46.6"
-  BBOX_MAX_LAT: "48.6"
-  BBOX_MIN_LON: "7.4"
-  BBOX_MAX_LON: "11.6"
-  # Sparse-Grid (Wind, Bias, phase2/phaseC) — bleibt bewusst grob.
-  GRID_LAT: "22"
-  GRID_LON: "36"
-  # ICON-CH1-Gitter für die Prognose-PNGs (66×96 = 6336 Punkte, ~3.4 km).
-  GRID_LAT_DENSE: "66"
-  GRID_LON_DENSE: "96"
-  # ICON-CH2-Gitter für die Prognose-PNGs: bewusst dasselbe Gitter wie
-  # ICON-CH1 (66×96 = 6336 Punkte, ~3.4 km) statt der nativen 107×152 =
-  # 16264 Punkte. ICON-CH2 liefert nur noch den Abschnitt nach ICON-D2/CH1
-  # bis +60 h; dort bringt das feinere Gitter keinen sichtbaren Gewinn, kostet
-  # aber 61 % mehr Open-Meteo-Abrufe.
-  GRID_LAT_CH2: "66"
-  GRID_LON_CH2: "96"
-  # Prognosebilder höchstens so viele Stunden ab jetzt (der Abruf behält das
-  # volle Lauffenster, weil daran der Modelllauf geprüft wird).
-  FORECAST_MAX_HOURS: "60"
-  # Beide Gitter werden auf SHARD_COUNT Runner verteilt (je Runner ~1060
-  # CH1- und ~1060 CH2-Punkte), damit keine einzelne IP das Open-Meteo-
-  # Stundenlimit (5000) erreicht. Abgerufen wird nur, wenn ein neuer Modelllauf
-  # vorliegt (CH1 alle 3 h, CH2 alle 6 h); dazwischen liefert der
-  # Zwischenspeicher (actions/cache) denselben, geprüften Lauf.
-  SHARD_COUNT: "6"
-  # Streng: eine lückenhafte Prognose darf nie publiziert werden.
-  PHASE1_DENSE_MAX_FAIL_PCT: "1"
-  FORECAST_MAX_MISSING_PCT: "1"
-  # Experimentelle Testbildfolge für «Natürlich – Hybrid Test» und «Advektion Test» (eigener Pfad,
-  # soft-fail, nach der normalen Veröffentlichung). "0" schaltet sie ab.
-  ADVECT_TEST: "1"
-  ADVECT_TEST_BUDGET_S: "150"
-  # Höhenwind der Testbildfolge: "native" = aus ICON-CH1 desselben Modelllaufs (MeteoSchweiz,
-  # eine Modellfläche je Teilabruf, je Lauf nur einmal geladen), ersatzweise ICON-D2; "d2" = nur ICON-D2.
-  ADVECT_WIND: "native"
-  ADVECT_WIND_BUDGET_S: "60"
-  RETRY_BATCH_SLEEP_S: "25"
-  # phaseA (Symbolprognose) läuft nur 4× täglich via openmeteo-symbol.yml
-  SKIP_PHASEA: "1"
-
+# Unabhängige Jobs: ein Open-Meteo-Fehler darf DWD nie mehr blockieren.
+# Der Dateiname bleibt für den bestehenden Cron-Dispatcher erhalten.
 jobs:
-  # Genau ein Runner entscheidet, welcher Modelllauf verarbeitet wird. Während
-  # der stufenweisen Veröffentlichung bei Open-Meteo können parallele Runner
-  # sonst verschiedene Läufe sehen und unzusammenhängende Shards liefern.
-  resolve:
+  radar-dwd:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    outputs:
-      ch1: ${{ steps.runs.outputs.ch1 }}
-      ch2: ${{ steps.runs.outputs.ch2 }}
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install deps
-        run: python -m pip install requests boto3
-      - name: Resolve one shared model-run snapshot
-        id: runs
-        env:
-          RUN_SNAPSHOT_OUT: model-runs.json
-          REQUIRE_RUN_SNAPSHOT: "1"
-        run: |
-          set -o pipefail
-          python -u scripts/ingest_openmeteo.py --print-runs | grep -E '^(ch1|ch2)=' >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: model-runs
-          path: model-runs.json
-          retention-days: 1
-
-  fetch:
-    needs: resolve
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    strategy:
-      # Ein gescheiterter Teilabruf darf die übrigen nicht abbrechen.
-      fail-fast: false
-      matrix:
-        shard: [0, 1, 2, 3, 4, 5]
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      - name: Install deps
-        run: python -m pip install requests boto3
-
-      # Alle Runner verwenden denselben, einmal zentral bestimmten Modelllauf.
-      - name: Download shared model-run snapshot
-        uses: actions/download-artifact@v4
-        with:
-          name: model-runs
-
-      # Zwischenspeicher getrennt laden und sichern: gesichert wird auch nach
-      # einem gescheiterten oder abgebrochenen Abruf (fertige Blöcke als
-      # Teilstand), damit der nächste Lauf nur den Rest holt. Jeder Stand
-      # bekommt einen eigenen Schlüssel; geladen wird der neueste des Laufs.
-      - name: Restore ICON-CH1 shard cache
-        uses: actions/cache/restore@v4
-        with:
-          path: shardcache/icon-ch1
-          key: om-v7-ch1-${{ env.GRID_LAT_DENSE }}x${{ env.GRID_LON_DENSE }}-${{ env.SHARD_COUNT }}-${{ matrix.shard }}-${{ needs.resolve.outputs.ch1 }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: |
-            om-v7-ch1-${{ env.GRID_LAT_DENSE }}x${{ env.GRID_LON_DENSE }}-${{ env.SHARD_COUNT }}-${{ matrix.shard }}-${{ needs.resolve.outputs.ch1 }}-
-
-      - name: Restore ICON-CH2 shard cache
-        uses: actions/cache/restore@v4
-        with:
-          path: shardcache/icon-ch2
-          key: om-v7-ch2-${{ env.GRID_LAT_CH2 }}x${{ env.GRID_LON_CH2 }}-${{ env.SHARD_COUNT }}-${{ matrix.shard }}-${{ needs.resolve.outputs.ch2 }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: |
-            om-v7-ch2-${{ env.GRID_LAT_CH2 }}x${{ env.GRID_LON_CH2 }}-${{ env.SHARD_COUNT }}-${{ matrix.shard }}-${{ needs.resolve.outputs.ch2 }}-
-
-      # Darf scheitern: der Veröffentlichungs-Job holt einzelne fehlende Teile
-      # von seinem eigenen Runner nach. Das Skript beendet sich nach
-      # SHARD_BUDGET_S selbst mit einer lesbaren Meldung, bevor das Zeitlimit
-      # des Schritts greift.
-      - name: Fetch ICON-CH1 and ICON-CH2 shard ${{ matrix.shard }}
-        id: fetch
-        continue-on-error: true
-        timeout-minutes: 22
-        env:
-          SHARD_INDEX: ${{ matrix.shard }}
-          SHARD_OUT_DIR: shards
-          SHARD_CACHE_DIR: shardcache
-          SHARD_BUDGET_S: "1080"
-          SHARD_SOFT_FAIL: "1"
-          RUN_SNAPSHOT_FILE: model-runs.json
-        run: python -u scripts/ingest_openmeteo.py
-
-      - name: Save ICON-CH1 shard cache
-        if: always() && steps.fetch.outputs.changed_ch1 == '1'
-        uses: actions/cache/save@v4
-        with:
-          path: shardcache/icon-ch1
-          key: om-v7-ch1-${{ env.GRID_LAT_DENSE }}x${{ env.GRID_LON_DENSE }}-${{ env.SHARD_COUNT }}-${{ matrix.shard }}-${{ needs.resolve.outputs.ch1 }}-${{ github.run_id }}-${{ github.run_attempt }}
-
-      - name: Save ICON-CH2 shard cache
-        if: always() && steps.fetch.outputs.changed_ch2 == '1'
-        uses: actions/cache/save@v4
-        with:
-          path: shardcache/icon-ch2
-          key: om-v7-ch2-${{ env.GRID_LAT_CH2 }}x${{ env.GRID_LON_CH2 }}-${{ env.SHARD_COUNT }}-${{ matrix.shard }}-${{ needs.resolve.outputs.ch2 }}-${{ github.run_id }}-${{ github.run_attempt }}
-
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: phase1-shard-${{ matrix.shard }}
-          path: |
-            shards/phase1_shard_${{ matrix.shard }}.json
-            shards/phase2_shard_${{ matrix.shard }}.json
-          retention-days: 1
-          if-no-files-found: ignore
-
-  publish:
-    needs: [resolve, fetch]
-    # Läuft auch, wenn ein Teilabruf-Job ausfiel: fehlende Teile werden unten nachgeholt.
-    if: ${{ !cancelled() && needs.resolve.result == 'success' }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-          cache: "pip"
-          cache-dependency-path: scripts/requirements.txt
-
-      - name: Install deps
-        run: |
-          python -m pip install --upgrade pip
-          # Pillow + numpy für die Prognose-PNG-Rasterung.
-          python -m pip install boto3 requests numpy Pillow
-          # eccodes nur für den Originalwind der Testbildfolge; fehlt es, gilt ICON-D2.
-          python -m pip install eccodes || echo "eccodes nicht installierbar – Testbildfolge nutzt ICON-D2-Wind"
-
-      - name: Download shared model-run snapshot
-        uses: actions/download-artifact@v4
-        with:
-          name: model-runs
-
-      - uses: actions/download-artifact@v4
-        continue-on-error: true
-        with:
-          pattern: phase1-shard-*
-          path: shards
-      # Jeder Shard bringt ICON-CH1 (phase1_shard_N.json) und ICON-CH2
-      # (phase2_shard_N.json) mit; fehlt eines oder passen die Modellläufe
-      # der Shards nicht zusammen, bricht der Merge ab und nichts erscheint.
-      # Einzelne fehlende Teile (bis COMPLETE_MAX_POINTS Gitterpunkte, etwa ein
-      # ganzer Shard) holt dieser Schritt vorher selbst nach.
-
-      - name: Merge shards, render and publish
+      - name: Install DWD render dependencies
+        run: python -m pip install boto3 requests numpy Pillow eccodes
+      - name: Publish complete ICON-D2 native forecast
         env:
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           R2_BUCKET: ${{ secrets.R2_BUCKET }}
           R2_PUBLIC_URL: ${{ secrets.R2_PUBLIC_URL }}
-          MERGE_SHARDS_DIR: shards
-          COMPLETE_MISSING: "1"
-          COMPLETE_MAX_POINTS: "4000"
-          COMPLETE_BUDGET_S: "900"
-          RUN_SNAPSHOT_FILE: model-runs.json
-        run: python -u scripts/ingest_openmeteo.py
-
-      # Getrennte Testprognose «ICON-D2 – Native 15 Minuten»: originale DWD-Dateien, eigener Pfad
-      # radar/forecast-d2/, nach der normalen Veröffentlichung; ein Fehler berührt die Prognose nie.
-      - name: Publish ICON-D2 native 15-minute test set
-        continue-on-error: true
-        timeout-minutes: 10
-        env:
-          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
-          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-          R2_BUCKET: ${{ secrets.R2_BUCKET }}
-          R2_PUBLIC_URL: ${{ secrets.R2_PUBLIC_URL }}
-          D2_TEST_BUDGET_S: "300"
+          D2_TEST_BUDGET_S: "1500"
+          GRID_LAT_CH2: "107"
+          GRID_LON_CH2: "152"
         run: python -u scripts/ingest_icon_d2.py
 
-      - name: Publish model series for sum maps
-        continue-on-error: true
+  auxiliary-cache:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install cache dependencies
+        run: python -m pip install boto3 requests
+      # Nur kleine Gitter für Wind, Phase und Bias; keine Radar-PNGs/Shards.
+      - name: Refresh auxiliary model cache
         env:
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          R2_PUBLIC_URL: ${{ secrets.R2_PUBLIC_URL }}
+          ONLY_AUXILIARY: "1"
+          SKIP_PHASEA: "1"
+          ADVECT_TEST: "0"
+          CHUNK_PHASE1: "60"
+          CHUNK_PHASE2: "60"
+          CHUNK_PHASEC: "60"
+          BATCH_SLEEP_S: "6"
+          OM_CONNECT_TIMEOUT: "10"
+          OM_READ_TIMEOUT: "40"
+          OPTIONAL_PHASE_BUDGET_S: "360"
+          GRID_LAT: "22"
+          GRID_LON: "36"
+        run: python -u scripts/ingest_openmeteo.py
+
+  sum-series:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install sum dependencies
+        run: python -m pip install boto3 requests numpy
+      # Unverändert: eigene CH1/CH2-Reihen, inklusive 72-Stunden-Summen.
+      - name: Publish model series for sum maps
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          R2_PUBLIC_URL: ${{ secrets.R2_PUBLIC_URL }}
         run: python -u scripts/ingest_model_series.py

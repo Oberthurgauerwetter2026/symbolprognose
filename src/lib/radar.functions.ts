@@ -1,3 +1,4 @@
+import { radarModelSource, radarModelSlot } from "./d2-frames";
 import { createServerFn } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
 import {
@@ -159,7 +160,7 @@ type ForecastManifestFrame = {
   t: string;
   precipUrl: string;
   /** Ältere Datensätze nannten die ICON-CH2-Bilder noch «icon-seamless». */
-  source?: "icon-ch1" | "icon-ch2" | "icon-seamless";
+  source?: "icon-ch1" | "icon-ch2" | "icon-seamless" | "icon-d2";
   hasPrecip?: boolean;
 };
 type ForecastManifest = {
@@ -360,7 +361,8 @@ export const getRadarFrames = createServerFn({ method: "GET" })
   // Stundensumme, 15-min-Slots wären Kopien (Standbild). Die Restzeit bis zur
   // nächsten vollen Stunde füllt ausschliesslich der Radar-Nowcast.
   const nextHourMs = Math.ceil((now + 1) / 3_600_000) * 3_600_000;
-  const isModelSlot = (tMs: number) => new Date(tMs).getUTCMinutes() === 0;
+  const nativeD2 = forecastManifest?.frames.some((f) => f.source === "icon-d2") === true;
+  const isModelSlot = (tMs: number) => radarModelSlot(tMs, nativeD2);
 
   // ---- Messung: MeteoSchweiz-Radar-PNGs (Vergangenheit) ----
   const hasRealRadar = !!manifest && manifest.frames.some((frame) => !!frame.precipUrl);
@@ -514,7 +516,7 @@ export const getRadarFrames = createServerFn({ method: "GET" })
 
       let values: number[] = [];
       let snowValues: number[] | undefined;
-      if (r1 && fcTimeIdx.size > 0) {
+      if (!nativeD2 && r1 && fcTimeIdx.size > 0) {
         const ti = findFcIdx(isBridge ? bridge!.srcMs : tMs);
         if (ti >= 0) {
           values = new Array(pts.length);
@@ -534,7 +536,7 @@ export const getRadarFrames = createServerFn({ method: "GET" })
 
       frames.push({
         t: isBridge ? new Date(tMs).toISOString() : mf.t,
-        source: mf.source === undefined || mf.source === "icon-ch1" ? "icon-ch1" : "icon-ch2",
+        source: radarModelSource(mf.source),
         sourceT: mf.t,
         values,
         snowValues,
@@ -597,7 +599,7 @@ export const getRadarFrames = createServerFn({ method: "GET" })
             if (!(tMs > endMs && tMs < gapEnd) || !mf.precipUrl || isModelSlot(tMs)) continue;
             frames.push({
               t: mf.t,
-              source: mf.source === undefined || mf.source === "icon-ch1" ? "icon-ch1" : "icon-ch2",
+              source: radarModelSource(mf.source),
               sourceT: mf.t,
               values: [],
               precipUrl: mf.precipUrl,
@@ -668,7 +670,7 @@ export const getRadarFrames = createServerFn({ method: "GET" })
   // Stundenwerte nur an diesen Frame angehängt (für die Summenkarte) — es wird
   // KEIN zusätzlicher Grid-Frame erzeugt, weil das Sparse-Grid im Radar sonst
   // als Rechteckblöcke gerendert würde.
-  if (r2) {
+  if (r2 && !nativeD2) {
     const pngFrames = frames.filter((f) => !!f.precipUrl && f.source !== "radar");
     const findPngFrame = (tMs: number): RadarFrame | null => {
       let best: RadarFrame | null = null;

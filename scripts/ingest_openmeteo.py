@@ -1890,6 +1890,7 @@ def main() -> None:
     if "--print-runs" in sys.argv[1:]:
         print_runs()
         return
+    auxiliary = _envflag("ONLY_AUXILIARY")
     skip_phaseA = _envflag("SKIP_PHASEA")
     only_phaseA = _envflag("ONLY_PHASEA")
     if skip_phaseA and only_phaseA:
@@ -2064,7 +2065,13 @@ def main() -> None:
 
     # ---- phase1 (Radar/Nowcast) auf dichtem Native-Grid für PNG-Rasterung ----
     r2_public_url = os.environ.get("R2_PUBLIC_URL") or ""
-    if only_phaseA:
+    if auxiliary:
+        # Small shared grid still feeds wind/phase products, never radar PNGs.
+        with time_budget(envf("OPTIONAL_PHASE_BUDGET_S", 480)):
+            fresh = chunk_fetch("phase1", p1, pts, chunk_p1, optional=True)
+        phase1 = fresh if fresh is not None else (prev.get("phase1") or prev.get("phaseB") or [])
+        phase1_dense = None
+    elif only_phaseA:
         phase1 = prev.get("phase1") or prev.get("phaseB") or []
         phase1_dense = None
         print(f"phase1 übernommen aus Cache: {len(phase1)} locations")
@@ -2124,7 +2131,7 @@ def main() -> None:
     # Prognose nicht neu veröffentlicht: der letzte geprüfte Stand bleibt.
     forecast_failed = not only_phaseA and "icon-ch1" not in runs
     REALITY.update(load_reality(s3, bucket))
-    if raster_phase1 and r2_public_url and not forecast_failed:
+    if not auxiliary and raster_phase1 and r2_public_url and not forecast_failed:
         try:
             forecast_frames = rasterize_forecast_pngs(
                 s3, bucket, r2_public_url, raster_lats, raster_lons, raster_phase1,
@@ -2163,7 +2170,7 @@ def main() -> None:
     # Wichtig: Ohne diese PNGs rendert der Client den Stundenbereich aus dem
     # groben Sparse-Grid und die Niederschlagsflächen erscheinen als Blöcke.
     png_end: str | None = None
-    if r2_public_url and not only_phaseA and not forecast_failed:
+    if r2_public_url and not only_phaseA and not auxiliary and not forecast_failed:
         try:
             if phase2_png is None and not merge_dir:
                 print(f"fetch ICON-CH2 für Prognose-PNGs ({len(ch2_pts)} pts) in chunks of {chunk_p2} …")
@@ -2296,7 +2303,7 @@ def main() -> None:
             )
         except Exception as exc:
             print(f"WARN: advect-test übersprungen: {exc!r}")
-    if not only_phaseA and not forecast_published:
+    if not only_phaseA and not auxiliary and not forecast_published:
         sys.exit("Forecast publication failed; previous images retained")
     print("done")
 

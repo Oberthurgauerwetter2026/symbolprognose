@@ -1,17 +1,9 @@
-"""Getrennte Testprognose «ICON-D2 – Native 15 Minuten» (experimentell, nicht Standard).
+"""Produktive Radarprognose: ICON-D2 direkt vom DWD, native Viertelstunden.
 
-Lädt die originalen DWD-Dateien des neuesten vollständigen ICON-D2-Laufs
-(natives Dreiecksgitter, ungerundet), nimmt je Rasterpunkt (~2.1 km) die
-nächste Modellzelle und veröffentlicht jede Viertelstunde als eigenes Bild
-unter `radar/forecast-d2/` mit dem Manifest `radar/forecast-d2.json`.
-
-Keine Verlagerung, keine berechneten Zwischenbilder, keine Randkörnung, kein
-Mischen von Modellläufen. Die Phase folgt derselben Aufbereitung wie die
-Standardprognose (Geländehöhe, Glatteisregen, Stationsabgleich der ersten
-acht Stunden). Schreibt nie unter `radar/forecast/` und ändert weder
-Messradar, Verlauf, Nowcast noch die Standardprognose.
-
-Aufruf: `python ingest_icon_d2.py` (R2) oder `--dry-run VERZEICHNIS` (lokal)."""
+Schreibt inhaltsadressierte PNGs vor beiden Manifesten. Nur vollständige
+Bildfolgen eines bestätigten Laufs bis Laufstart +48 h werden veröffentlicht.
+Messung/Nowcast und die separaten 72-h-Summen bleiben unberührt.
+"""
 from __future__ import annotations
 
 import hashlib
@@ -40,7 +32,7 @@ HOURLY_VARS = ("T_2M", "TD_2M")
 
 
 def log(msg: str) -> None:
-    print(f"icon-d2-test: {msg}", flush=True)
+    print(f"icon-d2: {msg}", flush=True)
 
 
 def http_text(url: str) -> str:
@@ -217,10 +209,10 @@ def build(data: dict, run: datetime, bbox: dict, n_lat: int, n_lon: int, now: da
         if not d2.gapless(frames[i - 1:i + 1]):
             frames = frames[:i]
             break
-    if len(frames) < 8:
+    if len(frames) < 8 or frames[-1]["t"] != d2.iso(times[-1]):
         return None
     return {
-        "version": VERSION, "experimental": True, "note": NOTE, "model": "icon-d2",
+        "version": VERSION, "experimental": False, "note": NOTE, "model": "icon-d2",
         "dataSource": "DWD Open Data (GRIB2, natives Gitter)",
         "run": run_iso, "runStatus": "confirmed",
         "generatedAt": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -231,6 +223,22 @@ def build(data: dict, run: datetime, bbox: dict, n_lat: int, n_lon: int, now: da
         "frames": frames,
     }
 
+
+
+def radar_manifest(manifest: dict, bbox: dict) -> dict:
+    """Standard manifest; no CH extension, no mixed runs, unchanged PNG URLs."""
+    frames = [{"t": f["t"], "precipUrl": f["url"], "source": "icon-d2",
+               "hasPrecip": f.get("hasPrecip", False)} for f in manifest["frames"]]
+    if not frames or not d2.gapless(frames) or frames[-1]["t"] != manifest["runEnd"]:
+        raise ValueError("ICON-D2 forecast must reach the complete 48-hour run end")
+    return {
+        "version": VERSION, "bbox": bbox, "generatedAt": manifest["generatedAt"],
+        "dataUpdatedAt": manifest["generatedAt"], "coverage": 100,
+        "horizon": {"end": manifest["runEnd"]}, "validation": {"status": "ok"},
+        "models": {"icon-d2": {"used": True, "run": manifest["run"], "runStatus": "confirmed",
+                               "firstFrame": frames[0]["t"], "lastFrame": frames[-1]["t"]}},
+        "frames": frames,
+    }
 
 def purge(s3, bucket: str, manifests: list[dict | None], run_iso: str, now: datetime) -> int:
     keep = {f["url"].split("/" + PREFIX, 1)[-1] for m in manifests if m for f in m.get("frames") or []}
@@ -258,8 +266,8 @@ def main() -> int:
     budget = om.envf("D2_TEST_BUDGET_S", 420.0)
     run = find_run(now)
     if run is None:
-        log("kein vollständiger aktueller Lauf – altes Testmanifest bleibt")
-        return 0
+        log("kein vollständiger aktueller Lauf – letztes gültiges Manifest bleibt")
+        return 1
     run_iso = d2.iso(run)
     cache_name = f"{run_iso.replace(':', '')}-{n_lat}x{n_lon}.npz"
     if dry:
@@ -304,9 +312,13 @@ def main() -> int:
 
     manifest = build(data, run, bbox, n_lat, n_lon, now, put, public_url, prev, budget)
     if manifest is None:
-        log("keine brauchbare Bildfolge – altes Testmanifest bleibt")
-        return 0
+        log("keine brauchbare Bildfolge – letztes gültiges Manifest bleibt")
+        return 1
     s3.put_object(Bucket=bucket, Key=MANIFEST_KEY, Body=json.dumps(manifest, separators=(",", ":")).encode(),
+                  ContentType="application/json", CacheControl="public, max-age=30")
+    standard = radar_manifest(manifest, bbox)
+    s3.put_object(Bucket=bucket, Key="radar/forecast-frames.json",
+                  Body=json.dumps(standard, separators=(",", ":")).encode(),
                   ContentType="application/json", CacheControl="public, max-age=30")
     log(f"Lauf {run_iso}: {len(manifest['frames'])} Bilder bis {manifest['end']}, {manifest['stats']}, "
         f"Stationsabgleich {'ja' if manifest['stationPhase'] else 'nein'}")

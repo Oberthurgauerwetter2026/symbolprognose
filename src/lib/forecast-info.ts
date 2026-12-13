@@ -112,7 +112,7 @@ export function untilLabel(iso: string): string {
 /** Eine knappe Zeile unter der Karte: nur Modell und Modelllauf (Nutzerwunsch). */
 export function forecastInfoLine(info: ForecastInfo): string {
   const parts = info.models
-    .filter((m) => m.id !== "icon-d2")
+    .filter((m) => m.id !== "icon-d2" || (m.from !== null && m.to !== null))
     .map((m) => `${m.name} (${runLabel(m)})`);
   return `Prognose: ${parts.join(" · ")}`;
 }

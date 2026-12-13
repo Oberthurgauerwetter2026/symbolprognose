@@ -61,3 +61,14 @@ describe("Herkunft der Prognose", () => {
     );
   });
 });
+
+it("DWD-only forecast ends at run +48 h and names D2 in the source line", () => {
+  const end = "2026-12-11T00:00:00Z";
+  const info = parseForecastInfo({ ...manifest, horizon: { end }, models: {
+    "icon-d2": { used: true, run: "2026-12-09T00:00:00Z", runStatus: "confirmed",
+                 firstFrame: "2026-12-09T04:00:00Z", lastFrame: end },
+  } });
+  expect(info?.models.map((m) => m.id)).toEqual(["icon-d2"]);
+  expect(forecastCutoffMs(info, NOW)).toBe(Date.parse(end));
+  expect(forecastInfoLine(info!)).toBe("Prognose: ICON-D2 (Lauf 9.12. 00 UTC)");
+});

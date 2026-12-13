@@ -1,5 +1,10 @@
 # Offene Aufgaben
 
+## Radar direkt vom DWD (13. Dez.)
+- [ ] DWD-Import unabhängig von Open-Meteo; Radar nur bis ICON-D2-Laufende, Messung/Nowcast unverändert.
+- [ ] Summen bis 72 h und übrige kleine Modellabfragen erhalten; Tests und Radar im Browser prüfen.
+- [ ] Erfolgreichen automatischen GitHub-Lauf nach Bereitstellung bestätigen.
+
 ## Klimamonitor (11. Dez., 21:36 UTC)
 - [x] Kompakter Aufbau mit Schlagwörtern, schlanken Extremen, Temperatur-/Niederschlagskacheln mit echtem Regionsumriss und ruhigen Stationssymbolen; Handy/Computer samt Definitionen, Grafiken und Besuchersperre geprüft; 17 Tests bestanden.
 - [x] Eigene Seite /klimamonitor: Jahresmittel, Kenntage, Niederschlag, Wind, Extreme, vier Grafiken; Bezug Güttingen 1991–2020 aus den offiziellen Tageswerten gerechnet; intern bis zur Freigabe (Vorschau ?preview=1).

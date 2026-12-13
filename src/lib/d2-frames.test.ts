@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkD2Manifest, checkNowcastTest, D2_MAX_RUN_AGE_MS, mergeD2Frames, mergeTestNowcast, nowcastMethodText } from "./d2-frames";
+import { checkD2Manifest, checkNowcastTest, D2_MAX_RUN_AGE_MS, mergeD2Frames, mergeTestNowcast, nowcastMethodText, radarModelSource, radarModelSlot } from "./d2-frames";
 
 const RUN = Date.parse("2026-12-10T18:00:00Z");
 const iso = (ms: number) => new Date(ms).toISOString().replace(".000Z", "Z");
@@ -71,5 +71,17 @@ describe("nowcast test frames", () => {
     expect(mergeTestNowcast(frames, null).applied).toBe(false);
     expect(test({ factor: 1.4 })).toBeNull();
     expect(nowcastMethodText(null, false)).toContain("Standard");
+  });
+});
+
+describe("DWD standard radar payload", () => {
+  it("accepts the productive non-experimental D2 manifest", () => {
+    expect(checkD2Manifest(manifest(d2(60, 8), { experimental: false }), RUN + 3_600_000).status.active).toBe(true);
+  });
+  it("keeps native quarter hours without relabelling them as CH2", () => {
+    expect(radarModelSource("icon-d2")).toBe("icon-d2");
+    expect(radarModelSlot(RUN + 15 * 60_000, true)).toBe(true);
+    expect(radarModelSlot(RUN + 15 * 60_000, false)).toBe(false);
+    expect(radarModelSlot(RUN + 5 * 60_000, true)).toBe(false);
   });
 });
