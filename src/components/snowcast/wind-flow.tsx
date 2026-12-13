@@ -1,13 +1,13 @@
 import { useEffect, useRef } from "react";
-import { flowStep, hash01 } from "@/lib/snowcast-view";
+import { flowStep, hash01, tempRgb } from "@/lib/snowcast-view";
 
 /** Raster über die Grafikfläche: Zeile 0 = Oberkante, Spalte 0 = Streckenanfang. */
 export type FlowField = {
   nx: number; ny: number;
   /** Wind entlang der Strecke in km/h (+ = nach rechts); NaN ohne Daten. */
   along: Float32Array;
-  /** 1 = kalte Seite (Farbe der oberen Fläche), 0 = milde Seite. */
-  cold: Uint8Array;
+  /** Lokale Lufttemperatur in °C, unabhängig von der Schneefallgrenze; NaN ohne Daten. */
+  temperature: Float32Array;
   /** Geländeoberkante je Spalte in px ab Oberkante und ihre geglättete Neigung (px/px). */
   groundY: Float32Array; slope: Float32Array;
   /** Höhenmeter je Bildschirm-px. */
@@ -15,18 +15,20 @@ export type FlowField = {
 };
 
 const TRAIL = 26, TICK = 0.04, CALM = 1.5;
-const TONE = ["255,222,170", "198,238,255"] as const;
 // Schweif von hinten nach vorn: Abstand zum Kopf, Deckkraft, Strichstärke
 const BANDS = [[18, 99, 0.05, 0.65], [10, 18, 0.1, 0.75], [5, 10, 0.2, 0.9], [0, 5, 0.36, 1.05]] as const;
-type Particle = { x: number; y: number; u: number; cold: number; age: number; max: number; dying: boolean; acc: number; hx: number[]; hy: number[] };
+type Particle = { x: number; y: number; u: number; temperature: number; age: number; max: number; dying: boolean; acc: number; hx: number[]; hy: number[] };
 
-function sample(f: FlowField, x: number, y: number, w: number, h: number) {
+export function sampleFlow(f: FlowField, x: number, y: number, w: number, h: number) {
   const gx = Math.max(0, Math.min(1, x / w)) * (f.nx - 1), gy = Math.max(0, Math.min(1, y / h)) * (f.ny - 1);
   const i0 = Math.floor(gx), i1 = Math.min(f.nx - 1, i0 + 1), j0 = Math.floor(gy), j1 = Math.min(f.ny - 1, j0 + 1), fx = gx - i0, fy = gy - j0;
-  const v = (i: number, j: number) => f.along[j * f.nx + i] ?? NaN;
-  const up = v(i0, j0) + (v(i1, j0) - v(i0, j0)) * fx, down = v(i0, j1) + (v(i1, j1) - v(i0, j1)) * fx;
+  const interpolate = (values: Float32Array) => {
+    const v = (i: number, j: number) => values[j * f.nx + i] ?? NaN;
+    const mix = (a: number, b: number, t: number) => t === 0 ? a : t === 1 ? b : a + (b - a) * t;
+    return mix(mix(v(i0, j0), v(i1, j0), fx), mix(v(i0, j1), v(i1, j1), fx), fy);
+  };
   const g0 = f.groundY[i0] ?? h, g1 = f.groundY[i1] ?? h, s0 = f.slope[i0] ?? 0, s1 = f.slope[i1] ?? 0;
-  return { along: up + (down - up) * fy, ground: g0 + (g1 - g0) * fx, slope: s0 + (s1 - s0) * fx, cold: f.cold[Math.round(gy) * f.nx + Math.round(gx)] ?? 0 };
+  return { along: interpolate(f.along), ground: g0 + (g1 - g0) * fx, slope: s0 + (s1 - s0) * fx, temperature: interpolate(f.temperature) };
 }
 
 /**
@@ -50,21 +52,22 @@ export function WindFlow({ field, left, top, width, height }: { field: FlowField
       p.hx.length = 0; p.hy.length = 0; p.dying = false; p.age = 0; p.acc = 0; p.max = 4 + rnd() * 4;
       for (let k = 0; k < 4; k++) {
         p.x = rnd() * width; p.y = rnd() * height;
-        const s = sample(live.current, p.x, p.y, width, height);
-        if (p.y < s.ground - 6 && Number.isFinite(s.along)) { p.u = s.along; p.cold = s.cold; return; }
+        const s = sampleFlow(live.current, p.x, p.y, width, height);
+        if (p.y < s.ground - 6 && Number.isFinite(s.along)) { p.u = s.along; p.temperature = s.temperature; return; }
       }
       p.u = 0; p.dying = true;
     };
-    const particles = Array.from({ length: count }, () => { const p: Particle = { x: 0, y: 0, u: 0, cold: 0, age: 0, max: 0, dying: false, acc: 0, hx: [], hy: [] }; spawn(p); return p; });
+    const particles = Array.from({ length: count }, () => { const p: Particle = { x: 0, y: 0, u: 0, temperature: NaN, age: 0, max: 0, dying: false, acc: 0, hx: [], hy: [] }; spawn(p); return p; });
     const advance = (dt: number) => {
       const f = live.current, turn = 1 - Math.exp(-dt * 6);
       for (const p of particles) {
         if (!p.dying) {
-          const s = sample(f, p.x, p.y, width, height);
+          const s = sampleFlow(f, p.x, p.y, width, height);
           p.age += dt;
           if (!Number.isFinite(s.along) || p.y >= s.ground - 2 || p.x < 0 || p.x > width || p.y < 0 || p.age > p.max) p.dying = true;
           else {
-            p.u += (s.along - p.u) * turn; p.cold = s.cold;
+            p.u += (s.along - p.u) * turn;
+            p.temperature = Number.isFinite(p.temperature) && Number.isFinite(s.temperature) ? p.temperature + (s.temperature - p.temperature) * turn : s.temperature;
             if (Math.abs(p.u) < CALM && p.age > 0.4) p.dying = true;
             const { dx, dy } = flowStep(p.u, s.slope, (s.ground - p.y) * f.mPerPx, dt);
             p.x += dx; p.y += dy;
@@ -79,19 +82,19 @@ export function WindFlow({ field, left, top, width, height }: { field: FlowField
     };
     const draw = () => {
       ctx.clearRect(0, 0, width, height);
-      for (const cold of [0, 1] as const) for (const [d0, d1, alpha, lw] of BANDS) {
-        ctx.beginPath();
-        for (const p of particles) {
-          if (p.cold !== cold) continue;
-          // Punkte: Verlauf, zuletzt der Kopf
+      for (const p of particles) {
+        if (!Number.isFinite(p.temperature)) continue;
+        const tone = tempRgb(p.temperature).join(",");
+        for (const [d0, d1, alpha, lw] of BANDS) {
           const m = p.hx.length + (p.dying ? 0 : 1), from = m - 1 - d0, to = Math.max(0, m - 1 - d1);
           if (m < 2 || from <= to) continue;
+          ctx.beginPath();
           for (let j = from; j >= to; j--) {
             const px = j < p.hx.length ? p.hx[j]! : p.x, py = j < p.hy.length ? p.hy[j]! : p.y;
             if (j === from) ctx.moveTo(px, py); else ctx.lineTo(px, py);
           }
+          ctx.strokeStyle = `rgba(${tone},${alpha})`; ctx.lineWidth = lw; ctx.stroke();
         }
-        ctx.strokeStyle = `rgba(${TONE[cold]},${alpha})`; ctx.lineWidth = lw; ctx.stroke();
       }
     };
     if (reduced) {

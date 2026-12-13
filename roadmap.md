@@ -1,5 +1,10 @@
 # Offene Aufgaben
 
+## SnowCast – Strecken und Temperaturfarben (13. Dez., 10:11 UTC)
+- [x] Fünf freigegebene Standardstrecken, Thurtal ohne Wellenbergquerung; keine seitlichen Gipfel im Tal. Echte Höhenabfrage: 85 Punkte, 393–479 m.
+- [x] Windfarben nach Lufttemperatur je Höhe und Ort, gemeinsame Temperaturskala/Legende, keine festen Temperaturzahlen.
+- [x] 47 Tests grün; alle fünf Strecken auf 402/1280 px mit nachgebildeten Wetterdaten geprüft, warme/kalte Windfarben und Legende bestätigt; Build OK. Echte Alpen-Wetterdaten und echtes Handy nicht geprüft, nicht veröffentlicht.
+
 ## SnowCast – Feinschliff (13. Dez., 09:17 UTC)
 - [x] Variante B: Bergnamen im Relief darunter mit feinem Verbindungsstrich, ohne seitlichen Zusatz; 402/1280 px mit nachgebildeten Wetterdaten geprüft, 42 Tests grün. Gelände unverändert; echtes Handy nicht geprüft, nicht veröffentlicht.
 - [x] Bekannte Berg-/Hügelnamen dezent am Profil und Cursor; seitliche Gipfel ausdrücklich bezeichnet, Gipfelhöhen exakt, Ortsnamen/Wetterdaten unverändert. 42 Tests grün; 402/1280 px mit nachgebildeten Wetterdaten geprüft, echtes Handy nicht geprüft. Nicht veröffentlicht.

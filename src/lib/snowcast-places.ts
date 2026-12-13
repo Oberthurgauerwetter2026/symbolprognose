@@ -18,7 +18,7 @@ export function nearbySnowcastPlace(point: LatLon, stops: LatLon[]): string | nu
 }
 
 /** Project known peaks onto the route, never invent peaks from terrain bumps.
- * A nearby summit stays explicitly lateral; its elevation is not route terrain. */
+ * Only crossed summits qualify; their elevation is never route terrain. */
 export function snowcastPeaks(samples: Sample[]) {
   return REFERENCE_PEAKS.flatMap((peak) => {
     let best: { km: number; distance: number } | null = null;
@@ -31,7 +31,7 @@ export function snowcastPeaks(samples: Sample[]) {
       const f = ((peak.lon - a.lon) * scale * dx + (peak.lat - a.lat) * dy) / length2;
       if (f < 0 || f > 1) continue;
       const distance = haversineKm(peak, { lat: a.lat + dy * f, lon: a.lon + (b.lon - a.lon) * f });
-      if (distance <= 2.5 && (!best || distance < best.distance)) best = { km: a.km + (b.km - a.km) * f, distance };
+      if (distance <= 0.5 && (!best || distance < best.distance)) best = { km: a.km + (b.km - a.km) * f, distance };
     }
     return best ? [{ name: peak.name, elev: peak.elev, ...best, lateral: best.distance > 0.5 }] : [];
   }).sort((a, b) => a.km - b.km);

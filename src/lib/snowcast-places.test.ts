@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { PRESET_ROUTES, sampleStops } from "./snowcast";
 import { nearbySnowcastPlace, snowcastPeaks } from "./snowcast-places";
 
 describe("SnowCast Zwischenorte", () => {
@@ -27,12 +28,10 @@ describe("SnowCast Zwischenorte", () => {
 });
 
 describe("SnowCast Bergorientierung", () => {
-  it("kennzeichnet den Ottenberg neben der Talstrecke ausdrücklich seitlich", () => {
+  it("projiziert den seitlichen Ottenberg nicht auf die Talstrecke", () => {
     const peaks = snowcastPeaks([{ lat: 47.5667, lon: 9.1067, km: 0 }, { lat: 47.5656, lon: 9.3789, km: 20 }]);
-    expect(peaks).toHaveLength(1);
-    expect(peaks[0]).toMatchObject({ name: "Ottenberg", elev: 680, lateral: true });
-    expect(peaks[0]!.km).toBeGreaterThan(0);
-    expect(peaks[0]!.km).toBeLessThan(20);
+    expect(peaks).toEqual([]);
+    expect(snowcastPeaks(sampleStops(PRESET_ROUTES[0]!.points)).some((p) => p.name === "Ottenberg")).toBe(false);
   });
   it("ordnet einen tatsächlich geschnittenen Gipfel der Strecke zu", () => {
     expect(snowcastPeaks([{ lat: 47.2493, lon: 9.3, km: 0 }, { lat: 47.2493, lon: 9.4, km: 8 }])[0]).toMatchObject({ name: "Säntis", elev: 2502, lateral: false });

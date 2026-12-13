@@ -195,7 +195,7 @@ export function SnowProfile({ hour, marks, terrain, layers: chosen, cursor, onCu
   // Windfeld für die Teilchen: Wind entlang der Strecke zwischen Säulen und Höhen linear, Gelände aus dem feinen Profil
   let flow: FlowField | null = null;
   if (layers.wind && cols.length > 1 && pw > 0 && ph > 0) {
-    const NX = 64, NY = 40, along = new Float32Array(NX * NY), cold = new Uint8Array(NX * NY), groundY = new Float32Array(NX), slope = new Float32Array(NX);
+    const NX = 64, NY = 40, along = new Float32Array(NX * NY), temperature = new Float32Array(NX * NY), groundY = new Float32Array(NX), slope = new Float32Array(NX);
     const us = cols.map((c, i) => { const br = bearingAt(i); return c.levels.map((lv) => sectionWind(lv.ws, lv.wd, br)); });
     const uAt = (i: number, z: number) => {
       const lv = cols[i]!.levels, u = us[i]!;
@@ -212,19 +212,17 @@ export function SnowProfile({ hour, marks, terrain, layers: chosen, cursor, onCu
       const a = cols[i]!, bb = cols[i + 1]!, f = bb.sample.km > a.sample.km ? Math.max(0, Math.min(1, (km - a.sample.km) / (bb.sample.km - a.sample.km))) : 0;
       const g0 = tp[k]!, g1 = tp[k + 1] ?? g0;
       groundY[ix] = lerp(g0[1], g1[1], g1[0] > g0[0] ? Math.max(0, Math.min(1, (sx - g0[0]) / (g1[0] - g0[0]))) : 0) - t;
-      // Standardflächen zeigen die Lage zur Schneefallgrenze, Experte die Lufttemperatur
-      const s0 = an[i]?.snowLine, s1 = an[i + 1]?.snowLine, boundary = simple && s0 != null && s1 != null ? lerp(s0, s1, f) : null;
       for (let iy = 0; iy < NY; iy++) {
         const z = top * (1 - iy / (NY - 1)), n = iy * NX + ix;
         along[n] = lerp(uAt(i, z), uAt(i + 1, z), f);
-        if (boundary != null) cold[n] = z >= boundary ? 1 : 0;
-        else { const ta = tAt(a, z), tb = tAt(bb, z), tv = ta != null && tb != null ? lerp(ta, tb, f) : ta ?? tb; cold[n] = tv != null && tv < 0 ? 1 : 0; }
+        const ta = tAt(a, z), tb = tAt(bb, z);
+        temperature[n] = ta != null && tb != null ? lerp(ta, tb, f) : NaN;
       }
     }
     // Geglättete Neigung: die Strömung zeichnet den Bergrücken nach, nicht jede Geländezacke
     const dxp = pw / (NX - 1);
     for (let ix = 0; ix < NX; ix++) { const a = Math.max(0, ix - 3), bb = Math.min(NX - 1, ix + 3); slope[ix] = (groundY[bb]! - groundY[a]!) / ((bb - a) * dxp); }
-    flow = { nx: NX, ny: NY, along, cold, groundY, slope, mPerPx: top / ph };
+    flow = { nx: NX, ny: NY, along, temperature, groundY, slope, mPerPx: top / ph };
   }
 
   // Standardansicht: Höhenmarken alle 500 m

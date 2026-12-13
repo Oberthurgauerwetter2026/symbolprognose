@@ -27,10 +27,25 @@ describe("snowcast", () => {
     expect(a.inversion).toBe(true);
     expect(a.freezing!).toBeGreaterThan(900);
   });
-  it("Strecke Frauenfeld–Romanshorn ist rund 36 km lang", () => {
+  it("Strecke Frauenfeld–Romanshorn ist rund 40 km lang", () => {
     const s = sampleRoute(PRESET_ROUTES[0]!.points);
-    expect(s.at(-1)!.km).toBeGreaterThan(33);
-    expect(s.at(-1)!.km).toBeLessThan(40);
+    expect(s.at(-1)!.km).toBeGreaterThan(38);
+    expect(s.at(-1)!.km).toBeLessThan(45);
+  });
+  it("folgt im Thurtal dem Tal über Müllheim statt der Wellenberg-Luftlinie", () => {
+    const points = PRESET_ROUTES[0]!.points;
+    expect(points.map((p) => p.name)).toEqual(["Frauenfeld", "Felben", "Müllheim", "Märstetten", "Weinfelden", "Bürglen", "Erlen", "Amriswil", "Romanshorn"]);
+    const west = sampleRoute(points, 0.4, 100).filter((p) => p.lon > 8.96 && p.lon < 9.05);
+    expect(west.length).toBeGreaterThan(0);
+    expect(Math.min(...west.map((p) => p.lat))).toBeGreaterThan(47.58);
+  });
+  it("bietet fünf freigegebene See-, Mittelland-, Alpen- und Regionalstrecken", () => {
+    expect(PRESET_ROUTES).toHaveLength(5);
+    const names = (id: string) => PRESET_ROUTES.find((r) => r.id === id)!.points.map((p) => p.name);
+    expect(names("see")).toEqual(["Stein am Rhein", "Steckborn", "Kreuzlingen", "Romanshorn", "Arbon", "Rorschach"]);
+    expect(names("schweiz").slice(0, 4)).toEqual(["Genf", "Bern", "Zürich", "Winterthur"]);
+    expect(names("tessin")).toEqual(["Lugano", "Bellinzona", "San Bernardino", "Chur", "Sargans", "Altstätten", "Rorschach", "Arbon", "Romanshorn"]);
+    expect(names("alpstein")).toEqual(["Säntis", "Herisau", "St. Gallen", "Romanshorn"]);
   });
   it("Modellsäulen stehen genau auf den Orten und sind sparsam gesetzt", () => {
     for (const r of PRESET_ROUTES) {
@@ -40,7 +55,7 @@ describe("snowcast", () => {
       expect(s.length).toBeLessThanOrEqual(40);
     }
     const fwr = PRESET_ROUTES[0]!.points;
-    expect(sampleStops(fwr, columnStepKm(fwr)).length).toBe(7);
+    expect(sampleStops(fwr, columnStepKm(fwr)).length).toBeGreaterThanOrEqual(fwr.length);
     expect(sampleStops(fwr, columnStepKm(fwr)).length).toBeLessThan(sampleRoute(fwr, 3).length);
   });
 });

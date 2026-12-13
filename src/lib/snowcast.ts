@@ -2,17 +2,48 @@
 
 export type LatLon = { lat: number; lon: number; name?: string };
 
+// Named waypoints follow the valley corridor, not the direct hill-crossing chord.
+const THURTAL: LatLon[] = [
+  { lat: 47.5569, lon: 8.8988, name: "Frauenfeld" },
+  { lat: 47.5785, lon: 8.9438, name: "Felben" },
+  { lat: 47.6013, lon: 9.0031, name: "Müllheim" },
+  { lat: 47.5894, lon: 9.0688, name: "Märstetten" },
+  { lat: 47.5667, lon: 9.1067, name: "Weinfelden" },
+  { lat: 47.5505, lon: 9.1497, name: "Bürglen" },
+  { lat: 47.5505, lon: 9.2255, name: "Erlen" },
+  { lat: 47.5469, lon: 9.2956, name: "Amriswil" },
+  { lat: 47.5656, lon: 9.3789, name: "Romanshorn" },
+];
+
 export const PRESET_ROUTES: { id: string; label: string; points: LatLon[] }[] = [
-  { id: "fwr", label: "Frauenfeld – Weinfelden – Romanshorn", points: [
-    { lat: 47.5569, lon: 8.8988, name: "Frauenfeld" }, { lat: 47.5667, lon: 9.1067, name: "Weinfelden" }, { lat: 47.5656, lon: 9.3789, name: "Romanshorn" }] },
-  { id: "fwar", label: "Frauenfeld – Weinfelden – Arbon – Rorschach", points: [
-    { lat: 47.5569, lon: 8.8988, name: "Frauenfeld" }, { lat: 47.5667, lon: 9.1067, name: "Weinfelden" }, { lat: 47.5167, lon: 9.4333, name: "Arbon" }, { lat: 47.4778, lon: 9.4903, name: "Rorschach" }] },
-  { id: "kra", label: "Kreuzlingen – Romanshorn – Arbon", points: [
-    { lat: 47.6458, lon: 9.1781, name: "Kreuzlingen" }, { lat: 47.5656, lon: 9.3789, name: "Romanshorn" }, { lat: 47.5167, lon: 9.4333, name: "Arbon" }] },
-  { id: "wfb", label: "Winterthur – Frauenfeld – Bodensee", points: [
-    { lat: 47.4997, lon: 8.7241, name: "Winterthur" }, { lat: 47.5569, lon: 8.8988, name: "Frauenfeld" }, { lat: 47.5900, lon: 9.3000, name: "Bodensee" }] },
-  { id: "alpen", label: "Genfersee – Säntis – Bodensee", points: [
-    { lat: 46.4600, lon: 6.8400, name: "Genfersee" }, { lat: 46.9480, lon: 7.4474, name: "Bern" }, { lat: 47.0502, lon: 8.3093, name: "Luzern" }, { lat: 47.2494, lon: 9.3433, name: "Säntis" }, { lat: 47.5167, lon: 9.4333, name: "Arbon" }] },
+  { id: "fwr", label: "Thurtal: Frauenfeld – Weinfelden – Romanshorn", points: THURTAL },
+  { id: "see", label: "Bodensee: Stein am Rhein – Rorschach", points: [
+    { lat: 47.6592, lon: 8.8594, name: "Stein am Rhein" },
+    { lat: 47.6666, lon: 8.9825, name: "Steckborn" },
+    { lat: 47.6458, lon: 9.1781, name: "Kreuzlingen" },
+    { lat: 47.5656, lon: 9.3789, name: "Romanshorn" },
+    { lat: 47.5167, lon: 9.4333, name: "Arbon" },
+    { lat: 47.4778, lon: 9.4903, name: "Rorschach" }] },
+  { id: "schweiz", label: "Mittelland: Genf – Romanshorn", points: [
+    { lat: 46.2044, lon: 6.1432, name: "Genf" },
+    { lat: 46.9480, lon: 7.4474, name: "Bern" },
+    { lat: 47.3769, lon: 8.5417, name: "Zürich" },
+    { lat: 47.4997, lon: 8.7241, name: "Winterthur" }, ...THURTAL] },
+  { id: "tessin", label: "Alpen: Lugano – Bodensee", points: [
+    { lat: 46.0037, lon: 8.9511, name: "Lugano" },
+    { lat: 46.1950, lon: 9.0222, name: "Bellinzona" },
+    { lat: 46.4630, lon: 9.1910, name: "San Bernardino" },
+    { lat: 46.8499, lon: 9.5329, name: "Chur" },
+    { lat: 47.0450, lon: 9.4420, name: "Sargans" },
+    { lat: 47.3777, lon: 9.5395, name: "Altstätten" },
+    { lat: 47.4778, lon: 9.4903, name: "Rorschach" },
+    { lat: 47.5167, lon: 9.4333, name: "Arbon" },
+    { lat: 47.5656, lon: 9.3789, name: "Romanshorn" }] },
+  { id: "alpstein", label: "Alpstein: Säntis – Romanshorn", points: [
+    { lat: 47.2494, lon: 9.3433, name: "Säntis" },
+    { lat: 47.3860, lon: 9.2790, name: "Herisau" },
+    { lat: 47.4245, lon: 9.3767, name: "St. Gallen" },
+    { lat: 47.5656, lon: 9.3789, name: "Romanshorn" }] },
 ];
 
 export function haversineKm(a: LatLon, b: LatLon): number {
