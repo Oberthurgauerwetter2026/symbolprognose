@@ -1,9 +1,9 @@
 # Offene Aufgaben
 
 ## Radar direkt vom DWD (13. Dez.)
-- [ ] DWD-Import unabhängig von Open-Meteo; Radar nur bis ICON-D2-Laufende, Messung/Nowcast unverändert.
-- [ ] Summen bis 72 h und übrige kleine Modellabfragen erhalten; Tests und Radar im Browser prüfen.
-- [ ] Erfolgreichen automatischen GitHub-Lauf nach Bereitstellung bestätigen.
+- [x] DWD-Import unabhängig von Open-Meteo; vollständige native Viertelstunden nur bis ICON-D2-Laufende (Lauf +48 h), kein CH2-Anschluss; Messung/Nowcast unverändert.
+- [x] Summen bis 72 h und übrige kleine Modellabfragen erhalten; 90 TypeScript-/Wiedergabetests und 32 Python-Tests bestanden. Echte DWD-Daten lokal zu 184 Bildern gerendert; Kandidat mit echten Bildern und Zeitwechseln auf Computer/Handy ohne Fehler geprüft; echte 72-h-Regen-/Neuschneekarten weiter bedienbar, Build OK.
+- [ ] Wartet auf die Bereitstellung der gespeicherten Workflow-Änderung auf GitHub und dessen nächsten automatischen Lauf: produktives DWD-Manifest bestätigen. Der lokale Probelauf hat keine öffentlichen Daten überschrieben und verwendete keinen Stationsabgleich; dieser bleibt im produktiven Import aktiv. SnowCast unverändert über Open-Meteo.
 
 ## Klimamonitor (11. Dez., 21:36 UTC)
 - [x] Kompakter Aufbau mit Schlagwörtern, schlanken Extremen, Temperatur-/Niederschlagskacheln mit echtem Regionsumriss und ruhigen Stationssymbolen; Handy/Computer samt Definitionen, Grafiken und Besuchersperre geprüft; 17 Tests bestanden.
@@ -57,7 +57,7 @@
 - [x] Fehllauf 11.12., 09:00 UTC im Originalprotokoll belegt: vier ICON-CH2-Shards vom 00-UTC-Lauf und zwei vom 06-UTC-Lauf; die Zusammenführung hat die vermischten Zeitachsen korrekt verworfen, keine unvollständige Prognose veröffentlicht.
 - [x] Ein zentraler `resolve`-Job legt beide Modellläufe einmal je Workflow fest; sämtliche Shards, Caches und Nachhol-Abrufe verwenden denselben Snapshot. Die Daten müssen diesen Ziel-Lauf weiterhin selbst bestätigen; abweichende Daten werden verworfen.
 - [x] Vier neue Snapshot-/Laufwechseltests, echte Metadaten beider Modelle als gemeinsamer Snapshot geschrieben und wieder eingelesen, Workflow-Syntax/Abhängigkeiten geprüft; alle 196 Python-Importtests bestanden, Build OK.
-- [ ] (wartet auf einen GitHub-Lauf mit diesem neuen Stand) Erfolgreichen Gesamtlauf mit zentralem `resolve`, sechs gleichen Shard-Läufen und Veröffentlichung bestätigen.
+- [x] Durch Nutzerentscheid 13.12. ersetzt: keine Radar-Open-Meteo-Shards mehr; unabhängiger DWD-Import, siehe oben. Daher kein weiterer Gesamtlauf mit `resolve`/Shards erforderlich.
 
 ## Nowcast und ICON-D2-Darstellung (Auftrag 10.12., 21:20)
 - [x] ICON-D2 als Standard der Prognoseanimation (Nutzerentscheid 10.12., 21:31); Auswahl: ICON-D2, Hybrid, Original; «Hybrid adaptiv» nur noch intern.

@@ -19,12 +19,10 @@ import { forecastCutoffMs, parseForecastInfo, type ForecastInfo } from "./foreca
  *   - Zusätzlich Grid-Werte aus ICON-CH1 `past_minutely_15` zur konsistenten
  *     Darstellung ausserhalb des CombiPrecip-Ausschnitts (gleiche Farbskala).
  *
- * Vorhersage (> now):
- *   - Durchgehend 15-Minuten-Frames bis +48 h.
- *   - Direkte ICON-CH1-`minutely_15`-Slots werden bevorzugt; fehlende
- *     Viertelstundenwerte werden aus benachbarten Modellstunden interpoliert.
- *
- * Keine Wind-Advektion, kein Nowcast, keine künstliche Zell-Extrapolation.
+ * Vorhersage (> now): unveränderter messgestützter 5-Minuten-Nowcast,
+ * danach native ICON-D2-Viertelstunden aus DWD bis zum vollständigen Laufende.
+ * Ältere CH-Manifeste bleiben während der Umstellung lesbar; ihre Gitterwerte
+ * dürfen weder an DWD-Bilder angehängt werden noch deren Horizont verlängern.
  */
 
 const BBOX = { minLat: 46.6, maxLat: 48.6, minLon: 7.4, maxLon: 11.6 } as const;
@@ -77,7 +75,7 @@ function cacheGridLooksStale(points: { lat: number; lon: number }[] | undefined)
 
 export interface RadarFrame {
   t: string; // ISO UTC — Zeitpunkt, der auf der Timeline angezeigt wird
-  /** `icon-d2` entsteht nur im Browser in der Testvariante (d2-frames.ts), nie im Prognosemanifest. */
+  /** Produktives DWD-Manifest oder ältere CH-Prognose während der Umstellung. */
   source: "radar" | "nowcast" | "icon-ch1" | "icon-ch2" | "icon-d2";
   /** Tatsächlicher Zeitstempel des PNG-Bildes (identisch mit `t`, kein Forward-Fill). */
   sourceT?: string;
@@ -337,11 +335,12 @@ export const getRadarFrames = createServerFn({ method: "GET" })
       : null;
 
   const warnings: string[] = [];
-  if (!cache) {
+  const nativeD2 = forecastManifest?.frames.some((f) => f.source === "icon-d2") === true;
+  if (!nativeD2 && !cache) {
     warnings.push("Open-Meteo-Cache temporär nicht verfügbar");
-  } else if (cacheGridStale) {
+  } else if (!nativeD2 && cacheGridStale) {
     warnings.push("Open-Meteo-Cache nutzt noch die alte kleine Radar-Abdeckung; Prognose wird nach dem nächsten Ingest erweitert");
-  } else if (Array.isArray(r1Candidate) && r1Candidate.length !== pts.length) {
+  } else if (!nativeD2 && Array.isArray(r1Candidate) && r1Candidate.length !== pts.length) {
     warnings.push("Open-Meteo-Cache enthält noch alte Prognosepunkte; Prognose wird nach dem nächsten Ingest erweitert");
   }
 
@@ -361,7 +360,6 @@ export const getRadarFrames = createServerFn({ method: "GET" })
   // Stundensumme, 15-min-Slots wären Kopien (Standbild). Die Restzeit bis zur
   // nächsten vollen Stunde füllt ausschliesslich der Radar-Nowcast.
   const nextHourMs = Math.ceil((now + 1) / 3_600_000) * 3_600_000;
-  const nativeD2 = forecastManifest?.frames.some((f) => f.source === "icon-d2") === true;
   const isModelSlot = (tMs: number) => radarModelSlot(tMs, nativeD2);
 
   // ---- Messung: MeteoSchweiz-Radar-PNGs (Vergangenheit) ----
@@ -447,16 +445,14 @@ export const getRadarFrames = createServerFn({ method: "GET" })
     }
   }
 
-  // ---- Prognose: ICON-CH1 als vor-gerasterte PNGs (native ~1 km) ----
-  // Der `openmeteo`-Ingest schreibt für jeden 15-min-Slot ein PNG mit
-  // identischer Farbskala und Bbox wie die Messung. Damit haben Prognose- und
-  // Messungs-Frames pixelgenau dieselbe Optik im Client.
+  // ---- Prognose: native DWD-Viertelstunden, ältere CH-PNGs bis zur Umstellung ----
+  // Beide Importe nutzen dieselbe Phasen-/Farbgebung und deklarieren ihre Bbox.
   const hasForecastPngs =
     !!forecastManifest && forecastManifest.frames.some((f) => !!f.precipUrl);
   const forecastImageBbox = forecastManifest?.bbox ?? BBOX;
 
   if (!hasForecastPngs) {
-    warnings.push("Prognose-PNGs (ICON-CH1) temporär nicht verfügbar");
+    warnings.push("Modellprognose-Bilder temporär nicht verfügbar");
   } else {
     // Zeit-Index aus ICON-CH1 minutely_15, um Prognose-Frames zusätzlich mit
     // numerischen mm/h-Werten pro Grid-Punkt zu befüllen. Die Summenkarte
@@ -819,6 +815,7 @@ export const getRadarFrames = createServerFn({ method: "GET" })
   for (const f of frames) {
     if (f.precipUrl) f.precipUrl = toProxy(f.precipUrl);
     if (f.hailUrl) f.hailUrl = toProxy(f.hailUrl);
+    if (f.phaseUrl) f.phaseUrl = toProxy(f.phaseUrl);
   }
 
   const payload: RadarPayload = {

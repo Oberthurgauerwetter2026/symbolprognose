@@ -2075,7 +2075,7 @@ function RadarMapInner({
   // Testvariante «ICON-D2 – Native 15 Minuten»: eigene Bildfolge, nur bei gewählter Variante geladen.
   const { data: d2Data } = useQuery({
     ...d2FramesQuery(),
-    enabled: animatedPrecip && !snapshot && animMode === "d2",
+    enabled: animatedPrecip && !snapshot && !nativeForecast && animMode === "d2",
   });
   // «Advektion»: nur Zwischenbilder mit belegter Verlagerung; «Hybrid»: alle berechneten Zustände.
   const advectFrames = useMemo(

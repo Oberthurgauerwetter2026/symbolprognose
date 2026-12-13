@@ -231,8 +231,13 @@ def radar_manifest(manifest: dict, bbox: dict) -> dict:
                "hasPrecip": f.get("hasPrecip", False)} for f in manifest["frames"]]
     if not frames or not d2.gapless(frames) or frames[-1]["t"] != manifest["runEnd"]:
         raise ValueError("ICON-D2 forecast must reach the complete 48-hour run end")
+    # Python sampling uses snake_case; the public map contract uses camelCase.
+    public_bbox = {name: bbox[key] for name, key in (
+        ("minLat", "min_lat"), ("maxLat", "max_lat"),
+        ("minLon", "min_lon"), ("maxLon", "max_lon"),
+    )}
     return {
-        "version": VERSION, "bbox": bbox, "generatedAt": manifest["generatedAt"],
+        "version": VERSION, "bbox": public_bbox, "generatedAt": manifest["generatedAt"],
         "dataUpdatedAt": manifest["generatedAt"], "coverage": 100,
         "horizon": {"end": manifest["runEnd"]}, "validation": {"status": "ok"},
         "models": {"icon-d2": {"used": True, "run": manifest["run"], "runStatus": "confirmed",
@@ -314,9 +319,9 @@ def main() -> int:
     if manifest is None:
         log("keine brauchbare Bildfolge – letztes gültiges Manifest bleibt")
         return 1
+    standard = radar_manifest(manifest, bbox)
     s3.put_object(Bucket=bucket, Key=MANIFEST_KEY, Body=json.dumps(manifest, separators=(",", ":")).encode(),
                   ContentType="application/json", CacheControl="public, max-age=30")
-    standard = radar_manifest(manifest, bbox)
     s3.put_object(Bucket=bucket, Key="radar/forecast-frames.json",
                   Body=json.dumps(standard, separators=(",", ":")).encode(),
                   ContentType="application/json", CacheControl="public, max-age=30")

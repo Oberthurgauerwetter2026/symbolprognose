@@ -72,7 +72,8 @@ class IconD2Test(unittest.TestCase):
         frames = [{"t": d2.iso(RUN + timedelta(minutes=15 * k)), "url": f"png-{k}"}
                   for k in range(1, 193)]
         manifest = {"frames": frames, "runEnd": end, "run": d2.iso(RUN), "generatedAt": d2.iso(RUN)}
-        out = radar_manifest(manifest, {"minLat": 46.6})
+        out = radar_manifest(manifest, {"min_lat": 46.6, "max_lat": 48.6, "min_lon": 7.4, "max_lon": 11.6})
+        self.assertEqual(out["bbox"], {"minLat": 46.6, "maxLat": 48.6, "minLon": 7.4, "maxLon": 11.6})
         self.assertEqual(out["horizon"]["end"], end)
         self.assertEqual(set(out["models"]), {"icon-d2"})
         self.assertEqual({f["source"] for f in out["frames"]}, {"icon-d2"})
