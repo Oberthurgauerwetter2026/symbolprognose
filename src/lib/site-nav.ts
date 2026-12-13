@@ -21,7 +21,7 @@ export const SITE_NAV = [
     { key: 'klima', id: null, to: '/klimamonitor', name: 'Klimamonitor' },
     { key: 'wind', id: 'wind', to: '/karten/wind', name: 'Windanimation' },
     { key: 'satellit', id: 'satellit', to: '/karten/satellit', name: 'Satellit' },
-    { key: 'summen', id: 'summen', to: '/karten/niederschlag', name: 'Regen & Schnee' },
+    { key: 'summen', id: 'summen', to: '/karten/niederschlag', name: 'Niederschlagssummen' },
     { key: 'snowcast', id: 'snowcast', to: '/schneefallgrenze', name: 'Schneefallgrenze' },
   ] },
   { id: 'region', items: [
