@@ -7,7 +7,7 @@ import { LazyRegionMap, preloadRegionMap } from "@/components/maps/lazy-maps";
 import { MapSkeleton } from "@/components/maps/map-skeleton";
 import { regionForecastQuery, warningsQuery } from "@/lib/map-queries";
 import { APP_MANIFEST_LINK } from "@/lib/pwa-links";
-import { canonicalLink, ogUrl } from '@/lib/seo';
+import { canonicalLink, ogUrl, logoShareMeta } from '@/lib/seo';
 
 export const Route = createFileRoute("/karten/region")({
   staticData: { sitemap: true },
@@ -21,6 +21,7 @@ export const Route = createFileRoute("/karten/region")({
   component: KartenRegionPage,
   head: () => ({
     meta: [
+      ...logoShareMeta(),
     ogUrl('/karten/region'),
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

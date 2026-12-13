@@ -7,7 +7,7 @@ import { MapSkeleton } from "@/components/maps/map-skeleton";
 import { satelliteManifestQuery } from "@/lib/map-queries";
 import { getMap } from "@/lib/maps-config";
 import { APP_MANIFEST_LINK } from "@/lib/pwa-links";
-import { canonicalLink, ogUrl } from '@/lib/seo';
+import { canonicalLink, ogUrl, logoShareMeta } from '@/lib/seo';
 
 export const Route = createFileRoute("/karten/satellit")({
   staticData: { sitemap: true },
@@ -19,6 +19,7 @@ export const Route = createFileRoute("/karten/satellit")({
   component: KartenSatellitPage,
   head: () => ({
     meta: [
+      ...logoShareMeta(),
     ogUrl('/karten/satellit'),
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

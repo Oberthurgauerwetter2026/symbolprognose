@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { DashboardLayout } from "@/components/dashboard-layout";
 import { SourceFooter } from "@/components/source-footer";
-import { canonicalLink, ogUrl } from '@/lib/seo';
+import { canonicalLink, ogUrl, logoShareMeta } from '@/lib/seo';
 
 const SRC = "https://oberthurgauerwetter2026.lovable.app/api/public/maps/europe-pressure-latest.svg";
 const DESC = "Aktuelle Bodendruckverteilung über Europa mit Isobaren, Hoch- und Tiefdruckgebieten.";
@@ -12,6 +12,7 @@ export const Route = createFileRoute("/karten/bodendruck")({
   component: BodendruckPage,
   head: () => ({
     meta: [
+      ...logoShareMeta(),
     ogUrl('/karten/bodendruck'),
       { title: "Bodendruckkarte Europa · Oberthurgauer Wetter" },
       { name: "description", content: DESC },

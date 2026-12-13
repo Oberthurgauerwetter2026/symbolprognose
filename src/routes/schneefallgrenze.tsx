@@ -15,7 +15,7 @@ import { applyObserved } from "@/lib/snowcast-observed";
 import { getLayerStations } from "@/lib/current-conditions.functions";
 import { HIGH_TOP, WET_MM, autoTop, blendHour, forecastFromNow, sectionTimeAt, groundPhase, hourPreview, phaseCss, placeOutlook, type Phase } from "@/lib/snowcast-view";
 import { mobileProductHeight } from '@/lib/mobile-product-fit';
-import { canonicalLink, ogUrl } from '@/lib/seo';
+import { canonicalLink, ogUrl, logoShareMeta } from '@/lib/seo';
 
 export const Route = createFileRoute("/schneefallgrenze")({
   staticData: { sitemap: true },
@@ -23,6 +23,7 @@ export const Route = createFileRoute("/schneefallgrenze")({
   component: SnowcastPage,
   head: () => ({
     meta: [
+      ...logoShareMeta(),
     ogUrl('/schneefallgrenze'),
       { title: "Schneefallgrenze · Vertikalschnitt Thurgau · Oberthurgauer Wetter" },
       { name: "description", content: "Meteorologischer Vertikalschnitt durch die Atmosphäre über Thurgau und Bodensee: Temperatur, Feuchte, Wind und geschätzte Schneefallgrenze." },

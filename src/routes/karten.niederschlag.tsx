@@ -7,7 +7,7 @@ import { PastSumsView } from "@/components/maps/past-sums-view";
 import { pastPrecipQuery } from "@/lib/map-queries";
 import { getMap } from "@/lib/maps-config";
 import { APP_MANIFEST_LINK } from "@/lib/pwa-links";
-import { canonicalLink, ogUrl } from '@/lib/seo';
+import { canonicalLink, ogUrl, logoShareMeta } from '@/lib/seo';
 
 export const Route = createFileRoute("/karten/niederschlag")({
   staticData: { sitemap: true },
@@ -19,6 +19,7 @@ export const Route = createFileRoute("/karten/niederschlag")({
   component: KartenNiederschlagPage,
   head: () => ({
     meta: [
+      ...logoShareMeta(),
     ogUrl('/karten/niederschlag'),
       { title: "Niederschlag und Neuschnee: Rückblick & Prognose | Oberthurgauer Wetter" },
       { name: "description", content: "Niederschlags- und Neuschneesummen im Oberthurgau für 12, 24, 48 und 72 Stunden: Rückblick und ICON-CH1/CH2-Prognose." },

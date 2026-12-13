@@ -3,12 +3,13 @@ import { useSuspenseQuery } from '@tanstack/react-query';
 import { DashboardLayout } from '@/components/dashboard-layout';
 import { WeatherReportArticle } from '@/components/weather-report-view';
 import { weatherReportQuery } from '@/lib/weather-report.functions';
-import { canonicalLink, ogUrl } from '@/lib/seo';
+import { canonicalLink, ogUrl, logoShareMeta } from '@/lib/seo';
 
 export const Route = createFileRoute('/wetterbericht')({
   staticData: { sitemap: true },
   loader: ({ context }) => context.queryClient.ensureQueryData(weatherReportQuery()),
   head: ({ loaderData }) => ({ meta: [
+      ...logoShareMeta(),
     ogUrl('/wetterbericht'),
     { title: `${loaderData?.report?.title ?? 'Wetterbericht'} · Oberthurgauer Wetter` },
     { name: 'description', content: loaderData?.report?.forecast.slice(0, 155) ?? 'Der aktuelle Wetterbericht für den Oberthurgau und Bodensee.' },

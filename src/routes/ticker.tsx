@@ -6,12 +6,13 @@ import { LikesError, LikesProvider } from '@/components/likes';
 import { visiblePosts } from '@/lib/ticker';
 import { tickerQuery } from '@/lib/ticker-query';
 import { APP_MANIFEST_LINK } from '@/lib/pwa-links';
-import { canonicalLink, ogUrl } from '@/lib/seo';
+import { canonicalLink, ogUrl, logoShareMeta } from '@/lib/seo';
 
 export const Route = createFileRoute('/ticker')({
   staticData: { sitemap: true },
   loader: ({ context }) => context.queryClient.fetchQuery(tickerQuery()),
   head: () => ({ meta: [
+      ...logoShareMeta(),
     ogUrl('/ticker'),
     { title: 'Wetter-Ticker · Oberthurgauer Wetter' },
     { name: 'description', content: 'Aktuelle Kurzmeldungen, Fotos und Messwerte zum Wetter im Oberthurgau.' },

@@ -7,7 +7,7 @@ import { MapSkeleton } from "@/components/maps/map-skeleton";
 import { radarFramesQuery } from "@/lib/map-queries";
 import { getMap } from "@/lib/maps-config";
 import { APP_MANIFEST_LINK } from "@/lib/pwa-links";
-import { canonicalLink, ogUrl } from '@/lib/seo';
+import { canonicalLink, ogUrl, logoShareMeta } from '@/lib/seo';
 
 export const Route = createFileRoute("/karten/radar")({
   staticData: { sitemap: true },
@@ -20,6 +20,7 @@ export const Route = createFileRoute("/karten/radar")({
   component: KartenRadarPage,
   head: () => ({
     meta: [
+      ...logoShareMeta(),
     ogUrl('/karten/radar'),
       { title: "Niederschlagsradar Oberthurgau · Niederschlags-Animation" },
       { name: "description", content: getMap("radar").description },

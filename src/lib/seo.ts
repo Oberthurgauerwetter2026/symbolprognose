@@ -1,4 +1,5 @@
 import { SITE_URL } from "./site-url";
+import shareLogo from "@/assets/oberthurgauer-wetter-teilen.png.asset.json";
 
 /** Öffentliche Adresse einer Seite auf der Hauptdomain. */
 export function pageUrl(path: string): string {
@@ -10,6 +11,21 @@ export const ogUrl = (path: string) => ({ property: "og:url", content: pageUrl(p
 
 /** Kanonische Adresse; nur in `links` der Blattroute, nie im Root (Links werden nicht dedupliziert). */
 export const canonicalLink = (path: string) => ({ rel: "canonical", href: pageUrl(path) });
+
+/** Stabiles Markenbild statt automatisch veralteter Bildschirmaufnahmen. */
+export function logoShareMeta() {
+  const image = `${SITE_URL}${shareLogo.url}`;
+  const alt = "Oberthurgauer Wetter – Logo mit Sonne, Wolke und Regentropfen";
+  return [
+    { property: "og:image", content: image },
+    { property: "og:image:width", content: "1200" },
+    { property: "og:image:height", content: "630" },
+    { property: "og:image:type", content: "image/png" },
+    { property: "og:image:alt", content: alt },
+    { name: "twitter:image", content: image },
+    { name: "twitter:image:alt", content: alt },
+  ];
+}
 
 const PUBLISHER = {
   "@type": "Organization",

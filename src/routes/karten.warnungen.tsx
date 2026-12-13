@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { logoShareMeta } from "@/lib/seo";
 import { DashboardLayout } from "@/components/dashboard-layout";
 import { MapTabs } from "@/components/map-tabs";
 import { Suspense as __WarnSuspense, useEffect } from "react";
@@ -18,6 +19,7 @@ export const Route = createFileRoute("/karten/warnungen")({
   component: KartenWarnungenPage,
   head: () => ({
     meta: [
+      ...logoShareMeta(),
       { title: "Wetterwarnungen Oberthurgau · Warnkarte" },
       { name: "description", content: getMap("warnungen").description },
       { property: "og:title", content: "Wetterwarnungen Oberthurgau · Warnkarte" },

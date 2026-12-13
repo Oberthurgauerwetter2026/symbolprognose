@@ -12,7 +12,7 @@ import { zurichDay } from '@/lib/station-extremes';
 import { SERIES_METRICS, SERIES_RANGES, SUM_PERIODS, type SeriesMetric, type SeriesRange, type SumPeriod } from '@/lib/station-series';
 import { APP_MANIFEST_LINK } from '@/lib/pwa-links';
 import { initialSumMetric } from '@/lib/station-view';
-import { canonicalLink, ogUrl } from '@/lib/seo';
+import { canonicalLink, ogUrl, logoShareMeta } from '@/lib/seo';
 import { recordsNew, recordsPreview, recordsPublic } from '@/lib/station-records-release';
 import { hasStoredAdminLogin } from '@/components/admin/use-admin-session';
 
@@ -49,6 +49,7 @@ export const Route = createFileRoute('/karten/stationen')({
   loader: ({ context }) => { void context.queryClient.prefetchQuery(stationsQuery()); },
   // Rekorde erst nach der Freigabe erwähnen.
   head: () => { const records = recordsPublic(Date.now()); return { meta: [
+      ...logoShareMeta(),
     ogUrl('/karten/stationen'),
     { title: records ? 'Messwerte: Grafiken, Summen und Rekorde · Oberthurgauer Wetter' : 'Messwerte: Grafiken und Summen · Oberthurgauer Wetter' },
     { name: 'description', content: records ? 'Messverläufe, Summen, Temperatur-, Wind-, Regen- und Luftdruckrekorde sowie jährliche klimatische Kenntage der Wetterstationen im Oberthurgau.' : 'Messverläufe und Summen von Temperatur, Wind, Regen und Luftdruck der Wetterstationen im Oberthurgau.' },
