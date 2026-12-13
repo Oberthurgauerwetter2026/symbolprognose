@@ -1,5 +1,9 @@
 # Offene Aufgaben
 
+## Neue Adresse der Schneefallgrenze
+- [x] Seite, Kachel, Navigation, Layout und Suchmaschinenadresse auf `/schneefallgrenze` umgestellt; `/vertikalschnitt` leitet dauerhaft weiter.
+- [x] 35 Tests grün; 402/1280 px: neue Adresse, dauerhafte Weiterleitung mit Suchparametern/Fragment, Metadaten und Kachel/X-Rückkehr geprüft. Sitemap enthält nur die neue Adresse. Build OK; noch nicht veröffentlicht.
+
 ## Aktuelle Kachel-Vorschau der Schneefallgrenze
 - [x] Aktuelles leichtes Standbild auf Handy und Computer: gemeinsame Modell-/Messdaten, Gelände und Schneefallgrenze wie auf der Detailseite; keine interaktive Grafik pro Kachel.
 - [x] 36 Tests bestanden; 402/1280 px mit echten Modell-/Messdaten: Kachelbild, Öffnen und X-Rückkehr geprüft; simulierte Datenstörung zeigt keine erfundene Vorschau. Build OK. Nicht veröffentlicht.

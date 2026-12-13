@@ -92,10 +92,10 @@ export function AppSidebar() {
           <SidebarGroupContent>
             <SidebarMenu>
               <SidebarMenuItem>
-                <SidebarMenuButton asChild isActive={isActive("/vertikalschnitt")} tooltip="SnowCast Vertikalschnitt">
-                  <Link to="/vertikalschnitt" className="flex items-center gap-2">
+                <SidebarMenuButton asChild isActive={isActive("/schneefallgrenze")} tooltip="Schneefallgrenze">
+                  <Link to="/schneefallgrenze" className="flex items-center gap-2">
                     <Snowflake className="h-4 w-4" />
-                    <span>SnowCast Vertikalschnitt</span>
+                    <span>Schneefallgrenze</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>

@@ -12,7 +12,7 @@ export const MAP_PREVIEWS = {
   messwerte: { path: '/karten/messwerte', title: 'Live-Messwerte' },
   stationen: { path: '/karten/stationen', title: 'Messwerte – Grafiken und Summen' },
   bodendruck: { path: '/karten/bodendruck', title: 'Bodendruckkarte Europa' },
-  schneefallgrenze: { path: '/vertikalschnitt', title: 'Schneefallgrenze' },
+  schneefallgrenze: { path: '/schneefallgrenze', title: 'Schneefallgrenze' },
 } as const;
 
 export type MapPreviewId = keyof typeof MAP_PREVIEWS;

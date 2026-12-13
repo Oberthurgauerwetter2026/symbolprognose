@@ -20,6 +20,7 @@ import { Route as ImpressumRouteImport } from './routes/impressum'
 import { Route as KarteRouteImport } from './routes/karte'
 import { Route as KlimamonitorRouteImport } from './routes/klimamonitor'
 import { Route as KontaktRouteImport } from './routes/kontakt'
+import { Route as SchneefallgrenzeRouteImport } from './routes/schneefallgrenze'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TagesprognosePostObtRouteImport } from './routes/tagesprognose-post-obt'
 import { Route as TickerRouteImport } from './routes/ticker'
@@ -132,6 +133,11 @@ const KlimamonitorRoute = KlimamonitorRouteImport.update({
 const KontaktRoute = KontaktRouteImport.update({
   id: '/kontakt',
   path: '/kontakt',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SchneefallgrenzeRoute = SchneefallgrenzeRouteImport.update({
+  id: '/schneefallgrenze',
+  path: '/schneefallgrenze',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
@@ -449,6 +455,7 @@ export interface FileRoutesByFullPath {
   '/karte': typeof KarteRoute
   '/klimamonitor': typeof KlimamonitorRoute
   '/kontakt': typeof KontaktRoute
+  '/schneefallgrenze': typeof SchneefallgrenzeRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/tagesprognose-post-obt': typeof TagesprognosePostObtRoute
   '/ticker': typeof TickerRoute
@@ -520,6 +527,7 @@ export interface FileRoutesByTo {
   '/karte': typeof KarteRoute
   '/klimamonitor': typeof KlimamonitorRoute
   '/kontakt': typeof KontaktRoute
+  '/schneefallgrenze': typeof SchneefallgrenzeRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/tagesprognose-post-obt': typeof TagesprognosePostObtRoute
   '/ticker': typeof TickerRoute
@@ -592,6 +600,7 @@ export interface FileRoutesById {
   '/karte': typeof KarteRoute
   '/klimamonitor': typeof KlimamonitorRoute
   '/kontakt': typeof KontaktRoute
+  '/schneefallgrenze': typeof SchneefallgrenzeRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/tagesprognose-post-obt': typeof TagesprognosePostObtRoute
   '/ticker': typeof TickerRoute
@@ -665,6 +674,7 @@ export interface FileRouteTypes {
     | '/karte'
     | '/klimamonitor'
     | '/kontakt'
+    | '/schneefallgrenze'
     | '/sitemap.xml'
     | '/tagesprognose-post-obt'
     | '/ticker'
@@ -736,6 +746,7 @@ export interface FileRouteTypes {
     | '/karte'
     | '/klimamonitor'
     | '/kontakt'
+    | '/schneefallgrenze'
     | '/sitemap.xml'
     | '/tagesprognose-post-obt'
     | '/ticker'
@@ -807,6 +818,7 @@ export interface FileRouteTypes {
     | '/karte'
     | '/klimamonitor'
     | '/kontakt'
+    | '/schneefallgrenze'
     | '/sitemap.xml'
     | '/tagesprognose-post-obt'
     | '/ticker'
@@ -879,6 +891,7 @@ export interface RootRouteChildren {
   KarteRoute: typeof KarteRoute
   KlimamonitorRoute: typeof KlimamonitorRoute
   KontaktRoute: typeof KontaktRoute
+  SchneefallgrenzeRoute: typeof SchneefallgrenzeRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TagesprognosePostObtRoute: typeof TagesprognosePostObtRoute
   TickerRoute: typeof TickerRoute
@@ -1016,6 +1029,13 @@ declare module '@tanstack/react-router' {
       path: '/kontakt'
       fullPath: '/kontakt'
       preLoaderRoute: typeof KontaktRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/schneefallgrenze': {
+      id: '/schneefallgrenze'
+      path: '/schneefallgrenze'
+      fullPath: '/schneefallgrenze'
+      preLoaderRoute: typeof SchneefallgrenzeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sitemap.xml': {
@@ -1439,6 +1459,7 @@ const rootRouteChildren: RootRouteChildren = {
   KarteRoute: KarteRoute,
   KlimamonitorRoute: KlimamonitorRoute,
   KontaktRoute: KontaktRoute,
+  SchneefallgrenzeRoute: SchneefallgrenzeRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   TagesprognosePostObtRoute: TagesprognosePostObtRoute,
   TickerRoute: TickerRoute,

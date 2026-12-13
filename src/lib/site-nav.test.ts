@@ -7,6 +7,9 @@ const names = (nav = defaultNav()) => visibleNav(nav).map(group => [group.name, 
 const keys = (nav = defaultNav()) => visibleNav(nav).flatMap(group => group.items.map(item => item.key));
 
 describe('Navigation der Kopfzeile', () => {
+  it('verlinkt die Schneefallgrenze unter ihrer neuen Adresse', () => {
+    expect(visibleNav(defaultNav()).flatMap(group => group.items).find(item => item.key === 'snowcast')?.to).toBe('/schneefallgrenze');
+  });
   it('führt zu jeder Rubrik genau einmal', () => {
     const ids = pages.flatMap(item => item.id === null ? [] : [item.id]);
     expect([...ids].sort()).toEqual(TILE_IDS.filter(id => !PAGELESS_TILES.includes(id)).sort());
