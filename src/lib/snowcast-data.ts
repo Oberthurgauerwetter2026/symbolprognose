@@ -25,7 +25,7 @@ export async function loadSection(samples: Sample[], hours = 48): Promise<Sectio
   const [upper, surf, elev] = await Promise.all([
     Promise.all([vars.slice(0, half), vars.slice(half)].map((v) => getJson(`${BASE}?${common}&models=icon_d2&hourly=${v.join(",")}`)))
       .then(([a, b]) => a!.map((loc, i) => ({ hourly: { ...loc.hourly, ...b![i]!.hourly } }))),
-    getJson(`${BASE}?${common}&models=meteoswiss_icon_ch1&hourly=temperature_2m,relative_humidity_2m,precipitation,snowfall`).catch(() => null),
+    getJson(`${BASE}?${common}&models=icon_d2&hourly=temperature_2m,relative_humidity_2m,precipitation,snowfall`).catch(() => null),
     fetch(`https://api.open-meteo.com/v1/elevation?latitude=${lat}&longitude=${lon}`).then((r) => r.json() as Promise<{ elevation: number[] }>),
   ]);
   const times = upper[0]?.hourly.time ?? [];
@@ -47,7 +47,7 @@ export async function loadSection(samples: Sample[], hours = 48): Promise<Sectio
     }),
   }));
   if (!out.length || out.every((h) => h.columns.every((c) => c.levels.length < 3))) throw new Error("Für diese Strecke liefert das Modell keine Höhendaten.");
-  return { hours: out, upperModel: "ICON-D2 (DWD, 2,2 km)", surfaceModel: surf ? "ICON-CH1 (MeteoSchweiz, 1 km)" : "–" };
+  return { hours: out, upperModel: "ICON-D2 (DWD, 2,2 km)", surfaceModel: surf ? "ICON-D2 (DWD, 2,2 km)" : "–" };
 }
 
 /** Feines Geländeprofil der Strecke (nur für die Zeichnung; die Modellsäulen bleiben unverändert). */

@@ -1,3 +1,8 @@
+## Schneefallgrenze und Smartphone-Kacheln
+- [x] Höhen- und Bodenwerte fest aus ICON-D2; Cache und Modellhinweis angepasst, Stationsabgleich erhalten.
+- [x] «Neu» auf Bildkacheln ins Bild gesetzt; lange Titel ohne Überlappung.
+- [x] 52 Tests bestanden; Kacheltitel/Badge auf 320/393/402/1280 px und D2-Modellhinweis geprüft, Build OK. Echte Wetterabfrage durch Open-Meteo-Abruflimit blockiert; nicht veröffentlicht.
+
 ## Atmosphärenanalyse nach Vorbild alpen-wetter
 - [x] Reiter Wind (animierte Höhenebenen + Zeit-Höhen-Schnitt), Wolken & Feuchte, Temperatur, Sounding & Konvektion (Skew-T, Paket, Hodograph, Kennzahlen); gemeinsame Zeitwahl, Messabgleich unverändert.
 - [x] Wolken als klare Schichten auf ihrer Höhe mit dezenter Feuchte, Bedeckung je Stockwerk in Achteln, Abspielleiste (Abspielen, Stundenschritte, Tempo) direkt unter den Ansichten.

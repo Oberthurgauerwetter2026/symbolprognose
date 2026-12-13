@@ -328,9 +328,9 @@ function WeatherOverview() {
   const partners = useQuery({ ...partnersQuery(), ...(loaded.partners ? { initialData: loaded.partners } : {}) });
   const christmas = useQuery({ ...whiteChristmasQuery(), ...(loaded.christmas ? { initialData: loaded.christmas } : {}) }).data;
   const ticker = useQuery({ ...tickerQuery(), ...(loaded.ticker ? { initialData: loaded.ticker } : {}) });
-  const tile = (path: string, extra = '') => `weather-product group${extra}${morph === path ? ' morph-card' : ''}`;
+  const tile = (path: string, extra = '') => `weather-product group relative${extra}${morph === path ? ' morph-card' : ''}`;
   const newBadge = <span className="tile-new">Neu</span>;
-  const titleBase = (text: string, hint: string, mark?: ReactNode) => <div className="p-3 sm:p-4"><h2 className="flex items-center justify-between gap-1 font-semibold"><span className="min-w-0">{text}</span>{mark}</h2><p className="mt-1 text-xs text-muted-foreground">{hint}</p></div>;
+  const titleBase = (text: string, hint: string, mark?: ReactNode) => <>{mark === newBadge && <span className="tile-new absolute right-3 top-3 z-[1]">Neu</span>}<div className="p-3 sm:p-4"><h2 className="flex items-center justify-between gap-1 font-semibold"><span className="min-w-0 break-words">{text}</span>{mark !== newBadge && mark}</h2><p className="mt-1 text-xs text-muted-foreground">{hint}</p></div></>;
   const image = (preview: ReactNode) => <div className="weather-product-image">{preview}</div>;
   const radarTile = (extra = '', mark?: ReactNode) => <Link to="/karten/radar" viewTransition onClick={() => openCard('/karten/radar')} className={tile('/karten/radar', extra)} aria-label="Radar und Nowcast öffnen">
     {image(<RadarPreview />)}

@@ -213,7 +213,7 @@ function SnowcastPage() {
               {(["rain", "sleet", "snow"] as const).map((ph) => <span key={ph} className="flex items-center gap-2"><span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: phaseCss(ph, 0.3) }} />{PLACE_TEXT[ph]}</span>)}
             </div>
             <p>Windpixel: Strömung entlang der Strecke, Farbe nach Lufttemperatur; kein Auf-/Abwind oder Nachweis von Luftzufuhr. Querwind kaum sichtbar. Mehr Tropfen/Flocken = stärkerer Niederschlag. Balken = stündliches Maximum entlang der Strecke, keine Ortssumme.</p>
-            <p className="text-[11px] leading-snug">Modell: {q.data?.upperModel ?? "ICON-D2 (DWD)"} + {q.data?.surfaceModel ?? "ICON-CH1 (MeteoSchweiz)"}. Messabgleich{observed.info ? ` (${observed.info.count} Stationen)` : ""} klingt über 3 Stunden ab. Daten: Open-Meteo, MeteoSchweiz, eigene Stationen.</p>
+            <p className="text-[11px] leading-snug">Modell: {q.data?.upperModel ?? "ICON-D2 (DWD, 2,2 km)"} (Höhen- und Bodenwerte). Messabgleich{observed.info ? ` (${observed.info.count} Stationen)` : ""} klingt über 3 Stunden ab. Daten: Open-Meteo, MeteoSchweiz, eigene Stationen.</p>
           </div>}
 
         </div>

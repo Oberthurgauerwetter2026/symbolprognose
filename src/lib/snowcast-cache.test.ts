@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { cachedLoad, type CacheRule, type CacheStore } from "./snowcast-cache";
+import { SECTION_CACHE, cachedLoad, type CacheRule, type CacheStore } from "./snowcast-cache";
 
 const RULE: CacheRule = { prefix: "t:", freshMs: 45 * 60_000, staleMs: 6 * 3_600_000, max: 3 };
 const MIN = 60_000;
@@ -17,6 +17,13 @@ function memory(limit = Infinity): CacheStore & { map: Map<string, string> } {
 }
 
 describe("snowcast-cache", () => {
+  it("verwendet alte CH1-Bodenwerte nach der D2-Umstellung nicht weiter", async () => {
+    const store = memory();
+    store.setItem("snowcast-data-v1:a", JSON.stringify({ at: 0, data: "CH1" }));
+    const load = vi.fn(async () => "D2");
+    expect(await cachedLoad(store, SECTION_CACHE, "a", load, () => 60_000)).toBe("D2");
+    expect(load).toHaveBeenCalledTimes(1);
+  });
   it("fragt innert 45 Minuten nicht erneut ab, danach wieder", async () => {
     const store = memory(), load = vi.fn(async () => ({ v: load.mock.calls.length }));
     let now = 0;

@@ -13,7 +13,7 @@ export type CacheRule = {
 };
 
 /** Modellstunden: 45 min ohne neue Abfrage, bei gesperrter Abfrage bis 6 h alt. */
-export const SECTION_CACHE: CacheRule = { prefix: "snowcast-data-v1:", freshMs: 45 * 60_000, staleMs: 6 * 3_600_000, max: 3 };
+export const SECTION_CACHE: CacheRule = { prefix: "snowcast-data-d2-v2:", freshMs: 45 * 60_000, staleMs: 6 * 3_600_000, max: 3 };
 /** Das Gelände ändert sich nicht. */
 export const TERRAIN_CACHE: CacheRule = { prefix: "snowcast-terrain-v1:", freshMs: 30 * 86_400_000, staleMs: 365 * 86_400_000, max: 8 };
 
