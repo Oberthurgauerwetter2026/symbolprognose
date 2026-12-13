@@ -822,7 +822,7 @@ function WarnMapInner({ bare = false, snapshot = false, tall = false, mobileShee
         )}
       >
 
-        <div
+        <div data-desktop-map={!bare || undefined}
           className={cn(
             "map-attrib-compact relative w-full overflow-hidden rounded-2xl shadow-lg",
             widgetMode

@@ -470,8 +470,10 @@ body[data-scroll-locked] .scroll-top-button { display: none; }
 @media (min-width: 1024px) { .scroll-top-button { display: none; } }
 /* Desktop detail maps use the available screen; no shared embed or phone sizing changes. */
 @media (min-width: 1024px) {
-  .weather-wide > .mx-auto, .weather-wide-header { max-width: 1440px; width: 100%; }
-  .weather-wide [data-desktop-map] { height: clamp(560px, calc(100svh - 300px), 820px); }
+  .weather-wide > .mx-auto, .weather-wide-header { max-width: min(1800px, 96vw); width: 100%; }
+  .weather-wide [data-desktop-map], .weather-wide [data-sums-map-frame] { height: clamp(480px, calc(100svh - 320px), 1400px); }
+  .weather-wide .local-forecast .max-w-5xl { max-width: none; }
+  .weather-wide [data-pressure-image] { height: clamp(480px, calc(100svh - 240px), 1400px); object-fit: contain; }
 }
 .weather-surface { --background: var(--zinc-100); --foreground: var(--zinc-900); --muted-foreground: var(--zinc-500); --border: var(--zinc-200); --accent: var(--brand-blue); --accent-foreground: var(--zinc-50); --ring: var(--brand-blue); --destructive: #e62117; color: var(--foreground); --wx-fog: #4b5563; --wx-fog-edge: rgba(255,255,255,0.85); }
 /* Geöffnete Detailseiten: Website-Blau als Grund, Bedienflächen nachtblau mit weisser Schrift. */

@@ -36,7 +36,7 @@ function BodendruckPage() {
       <div className="mx-auto w-full max-w-6xl px-4 py-6">
         <div className="overflow-hidden rounded-2xl border border-border bg-card">
           <a href={`${SRC}?v=${v}`} target="_blank" rel="noopener noreferrer" aria-label="Karte in voller Grösse öffnen">
-            <img src={`${SRC}?v=${v}`} alt="Bodendruckkarte Europa mit Isobaren" className="block h-auto w-full" />
+            <img data-pressure-image src={`${SRC}?v=${v}`} alt="Bodendruckkarte Europa mit Isobaren" className="block h-auto w-full" />
           </a>
         </div>
         <SourceFooter data="DWD ICON-EU" className="mt-3" />

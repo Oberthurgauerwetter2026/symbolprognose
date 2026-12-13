@@ -22,10 +22,10 @@ export function DashboardLayout({
   if (pathname === "/" || pathname.startsWith("/karten/") || pathname === "/wetterbericht" || pathname === "/schneefallgrenze" || pathname === "/ticker") {
     const titleContainerClassName = pathname === '/wetterbericht' ? 'max-w-3xl'
       : pathname === '/ticker' ? 'max-w-3xl px-4'
-      : pathname === '/schneefallgrenze' ? 'max-w-[1500px] px-4'
+      : pathname === '/schneefallgrenze' ? 'weather-wide-header px-4'
       : pathname === '/karten/messwerte' || pathname === '/karten/stationen' ? 'weather-wide-header px-8'
       : undefined;
-    return <PublicWeatherLayout home={pathname === "/"} wide={pathname.startsWith('/karten/')} mobileFit={pathname.startsWith('/karten/')} headerAction={headerAction} {...(titleContainerClassName ? { titleContainerClassName } : {})} {...(onRefresh ? { onRefresh } : {})} {...(title ? { title } : {})}>{children}</PublicWeatherLayout>;
+    return <PublicWeatherLayout home={pathname === "/"} wide={pathname.startsWith('/karten/') || pathname === '/schneefallgrenze'} mobileFit={pathname.startsWith('/karten/')} headerAction={headerAction} {...(titleContainerClassName ? { titleContainerClassName } : {})} {...(onRefresh ? { onRefresh } : {})} {...(title ? { title } : {})}>{children}</PublicWeatherLayout>;
   }
   return (
     <SidebarProvider>

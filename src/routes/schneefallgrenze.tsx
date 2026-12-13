@@ -163,12 +163,14 @@ function SnowcastPage() {
     let frame = 0;
     const measure = () => {
       frame = 0;
-      if (!media.matches) { setFitH(null); return; }
+      if (!media.matches && window.innerWidth < 1024) { setFitH(null); return; }
       const chart = el.querySelector<HTMLElement>("[data-snowcast-profile]"); if (!chart) return;
       // Die aufgeklappte Legende darf nach unten wachsen, ohne die Grafik zu stauchen
       const extra = el.querySelector<HTMLElement>('[data-testid="snowcast-info"]')?.getBoundingClientRect().height ?? 0;
       const box = el.getBoundingClientRect();
-      const h = Math.min(480, mobileProductHeight(window.innerHeight, box.top + window.scrollY, box.height - (extra ? extra + 12 : 0), chart.getBoundingClientRect().height, 230));
+      const h = media.matches
+        ? Math.min(480, mobileProductHeight(window.innerHeight, box.top + window.scrollY, box.height - (extra ? extra + 12 : 0), chart.getBoundingClientRect().height, 230))
+        : Math.max(420, Math.min(1400, window.innerHeight - (box.top + window.scrollY) - (box.height - chart.getBoundingClientRect().height - (extra ? extra + 12 : 0)) - 24));
       setFitH((prev) => (prev != null && Math.abs(prev - h) < 2 ? prev : h));
     };
     const schedule = () => { if (!frame) frame = requestAnimationFrame(measure); };

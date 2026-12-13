@@ -714,7 +714,7 @@ function RegionMapInner({
       </div>
       {/* Karte */}
 
-      <div
+      <div data-desktop-map={!bare || undefined}
         className={cn(
           "relative isolate overflow-hidden shadow-lg", // isolate: Suchfeld und Kartenebenen bleiben unter der fixierten Kopfzeile
           fill

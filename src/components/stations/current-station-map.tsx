@@ -27,7 +27,7 @@ export function CurrentStationMap() {
         <TabsTrigger value="wind" className="gap-1 px-1 text-xs sm:text-sm"><WindsockIcon className="size-4" />Wind</TabsTrigger>
       </TabsList>
     </Tabs>
-    <div className="weather-light app-map-tint relative h-[min(55svh,520px)] min-h-80 overflow-hidden rounded-md border border-border bg-muted">
+    <div data-desktop-map className="weather-light app-map-tint relative h-[min(55svh,520px)] min-h-80 overflow-hidden rounded-md border border-border bg-muted">
       <Suspense fallback={<div role="status" className="grid h-full place-items-center text-sm text-muted-foreground">Karte wird geladen …</div>}>
         <ExtremesMap stations={stations} stat={stat} generousPadding regionStyle />
       </Suspense>

@@ -1,3 +1,7 @@
+## Desktop-Kartenfläche
+- [x] Breite und Höhe für alle geöffneten Karten und Schneefallgrenze vergrössert; Handy, Home und Post bleiben unverändert.
+- [x] Alle elf Produkte auf 1651×1241, 1280×1800 und 402×725 geprüft: breite Karten, passende Höhen, kein seitlicher Überlauf; SFG-Höhenschalter und Legende bedienbar. Desktop-Screenshots von SFG, Radar und Warnkarte geprüft. Lokalprognose zusätzlich mit echten Stunden für Güttingen in voller Desktop-Breite geprüft und Screenshot kontrolliert; Build OK. Noch nicht veröffentlicht.
+
 # Offene Aufgaben
 
 ## Redaktionswerkzeuge strukturieren

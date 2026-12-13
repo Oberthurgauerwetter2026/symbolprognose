@@ -63,7 +63,7 @@ export function StationSums({ live, state, today, onChange }: { live: StationExt
       </div>
     </div>
     <h2 className="px-1 py-3 text-sm font-semibold" data-testid="sums-heading">{what}{when ? <span className="font-normal text-muted-foreground"> · {when}</span> : null}</h2>
-    {view === 'map' ? <div className="relative h-[min(65svh,640px)] min-h-80 overflow-hidden rounded-md border border-border bg-muted shadow-md">
+    {view === 'map' ? <div data-desktop-map className="relative h-[min(65svh,640px)] min-h-80 overflow-hidden rounded-md border border-border bg-muted shadow-md">
       <Suspense fallback={<div role="status" className="grid h-full place-items-center text-sm text-muted-foreground">Karte wird geladen …</div>}>
         <ExtremesMap stations={shown} stat={stat} generousPadding regionStyle rainColorScale={rainSumScale(spanDays(range.from, range.to))} />
       </Suspense>
