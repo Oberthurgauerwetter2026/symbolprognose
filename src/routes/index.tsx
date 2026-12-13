@@ -359,7 +359,7 @@ function WeatherOverview() {
       case 'satellit': return <Link to="/karten/satellit" viewTransition onClick={() => openCard('/karten/satellit')} className={tile('/karten/satellit', x)}>{image(<SatellitePreview />)}{title('Satellit', 'Wolken über der Schweiz')}</Link>;
       // Eingebettete Vorschau nur auf dem Desktop: auf dem Handy wäre sie zu schwer.
       case 'summen': return <Link to="/karten/niederschlag" viewTransition onClick={() => openCard('/karten/niederschlag')} className={tile('/karten/niederschlag', x)}>{image(<SumsPreview />)}{title('Regen & Schnee', 'Summen: gefallen und erwartet')}</Link>;
-      case 'snowcast': return <Link to="/vertikalschnitt" viewTransition onClick={() => openCard('/vertikalschnitt')} className={tile('/vertikalschnitt', x)}>{simple ? plain(<Snowflake />, 'SnowCast', 'Schneefallgrenze im Schnitt') : <>{iconPreview(<Snowflake />)}{title('SnowCast', 'Schneefallgrenze im Schnitt')}</>}</Link>;
+      case 'snowcast': return <Link to="/vertikalschnitt" viewTransition onClick={() => openCard('/vertikalschnitt')} className={tile('/vertikalschnitt', x)}>{simple ? plain(<Snowflake />, 'Schneefallgrenze', 'Schneefallgrenze im Schnitt') : <>{iconPreview(<Snowflake />)}{title('Schneefallgrenze', 'Schneefallgrenze im Schnitt')}</>}</Link>;
       case 'region': return <Link to="/karten/region" viewTransition onClick={() => openCard('/karten/region')} className={tile('/karten/region', x)}>{image(<RegionPreview />)}{title('Regionsprognose', 'Symbolkarte der Region')}</Link>;
       // Kachel als Fläche mit darübergelegtem Link: so bleibt «Foto / Video einsenden» ein eigener Link ohne verschachteltes <a>.
       case 'ticker': return <div className={tile('/ticker', ` ticker-tile relative flex flex-col${cols}`)}>

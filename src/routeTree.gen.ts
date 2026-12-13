@@ -32,6 +32,7 @@ import { Route as AdminAnordnungRouteImport } from './routes/admin_.anordnung'
 import { Route as AdminBerichtRouteImport } from './routes/admin_.bericht'
 import { Route as AdminFrontenRouteImport } from './routes/admin_.fronten'
 import { Route as AdminRanglistenRouteImport } from './routes/admin_.ranglisten'
+import { Route as AdminSoundingRouteImport } from './routes/admin_.sounding'
 import { Route as EmbedSplatRouteImport } from './routes/embed.$'
 import { Route as EmbedRanglistenRouteImport } from './routes/embed.ranglisten'
 import { Route as EmbedRegionRouteImport } from './routes/embed.region'
@@ -191,6 +192,11 @@ const AdminFrontenRoute = AdminFrontenRouteImport.update({
 const AdminRanglistenRoute = AdminRanglistenRouteImport.update({
   id: '/admin_/ranglisten',
   path: '/admin/ranglisten',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminSoundingRoute = AdminSoundingRouteImport.update({
+  id: '/admin_/sounding',
+  path: '/admin/sounding',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EmbedSplatRoute = EmbedSplatRouteImport.update({
@@ -455,6 +461,7 @@ export interface FileRoutesByFullPath {
   '/admin/bericht': typeof AdminBerichtRoute
   '/admin/fronten': typeof AdminFrontenRoute
   '/admin/ranglisten': typeof AdminRanglistenRoute
+  '/admin/sounding': typeof AdminSoundingRoute
   '/embed/$': typeof EmbedSplatRoute
   '/embed/ranglisten': typeof EmbedRanglistenRoute
   '/embed/region': typeof EmbedRegionRoute
@@ -525,6 +532,7 @@ export interface FileRoutesByTo {
   '/admin/bericht': typeof AdminBerichtRoute
   '/admin/fronten': typeof AdminFrontenRoute
   '/admin/ranglisten': typeof AdminRanglistenRoute
+  '/admin/sounding': typeof AdminSoundingRoute
   '/embed/$': typeof EmbedSplatRoute
   '/embed/ranglisten': typeof EmbedRanglistenRoute
   '/embed/region': typeof EmbedRegionRoute
@@ -596,6 +604,7 @@ export interface FileRoutesById {
   '/admin_/bericht': typeof AdminBerichtRoute
   '/admin_/fronten': typeof AdminFrontenRoute
   '/admin_/ranglisten': typeof AdminRanglistenRoute
+  '/admin_/sounding': typeof AdminSoundingRoute
   '/embed/$': typeof EmbedSplatRoute
   '/embed/ranglisten': typeof EmbedRanglistenRoute
   '/embed/region': typeof EmbedRegionRoute
@@ -668,6 +677,7 @@ export interface FileRouteTypes {
     | '/admin/bericht'
     | '/admin/fronten'
     | '/admin/ranglisten'
+    | '/admin/sounding'
     | '/embed/$'
     | '/embed/ranglisten'
     | '/embed/region'
@@ -738,6 +748,7 @@ export interface FileRouteTypes {
     | '/admin/bericht'
     | '/admin/fronten'
     | '/admin/ranglisten'
+    | '/admin/sounding'
     | '/embed/$'
     | '/embed/ranglisten'
     | '/embed/region'
@@ -808,6 +819,7 @@ export interface FileRouteTypes {
     | '/admin_/bericht'
     | '/admin_/fronten'
     | '/admin_/ranglisten'
+    | '/admin_/sounding'
     | '/embed/$'
     | '/embed/ranglisten'
     | '/embed/region'
@@ -879,6 +891,7 @@ export interface RootRouteChildren {
   AdminBerichtRoute: typeof AdminBerichtRoute
   AdminFrontenRoute: typeof AdminFrontenRoute
   AdminRanglistenRoute: typeof AdminRanglistenRoute
+  AdminSoundingRoute: typeof AdminSoundingRoute
   EmbedSplatRoute: typeof EmbedSplatRoute
   EmbedRanglistenRoute: typeof EmbedRanglistenRoute
   EmbedRegionRoute: typeof EmbedRegionRoute
@@ -1087,6 +1100,13 @@ declare module '@tanstack/react-router' {
       path: '/admin/ranglisten'
       fullPath: '/admin/ranglisten'
       preLoaderRoute: typeof AdminRanglistenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin_/sounding': {
+      id: '/admin_/sounding'
+      path: '/admin/sounding'
+      fullPath: '/admin/sounding'
+      preLoaderRoute: typeof AdminSoundingRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/embed/$': {
@@ -1431,6 +1451,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminBerichtRoute: AdminBerichtRoute,
   AdminFrontenRoute: AdminFrontenRoute,
   AdminRanglistenRoute: AdminRanglistenRoute,
+  AdminSoundingRoute: AdminSoundingRoute,
   EmbedSplatRoute: EmbedSplatRoute,
   EmbedRanglistenRoute: EmbedRanglistenRoute,
   EmbedRegionRoute: EmbedRegionRoute,

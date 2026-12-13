@@ -1,0 +1,2 @@
+- Atmosphere analysis loads only after the existing editorial session is verified, reads public ICON-D2 data in the browser, and keeps calculations in tested lib/atmosphere.ts, because a model sounding is not an observed ascent.
+- Atmosphere charts share one selected time and use log-pressure coordinates with react-zoom-pan-pinch, because moment and forecast must stay aligned and support wheel/pinch zoom.

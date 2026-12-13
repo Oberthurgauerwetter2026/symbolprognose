@@ -27,9 +27,9 @@ export const Route = createFileRoute("/vertikalschnitt")({
   head: () => ({
     meta: [
     ogUrl('/vertikalschnitt'),
-      { title: "Bodensee SnowCast · Vertikalschnitt Thurgau · Oberthurgauer Wetter" },
+      { title: "Schneefallgrenze · Vertikalschnitt Thurgau · Oberthurgauer Wetter" },
       { name: "description", content: "Meteorologischer Vertikalschnitt durch die Atmosphäre über Thurgau und Bodensee: Temperatur, Feuchte, Wind und geschätzte Schneefallgrenze." },
-      { property: "og:title", content: "Bodensee SnowCast · Vertikalschnitt" },
+      { property: "og:title", content: "Schneefallgrenze · Vertikalschnitt" },
       { property: "og:description", content: "Wie tief sinkt die Schneefallgrenze im Thurgau? Vertikalschnitt mit ICON-Modelldaten." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -270,7 +270,7 @@ function SnowcastPage() {
   }, [expert, full, ready]);
 
   return (
-    <DashboardLayout title="Bodensee SnowCast" subtitle="Wo schneit es? Schneefallgrenze entlang der Strecke">
+    <DashboardLayout title="Schneefallgrenze" subtitle="Wo schneit es? Schneefallgrenze entlang der Strecke">
       <div ref={fitRef} className="snowcast mx-auto w-full max-w-[1500px] px-3 py-4 sm:px-4 sm:py-5">
         <div className="space-y-3 sm:space-y-4">
           {/* Standard ohne Kopfzeile: Schneefallgrenze und Uhrzeit stehen in der Grafik und am Filmstreifen (Nutzerwunsch) */}

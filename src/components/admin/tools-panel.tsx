@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Activity, LayoutGrid, Trophy } from "lucide-react";
+import { Activity, Layers, LayoutGrid, Trophy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ClientErrorsSection, PipelineHealthSection } from "./warnings-panel";
 import { VisitStatsSection } from "./visit-stats";
@@ -28,6 +28,11 @@ export default function ToolsPanel({ password }: { password: string }) {
         <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Frontenanalyse</h2>
         <p className="text-sm text-muted-foreground">Qualitätskontrolle der Fronten auf der Bodendruckkarte: Archiv der DWD-Bodenanalysen, Trefferquote, Fehlfronten, Lageabweichung und Status des automatischen Kartenlaufs. Nur hier in der Redaktion erreichbar.</p>
         <Button asChild variant="outline"><Link to="/admin/fronten"><Activity />Qualitätskontrolle öffnen</Link></Button>
+      </section>
+      <section className="space-y-3 rounded-lg border border-border bg-card p-5">
+        <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Atmosphärenanalyse</h2>
+        <p className="text-sm text-muted-foreground">Temperatur, Taupunkt und Wind über Güttingen und Umgebung: Momentaufnahme und Zeit-Höhen-Schnitt der nächsten 48 Stunden, mit θe und θw auf 850 hPa. Nur für die Redaktion.</p>
+        <Button asChild variant="outline"><Link to="/admin/sounding"><Layers />Atmosphärenanalyse öffnen</Link></Button>
       </section>
       <VisitStatsSection password={password} />
       <PipelineHealthSection password={password} />

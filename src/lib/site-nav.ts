@@ -22,7 +22,7 @@ export const SITE_NAV = [
     { key: 'wind', id: 'wind', to: '/karten/wind', name: 'Windanimation' },
     { key: 'satellit', id: 'satellit', to: '/karten/satellit', name: 'Satellit' },
     { key: 'summen', id: 'summen', to: '/karten/niederschlag', name: 'Regen & Schnee' },
-    { key: 'snowcast', id: 'snowcast', to: '/vertikalschnitt', name: 'SnowCast' },
+    { key: 'snowcast', id: 'snowcast', to: '/vertikalschnitt', name: 'Schneefallgrenze' },
   ] },
   { id: 'region', items: [
     { key: 'bericht', id: 'bericht', to: '/wetterbericht', name: 'Wetterbericht' },

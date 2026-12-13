@@ -1,5 +1,10 @@
 # Offene Aufgaben
 
+## Atmosphärenanalyse und Name
+- [x] Internes Werkzeug: Momentaufnahme, Zeit-Höhen-Schnitt bis 48 h, Temperatur/Taupunkt/Wind und θe/θw auf 850 hPa; Güttingen und drei weitere Orte. Fehlendes Modellende wird ausdrücklich angezeigt, keine erfundenen Stunden.
+- [x] Öffentlicher Name «Schneefallgrenze» auf Seite, Kachel und Navigation.
+- [x] 78 Tests grün; 402/1280 px mit echten ICON-D2-Daten geprüft: Sperre ohne Anmeldung, Zeit/Jetzt, Diagramme, Zoomknöpfe, Standort, Tabelle und Produktname. Redaktion im Diagrammtest nachgebildet, kein echter Login; kein echtes Handy, nicht veröffentlicht.
+
 ## SnowCast – nur Jetzt und Zukunft
 - [x] Nur Jetzt und zukünftige Stunden in Filmstreifen, Trendkurve und Abspielloop; Stationsabgleich erhalten. 62 Tests grün; 402/1280 px mit nachgebildeten Wetterdaten geprüft (Jetzt, Zukunftsauswahl, Loop zurück zu Jetzt). Echtes Handy nicht geprüft, nicht veröffentlicht.
 
