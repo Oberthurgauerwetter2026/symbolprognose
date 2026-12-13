@@ -15,7 +15,7 @@ const QUARTER_MS = 900_000, WD = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
 /** Uhrzeit über dem Filmstreifen, ruhig in 5-Minuten-Schritten. */
 const bubble = (d: Date) => { const r = new Date(Math.round(d.getTime() / 300_000) * 300_000); return `${WD[r.getDay()]}, ${String(r.getHours()).padStart(2, "0")}:${String(r.getMinutes()).padStart(2, "0")}`; };
 
-/** Zeitleiste: Filmstreifen wie im Radar (Viertelstunden), darunter der Verlauf der tiefsten Schneefallgrenze über die ganze Prognose; Wetterzeichen und Niederschlagsbalken nur in «Experte». */
+/** Zeitleiste: Filmstreifen wie im Radar (Viertelstunden), darunter der Verlauf der tiefsten Schneefallgrenze über die ganze Prognose; Niederschlagsbalken in beiden Ansichten, Wetterzeichen nur in «Experte». */
 export function SnowTimeline({ hours, previews, idx, frac = 0, nowPos, pos, nowIdx, playing, onToggle, onChange, speed, onSpeed, dropAt, simple = false }: {
   hours: SectionHour[]; previews: HourPreview[]; idx: number; /** Anteil der laufenden Stunde (Viertelstunden). */ frac?: number; /** «Jetzt» auf dem Viertelstundenraster. */ nowPos?: number; pos: number; nowIdx: number; playing: boolean; onToggle: () => void; onChange: (i: number) => void;
   speed: number; onSpeed: (s: number) => void; /** Stunde, in der das stärkste Absinken endet. */ dropAt: number | null; /** Standardansicht: ohne Tempowahl. */ simple?: boolean;
@@ -23,6 +23,7 @@ export function SnowTimeline({ hours, previews, idx, frac = 0, nowPos, pos, nowI
   const [hover, setHover] = useState<number | null>(null);
   const n = Math.max(1, hours.length), hour = hours[Math.min(idx, hours.length - 1)];
   const lines = previews.map((p) => p.snowMin).filter((v): v is number => v != null);
+  const precipMax = Math.max(0, ...previews.map((p) => p.precipMax));
   const zMin = lines.length ? Math.min(...lines) : 0, zMax = lines.length ? Math.max(...lines) : 1;
   const ly = (z: number) => 78 - ((z - zMin) / Math.max(200, zMax - zMin)) * 62;
   const lowIdx = previews.reduce((m, p, i) => (p.snowMin != null && (m < 0 || p.snowMin < (previews[m]?.snowMin ?? Infinity)) ? i : m), -1), low = lowIdx >= 0 ? previews[lowIdx]?.snowMin ?? null : null;
@@ -69,10 +70,10 @@ export function SnowTimeline({ hours, previews, idx, frac = 0, nowPos, pos, nowI
         </div>}
         <svg viewBox={`0 0 ${n} 100`} preserveAspectRatio="none" className="absolute inset-x-0 h-[40px] w-full overflow-visible" style={{ top: top0 }} aria-hidden>
           {hours.map((h, i) => new Date(h.time).getHours() === 0 && i > 0 ? <line key={`d${i}`} x1={i} x2={i} y1={0} y2={100} stroke={SC.white} strokeOpacity={0.22} vectorEffect="non-scaling-stroke" /> : null)}
-          {!simple && previews.map((p, i) => { if (p.precipMax < WET_MM || !p.phases.length) return null;
-            const hgt = 14 + Math.min(1, p.precipMax / 4) * 62, part = hgt / p.phases.length;
+          {previews.map((p, i) => { if (p.precipMax < WET_MM || !p.phases.length) return null;
+            const hgt = (p.precipMax / Math.max(0.1, precipMax)) * 72, part = hgt / p.phases.length;
             // Unten Regen, darüber Schneeregen und Schnee, wenn die Strecke mehrere Arten hat
-            return [...p.phases].reverse().map((ph, k) => <rect key={`${i}-${ph}`} x={i + 0.14} width={0.72} y={100 - part * (k + 1)} height={part} fill={phaseCss(ph, p.precipMax)} />); })}
+            return [...p.phases].reverse().map((ph, k) => <rect data-testid="snowcast-precip-bar" key={`${i}-${ph}`} x={i + 0.14} width={0.72} y={100 - part * (k + 1)} height={part} fill={phaseCss(ph, p.precipMax)} fillOpacity={simple ? 0.5 : 0.8} />); })}
           <line x1={0} x2={n} y1={100} y2={100} stroke={SC.white} strokeOpacity={0.18} vectorEffect="non-scaling-stroke" />
           {lines.length > 1 && <polyline points={previews.map((p, i) => (p.snowMin == null ? "" : `${i + 0.5},${ly(p.snowMin).toFixed(1)}`)).join(" ")} fill="none" stroke={SC.white} strokeOpacity={0.9} strokeWidth={simple ? 2 : 1.6} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />}
         </svg>
@@ -99,6 +100,7 @@ export function SnowTimeline({ hours, previews, idx, frac = 0, nowPos, pos, nowI
         </div>}
       </div>
     {low != null && lines.length > 1 && hours[lowIdx] && <div data-testid="snowcast-curve" className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-0.5 text-[11px] text-muted-foreground">
+      <span className="flex items-center gap-1.5" title="Stündlicher Höchstwert entlang der Strecke, keine Streckensumme">Balken: Niederschlag · max. {precipMax.toFixed(1)} mm/h</span>
       <span className="flex items-center gap-1.5"><span className="h-0.5 w-4 rounded-full bg-[var(--sc-white)]" />{simple ? "Verlauf der Schneefallgrenze" : "Tiefste Schneefallgrenze entlang der Strecke"}</span>
       <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-[var(--sc-ice)]" />Tiefststand {fmtTime(hours[lowIdx]!.time)}: {fmtM(low)} m</span>
     </div>}

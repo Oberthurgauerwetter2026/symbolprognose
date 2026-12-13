@@ -1,5 +1,9 @@
 # Offene Aufgaben
 
+## SnowCast – Niederschlag und Wind (13. Dez.)
+- [x] Dichtere Flocken/Tropfen, Niederschlagsbalken in Radarfarben, lokale Windströmung und Drift ohne zusätzliche Höhe.
+- [x] 37 SnowCast-Tests bestanden; Standardansicht auf 375/402/1280 px mit nachgebildeten Wetterdaten geprüft: Balken, lokale Strömung, Drift, Zeitwechsel, reduzierte Bewegung und Handyhöhe.
+
 ## Radar direkt vom DWD (13. Dez.)
 - [x] DWD-Import unabhängig von Open-Meteo; vollständige native Viertelstunden nur bis ICON-D2-Laufende (Lauf +48 h), kein CH2-Anschluss; Messung/Nowcast unverändert.
 - [x] Summen bis 72 h und übrige kleine Modellabfragen erhalten; 90 TypeScript-/Wiedergabetests und 32 Python-Tests bestanden. Echte DWD-Daten lokal zu 184 Bildern gerendert; Kandidat mit echten Bildern und Zeitwechseln auf Computer/Handy ohne Fehler geprüft; echte 72-h-Regen-/Neuschneekarten weiter bedienbar, Build OK.

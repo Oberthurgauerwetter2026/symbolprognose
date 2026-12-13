@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { useAnalyses } from "@/components/snowcast/section-chart";
 import { interpAt, wetBulb, type Level } from "@/lib/snowcast";
 import type { Column, SectionHour } from "@/lib/snowcast-data";
-import { SC, WET_MM, zoneRgba, type Phase, axisTicks, dirName, dryLine, fitLabels, fmtM, groundPhase, hash01, inversionLayers, kmStep, monotonePath, phaseCss, probeAt, smoothPath, snowChance, tempRgb } from "@/lib/snowcast-view";
+import { SC, WET_MM, zoneRgba, type Phase, axisTicks, dirName, dryLine, fitLabels, fmtM, groundPhase, hash01, inversionLayers, kmStep, monotonePath, phaseCss, precipParticleCount, sectionWind, probeAt, smoothPath, snowChance, tempRgb } from "@/lib/snowcast-view";
 
 export type ProfileLayers = { temp: boolean; iso: boolean; wind: boolean; precip: boolean; freezing: boolean; band: boolean; inv: boolean; cool: boolean };
 export type Cursor = { km: number; z: number | null };
@@ -11,8 +11,8 @@ const SHORT: Record<Phase, string> = { snow: "Schnee", sleet: "Schneeregen", fre
 type Pt = [number, number];
 
 const lerp = (a: number, b: number, f: number) => a + (b - a) * f;
-/** Standardansicht: nur Gelände, Schneefallgrenze und Niederschlag; die Übergangszone steckt im weichen Verlauf der Farbflächen. */
-const SIMPLE: ProfileLayers = { temp: false, iso: false, wind: false, precip: true, freezing: false, band: false, inv: false, cool: false };
+/** Standardansicht: Gelände, Schneefallgrenze, Niederschlag und dezente Windströmung; die Übergangszone steckt im weichen Verlauf der Farbflächen. */
+const SIMPLE: ProfileLayers = { temp: false, iso: false, wind: true, precip: true, freezing: false, band: false, inv: false, cool: false };
 const WARM = "#f2b56b", COLD = "#7fd0ff", DRYLINE = "#f0d3a8";
 
 function tAt(c: Column, z: number): number | null {
@@ -130,6 +130,11 @@ export function SnowProfile({ hour, marks, terrain, layers: chosen, cursor, onCu
   const ground = `${surface} L${(W - r).toFixed(1)},${base.toFixed(1)} L${l},${base.toFixed(1)}Z`;
   const near = (km: number) => cols.reduce((best, c, i) => (Math.abs(c.sample.km - km) < Math.abs(cols[best]!.sample.km - km) ? i : best), 0);
 
+  const bearingAt = (i: number) => {
+    const a = cols[Math.max(0, i - 1)]!.sample, b = cols[Math.min(last, i + 1)]!.sample;
+    return Math.atan2((b.lon - a.lon) * Math.cos((a.lat + b.lat) * Math.PI / 360), b.lat - a.lat) * 180 / Math.PI;
+  };
+
   // Niederschlag: Schleier in den Radarfarben je Art, dazu fallende Teilchen
   const wet = cols.map((c) => (c.precip ?? 0) >= WET_MM);
   const phases = cols.map((c, i) => groundPhase(an[i]!, c.ground, c.t2));
@@ -149,16 +154,16 @@ export function SnowProfile({ hour, marks, terrain, layers: chosen, cursor, onCu
   // Bodenkante in der Farbe der Niederschlagsart, wo es nass ist
   const caps = layers.precip ? (["snow", "sleet", "freezing"] as const).flatMap((kind) => runs(profile.map((p, k) => { const j = near(p.km / pScale); return wet[j] && phases[j] === kind ? tp[k]! : null; }))
     .filter((s) => s.length > 1).map((s) => ({ d: smoothPath(s.map(({ v }) => v)), color: kind === "snow" ? SC.white : phaseCss(kind, 2) }))) : [];
-  const wetCount = wet.filter(Boolean).length;
-  const perCol = wetCount ? Math.max(4, Math.min(16, Math.floor((small ? 150 : 320) / wetCount))) : 0;
-  const particles: { k: string; px: number; py: number; flake: boolean; delay: number; s: number; o: number }[] = [];
+  const particles: { k: string; px: number; py: number; flake: boolean; delay: number; s: number; o: number; drift: number }[] = [];
   if (layers.precip) cols.forEach((c, i) => {
     if (!wet[i]) return;
-    const n = Math.max(3, Math.min(perCol, Math.round(3 + (c.precip ?? 0) * 7)));
+    const n = precipParticleCount(c.precip, cell1(i) - cell0(i));
     for (let k = 0; k < n; k++) {
       const z = c.ground + 40 + hash01(i * 17 + k * 13 + 5) * (cloudTop(i) - c.ground - 40);
+      const w = windAt(c.levels, z, top <= 2000 ? 220 : 400);
+      const drift = layers.wind && w ? Math.max(-8, Math.min(8, sectionWind(w.ws, w.wd, bearingAt(i)) / 5)) : 0;
       const flake = z > hi[i]! ? true : z >= lo[i]! ? k % 2 === 0 : false;
-      particles.push({ k: `${i}-${k}`, px: lerp(cell0(i), cell1(i), hash01(i * 31 + k * 7)), py: y(z), flake, delay: -hash01(i * 3 + k * 29) * 4.6, s: 0.45 + hash01(i * 11 + k) ** 2 * 1.15, o: 0.4 + hash01(i * 23 + k * 5) * 0.6 });
+      particles.push({ drift, k: `${i}-${k}`, px: lerp(cell0(i), cell1(i), hash01(i * 31 + k * 7)), py: y(z), flake, delay: -hash01(i * 3 + k * 29) * 4.6, s: 0.45 + hash01(i * 11 + k) ** 2 * 1.15, o: 0.4 + hash01(i * 23 + k * 5) * 0.6 });
     }
   });
   const wetClip = wetRuns.map((s) => ({ x: cell0(s[0]!.i), w: cell1(s.at(-1)!.i) - cell0(s[0]!.i) }));
@@ -179,13 +184,13 @@ export function SnowProfile({ hour, marks, terrain, layers: chosen, cursor, onCu
   const rows = [0.3, 0.55, 0.8].map((f) => Math.round((top * f) / 100) * 100), tol = top <= 2000 ? 220 : 400;
   const windStep = Math.max(1, Math.round(cols.length / (small ? 4 : 7)));
   const windCols = layers.wind ? cols.filter((_, i) => i % windStep === Math.floor(windStep / 2)) : [];
-  const first = cols[0]?.sample, end = cols[last]?.sample;
-  const bearing = first && end ? (Math.atan2((end.lon - first.lon) * Math.cos((first.lat * Math.PI) / 180), end.lat - first.lat) * 180) / Math.PI : 90;
-  const flows = layers.wind ? rows.map((z) => {
-    let sum = 0, n = 0;
-    for (const c of cols) { const w = z > c.ground + 150 ? windAt(c.levels, z, tol) : null; if (w) { sum += w.ws * Math.cos(((w.wd + 180 - bearing) * Math.PI) / 180); n++; } }
-    return { z, along: n ? sum / n : 0 };
-  }).filter((f) => Math.abs(f.along) >= 5) : [];
+  const flows = layers.wind ? cols.flatMap((c, i) => rows.flatMap((z) => {
+    const w = z > c.ground + 180 ? windAt(c.levels, z, tol) : null;
+    if (!w) return [];
+    const along = sectionWind(w.ws, w.wd, bearingAt(i));
+    if (Math.abs(along) < 2) return [];
+    return [{ z, along, i, color: `rgb(${tempRgb(w.t).join(",")})` }];
+  })) : [];
 
   // Standardansicht: Höhenmarken alle 500 m
   const ticks = simple ? Array.from({ length: Math.floor(top / 500) }, (_, k) => (k + 1) * 500) : axisTicks(top);
@@ -250,7 +255,7 @@ export function SnowProfile({ hour, marks, terrain, layers: chosen, cursor, onCu
           </g>)}
           <g filter="url(#sc-soft)">{veils.map((v) => <path key={v.k} d={v.d} fill={v.fill} fillOpacity={0.3} />)}</g>
           {layers.band && band && <path d={band} fill="url(#sc-band)" />}
-          {flows.map((f) => <line key={f.z} x1={l} x2={W - r} y1={y(f.z)} y2={y(f.z)} stroke={SC.white} strokeOpacity={0.3} strokeWidth={1.2} strokeLinecap="round" strokeDasharray="3 21" className="sc-flow"
+          {flows.map((f) => <line data-testid="snowcast-flow" key={`${f.i}-${f.z}`} x1={cell0(f.i)} x2={cell1(f.i)} y1={y(f.z)} y2={y(f.z)} stroke={f.color} strokeOpacity={0.85} strokeWidth={2} strokeLinecap="round" strokeDasharray="5 19" className="sc-flow"
             style={{ animationDuration: `${Math.max(0.6, Math.min(4, 48 / Math.abs(f.along))).toFixed(2)}s`, animationDirection: f.along > 0 ? "normal" : "reverse" }} />)}
           {layers.freezing && freezing.map((d, j) => <path key={j} d={d} fill="none" stroke={SC.teal} strokeWidth={1.4} strokeDasharray="6 5" strokeLinecap="round" />)}
           {showCool && <g clipPath="url(#sc-wet)">
@@ -264,12 +269,12 @@ export function SnowProfile({ hour, marks, terrain, layers: chosen, cursor, onCu
             <path d={d} fill="none" stroke={SC.white} strokeWidth={simple ? 3.6 : 2.8} strokeLinecap="round" strokeLinejoin="round" />
           </g>)}</g>
           {/* Teilchen nur an Stützpunkten mit gerechnetem Niederschlag; Grösse, Deckkraft und Tempo streuen für Tiefe */}
-          {particles.map((p) => <g key={p.k} transform={`translate(${p.px.toFixed(1)},${p.py.toFixed(1)})`} opacity={p.o.toFixed(2)}>
+          {particles.map((p) => <g key={p.k} transform={`translate(${p.px.toFixed(1)},${p.py.toFixed(1)})`} opacity={p.o.toFixed(2)} style={{ "--sc-drift": `${p.drift}px` } as CSSProperties}>
             {p.flake
               ? <circle r={1.25 * p.s + 0.35} fill={SC.white} className="sc-flake" style={{ animationDelay: `${p.delay}s`, animationDuration: `${(5.2 - p.s * 1.5).toFixed(2)}s` }} />
               : <g transform="rotate(9)"><line y1={-3.4 * p.s - 1} y2={3.4 * p.s + 1} stroke={SC.drop} strokeWidth={0.6 + p.s * 0.45} strokeLinecap="round" className="sc-drop" style={{ animationDelay: `${p.delay / 2}s`, animationDuration: `${(2.3 - p.s * 0.5).toFixed(2)}s` }} /></g>}
           </g>)}
-          {windCols.map((c) => rows.map((z) => {
+          {!simple && windCols.map((c) => rows.map((z) => {
             const w = windAt(c.levels, z, tol); if (!w || z < c.ground + 180) return null;
             const len = 11 + (Math.min(w.ws, 100) / 100) * 15, arrow = `M0,${len / 2} L0,${-len / 2} M-3.4,${-len / 2 + 4.6} L0,${-len / 2} L3.4,${-len / 2 + 4.6}`;
             return <g key={`${c.sample.km}-${z}`} transform={`translate(${x(c.sample.km).toFixed(1)},${y(z).toFixed(1)})`}>

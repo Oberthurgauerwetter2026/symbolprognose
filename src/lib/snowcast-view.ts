@@ -68,6 +68,15 @@ export type Phase = "freezing" | "snow" | "sleet" | "rain";
 export const PHASE_ORDER = ["freezing", "snow", "sleet", "rain"] as const;
 export const PHASE_LABEL: Record<Phase, string> = { freezing: "Gefrierender Regen", snow: "Schnee", sleet: "Schneeregen", rain: "Regen" };
 export const WET_MM = 0.1;
+/** Screen-space density depends on intensity, never the number of wet columns. */
+export function precipParticleCount(mm: number | null, width: number): number {
+  if (mm == null || !Number.isFinite(mm) || mm < WET_MM || width <= 0) return 0;
+  return Math.max(1, Math.round(width / 24 * (1 + 3 * Math.log1p(Math.min(mm, 40)))));
+}
+/** Horizontal component along the section, not vertical velocity or temperature tendency. */
+export function sectionWind(ws: number, wd: number, bearing: number): number {
+  return ws * Math.cos((wd + 180 - bearing) * Math.PI / 180);
+}
 /** Glatteisregen zeigt die App nur bis 800 m ü. M. (wie im Radar). */
 const FREEZING_MAX_M = 800;
 

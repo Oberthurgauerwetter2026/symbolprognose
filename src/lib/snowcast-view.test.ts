@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import type { Level } from "./snowcast";
 import type { Column, SectionHour } from "./snowcast-data";
-import { zoneRgba, zoneSide, autoTop, fitLabels, axisTicks, dayPart, blendHour, dryLine, groundPhase, hourPreview, inversionLayers, kmStep, lerpAngle, lineTrend, placeOutlook, monotonePath, phaseRgb, probeAt, routeSegments, sectionSummary, smoothPath, snowChance, strongestDrop, tempRgb } from "./snowcast-view";
+import { precipParticleCount, sectionWind, zoneRgba, zoneSide, autoTop, fitLabels, axisTicks, dayPart, blendHour, dryLine, groundPhase, hourPreview, inversionLayers, kmStep, lerpAngle, lineTrend, placeOutlook, monotonePath, phaseRgb, probeAt, routeSegments, sectionSummary, smoothPath, snowChance, strongestDrop, tempRgb } from "./snowcast-view";
 import { DISPLAY_SCALE, FZRA_SCALE, SLEET_SCALE, SNOW_SCALE } from "./radar-palette";
 
 const lv = (z: number, t: number, wd = 0): Level => ({ z, t, rh: 100, ws: 20, wd });
@@ -13,6 +13,17 @@ const col = (km: number, ground: number, t0: number, precip: number, wd = 0): Co
 const hour = (cols: Column[]): SectionHour => ({ time: "2026-12-12T12:00", columns: cols });
 
 describe("snowcast-view", () => {
+  it("zeigt bei mehr Niederschlag mehr Teilchen und bei trockenen/fehlenden Werten keine", () => {
+    expect(precipParticleCount(3, 100)).toBeGreaterThan(precipParticleCount(1, 100));
+    expect(precipParticleCount(1, 100)).toBeGreaterThan(precipParticleCount(0.1, 100));
+    expect(precipParticleCount(0, 100)).toBe(0);
+    expect(precipParticleCount(null, 100)).toBe(0);
+  });
+  it("projiziert Wind auf die Strecke: Westwind ostwärts, Ostwind westwärts, Querwind ohne Bewegung", () => {
+    expect(sectionWind(20, 270, 90)).toBeCloseTo(20);
+    expect(sectionWind(20, 90, 90)).toBeCloseTo(-20);
+    expect(sectionWind(20, 0, 90)).toBeCloseTo(0);
+  });
   it("überblendet Windrichtungen über den kürzeren Bogen", () => {
     expect(lerpAngle(350, 10, 0.5)).toBeCloseTo(0, 5);
     expect(lerpAngle(90, 180, 0.5)).toBeCloseTo(135, 5);

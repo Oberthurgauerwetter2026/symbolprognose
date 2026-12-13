@@ -323,6 +323,7 @@ function SnowcastPage() {
               <span className="flex items-center gap-2"><span className="h-2.5 w-7 shrink-0 rounded-full bg-linear-to-r from-[#e9b064] to-[#a4d8f8] opacity-70" />Farbflächen: unterhalb warm, oberhalb eisblau (Lage zur Schneefallgrenze, keine Temperatur)</span>
               {(["rain", "sleet", "snow"] as const).map((ph) => <span key={ph} className="flex items-center gap-2"><span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: phaseCss(ph, 0.3) }} />{PLACE_TEXT[ph]}</span>)}
             </div>
+            <p>Windstriche zeigen die horizontale Strömung entlang der Strecke; Farbton = Lufttemperatur (kühl/warm), kein Nachweis von Kalt- oder Warmluftzufuhr. Querwind erscheint kaum. Mehr Flocken/Tropfen bedeuten stärkeren Niederschlag. Balken: stündlicher Höchstwert entlang der Strecke, keine Summe über alle Orte.</p>
             <p className="text-[11px] leading-snug">Modellschätzung aus {q.data?.upperModel ?? "ICON-D2 (DWD)"} und {q.data?.surfaceModel ?? "ICON-CH1 (MeteoSchweiz)"}; zwischen den Modellstunden fliessend in Viertelstunden. Daten: Open-Meteo.</p>
           </div>}
 
