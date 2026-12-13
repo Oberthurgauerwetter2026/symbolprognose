@@ -69,7 +69,7 @@ export default function AtmospherePanel() {
         <TabsContent value="wind" className="space-y-5">
           <section className={card}>
             <h2 className="text-lg font-semibold">Wind über das ganze Höhenprofil · {airTime(picked.time)}</h2>
-            <p className="mb-3 text-sm text-muted-foreground">Die Luftsäule über {selected.name}, von Süden her gesehen: Boden unten, Norden hinten, Osten rechts. Die Teilchen ziehen auf jeder Höhe in der echten Windrichtung, umso schneller, je stärker der Wind; zwischen den Druckflächen ist der Wind interpoliert. Farbe: Stärke · Pfeil rechts: Richtung auf der Karte (Norden oben).</p>
+            <p className="mb-3 text-sm text-muted-foreground">Die Luftsäule über {selected.name}, von Süden her gesehen: Boden unten, Norden hinten, Osten rechts. Die Teilchen ziehen auf jeder Höhe in der echten Windrichtung, umso schneller, je stärker der Wind; zwischen den Druckflächen ist der Wind interpoliert. Mit Scrollrad, Zweifinger-Geste oder «+» lässt sich die Höhe aufziehen: Dann erscheinen die Zwischenhöhen des Modells (z. B. 800 und 900 hPa) mit eigenen Werten; mit «≈» markierte Werte sind dazwischen interpoliert. Farbe: Stärke · Pfeil rechts: Richtung auf der Karte (Norden oben).</p>
             <WindLevels profile={a.profile} hasSurface={Boolean(s)} />
             <Facts items={[['Böen am Boden', text(s?.gust, 'km/h', 0)], ['Stärkster Wind der Säule', a.strongest ? `${Math.round(a.strongest.ws!)} km/h auf ${a.strongest.p} hPa${a.strongest.wd === null ? '' : ` aus ${compass(a.strongest.wd)}`}` : 'nicht verfügbar'], ['Scherung 0–1 km', speed(a.shear1)], ['Scherung 0–6 km', speed(a.shear6)]]} />
           </section>
