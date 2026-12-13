@@ -11,7 +11,7 @@ import { PHASE_ICON, SPEEDS, SnowTimeline } from "@/components/snowcast/snow-tim
 import { PRESET_ROUTES, analyseColumn, columnStepKm, haversineKm, sampleStops, type LatLon } from "@/lib/snowcast";
 import { SECTION_CACHE, TERRAIN_CACHE, cachedLoad, deviceStore } from "@/lib/snowcast-cache";
 import { loadSection, loadTerrain } from "@/lib/snowcast-data";
-import { AXIS_TOPS, DRY_COLOR, SC, WET_MM, autoTop, blendHour, dirName, fmtM, groundPhase, hourPreview, kmStep, phaseCss, placeOutlook, pointAtKm, probeAt, routeSegments, sectionSummary, strongestDrop, type Phase, type SummaryIcon } from "@/lib/snowcast-view";
+import { AXIS_TOPS, HIGH_TOP, DRY_COLOR, SC, WET_MM, autoTop, blendHour, dirName, fmtM, groundPhase, hourPreview, kmStep, phaseCss, placeOutlook, pointAtKm, probeAt, routeSegments, sectionSummary, strongestDrop, type Phase, type SummaryIcon } from "@/lib/snowcast-view";
 import { mobileProductHeight } from '@/lib/mobile-product-fit';
 import { canonicalLink, ogUrl } from '@/lib/seo';
 
@@ -92,6 +92,8 @@ function SnowcastPage() {
   const [mode, setMode] = useState<"standard" | "expert">("standard");
   const expert = mode === "expert";
   const [info, setInfo] = useState(false);
+  // Standardansicht: hohe Achse nur für die laufende Sitzung zuschaltbar
+  const [high, setHigh] = useState(false);
   // Handy: Auswahl, Grafik und Zeitleiste passen zusammen auf den Bildschirm
   const fitRef = useRef<HTMLDivElement>(null);
   const [fitH, setFitH] = useState<number | null>(null);
@@ -102,7 +104,7 @@ function SnowcastPage() {
       const s = JSON.parse(localStorage.getItem(STORE) ?? localStorage.getItem(STORE_OLD) ?? "null");
       if (s?.layers) setLayers({ ...DEFAULT_LAYERS, ...s.layers });
       if (Array.isArray(s?.saved)) setSaved(s.saved);
-      if (AXIS_TOPS.includes(s?.axis)) setAxis(s.axis);
+      if (AXIS_TOPS.includes(s?.axis) || s?.axis === HIGH_TOP) setAxis(s.axis);
       if (SPEEDS.includes(s?.speed)) setSpeed(s.speed);
     } catch { /* ignore */ }
   }, []);
@@ -117,7 +119,7 @@ function SnowcastPage() {
 
   const samples = useMemo(() => sampleStops(points, columnStepKm(points)), [points]);
   const marks = useMemo(() => {
-    let acc = 0; return points.map((p, i) => { if (i) acc += haversineKm(points[i - 1]!, p); return { km: acc, name: p.name ?? `P${i + 1}` }; });
+    let acc = 0; return points.map((p, i) => { if (i) acc += haversineKm(points[i - 1]!, p); return { km: acc, name: p.name ?? `P${i + 1}`, via: p.via === true }; }).filter((m) => !m.via).map(({ km, name }) => ({ km, name }));
   }, [points]);
   const key = samples.map((s) => `${s.lat.toFixed(3)},${s.lon.toFixed(3)}`).join(";");
   const q = useQuery({ queryKey: ["snowcast", key], queryFn: () => cachedLoad(deviceStore(), SECTION_CACHE, key, () => loadSection(samples)), staleTime: 15 * 60_000, placeholderData: keepPreviousData });
@@ -141,11 +143,12 @@ function SnowcastPage() {
   const drop = useMemo(() => strongestDrop(allAn.map((a) => a.map((c) => c.snowLine))), [allAn]);
   // Höhenachse: über die ganze Prognose fest, damit sie beim Abspielen nicht springt
   const top = useMemo(() => {
+    if (!expert && high) return HIGH_TOP;
     if (axis !== "auto") return axis;
     const g = Math.max(0, ...(hours[0]?.columns.map((c) => c.ground) ?? []), ...(terrainQ.data?.map((p) => p.z) ?? []));
     const snowMax = previews.reduce<number | null>((m, p) => (p.snowMax != null && (m == null || p.snowMax > m) ? p.snowMax : m), null);
     return autoTop(g, snowMax);
-  }, [axis, hours, previews, terrainQ.data]);
+  }, [axis, expert, high, hours, previews, terrainQ.data]);
   const pos = useEasedIndex(Math.min(hourIdx, Math.max(0, hours.length - 1)), playing ? STEP_MS / speed : 420, playing);
   // Zwischenzustand zweier Modellstunden: Linien und Felder wandern, statt zu springen
   const hour = useMemo(() => {
@@ -298,11 +301,12 @@ function SnowcastPage() {
               <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-white" />
             </div>
             {!expert && editor && <div className="ml-auto">{modeSwitch}</div>}
-            {!expert && <button onClick={() => setInfo((v) => !v)} aria-expanded={info} aria-label="Legende und Datenquellen" className={`${editor ? "" : "ml-auto "}inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md transition-colors ${info ? "bg-accent text-accent-foreground" : "sc-glass text-foreground"}`}><Info className="h-4 w-4" /></button>}
+            {!expert && <button data-testid="snowcast-high" onClick={() => setHigh((v) => !v)} aria-pressed={high} aria-label="Höhe bis 5'000 m anzeigen" className={`${editor ? "" : "ml-auto "}inline-flex h-10 shrink-0 items-center justify-center rounded-md px-2.5 text-xs font-semibold tabular-nums transition-colors ${high ? "bg-foreground text-background" : "sc-glass text-foreground"}`}>5'000 m</button>}
+            {!expert && <button onClick={() => setInfo((v) => !v)} aria-expanded={info} aria-label="Legende und Datenquellen" className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md transition-colors ${info ? "bg-accent text-accent-foreground" : "sc-glass text-foreground"}`}><Info className="h-4 w-4" /></button>}
             {expert && <div className="relative">
               <select aria-label="Höhenachse" className="sc-glass h-10 appearance-none rounded-md pl-3 pr-9 text-sm font-medium text-foreground outline-hidden focus-visible:ring-2 focus-visible:ring-ring" value={String(axis)} onChange={(e) => { const v = e.target.value === "auto" ? "auto" as const : +e.target.value; setAxis(v); persist({ axis: v }); }}>
                 <option value="auto">Höhe: automatisch</option>
-                {AXIS_TOPS.map((t) => <option key={t} value={t}>bis {fmtM(t)} m</option>)}
+                {[...AXIS_TOPS, HIGH_TOP].map((t) => <option key={t} value={t}>bis {fmtM(t)} m</option>)}
               </select>
               <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             </div>}

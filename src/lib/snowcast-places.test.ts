@@ -31,7 +31,10 @@ describe("SnowCast Bergorientierung", () => {
   it("projiziert den seitlichen Ottenberg nicht auf die Talstrecke", () => {
     const peaks = snowcastPeaks([{ lat: 47.5667, lon: 9.1067, km: 0 }, { lat: 47.5656, lon: 9.3789, km: 20 }]);
     expect(peaks).toEqual([]);
-    expect(snowcastPeaks(sampleStops(PRESET_ROUTES[0]!.points)).some((p) => p.name === "Ottenberg")).toBe(false);
+    expect(snowcastPeaks(sampleStops(PRESET_ROUTES.find((r) => r.id === "schweiz")!.points)).some((p) => p.name === "Ottenberg")).toBe(false);
+  });
+  it("beschriftet den Ottenberg auf der Thurtalstrecke, die ihn überquert", () => {
+    expect(snowcastPeaks(sampleStops(PRESET_ROUTES[0]!.points)).map((p) => p.name)).toContain("Ottenberg");
   });
   it("ordnet einen tatsächlich geschnittenen Gipfel der Strecke zu", () => {
     expect(snowcastPeaks([{ lat: 47.2493, lon: 9.3, km: 0 }, { lat: 47.2493, lon: 9.4, km: 8 }])[0]).toMatchObject({ name: "Säntis", elev: 2502, lateral: false });

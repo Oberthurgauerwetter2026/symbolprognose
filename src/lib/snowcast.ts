@@ -1,22 +1,23 @@
 /** Reine Rechenlogik für den Vertikalschnitt (SnowCast). Getestet in snowcast.test.ts. */
 
-export type LatLon = { lat: number; lon: number; name?: string };
+export type LatLon = { lat: number; lon: number; name?: string; /** Reiner Wegpunkt (z. B. ein Gipfel): Modellsäule ja, Ortsangabe nein. */ via?: boolean };
 
 // Named waypoints follow the valley corridor, not the direct hill-crossing chord.
-const THURTAL: LatLon[] = [
+const THURTAL_WEST: LatLon[] = [
   { lat: 47.5569, lon: 8.8988, name: "Frauenfeld" },
   { lat: 47.5785, lon: 8.9438, name: "Felben" },
   { lat: 47.6013, lon: 9.0031, name: "Müllheim" },
   { lat: 47.5894, lon: 9.0688, name: "Märstetten" },
   { lat: 47.5667, lon: 9.1067, name: "Weinfelden" },
-  { lat: 47.5505, lon: 9.1497, name: "Bürglen" },
-  { lat: 47.5505, lon: 9.2255, name: "Erlen" },
-  { lat: 47.5469, lon: 9.2956, name: "Amriswil" },
-  { lat: 47.5656, lon: 9.3789, name: "Romanshorn" },
 ];
+const ERLEN: LatLon = { lat: 47.5505, lon: 9.2255, name: "Erlen" };
+const OBERTHURGAU: LatLon[] = [ERLEN, { lat: 47.5469, lon: 9.2956, name: "Amriswil" }, { lat: 47.5656, lon: 9.3789, name: "Romanshorn" }];
+const THURTAL: LatLon[] = [...THURTAL_WEST, { lat: 47.5505, lon: 9.1497, name: "Bürglen" }, ...OBERTHURGAU];
+// The regional preset deliberately climbs the Ottenberg summit after Weinfelden (user choice); the summit is a waypoint, not a place label.
+const THURTAL_OTTENBERG: LatLon[] = [...THURTAL_WEST, { lat: 47.5826, lon: 9.1377, name: "Ottenberg", via: true }, ...OBERTHURGAU];
 
 export const PRESET_ROUTES: { id: string; label: string; points: LatLon[] }[] = [
-  { id: "fwr", label: "Thurtal: Frauenfeld – Weinfelden – Romanshorn", points: THURTAL },
+  { id: "fwr", label: "Thurtal: Frauenfeld – Ottenberg – Romanshorn", points: THURTAL_OTTENBERG },
   { id: "see", label: "Bodensee: Stein am Rhein – Rorschach", points: [
     { lat: 47.6592, lon: 8.8594, name: "Stein am Rhein" },
     { lat: 47.6666, lon: 8.9825, name: "Steckborn" },

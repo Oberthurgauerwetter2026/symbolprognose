@@ -1,5 +1,8 @@
 # Offene Aufgaben
 
+## SnowCast – Ottenberg, Höhenschalter, Tooltip (13. Dez., 10:26 UTC)
+- [x] Kilometerangabe beim Antippen entfernt; Thurtalstrecke nach Weinfelden über den Ottenberg (echtes Gelände bis 689 m), Mittellandstrecke weiter im Tal; Knopf «5'000 m» in der Standardansicht. 51 Tests grün; 402/1280 px mit echtem Gelände und nachgebildeten Wetterdaten geprüft. Echtes Handy nicht geprüft, nicht veröffentlicht.
+
 ## SnowCast – Strecken und Temperaturfarben (13. Dez., 10:11 UTC)
 - [x] Fünf freigegebene Standardstrecken, Thurtal ohne Wellenbergquerung; keine seitlichen Gipfel im Tal. Echte Höhenabfrage: 85 Punkte, 393–479 m.
 - [x] Windfarben nach Lufttemperatur je Höhe und Ort, gemeinsame Temperaturskala/Legende, keine festen Temperaturzahlen.

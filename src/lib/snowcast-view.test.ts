@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import type { Level } from "./snowcast";
 import type { Column, SectionHour } from "./snowcast-data";
-import { flowStep, precipParticleCount, sectionWind, zoneRgba, zoneSide, autoTop, fitLabels, axisTicks, dayPart, blendHour, dryLine, groundPhase, hourPreview, inversionLayers, kmStep, lerpAngle, lineTrend, placeOutlook, monotonePath, phaseRgb, probeAt, routeSegments, sectionSummary, smoothPath, snowChance, strongestDrop, tempRgb } from "./snowcast-view";
+import { HIGH_TOP, simpleTicks, flowStep, precipParticleCount, sectionWind, zoneRgba, zoneSide, autoTop, fitLabels, axisTicks, dayPart, blendHour, dryLine, groundPhase, hourPreview, inversionLayers, kmStep, lerpAngle, lineTrend, placeOutlook, monotonePath, phaseRgb, probeAt, routeSegments, sectionSummary, smoothPath, snowChance, strongestDrop, tempRgb } from "./snowcast-view";
 import { DISPLAY_SCALE, FZRA_SCALE, SLEET_SCALE, SNOW_SCALE } from "./radar-palette";
 
 const lv = (z: number, t: number, wd = 0): Level => ({ z, t, rh: 100, ws: 20, wd });
@@ -133,6 +133,12 @@ describe("snowcast-view", () => {
     expect(autoTop(2500, 3900)).toBe(4000);
     expect(axisTicks(1500)).toEqual([250, 500, 750, 1000, 1250, 1500]);
     expect(axisTicks(4000)).toEqual([1000, 2000, 3000, 4000]);
+  });
+  it("Höhenschalter reicht bis 5'000 m mit Tausender-Marken, Automatik bleibt darunter", () => {
+    expect(HIGH_TOP).toBe(5000);
+    expect(simpleTicks(HIGH_TOP)).toEqual([1000, 2000, 3000, 4000, 5000]);
+    expect(simpleTicks(2000)).toEqual([500, 1000, 1500, 2000]);
+    expect(autoTop(4000, 4800)).toBeLessThan(HIGH_TOP);
   });
   it("erkennt Inversionen und Kaltluftseen", () => {
     const normal = [lv(400, 5), lv(900, 2), lv(1500, -2)];

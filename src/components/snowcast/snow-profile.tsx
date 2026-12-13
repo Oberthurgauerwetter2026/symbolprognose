@@ -4,7 +4,7 @@ import { WindFlow, type FlowField } from "@/components/snowcast/wind-flow";
 import { nearbySnowcastPlace, snowcastPeaks } from "@/lib/snowcast-places";
 import { interpAt, wetBulb, type Level } from "@/lib/snowcast";
 import type { Column, SectionHour } from "@/lib/snowcast-data";
-import { SC, WET_MM, zoneRgba, type Phase, axisTicks, dirName, dryLine, fitLabels, fmtM, groundPhase, hash01, inversionLayers, kmStep, monotonePath, phaseCss, precipParticleCount, sectionWind, probeAt, smoothPath, snowChance, tempRgb } from "@/lib/snowcast-view";
+import { SC, WET_MM, zoneRgba, type Phase, axisTicks, simpleTicks, dirName, dryLine, fitLabels, fmtM, groundPhase, hash01, inversionLayers, kmStep, monotonePath, phaseCss, precipParticleCount, sectionWind, probeAt, smoothPath, snowChance, tempRgb } from "@/lib/snowcast-view";
 
 export type ProfileLayers = { temp: boolean; iso: boolean; wind: boolean; precip: boolean; freezing: boolean; band: boolean; inv: boolean; cool: boolean };
 export type Cursor = { km: number; z: number | null };
@@ -226,7 +226,7 @@ export function SnowProfile({ hour, marks, terrain, layers: chosen, cursor, onCu
   }
 
   // Standardansicht: Höhenmarken alle 500 m
-  const ticks = simple ? Array.from({ length: Math.floor(top / 500) }, (_, k) => (k + 1) * 500) : axisTicks(top);
+  const ticks = simple ? simpleTicks(top) : axisTicks(top);
   const step = kmStep(kmMax), kmTicks: number[] = [];
   if (!simple) for (let k = step; k < kmMax - step * 0.35; k += step) kmTicks.push(k);
   // Ortsangaben: mittig unter dem Ort, nie über den Rand oder in den Nachbarn hinein; passt nicht alles, fällt eine Zwischenstation weg
@@ -373,13 +373,13 @@ export function SnowProfile({ hour, marks, terrain, layers: chosen, cursor, onCu
       {probe && simple && (() => { const j = near(probe.km), kind = wet[j] ? phases[j]! : null, tw = 168;
         return <div data-testid="snowcast-tooltip" className="sc-glass sc-tip pointer-events-none absolute z-10 rounded-md px-2.5 py-1.5 text-[11px] leading-tight text-foreground" style={{ width: tw, top: 2, left: Math.max(2, Math.min(W - tw - (fill ? 2 : 46), tipLeft - tw / 2)) }}>
           {probePeak ? <div className="mb-0.5 font-semibold">{probePeak.name} · {probePeak.elev.toLocaleString("de-CH")} m</div> : probePlace && <div className="mb-0.5 font-semibold">Bei {probePlace}</div>}
-          <div className="flex items-baseline justify-between gap-2"><span className="text-muted-foreground">km {probe.km.toFixed(0)} · {fmtM(probe.ground)} m</span><span className="font-display text-sm font-semibold tabular-nums">{probe.t != null ? `${Math.round(probe.t) + 0}°` : "–"}</span></div>
+          <div className="flex items-baseline justify-between gap-2"><span className="text-muted-foreground">{probePeak ? "Am Boden" : `${fmtM(probe.ground)} m`}</span><span className="font-display text-sm font-semibold tabular-nums">{probe.t != null ? `${Math.round(probe.t) + 0}°` : "–"}</span></div>
           <div className="mt-0.5 flex items-baseline justify-between gap-2"><span className="text-muted-foreground">Schneefallgrenze</span><span className="font-semibold tabular-nums">{probe.snowLine != null ? `${fmtM(probe.snowLine)} m` : "–"}</span></div>
           <div className="mt-0.5 font-semibold" style={{ color: kind ? phaseCss(kind, 0.3) : SC.muted }}>{kind ? `${SHORT[kind]} · ${probe.precip.toFixed(1)} mm/h` : "trocken"}</div>
         </div>; })()}
       {probe && !simple && <div data-testid="snowcast-tooltip" className="sc-glass sc-tip pointer-events-none absolute z-10 w-48 rounded-md px-3 py-2 text-xs text-foreground" style={{ left: tipRight ? undefined : tipLeft + 12, right: tipRight ? W - tipLeft + 12 : undefined, top: Math.max(4, Math.min(H - 176, probe.z != null ? y(probe.z) - 40 : t + 8)) }}>
         {probePeak ? <div className="font-semibold">{probePeak.name} · {probePeak.elev.toLocaleString("de-CH")} m</div> : probePlace && <div className="font-semibold">Bei {probePlace}</div>}
-        <div className="text-muted-foreground">km {probe.km.toFixed(1)} · {fmtM(probe.z ?? probe.ground)} m</div>
+        <div className="text-muted-foreground">{fmtM(probe.z ?? probe.ground)} m</div>
         <div className="mt-0.5 font-display text-2xl font-semibold leading-none">{probe.t != null ? `${probe.t.toFixed(1)}°` : "–"}</div>
         <dl className="mt-1.5 grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-[11px]">
           {!simple && probe.tw != null && <><dt className="text-muted-foreground">Feuchtkugel</dt><dd className="text-right">{probe.tw.toFixed(1)}°</dd></>}

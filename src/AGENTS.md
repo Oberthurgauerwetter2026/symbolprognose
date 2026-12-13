@@ -65,4 +65,4 @@
 
 - SnowCast peak names qualify only within 0.5 km of the route and are centred below their route projection inside the relief with a fine leader (edge-clamped and decluttered); omit lateral suffixes in chart and cursor, but never substitute summit elevation for route terrain, because labels are orientation only.
 
-- SnowCast presets use named valley/coast waypoints for regional corridors and a capped sampleStops budget for Swiss sections, because straight endpoint chords cross unwanted hills and long routes must not multiply model requests.
+- SnowCast presets use named valley/coast waypoints for regional corridors and a capped sampleStops budget for Swiss sections, because straight endpoint chords cross unwanted hills and long routes must not multiply model requests. A waypoint flagged `via` (the Ottenberg summit on the regional Thurtal preset, user choice) gets a model column but no place label; its name comes from the peak label. The standard view's 5'000 m switch (`HIGH_TOP`) is session-only and never part of `autoTop`; cursor tooltips show no route kilometres.

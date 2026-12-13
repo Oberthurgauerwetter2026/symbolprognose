@@ -216,6 +216,14 @@ export function autoTop(maxGround: number, maxSnowLine: number | null): number {
   const need = Math.max(maxGround + 450, (maxSnowLine ?? 0) + 300);
   return AXIS_TOPS.find((t) => t >= need) ?? 4000;
 }
+/** Zuschaltbare hohe Achse für Höhenströmung und Gegenstromlagen; nie Teil der Automatik. */
+export const HIGH_TOP = 5000;
+/** Höhenmarken der Standardansicht: alle 500 m, über 4'000 m nur noch die Tausender. */
+export function simpleTicks(top: number): number[] {
+  const step = top > 4000 ? 1000 : 500, out: number[] = [];
+  for (let z = step; z <= top; z += step) out.push(z);
+  return out;
+}
 export function axisTicks(top: number): number[] {
   const step = top <= 1500 ? 250 : top <= 3000 ? 500 : 1000, out: number[] = [];
   for (let z = step; z <= top; z += step) out.push(z);

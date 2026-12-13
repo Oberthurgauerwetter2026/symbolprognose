@@ -32,9 +32,12 @@ describe("snowcast", () => {
     expect(s.at(-1)!.km).toBeGreaterThan(38);
     expect(s.at(-1)!.km).toBeLessThan(45);
   });
-  it("folgt im Thurtal dem Tal über Müllheim statt der Wellenberg-Luftlinie", () => {
+  it("folgt im Thurtal dem Tal über Müllheim und steigt nach Weinfelden über den Ottenberg", () => {
     const points = PRESET_ROUTES[0]!.points;
-    expect(points.map((p) => p.name)).toEqual(["Frauenfeld", "Felben", "Müllheim", "Märstetten", "Weinfelden", "Bürglen", "Erlen", "Amriswil", "Romanshorn"]);
+    expect(points.map((p) => p.name)).toEqual(["Frauenfeld", "Felben", "Müllheim", "Märstetten", "Weinfelden", "Ottenberg", "Erlen", "Amriswil", "Romanshorn"]);
+    // Der Gipfel ist Wegpunkt, kein Ort; die Mittellandstrecke bleibt im Tal
+    expect(points.filter((p) => p.via).map((p) => p.name)).toEqual(["Ottenberg"]);
+    expect(PRESET_ROUTES.find((r) => r.id === "schweiz")!.points.map((p) => p.name)).not.toContain("Ottenberg");
     const west = sampleRoute(points, 0.4, 100).filter((p) => p.lon > 8.96 && p.lon < 9.05);
     expect(west.length).toBeGreaterThan(0);
     expect(Math.min(...west.map((p) => p.lat))).toBeGreaterThan(47.58);
