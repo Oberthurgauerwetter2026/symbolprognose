@@ -1,8 +1,10 @@
 import type { LayerStation } from './dry-layer';
 import { distanceKm } from './weather-overview';
 /** Model sounding; pressure in hPa, temperatures in °C, wind in km/h. */
-export type AirLevel = { p: number; z: number; t: number; rh: number; ws: number | null; wd: number | null };
-export type AirHour = { time: number; levels: AirLevel[] };
+export type AirLevel = { p: number; z: number; t: number; rh: number; ws: number | null; wd: number | null; /** Cloud cover in %, derived by the provider from humidity. */ cc?: number | null };
+/** Model values at the ground of the model column (2 m / 10 m), never a station measurement. */
+export type AirSurface = { p: number; z: number; t: number; td: number; ws: number | null; wd: number | null; gust: number | null; precip: number | null; cape: number | null; cin: number | null; low: number | null; mid: number | null; high: number | null };
+export type AirHour = { time: number; levels: AirLevel[]; surface?: AirSurface };
 export type AtmosphereData = { hours: AirHour[]; fetched: number };
 export const AIR_PLACES = [
   { id: 'guettingen', name: 'Güttingen', lat: 47.603, lon: 9.279 },
@@ -10,7 +12,7 @@ export const AIR_PLACES = [
   { id: 'weinfelden', name: 'Weinfelden', lat: 47.5667, lon: 9.1067 },
   { id: 'stgallen', name: 'St. Gallen', lat: 47.4245, lon: 9.3767 },
 ] as const;
-export const AIR_PRESSURES = [1000, 975, 950, 925, 900, 850, 800, 700, 600, 500, 400, 300];
+export const AIR_PRESSURES = [1000, 975, 950, 925, 900, 850, 800, 700, 600, 500, 400, 300, 250, 200];
 export function dewpoint(t: number, rh: number): number | null {
   if (!Number.isFinite(t) || !Number.isFinite(rh) || rh <= 0 || rh > 100) return null;
   const g = Math.log(rh / 100) + 17.67 * t / (243.5 + t);
@@ -44,7 +46,7 @@ export function atPressure(levels: AirLevel[], p: number): AirLevel | null {
       const mix = (x: number, y: number) => x + (y-x)*f;
       let wd: number | null = null;
       if (a.wd !== null && b.wd !== null) wd = (a.wd + (((b.wd-a.wd+540)%360)-180)*f+360)%360;
-      return { p, z: mix(a.z,b.z), t: mix(a.t,b.t), rh: mix(a.rh,b.rh), ws: a.ws !== null && b.ws !== null ? mix(a.ws,b.ws) : null, wd };
+      return { p, z: mix(a.z,b.z), t: mix(a.t,b.t), rh: mix(a.rh,b.rh), ws: a.ws !== null && b.ws !== null ? mix(a.ws,b.ws) : null, wd, cc: a.cc != null && b.cc != null ? mix(a.cc,b.cc) : null };
     }
   }
   return null;
@@ -56,38 +58,71 @@ export function airFromNow(hours: AirHour[], now: number): AirHour[] {
   if (!lo || !hi) return [];
   if (lo.time === now) return [lo, ...future];
   const f = (now-lo.time)/(hi.time-lo.time);
+  const turn = (a:number|null,b:number|null) => a !== null && b !== null ? (a+(((b-a+540)%360)-180)*f+360)%360 : null;
   const levels = lo.levels.flatMap(a => {
     const b = hi.levels.find(l => l.p === a.p); if (!b) return [];
     const mix = (x:number,y:number) => x+(y-x)*f;
-    return [{p:a.p,z:mix(a.z,b.z),t:mix(a.t,b.t),rh:mix(a.rh,b.rh),ws:a.ws !== null && b.ws !== null ? mix(a.ws,b.ws) : null,wd:a.wd !== null && b.wd !== null ? (a.wd+(((b.wd-a.wd+540)%360)-180)*f+360)%360 : null}];
+    return [{p:a.p,z:mix(a.z,b.z),t:mix(a.t,b.t),rh:mix(a.rh,b.rh),ws:a.ws !== null && b.ws !== null ? mix(a.ws,b.ws) : null,wd:turn(a.wd,b.wd),cc:a.cc != null && b.cc != null ? mix(a.cc,b.cc) : null}];
   });
-  return [{time:now,levels},...future];
+  const s = lo.surface, e = hi.surface;
+  if (!s || !e) return [{time:now,levels},...future];
+  const mix = (x:number,y:number) => x+(y-x)*f, soft = (x:number|null,y:number|null) => x !== null && y !== null ? mix(x,y) : null;
+  // Precipitation is an hourly sum and stays the sum of the running hour.
+  const surface: AirSurface = {p:mix(s.p,e.p),z:s.z,t:mix(s.t,e.t),td:mix(s.td,e.td),ws:soft(s.ws,e.ws),wd:turn(s.wd,e.wd),gust:soft(s.gust,e.gust),precip:e.precip,cape:soft(s.cape,e.cape),cin:soft(s.cin,e.cin),low:soft(s.low,e.low),mid:soft(s.mid,e.mid),high:soft(s.high,e.high)};
+  return [{time:now,levels,surface},...future];
 }
 export function zeroHeights(levels: AirLevel[]): number[] {
   return levels.slice(1).flatMap((b,i) => { const a=levels[i]!; return a.t*b.t<=0 && a.t!==b.t ? [a.z+(b.z-a.z)*(-a.t)/(b.t-a.t)] : []; });
 }
+const LEVEL_VARS = ['temperature','relative_humidity','geopotential_height','wind_speed','wind_direction','cloud_cover'];
+const SURFACE_VARS = ['surface_pressure','temperature_2m','dew_point_2m','wind_speed_10m','wind_direction_10m','wind_gusts_10m','precipitation','cape','convective_inhibition','cloud_cover_low','cloud_cover_mid','cloud_cover_high'];
 export async function loadAtmosphere(place: typeof AIR_PLACES[number]): Promise<AtmosphereData> {
-  const vars = AIR_PRESSURES.flatMap(p => ['temperature','relative_humidity','geopotential_height','wind_speed','wind_direction'].map(v => `${v}_${p}hPa`)).filter(v => v !== 'temperature_500hPa');
-  const base = `https://api.open-meteo.com/v1/forecast?latitude=${place.lat}&longitude=${place.lon}&models=icon_d2&forecast_hours=52&timeformat=unixtime&timezone=GMT&wind_speed_unit=kmh&hourly=surface_pressure,`;
-  const docs = await Promise.all([vars.slice(0,30), vars.slice(30)].map(async v => {
+  const vars = [...SURFACE_VARS, ...AIR_PRESSURES.flatMap(p => LEVEL_VARS.map(v => `${v}_${p}hPa`))];
+  const base = `https://api.open-meteo.com/v1/forecast?latitude=${place.lat}&longitude=${place.lon}&models=icon_d2&forecast_hours=52&timeformat=unixtime&timezone=GMT&wind_speed_unit=kmh&hourly=`;
+  const parts = [vars.slice(0,32), vars.slice(32,64), vars.slice(64)];
+  const docs = await Promise.all(parts.map(async v => {
     const res = await fetch(base+v.join(',')); if(!res.ok) throw new Error(`Höhendaten momentan nicht verfügbar (${res.status}).`);
-    return await res.json() as {hourly: Record<string, (number|null)[]>};
+    return await res.json() as {elevation?: number; hourly: Record<string, (number|null)[]>};
   }));
-  const h = {...docs[0]!.hourly,...docs[1]!.hourly};
+  const h = Object.assign({}, ...docs.map(d => d.hourly)) as Record<string, (number|null)[]>;
+  return {hours: airHours(h, docs[0]?.elevation ?? null), fetched: Date.now()};
+}
+/** Hours from the provider's columns; levels below the model ground and incomplete levels are left out. */
+export function airHours(h: Record<string, (number|null)[]>, elevation: number | null): AirHour[] {
+  const at = (key: string, i: number) => { const v = h[key]?.[i]; return v != null && Number.isFinite(v) ? v : null; };
   const hours = (h['time']??[]).flatMap((time,i):AirHour[] => {
     if(time===null) return [];
+    const ps = at('surface_pressure', i);
     const levels = AIR_PRESSURES.flatMap((p):AirLevel[] => {
-      const t=h[`temperature_${p}hPa`]?.[i],rh=h[`relative_humidity_${p}hPa`]?.[i],z=h[`geopotential_height_${p}hPa`]?.[i];
-      if(t==null||rh==null||z==null||!Number.isFinite(t)||!Number.isFinite(z)||dewpoint(t,rh)===null) return [];
+      const t=at(`temperature_${p}hPa`,i),rh=at(`relative_humidity_${p}hPa`,i),z=at(`geopotential_height_${p}hPa`,i);
+      if(t===null||rh===null||z===null||dewpoint(t,rh)===null) return [];
       // ICON-D2 surface pressure excludes underground model levels.
-      const ps=h['surface_pressure']?.[i]; if(ps!=null&&p>ps) return [];
-      return [{p,t,rh,z,ws:h[`wind_speed_${p}hPa`]?.[i]??null,wd:h[`wind_direction_${p}hPa`]?.[i]??null}];
+      if(ps!==null&&p>ps) return [];
+      return [{p,t,rh,z,ws:at(`wind_speed_${p}hPa`,i),wd:at(`wind_direction_${p}hPa`,i),cc:at(`cloud_cover_${p}hPa`,i)}];
     });
-    return levels.length>=3 ? [{time:time*1000,levels}] : [];
+    if(levels.length<3) return [];
+    const t2=at('temperature_2m',i),td=at('dew_point_2m',i);
+    if(ps===null||t2===null||td===null||elevation===null) return [{time:time*1000,levels}];
+    const surface: AirSurface = {p:ps,z:elevation,t:t2,td:Math.min(td,t2),ws:at('wind_speed_10m',i),wd:at('wind_direction_10m',i),gust:at('wind_gusts_10m',i),precip:at('precipitation',i),cape:at('cape',i),cin:at('convective_inhibition',i),low:at('cloud_cover_low',i),mid:at('cloud_cover_mid',i),high:at('cloud_cover_high',i)};
+    return [{time:time*1000,levels,surface}];
   });
   if(!hours.length) throw new Error('Für diesen Ort fehlen vollständige Höhendaten.');
-  return {hours,fetched:Date.now()};
+  return hours;
 }
+const ramp = (stops: readonly (readonly [number, readonly [number, number, number]])[], v: number): [number, number, number] => {
+  const first = stops[0]!, last = stops[stops.length-1]!;
+  if (!(v > first[0])) return [...first[1]]; if (v >= last[0]) return [...last[1]];
+  const i = stops.findIndex(s => v <= s[0]), a = stops[i-1]!, b = stops[i]!, f = (v-a[0])/(b[0]-a[0]);
+  return [0,1,2].map(k => Math.round(a[1][k]!+(b[1][k]!-a[1][k]!)*f)) as [number, number, number];
+};
+export const SPEED_STOPS = [[0,[51,65,85]],[15,[45,125,150]],[30,[52,168,110]],[50,[214,200,60]],[75,[240,140,40]],[100,[226,60,50]],[140,[200,60,190]],[200,[240,200,255]]] as const;
+export const HUMIDITY_STOPS = [[10,[150,96,52]],[35,[196,160,110]],[55,[120,128,134]],[70,[90,160,130]],[85,[40,150,170]],[95,[40,100,200]],[100,[30,60,160]]] as const;
+/** Wind speed in km/h to colour. */
+export const speedRgb = (kmh: number) => ramp(SPEED_STOPS, kmh);
+/** Relative humidity in % to colour: brown dry, blue moist. */
+export const humidityRgb = (rh: number) => ramp(HUMIDITY_STOPS, rh);
+const COMPASS = ['N','NO','O','SO','S','SW','W','NW'];
+export const compass = (deg: number) => COMPASS[Math.round((((deg%360)+360)%360)/45)%8]!;
 
 /** Nearby valid measurements, never a reconstructed radiosonde profile. */
 export function airObservations(stations: LayerStation[], place: {lat:number;lon:number}, now:number) {

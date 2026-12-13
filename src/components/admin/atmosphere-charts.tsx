@@ -1,38 +1,152 @@
 import { TransformWrapper, TransformComponent } from 'react-zoom-pan-pinch';
 import { Button } from '@/components/ui/button';
-import { atPressure, dewpoint, thetaE, thetaW, type AirHour, type AirLevel } from '@/lib/atmosphere';
+import { atPressure, dewpoint, humidityRgb, speedRgb, thetaE, thetaW, type AirHour, type AirLevel } from '@/lib/atmosphere';
+import { dryAdiabat, moistAdiabat, windVector, type Parcel, type Wind } from '@/lib/convection';
 import { tempRgb } from '@/lib/snowcast-view';
 import type { ReactNode } from 'react';
-const W=960,H=370,L=65,R=35,T=25,B=40;
-const y=(p:number)=>T+Math.log(1000/p)/Math.log(1000/300)*(H-T-B);
-const ticks=[1000,925,850,700,600,500,400,300];
-export const airTime=(n:number)=>new Intl.DateTimeFormat('de-CH',{timeZone:'Europe/Zurich',weekday:'short',hour:'2-digit',minute:'2-digit'}).format(n);
-function Zoom({children}:{children:ReactNode}) {
- return <TransformWrapper minScale={1} maxScale={4} wheel={{step:0.05}} doubleClick={{disabled:true}} panning={{velocityDisabled:true}}>
- {({zoomIn,zoomOut,resetTransform})=><><div className="mb-2 flex justify-end gap-1"><Button size="sm" variant="outline" aria-label="Diagramm vergrössern" onClick={()=>zoomIn()}>+</Button><Button size="sm" variant="outline" aria-label="Diagramm verkleinern" onClick={()=>zoomOut()}>−</Button><Button size="sm" variant="ghost" onClick={()=>resetTransform()}>Ansicht zurücksetzen</Button></div><TransformComponent wrapperStyle={{width:'100%',touchAction:'none'}} contentStyle={{width:'100%'}}>{children}</TransformComponent></>}
- </TransformWrapper>;
+
+const W = 960, H = 370, L = 65, R = 35, T = 25, B = 40, TOP = 200, SPAN = Math.log(1000 / TOP);
+const y = (p: number) => T + Math.log(1000 / p) / SPAN * (H - T - B);
+const ticks = [1000, 925, 850, 700, 600, 500, 400, 300, 200];
+export const airTime = (n: number) => new Intl.DateTimeFormat('de-CH', { timeZone: 'Europe/Zurich', weekday: 'short', hour: '2-digit', minute: '2-digit' }).format(n);
+export type SectionMode = 'temp' | 'wind' | 'moist';
+
+function Zoom({ children }: { children: ReactNode }) {
+  return <TransformWrapper minScale={1} maxScale={4} wheel={{ step: 0.05 }} doubleClick={{ disabled: true }} panning={{ velocityDisabled: true }}>
+    {({ zoomIn, zoomOut, resetTransform }) => <>
+      <div className="mb-2 flex justify-end gap-1">
+        <Button size="sm" variant="outline" aria-label="Diagramm vergrössern" onClick={() => zoomIn()}>+</Button>
+        <Button size="sm" variant="outline" aria-label="Diagramm verkleinern" onClick={() => zoomOut()}>−</Button>
+        <Button size="sm" variant="ghost" onClick={() => resetTransform()}>Ansicht zurücksetzen</Button>
+      </div>
+      <TransformComponent wrapperStyle={{ width: '100%', touchAction: 'none' }} contentStyle={{ width: '100%' }}>{children}</TransformComponent>
+    </>}
+  </TransformWrapper>;
 }
-function Grid(){return <>{ticks.map(p=><g key={p}><line x1={L} x2={W-R} y1={y(p)} y2={y(p)} stroke="currentColor" opacity="0.15"/><text x={L-10} y={y(p)+4} textAnchor="end" fill="currentColor" fontSize="12">{p}</text></g>)}<text x="10" y="15" fill="currentColor" fontSize="12">hPa</text></>}
-function Barb({level,x}:{level:AirLevel;x:number}){
- if(level.ws===null||level.wd===null)return null;
- const knots=level.ws/1.852,n=Math.round(knots/5),flags=Math.floor(n/10),full=Math.floor((n%10)/2),half=n%2;
- return <g transform={`translate(${x},${y(level.p)}) rotate(${level.wd})`} stroke="currentColor" fill="currentColor" strokeWidth="1.4"><title>{`${level.p} hPa: ${Math.round(level.ws)} km/h aus ${Math.round(level.wd)}°`}</title>{n===0?<circle r="3" fill="none"/>:<><line y2="-23"/>{Array.from({length:flags},(_,i)=><path key={`f${i}`} d={`M0 ${-23+i*6} l9 4 l-9 2 Z`}/>)}{Array.from({length:full},(_,i)=><line key={`b${i}`} y1={-23+flags*6+i*4} x2="9" y2={-19+flags*6+i*4}/>)}{half?<line y1={-23+flags*6+full*4} x2="5" y2={-21+flags*6+full*4}/>:null}</>}</g>
+function Grid({ py = y, right = W - R }: { py?: (p: number) => number; right?: number }) {
+  return <>
+    {ticks.map(p => <g key={p}><line x1={L} x2={right} y1={py(p)} y2={py(p)} stroke="currentColor" opacity="0.15" /><text x={L - 10} y={py(p) + 4} textAnchor="end" fill="currentColor" fontSize="12">{p}</text></g>)}
+    <text x="10" y="15" fill="currentColor" fontSize="12">hPa</text>
+  </>;
 }
-export function TimeHeight({hours,index,onPick}:{hours:AirHour[];index:number;onPick:(n:number)=>void}){
- const first=hours[0]!.time,last=hours.at(-1)!.time,span=Math.max(1,last-first),x=(time:number)=>L+(time-first)/span*(W-L-R);
- const cells=hours.flatMap((h,i)=>Array.from({length:70},(_,j)=>{
-   const p=1000*Math.exp(-j/70*Math.log(1000/300)),pn=1000*Math.exp(-(j+1)/70*Math.log(1000/300)),a=atPressure(h.levels,(p+pn)/2);if(!a)return null;
-   const td=dewpoint(a.t,a.rh),rgb=tempRgb(a.t),x0=i===0?L:(x(hours[i-1]!.time)+x(h.time))/2,x1=i===hours.length-1?W-R:(x(hours[i+1]!.time)+x(h.time))/2;
-   return <g key={`${i}-${j}`}><rect x={x0} y={y(p)} width={x1-x0+0.3} height={y(pn)-y(p)+0.3} fill={`rgb(${rgb.join(',')})`} opacity="0.72"/>{td!==null&&a.t-td<2?<rect x={x0} y={y(p)} width={x1-x0+0.3} height={y(pn)-y(p)+0.3} fill="url(#air-moist)"/>:null}</g>;
- }));
- const contours=[0,-10].map(th=>hours.flatMap(h=>h.levels.slice(1).flatMap((b,i)=>{const a=h.levels[i]!;if((a.t-th)*(b.t-th)>0||a.t===b.t)return [];const f=(th-a.t)/(b.t-a.t),p=a.p*Math.exp(Math.log(b.p/a.p)*f);return [<circle key={`${th}-${h.time}-${i}`} cx={x(h.time)} cy={y(p)} r={th===0?2.4:1.6} fill={th===0?'white':'#cbd5e1'}/>];})));
- return <Zoom><svg role="img" aria-label="Zeit-Höhen-Schnitt der nächsten 48 Stunden" viewBox={`0 0 ${W} ${H}`} className="block w-full" style={{minHeight:230}}><defs><pattern id="air-moist" width="7" height="7" patternUnits="userSpaceOnUse"><path d="M0 7 L7 0" stroke="white" strokeWidth="1" opacity="0.6"/></pattern></defs>{cells}<Grid/>{contours}{hours.filter((_,i)=>i%6===0).map(h=><g key={h.time}>{h.levels.filter(l=>[925,850,700,600,400,300].includes(l.p)).map(l=><Barb key={l.p} level={l} x={x(h.time)}/>)}<text x={x(h.time)} y={H-12} textAnchor="middle" fontSize="12" fill="currentColor">{h===hours[0]?'Jetzt':airTime(h.time)}</text></g>)}<line x1={x(hours[index]!.time)} x2={x(hours[index]!.time)} y1={T} y2={H-B} stroke="currentColor" strokeWidth="2"/>{hours.map((h,i)=><rect key={`hit${h.time}`} x={i===0?L:(x(hours[i-1]!.time)+x(h.time))/2} y={T} width={Math.max(6,(W-L-R)/hours.length)} height={H-T-B} fill="transparent" onClick={()=>onPick(i)} style={{cursor:'pointer'}}><title>{airTime(h.time)} wählen</title></rect>)}</svg></Zoom>;
+function Barb({ level, x, py = y }: { level: AirLevel; x: number; py?: (p: number) => number }) {
+  if (level.ws === null || level.wd === null) return null;
+  const knots = level.ws / 1.852, n = Math.round(knots / 5), flags = Math.floor(n / 10), full = Math.floor((n % 10) / 2), half = n % 2;
+  return <g transform={`translate(${x},${py(level.p)}) rotate(${level.wd})`} stroke="currentColor" fill="currentColor" strokeWidth="1.4">
+    <title>{`${Math.round(level.p)} hPa: ${Math.round(level.ws)} km/h aus ${Math.round(level.wd)}°`}</title>
+    {n === 0 ? <circle r="3" fill="none" /> : <>
+      <line y2="-23" />
+      {Array.from({ length: flags }, (_, i) => <path key={`f${i}`} d={`M0 ${-23 + i * 6} l9 4 l-9 2 Z`} />)}
+      {Array.from({ length: full }, (_, i) => <line key={`b${i}`} y1={-23 + flags * 6 + i * 4} x2="9" y2={-19 + flags * 6 + i * 4} />)}
+      {half ? <line y1={-23 + flags * 6 + full * 4} x2="5" y2={-21 + flags * 6 + full * 4} /> : null}
+    </>}
+  </g>;
 }
-export function Sounding({hour}:{hour:AirHour}){
- const x=(v:number)=>L+(v+70)/120*(W-L-R-90);
- const curve=(get:(l:AirLevel)=>number|null)=>hour.levels.reduce((out,l)=>{const v=get(l);return v===null?out:out+`${out?'L':'M'}${x(v)},${y(l.p)} `;},'');
- return <Zoom><svg role="img" aria-label="Momentaufnahme mit Temperatur, Taupunkt und Wind" viewBox={`0 0 ${W} ${H}`} className="block w-full" style={{minHeight:230}}><Grid/>{[-60,-40,-20,0,20,40].map(t=><g key={t}><line x1={x(t)} x2={x(t)} y1={T} y2={H-B} stroke="currentColor" opacity={t===0?0.5:0.1}/><text x={x(t)} y={H-15} textAnchor="middle" fill="currentColor" fontSize="12">{t} °C</text></g>)}<path d={curve(l=>l.t)} stroke="#fb7185" strokeWidth="3" fill="none"/><path d={curve(l=>dewpoint(l.t,l.rh))} stroke="#38bdf8" strokeWidth="3" fill="none"/><path d={curve(l=>{const v=thetaW(l.t,l.rh,l.p);return v===null?null:v-273.15})} stroke="#c4b5fd" strokeWidth="2" strokeDasharray="5 3" fill="none"/>{hour.levels.map(l=><Barb key={l.p} level={l} x={W-60}/>)}</svg></Zoom>;
+
+const SECTION = {
+  temp: { label: 'Zeit-Höhen-Schnitt der Temperatur für die nächsten 48 Stunden', barbs: [925, 850, 700, 600, 400, 300], every: 6 },
+  wind: { label: 'Zeit-Höhen-Schnitt des Windes für die nächsten 48 Stunden', barbs: [925, 850, 700, 600, 500, 400, 300, 200], every: 3 },
+  moist: { label: 'Zeit-Höhen-Schnitt von Feuchte und Bewölkung für die nächsten 48 Stunden', barbs: [], every: 6 },
+} as const;
+
+export function TimeHeight({ hours, index, onPick, mode = 'temp' }: { hours: AirHour[]; index: number; onPick: (n: number) => void; mode?: SectionMode }) {
+  const first = hours[0]!.time, last = hours.at(-1)!.time, span = Math.max(1, last - first), x = (time: number) => L + (time - first) / span * (W - L - R);
+  const left = (i: number) => i === 0 ? L : (x(hours[i - 1]!.time) + x(hours[i]!.time)) / 2, right = (i: number) => i === hours.length - 1 ? W - R : (x(hours[i + 1]!.time) + x(hours[i]!.time)) / 2;
+  const rows = 80, cfg = SECTION[mode], strip = mode === 'moist' ? 34 : 0;
+  const cells = hours.flatMap((h, i) => Array.from({ length: rows }, (_, j) => {
+    const p = 1000 * Math.exp(-j / rows * SPAN), pn = 1000 * Math.exp(-(j + 1) / rows * SPAN), a = atPressure(h.levels, (p + pn) / 2); if (!a) return null;
+    const box = { x: left(i), y: y(pn), width: right(i) - left(i) + 0.3, height: y(p) - y(pn) + 0.3 };
+    if (mode === 'wind') return a.ws === null ? null : <rect key={`${i}-${j}`} {...box} fill={`rgb(${speedRgb(a.ws).join(',')})`} opacity="0.85" />;
+    if (mode === 'moist') return <g key={`${i}-${j}`}><rect {...box} fill={`rgb(${humidityRgb(a.rh).join(',')})`} opacity="0.8" />{a.cc != null && a.cc > 5 ? <rect {...box} fill="white" opacity={Math.min(1, a.cc / 100) * 0.55} /> : null}</g>;
+    const td = dewpoint(a.t, a.rh);
+    return <g key={`${i}-${j}`}><rect {...box} fill={`rgb(${tempRgb(a.t).join(',')})`} opacity="0.72" />{td !== null && a.t - td < 2 ? <rect {...box} fill="url(#air-moist)" /> : null}</g>;
+  }));
+  const contours = (mode === 'temp' ? [0, -10] : mode === 'moist' ? [0] : []).map(th => hours.flatMap(h => h.levels.slice(1).flatMap((b, i) => {
+    const a = h.levels[i]!; if ((a.t - th) * (b.t - th) > 0 || a.t === b.t) return [];
+    const f = (th - a.t) / (b.t - a.t), p = a.p * Math.exp(Math.log(b.p / a.p) * f);
+    return [<circle key={`${th}-${h.time}-${i}`} cx={x(h.time)} cy={y(p)} r={th === 0 ? 2.4 : 1.6} fill={th === 0 ? 'white' : '#cbd5e1'} />];
+  })));
+  const wettest = Math.max(1, ...hours.map(h => h.surface?.precip ?? 0));
+  return <Zoom><svg role="img" aria-label={cfg.label} data-section={mode} viewBox={`0 0 ${W} ${H + strip}`} className="block w-full" style={{ minHeight: 230 }}>
+    <defs><pattern id="air-moist" width="7" height="7" patternUnits="userSpaceOnUse"><path d="M0 7 L7 0" stroke="white" strokeWidth="1" opacity="0.6" /></pattern></defs>
+    {cells}<Grid />{contours}
+    {hours.map((h, i) => i % cfg.every === 0 ? <g key={`b${h.time}`}>{h.levels.filter(l => (cfg.barbs as readonly number[]).includes(l.p)).map(l => <Barb key={l.p} level={l} x={x(h.time)} />)}</g> : null)}
+    {hours.map((h, i) => i % 6 === 0 ? <text key={`t${h.time}`} x={x(h.time)} y={H - 12} textAnchor="middle" fontSize="12" fill="currentColor">{i === 0 ? 'Jetzt' : airTime(h.time)}</text> : null)}
+    {strip ? <g data-testid="air-precip-strip"><text x={L - 10} y={H + 20} textAnchor="end" fontSize="11" fill="currentColor">mm/h</text><line x1={L} x2={W - R} y1={H + 28} y2={H + 28} stroke="currentColor" opacity="0.3" />
+      {hours.map((h, i) => { const mm = h.surface?.precip ?? null; if (mm === null || mm <= 0) return null; const bar = Math.max(2, mm / wettest * 26); return <rect key={`p${h.time}`} x={left(i) + 1} width={Math.max(1, right(i) - left(i) - 2)} y={H + 28 - bar} height={bar} fill="#38bdf8"><title>{`${airTime(h.time)}: ${mm.toFixed(1)} mm in der Stunde davor`}</title></rect>; })}
+    </g> : null}
+    <line x1={x(hours[index]!.time)} x2={x(hours[index]!.time)} y1={T} y2={H - B} stroke="currentColor" strokeWidth="2" />
+    {hours.map((h, i) => <rect key={`hit${h.time}`} x={left(i)} y={T} width={Math.max(6, right(i) - left(i))} height={H - T - B} fill="transparent" onClick={() => onPick(i)} style={{ cursor: 'pointer' }}><title>{airTime(h.time)} wählen</title></rect>)}
+  </svg></Zoom>;
 }
-export function LevelTable({hour}:{hour:AirHour}){
- return <div className="overflow-x-auto"><table className="w-full text-right text-sm"><thead><tr className="border-b border-border text-muted-foreground">{['hPa','m ü. M.','T °C','Td °C','θe K','θw °C','Wind km/h','aus °'].map(s=><th className="px-2 py-2 font-medium" key={s}>{s}</th>)}</tr></thead><tbody>{hour.levels.map(l=><tr className="border-b border-border/40" key={l.p}>{[l.p,Math.round(l.z),l.t,dewpoint(l.t,l.rh),thetaE(l.t,l.rh,l.p),(()=>{const w=thetaW(l.t,l.rh,l.p);return w===null?null:w-273.15})(),l.ws,l.wd].map((v,i)=><td key={i} className="whitespace-nowrap px-2 py-2">{v===null?'–':i<=1?String(v):v.toFixed(1)}</td>)}</tr>)}</tbody></table></div>;
+
+const HS = 600, PR = W - R - 85, YB = HS - B, SKEW = 0.75;
+const ys = (p: number) => T + Math.log(1000 / p) / SPAN * (YB - T);
+const xs = (t: number, p: number) => L + (t + 35) / 75 * (PR - L) + (YB - ys(p)) * SKEW;
+const STEPS = Array.from({ length: 17 }, (_, i) => 1000 - i * 50);
+const line = (points: [number, number][]) => points.map(([t, p], i) => `${i ? 'L' : 'M'}${xs(t, p).toFixed(1)},${ys(p).toFixed(1)}`).join(' ');
+let guides: { dry: string[]; moist: string[] } | null = null;
+function adiabats() {
+  guides ??= {
+    dry: Array.from({ length: 11 }, (_, i) => -30 + i * 20).map(theta => line(STEPS.map(p => [dryAdiabat(theta, 1000, p), p]))),
+    moist: Array.from({ length: 7 }, (_, i) => -6 + i * 6).map(start => { let t = start, from = 1000; return line(STEPS.map(p => { t = moistAdiabat(t, from, p); from = p; return [t, p]; })); }),
+  };
+  return guides;
+}
+
+/** Skew-T log-p: isotherms lean to the right, so an isothermal layer is a line parallel to them. */
+export function SkewT({ profile, parcel }: { profile: AirLevel[]; parcel: Parcel | null }) {
+  const lines = adiabats(), path = parcel?.path ?? [];
+  const env = (get: (l: AirLevel) => number | null) => profile.reduce((out, l) => { const v = get(l); return v === null ? out : `${out}${out ? 'L' : 'M'}${xs(v, l.p).toFixed(1)},${ys(l.p).toFixed(1)} `; }, '');
+  const areas = parcel?.lfc != null && parcel.el != null ? path.slice(1).flatMap((b, i) => {
+    const a = path[i]!, warm = a.t + b.t > a.env + b.env, free = b.p <= parcel.lfc! && a.p >= parcel.el!, below = a.p >= parcel.lfc!;
+    if (!(warm && free) && !(!warm && below)) return [];
+    return [<path key={b.p} d={`M${xs(a.t, a.p)},${ys(a.p)} L${xs(b.t, b.p)},${ys(b.p)} L${xs(b.env, b.p)},${ys(b.p)} L${xs(a.env, a.p)},${ys(a.p)} Z`} fill={warm ? '#f43f5e' : '#38bdf8'} opacity="0.3" />];
+  }) : [];
+  const marks: [string, number | null | undefined][] = [['HKN', parcel?.lcl], ['NFK', parcel?.lfc], ['GGN', parcel?.el]];
+  return <Zoom><svg role="img" aria-label="Skew-T-Diagramm mit Temperatur, Taupunkt, gehobenem Luftpaket und Wind" viewBox={`0 0 ${W} ${HS}`} className="block w-full" style={{ minHeight: 320 }}>
+    <defs><clipPath id="air-skew"><rect x={L} y={T} width={PR - L} height={YB - T} /></clipPath></defs>
+    <Grid py={ys} right={PR} />
+    <g clipPath="url(#air-skew)">
+      {Array.from({ length: 16 }, (_, i) => -110 + i * 10).map(t => <line key={t} x1={xs(t, 1000)} y1={YB} x2={xs(t, TOP)} y2={T} stroke={t === 0 ? '#38bdf8' : 'currentColor'} opacity={t === 0 ? 0.7 : 0.16} />)}
+      {lines.dry.map((d, i) => <path key={`d${i}`} d={d} fill="none" stroke="#f59e0b" opacity="0.28" />)}
+      {lines.moist.map((d, i) => <path key={`m${i}`} d={d} fill="none" stroke="#22c55e" opacity="0.32" strokeDasharray="6 4" />)}
+      {areas}
+      <path d={env(l => l.t)} stroke="#fb7185" strokeWidth="3" fill="none" />
+      <path d={env(l => dewpoint(l.t, l.rh))} stroke="#38bdf8" strokeWidth="3" fill="none" />
+      {path.length > 1 ? <path data-testid="air-parcel" d={line(path.map(x => [x.t, x.p]))} stroke="#fbbf24" strokeWidth="2" strokeDasharray="7 4" fill="none" /> : null}
+    </g>
+    {[-30, -20, -10, 0, 10, 20, 30, 40].map(t => <text key={t} x={xs(t, 1000)} y={HS - 15} textAnchor="middle" fill="currentColor" fontSize="12">{t} °C</text>)}
+    {marks.map(([name, p]) => p == null ? null : <g key={name}><line x1={PR - 26} x2={PR} y1={ys(p)} y2={ys(p)} stroke="#fbbf24" strokeWidth="2" /><text x={PR - 30} y={ys(p) + 4} textAnchor="end" fontSize="12" fill="currentColor">{name}</text></g>)}
+    {profile.map(l => <Barb key={l.p} level={l} x={W - 60} py={ys} />)}
+  </svg></Zoom>;
+}
+
+const BANDS: [number, string, string][] = [[1000, '#f43f5e', '0–1 km'], [3000, '#22c55e', '1–3 km'], [6000, '#3b82f6', '3–6 km'], [Infinity, '#a78bfa', 'über 6 km']];
+/** Hodograph: tips of the wind vectors (where the wind blows to) from the ground to about 9 km above it. */
+export function Hodograph({ profile, storm }: { profile: AirLevel[]; storm: Wind | null }) {
+  const ground = profile[0]?.z ?? 0, S = 340, c = S / 2;
+  const points = profile.flatMap(l => l.ws === null || l.wd === null || l.z - ground > 9000 ? [] : [{ ...windVector(l.ws, l.wd), agl: l.z - ground, p: l.p, ws: l.ws, wd: l.wd }]);
+  if (points.length < 2) return <p role="status" className="text-sm text-muted-foreground">Für den Hodographen fehlen Winddaten.</p>;
+  const reach = Math.max(20, Math.ceil(Math.max(...points.map(w => Math.hypot(w.u, w.v)), storm ? Math.hypot(storm.u, storm.v) : 0) / 10) * 10), k = (c - 22) / reach;
+  const sx = (u: number) => c + u * k, sy = (v: number) => c - v * k;
+  return <svg role="img" aria-label="Hodograph: Winddrehung mit der Höhe" viewBox={`0 0 ${S} ${S}`} className="block w-full max-w-sm">
+    {Array.from({ length: reach / 10 }, (_, i) => (i + 1) * 10).map(r => <g key={r}><circle cx={c} cy={c} r={r * k} fill="none" stroke="currentColor" opacity="0.2" /><text x={c + 3} y={c - r * k - 3} fontSize="10" fill="currentColor" opacity="0.7">{r} m/s</text></g>)}
+    <line x1={c - reach * k} x2={c + reach * k} y1={c} y2={c} stroke="currentColor" opacity="0.2" /><line y1={c - reach * k} y2={c + reach * k} x1={c} x2={c} stroke="currentColor" opacity="0.2" />
+    <text x={S - 4} y={c - 4} textAnchor="end" fontSize="10" fill="currentColor">nach O</text><text x={c + 4} y={12} fontSize="10" fill="currentColor">nach N</text>
+    {points.slice(1).map((b, i) => { const a = points[i]!, tone = BANDS.find(x => a.agl < x[0])![1]; return <line key={b.p} x1={sx(a.u)} y1={sy(a.v)} x2={sx(b.u)} y2={sy(b.v)} stroke={tone} strokeWidth="2.5" strokeLinecap="round" />; })}
+    {points.map(w => <circle key={w.p} cx={sx(w.u)} cy={sy(w.v)} r="2.6" fill="currentColor"><title>{`${Math.round(w.p)} hPa · ${Math.round(w.agl)} m über Boden: ${Math.round(w.ws)} km/h aus ${Math.round(w.wd)}°`}</title></circle>)}
+    {storm ? <g data-testid="air-storm-motion" stroke="currentColor" strokeWidth="2"><line x1={sx(storm.u) - 5} y1={sy(storm.v) - 5} x2={sx(storm.u) + 5} y2={sy(storm.v) + 5} /><line x1={sx(storm.u) - 5} y1={sy(storm.v) + 5} x2={sx(storm.u) + 5} y2={sy(storm.v) - 5} /><title>Geschätzte Zugrichtung eines rechts ausscherenden Gewitters (Bunkers)</title></g> : null}
+  </svg>;
+}
+export const HODOGRAPH_BANDS = BANDS.map(([, tone, label]) => ({ tone, label }));
+
+export function LevelTable({ hour }: { hour: AirHour }) {
+  const head = ['hPa', 'm ü. M.', 'T °C', 'Td °C', 'Feuchte %', 'θe K', 'θw °C', 'Wind km/h', 'aus °'];
+  return <div className="overflow-x-auto"><table className="w-full text-right text-sm">
+    <thead><tr className="border-b border-border text-muted-foreground">{head.map(s => <th className="px-2 py-2 font-medium" key={s}>{s}</th>)}</tr></thead>
+    <tbody>{hour.levels.map(l => <tr className="border-b border-border/40" key={l.p}>
+      {[l.p, Math.round(l.z), l.t, dewpoint(l.t, l.rh), l.rh, thetaE(l.t, l.rh, l.p), (() => { const w = thetaW(l.t, l.rh, l.p); return w === null ? null : w - 273.15; })(), l.ws, l.wd].map((v, i) => <td key={i} className="whitespace-nowrap px-2 py-2">{v === null ? '–' : i <= 1 || i === 4 ? String(Math.round(v)) : v.toFixed(1)}</td>)}
+    </tr>)}</tbody>
+  </table></div>;
 }
