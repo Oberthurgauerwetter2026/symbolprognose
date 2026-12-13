@@ -1,6 +1,6 @@
 ## Handy-Ortsbereich nach Tag und Nacht
-- [x] Heller Tages- und dunkler Nachthintergrund für Ort, Temperatur und aktuelles Symbol; gemeinsame Sonnenzeiten mit dem Symbol, übrige Startseite und Desktop unverändert.
-- [x] 402/375 px: Tag/Nacht mit geladenem Wettersymbol, automatischer Wechsel und Ortswahl geprüft; 1280 px Desktop unverändert. Acht Sonnenzeit-Tests bestanden, Build OK; noch nicht veröffentlicht.
+- [x] Helle Orts-Box entfernt: tagsüber gewohnter blauer Seitenverlauf, nachts dunkler Verlauf samt Kopfzeile, weisse Schrift; gemeinsame Sonnenzeiten mit dem Symbol. Kacheln, Desktop und Detailseiten unverändert.
+- [x] 402/375 px: gewohnter Tagesverlauf, dunkler Nachtverlauf, weisse Schrift ohne Orts-Box, automatischer Wechsel und Ortswahl geprüft; 1280 px Desktop unverändert. Screenshots geprüft, acht Sonnenzeit-Tests bestanden, Build OK; noch nicht veröffentlicht.
 
 ## Seitliche Niederschlagskanten
 - [x] Desktopbreite von App-Radar und Niederschlagssummen auf die projizierte Datenbreite begrenzen; Karte und Bedienung zusammen zentrieren, Handy und Home unverändert.

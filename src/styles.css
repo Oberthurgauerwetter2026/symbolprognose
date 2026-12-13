@@ -440,9 +440,15 @@ html:has(.weather-page) body { background-color: var(--brand-blue); }
 html:has(.weather-page)::view-transition { background-color: var(--brand-blue); }
 .weather-main { background: var(--brand-blue); background: linear-gradient(0deg, var(--brand-blue) 0%, var(--brand-blue-deep) 100%); --wx-fog: #e3e9f2; --wx-fog-edge: rgba(8,20,40,0.55); }
 .weather-header { background-color: var(--brand-blue); }
-.home-current-surface { padding: 1rem; border-radius: 0.75rem; margin-bottom: 1rem; }
-.home-current-surface[data-home-daylight="day"] { --foreground: var(--brand-blue-deep); --muted-foreground: #3e5c7c; --wx-fog: #6b8299; --wx-fog-edge: rgba(255,255,255,0.65); color: var(--foreground); background: linear-gradient(160deg, #e4f3ff, #b7d8f4); box-shadow: 0 6px 20px -12px rgba(3,14,32,0.4); }
-.home-current-surface[data-home-daylight="night"] { --foreground: #ffffff; --muted-foreground: #c0d4eb; color: var(--foreground); background: linear-gradient(160deg, var(--brand-blue-deep), var(--tile-dark)); box-shadow: var(--tile-dark-shadow); }
+/* Keine Orts-Box: am Tag bleibt das Seitenblau, nachts wird nur die Handy-Startseite dunkler. */
+@media (width < 64rem) {
+  .weather-page:has(.home-current-surface[data-home-daylight="night"]) { --home-night-top: #0a1526; --home-night-bottom: #10243d; background-color: var(--home-night-bottom); }
+  .weather-page:has(.home-current-surface[data-home-daylight="night"]) .weather-main { background: linear-gradient(0deg, var(--home-night-bottom), var(--home-night-top)); }
+  .weather-page:has(.home-current-surface[data-home-daylight="night"]) .weather-header { background-color: var(--home-night-top); }
+  html:has(.home-current-surface[data-home-daylight="night"]),
+  html:has(.home-current-surface[data-home-daylight="night"]) body,
+  html:has(.home-current-surface[data-home-daylight="night"])::view-transition { background-color: #10243d; }
+}
 /* Gläserne Reiterleiste der Handy-Startseite: schwebt über dem Inhalt, Desktop hat sie nicht. */
 .home-tabbar { position: fixed; left: 50%; bottom: calc(max(env(safe-area-inset-bottom), 0.5rem) + 0.25rem); translate: -50% 0; z-index: 500; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; width: min(calc(100% - 1.5rem), 26rem); padding: 0.3rem; border: 1px solid rgb(255 255 255 / 0.28); border-radius: 9999px; background: color-mix(in srgb, var(--tile-dark) 52%, transparent); backdrop-filter: blur(18px) saturate(1.6); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.22), 0 14px 32px -10px rgba(3, 14, 32, 0.75); }
 .home-tabbar a { display: flex; min-width: 0; min-height: 3rem; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border-radius: 9999px; font-size: 11px; font-weight: 600; line-height: 1.1; color: rgb(255 255 255 / 0.8); transition: background-color 160ms ease, color 160ms ease; }
