@@ -10,7 +10,7 @@ import { OverviewRadarOutlook, usePointRadarOutlook } from '@/components/overvie
 import { getLayerStations, getSunStations } from '@/lib/current-conditions.functions';
 import { FOG_ENGINE_ENABLED, FOG_WMO, diagnoseFog, fogKindOfWmo } from '@/lib/fog-engine';
 import { NOW_LABELS, mchSymbolLabel, nearestSunStation, observedCondition, radarPhaseNow, radiationOvercast, sunElevation, type NowKind } from '@/lib/current-conditions';
-import { homeSymbolDaylight, readHomeSymbol, saveHomeSymbol, selectHomeSymbol, type HomeSymbol, type SavedHomeSymbol } from '@/lib/home-symbol';
+import { homeNightShare, homeSymbolDaylight, readHomeSymbol, saveHomeSymbol, selectHomeSymbol, type HomeSymbol, type SavedHomeSymbol } from '@/lib/home-symbol';
 import { getWebcamFog } from '@/lib/webcam-fog.functions';
 import { nearestFogObservation } from '@/lib/webcam-fog';
 import { useNearbyLightning, usePublishLiveNow } from '@/components/use-live-hours';
@@ -43,7 +43,7 @@ const SOURCE_HINT = {
 };
 
 /** Grosses Symbol der Startseite: gemessener IST-Zustand (Radar, Sonnenschein), sonst die Lokalprognose der aktuellen Stunde. */
-export function OverviewWeatherSymbol({ location, onDaylightChange }: { location: { lat: number; lon: number } | null; onDaylightChange?: (isDay: boolean | null) => void }) {
+export function OverviewWeatherSymbol({ location, onNightShareChange }: { location: { lat: number; lon: number } | null; onNightShareChange?: (percent: number | null) => void }) {
   const forecast = useOverviewForecast(location);
   const { outlook, now, aloft, checking, settling: radarSettling } = usePointRadarOutlook(location);
   const [saved, setSaved] = useState<SavedHomeSymbol | null>(null);
@@ -87,9 +87,10 @@ export function OverviewWeatherSymbol({ location, onDaylightChange }: { location
   const measuredHour = useMeasuredHourly(data, location, new Date(now));
   const mchCode = index !== null ? measuredHour.get(index)?.mchCode ?? data?.hourly.weathercode_mch?.[index] : undefined;
   const isDay = data ? homeSymbolDaylight(now, data.timezone, data.daily) : elevation >= -0.833;
+  const nightShare = location ? homeNightShare(elevation) : null;
   useLayoutEffect(() => {
-    onDaylightChange?.(location ? isDay : null);
-  }, [isDay, location, onDaylightChange]);
+    onNightShareChange?.(nightShare);
+  }, [nightShare, onNightShareChange]);
   const kind = condition?.kind;
   const source = condition?.source;
   const current = useMemo<HomeSymbol | null>(() => {

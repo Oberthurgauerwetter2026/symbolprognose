@@ -341,3 +341,6 @@
 
 ## SnowCast – Relief und Höhenwind (13. Dez., 10:35 UTC)
 - [x] Relief in Fels-Anthrazit mit silbergrauer Gratlinie (Nutzerwahl A); Windpixel heller und kräftiger, Höhenkälte eisweiss statt dunkelblau; Legende angepasst.
+
+## Handy-Startseite: Tagesgang der Hintergrundfarbe
+- [x] Fliessende Abdunkelung nach Sonnenstand statt hartem Tag/Nacht-Wechsel; 10 Tests grün, 402 px zu fünf Tageszeiten und Desktop unverändert geprüft. Noch nicht veröffentlicht.

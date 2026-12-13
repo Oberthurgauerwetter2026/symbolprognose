@@ -1,10 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { HOME_SYMBOL_KEY, homeSymbolDaylight, readHomeSymbol, saveHomeSymbol, selectHomeSymbol, type HomeSymbol, type SavedHomeSymbol } from './home-symbol';
+import { HOME_SYMBOL_KEY, homeNightShare, homeSymbolDaylight, readHomeSymbol, saveHomeSymbol, selectHomeSymbol, type HomeSymbol, type SavedHomeSymbol } from './home-symbol';
 
 const location = { lat: 47.546, lon: 9.298 };
 const now = 1_800_000_000_000;
 const snow: SavedHomeSymbol = { ...location, savedAt: now - 1000, condition: { kind: 'snow', source: 'radar' }, code: 3, mchCode: null, isDay: false };
 const model: HomeSymbol = { condition: { kind: 'model', source: 'model' }, code: 3, mchCode: 1, isDay: false };
+
+describe('home page night share', () => {
+  it('is fully dark at night and fully bright with a high sun', () => {
+    expect(homeNightShare(-30)).toBe(100);
+    expect(homeNightShare(-6)).toBe(100);
+    expect(homeNightShare(12)).toBe(0);
+    expect(homeNightShare(60)).toBe(0);
+  });
+  it('brightens step by step through dawn and darkens again towards dusk', () => {
+    const shares = [-6, -3, 0, 3, 6, 9, 12].map(homeNightShare);
+    for (let i = 1; i < shares.length; i++) expect(shares[i]!).toBeLessThan(shares[i - 1]!);
+    expect(homeNightShare(3)).toBe(50);
+  });
+});
 
 describe('stable home symbol', () => {
   const daily = { time: ['2026-12-12'], sunrise: ['2026-12-12T08:01'], sunset: ['2026-12-12T16:31'] };

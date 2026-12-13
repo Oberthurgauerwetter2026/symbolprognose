@@ -20,6 +20,12 @@ export function homeSymbolDaylight(now: number, timezone: string, daily: { time?
   return isDayAtIso(iso, daily);
 }
 
+/** Share of the night look on the phone home page, in whole percent: full below civil dusk (-6°), none once the sun stands 12° high, eased in between. */
+export function homeNightShare(elevation: number): number {
+  const t = Math.min(1, Math.max(0, (12 - elevation) / 18));
+  return Math.round(t * t * (3 - 2 * t) * 100);
+}
+
 /** A short bridge for the same place only, never a substitute for completed measurements. */
 export function selectHomeSymbol(current: HomeSymbol | null, saved: SavedHomeSymbol | null, location: Position | null, settling: boolean, now: number, daylight?: boolean): HomeSymbol | null {
   if (!location) return null;
