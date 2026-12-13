@@ -43,7 +43,7 @@ const SOURCE_HINT = {
 };
 
 /** Grosses Symbol der Startseite: gemessener IST-Zustand (Radar, Sonnenschein), sonst die Lokalprognose der aktuellen Stunde. */
-export function OverviewWeatherSymbol({ location }: { location: { lat: number; lon: number } | null }) {
+export function OverviewWeatherSymbol({ location, onDaylightChange }: { location: { lat: number; lon: number } | null; onDaylightChange?: (isDay: boolean | null) => void }) {
   const forecast = useOverviewForecast(location);
   const { outlook, now, aloft, checking, settling: radarSettling } = usePointRadarOutlook(location);
   const [saved, setSaved] = useState<SavedHomeSymbol | null>(null);
@@ -87,6 +87,9 @@ export function OverviewWeatherSymbol({ location }: { location: { lat: number; l
   const measuredHour = useMeasuredHourly(data, location, new Date(now));
   const mchCode = index !== null ? measuredHour.get(index)?.mchCode ?? data?.hourly.weathercode_mch?.[index] : undefined;
   const isDay = data ? homeSymbolDaylight(now, data.timezone, data.daily) : elevation >= -0.833;
+  useLayoutEffect(() => {
+    onDaylightChange?.(location ? isDay : null);
+  }, [isDay, location, onDaylightChange]);
   const kind = condition?.kind;
   const source = condition?.source;
   const current = useMemo<HomeSymbol | null>(() => {

@@ -1,3 +1,7 @@
+## Handy-Ortsbereich nach Tag und Nacht
+- [x] Heller Tages- und dunkler Nachthintergrund für Ort, Temperatur und aktuelles Symbol; gemeinsame Sonnenzeiten mit dem Symbol, übrige Startseite und Desktop unverändert.
+- [x] 402/375 px: Tag/Nacht mit geladenem Wettersymbol, automatischer Wechsel und Ortswahl geprüft; 1280 px Desktop unverändert. Acht Sonnenzeit-Tests bestanden, Build OK; noch nicht veröffentlicht.
+
 ## Seitliche Niederschlagskanten
 - [x] Desktopbreite von App-Radar und Niederschlagssummen auf die projizierte Datenbreite begrenzen; Karte und Bedienung zusammen zentrieren, Handy und Home unverändert.
 - [x] Laufende Karten auf 1651×1241, 1920×1080, 1280×1800, 1366×768 und 402×725 geprüft: seitliche Datenabdeckung, Quellen und Regen/Schnee/Prognose/72 h; kein Desktop-Seitenscrollen. Screenshots geprüft, Build OK; noch nicht veröffentlicht.

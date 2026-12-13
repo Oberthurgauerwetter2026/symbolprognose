@@ -128,6 +128,7 @@ function WeatherOverview() {
   const locationSelection = useRef(new HomeLocationSelection());
   const [manualLocation, setManualLocation] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [homeDaylight, setHomeDaylight] = useState<boolean | null>(null);
   const [sharing, setSharing] = useState(false);
   const sharePending = useRef(false);
   async function shareSite(app: boolean) {
@@ -388,7 +389,7 @@ function WeatherOverview() {
       <div className="min-w-0 lg:flex lg:flex-col lg:pb-6">
       {tab !== 'home' && <h1 className="pb-4 font-display text-2xl font-semibold lg:hidden">{HOME_TAB_NAMES[tab]}</h1>}
       <section aria-label="Wetter an deinem Ort" className={`pb-6 sm:pb-8 lg:hidden${tab === 'home' ? '' : ' hidden'}`}>
-        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+        <div data-home-daylight={homeDaylight === null ? undefined : homeDaylight ? 'day' : 'night'} className="home-current-surface grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
           <div className="min-w-0">
             <div className="flex items-center gap-2"><MapPin className="size-4 shrink-0" /><h1 onClick={tapPlaceName} className="min-w-0 break-words font-display text-2xl font-semibold sm:text-4xl">{location?.name ?? (locating ? 'Standort wird ermittelt …' : 'Ort wählen')}</h1>{homeWarning && <Link to="/karten/warnungen" viewTransition onClick={() => openCard('/karten/warnungen')} title="Aktive Warnung – Warnkarte öffnen" aria-label={`${homeWarningText} – Warnkarte öffnen`} className="ml-1 grid size-9 shrink-0 place-items-center rounded-full shadow-md ring-2 ring-white/70" style={{ backgroundColor: LEVELS[3].color, color: LEVELS[3].textOnColor }}><TriangleAlert className="size-5" aria-hidden /></Link>}</div>
             {previousLocation && <p role="status" className="mt-1 text-xs text-muted-foreground">Letzter Standort{locating ? ' · wird überprüft …' : ''}</p>}
@@ -407,7 +408,7 @@ function WeatherOverview() {
               <dt>Station</dt><dd>{station && nearest ? `${station.name} (${nearest.distance.toFixed(1)} km)` : '–'}</dd>
             </dl>}
           </div>
-          <OverviewWeatherSymbol location={location} />
+          <OverviewWeatherSymbol location={location} onDaylightChange={setHomeDaylight} />
         </div>
         {searchOpen && <div className="weather-surface relative z-30 mt-3 rounded-md bg-card p-3"><LocationSearch preventMobileZoom onSelect={place => chooseLocation({ name: place.name, lat: place.latitude, lon: place.longitude })} /><div className="mt-3 flex flex-wrap gap-1.5">{SPOTS.map(spot => <Button key={spot.id} size="sm" variant="outline" className="h-7 rounded-full border-border bg-card px-2.5 text-xs text-foreground" onClick={() => chooseLocation({ name: spot.name, lat: spot.lat, lon: spot.lon })}>{spot.name}</Button>)}</div></div>}
         <OverviewHourlyForecast location={location} onOpen={() => openCard('/karten/lokal')} morph={morph === '/karten/lokal'} />
