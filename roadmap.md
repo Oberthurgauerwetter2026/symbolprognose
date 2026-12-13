@@ -1,5 +1,9 @@
 # Offene Aufgaben
 
+## Aktuelle Kartenbilder für Seite und Teilen (13. Dez., 11:51 UTC)
+- [ ] Jede veröffentlichte Karte erhält automatisch ein aktuelles 1200×630-Titelbild; kompakt auf der Seite und als Linkvorschau beim Teilen. Allgemeine Startseiten-Empfehlungen behalten das Markenlogo.
+- [ ] Automatische Aktualisierung über bestehenden Zeitplan; bei fehlgeschlagenem Bildlauf bleibt das letzte gültige Bild erhalten. Browserprüfung und Metadatenkontrolle.
+
 ## Schneefallgrenze veröffentlichen und Messaktualität
 - [x] Grünen Jetzt-Marker entfernt; Play und Jetzt auf 402/1280 px geprüft.
 - [x] Letzte lokale Messungen mit Zeit/Alter getrennt vom unveränderten Modellprofil; 46 Tests grün und echte Mess-/Modelldaten auf 402/1280 px geprüft (Redaktionsprüfung nachgebildet).
