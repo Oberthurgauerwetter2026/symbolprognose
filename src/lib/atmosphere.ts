@@ -71,6 +71,15 @@ export function airFromNow(hours: AirHour[], now: number): AirHour[] {
   const surface: AirSurface = {p:mix(s.p,e.p),z:s.z,t:mix(s.t,e.t),td:mix(s.td,e.td),ws:soft(s.ws,e.ws),wd:turn(s.wd,e.wd),gust:soft(s.gust,e.gust),precip:e.precip,cape:soft(s.cape,e.cape),cin:soft(s.cin,e.cin),low:soft(s.low,e.low),mid:soft(s.mid,e.mid),high:soft(s.high,e.high)};
   return [{time:now,levels,surface},...future];
 }
+/** Cloud cover in eighths as observers report it: 0/8 only for a clear sky, 8/8 only for a closed deck. */
+export function okta(cover: number | null): number | null {
+  if (cover === null || !Number.isFinite(cover)) return null;
+  if (cover <= 0) return 0;
+  if (cover >= 100) return 8;
+  return Math.min(7, Math.max(1, Math.round(cover / 12.5)));
+}
+/** Share (0–1) of a level's layer that a drawn cloud fills; below 10 % cover nothing is drawn. */
+export const cloudThickness = (cover: number | null) => cover === null || cover < 10 ? 0 : Math.min(1, (cover - 10) / 80);
 export function zeroHeights(levels: AirLevel[]): number[] {
   return levels.slice(1).flatMap((b,i) => { const a=levels[i]!; return a.t*b.t<=0 && a.t!==b.t ? [a.z+(b.z-a.z)*(-a.t)/(b.t-a.t)] : []; });
 }

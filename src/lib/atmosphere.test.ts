@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { airObservations, dewpoint, thetaE, thetaW, atPressure, airFromNow, zeroHeights, type AirLevel } from './atmosphere';
+import { airObservations, cloudThickness, okta, dewpoint, thetaE, thetaW, atPressure, airFromNow, zeroHeights, type AirLevel } from './atmosphere';
 const lv=(p:number,t:number,z:number,wd=350):AirLevel=>({p,t,z,rh:80,ws:20,wd});
 describe('Atmosphärenanalyse',()=>{
  it('Taupunkt entspricht bei Sättigung der Temperatur; trockene Luft liegt darunter',()=>{expect(dewpoint(10,100)).toBeCloseTo(10);expect(dewpoint(20,50)).toBeCloseTo(9.27,1);expect(dewpoint(10,0)).toBeNull();});
@@ -13,4 +13,9 @@ describe('Atmosphärenanalyse',()=>{
 describe('Aktualität der Stationsmessung',()=>{
  const station={id:'GUT',lat:47.603,lon:9.279,altitude:440,humidity:80,temperature:5,rain:null,t:10000000};
  it('zeigt nur gültige Messungen bis 45 Minuten im 50-km-Umkreis',()=>{const now=station.t+45*60000;expect(airObservations([station],station,now)).toHaveLength(1);expect(airObservations([station],station,now+1)).toEqual([]);expect(airObservations([{...station,t:now+1}],station,now)).toEqual([]);expect(airObservations([{...station,lat:48.603}],station,now)).toEqual([]);expect(airObservations([{...station,temperature:null}],station,now)).toEqual([]);});
+});
+
+describe('Bewölkung in Achteln',()=>{
+ it('meldet 0/8 nur bei wolkenlos und 8/8 nur bei geschlossener Decke',()=>{expect(okta(0)).toBe(0);expect(okta(3)).toBe(1);expect(okta(50)).toBe(4);expect(okta(75)).toBe(6);expect(okta(99)).toBe(7);expect(okta(100)).toBe(8);expect(okta(null)).toBeNull();});
+ it('zeichnet unter 10 % keine Wolke und füllt die Schicht ab 90 % ganz',()=>{expect(cloudThickness(null)).toBe(0);expect(cloudThickness(9)).toBe(0);expect(cloudThickness(50)).toBeCloseTo(0.5);expect(cloudThickness(95)).toBe(1);});
 });

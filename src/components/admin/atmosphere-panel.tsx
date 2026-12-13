@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { AIR_PLACES, HUMIDITY_STOPS, SPEED_STOPS, airObservations, compass, dewpoint, airFromNow, humidityRgb, loadAtmosphere, speedRgb, thetaE, thetaW, zeroHeights, type AirHour } from '@/lib/atmosphere';
+import { Pause, Play, SkipBack, SkipForward } from 'lucide-react';
+import { AIR_PLACES, HUMIDITY_STOPS, SPEED_STOPS, airObservations, compass, dewpoint, airFromNow, humidityRgb, loadAtmosphere, okta, speedRgb, thetaE, thetaW, zeroHeights, type AirHour } from '@/lib/atmosphere';
 import { airProfile, bulkShear, heightAtPressure, helicity, liftParcel, mixedParcel, precipitableWater, stormMotion, surfaceParcel } from '@/lib/convection';
 import { getLayerStations, getSunStations } from '@/lib/current-conditions.functions';
 import { tempRgb } from '@/lib/snowcast-view';
@@ -27,7 +28,7 @@ function analyse(hour: AirHour) {
 }
 
 export default function AtmospherePanel() {
-  const [place, setPlace] = useState<string>('guettingen'), [index, setIndex] = useState(0), [now, setNow] = useState(() => Date.now()), [view, setView] = useState('wind');
+  const [place, setPlace] = useState<string>('guettingen'), [index, setIndex] = useState(0), [now, setNow] = useState(() => Date.now()), [view, setView] = useState('wind'), [playing, setPlaying] = useState(false), [pace, setPace] = useState(500);
   const selected = AIR_PLACES.find(p => p.id === place) ?? AIR_PLACES[0];
   const q = useQuery({ queryKey: ['admin', 'atmosphere', place], queryFn: () => loadAtmosphere(selected), staleTime: 30 * 60000, retry: false });
   useEffect(() => { const update = () => setNow(Date.now()); const id = setInterval(update, 60000); document.addEventListener('visibilitychange', update); return () => { clearInterval(id); document.removeEventListener('visibilitychange', update); }; }, []);
@@ -35,6 +36,9 @@ export default function AtmospherePanel() {
   const observed = airObservations(measurements.data?.stations ?? [], selected, now);
   const hours = useMemo(() => airFromNow(q.data?.hours ?? [], now), [q.data, now]), at = Math.min(index, hours.length - 1), picked = hours[at];
   const a = useMemo(() => picked ? analyse(picked) : null, [picked]);
+  const count = hours.length;
+  useEffect(() => { if (!playing || count < 2) return; const id = setInterval(() => setIndex(i => (Math.min(i, count - 1) + 1) % count), pace); return () => clearInterval(id); }, [playing, pace, count]);
+  const step = (by: number) => { setPlaying(false); setIndex((at + by + count) % count); };
   const l850 = picked?.levels.find(l => l.p === 850), s = picked?.surface, sb = a?.surfaceParcel, ml = a?.mixed;
   const speed = (ms: number | null | undefined) => ms == null ? 'nicht verfügbar' : `${ms.toFixed(1)} m/s (${Math.round(ms * 1.944)} kn)`;
   const section = (mode: 'temp' | 'wind' | 'moist', title: string, legend: ReactNode) => <section className={card}>
@@ -58,10 +62,6 @@ export default function AtmospherePanel() {
     </section>
     <p data-testid="atmosphere-data-status" className="text-sm text-muted-foreground">Modell: ICON-D2 · {q.data ? `Daten abgerufen ${airTime(q.data.fetched)}` : 'Daten noch nicht verfügbar'}. Der Abrufzeitpunkt ist nicht der Modelllauf: dessen Startzeit ist hier nicht bestätigt. Gewählter Zustand: {picked ? airTime(picked.time) : 'nicht verfügbar'}. Wind und Höhenstruktur stammen aus dem Modell, nicht aus diesen Stationsmessungen.</p>
     {q.isPending ? <p role="status">Atmosphäre wird geladen …</p> : q.isError ? <p role="alert">{q.error.message} Bitte später erneut versuchen.</p> : !picked || !a ? <p role="alert">Der Modelllauf deckt die aktuelle Zeit nicht mehr ab. Bitte Daten aktualisieren.</p> : <>
-      <section className={card}>
-        <label className="grid gap-2 text-sm font-medium">Zeitpunkt: {at === 0 ? `Jetzt (${airTime(picked.time)})` : airTime(picked.time)}<input aria-label="Zeitpunkt" type="range" min="0" max={hours.length - 1} step="1" value={at} onChange={e => setIndex(Number(e.target.value))} /></label>
-        <p className="mt-2 text-sm text-muted-foreground">Gilt für alle Ansichten; ein Klick in einen Zeit-Höhen-Schnitt wählt dieselbe Stunde.{hours.at(-1)!.time < now + 47 * 3600000 ? ` Dieser Modelllauf reicht nur bis ${airTime(hours.at(-1)!.time)}; fehlende Stunden werden nicht ergänzt.` : ''}</p>
-      </section>
       <Tabs value={view} onValueChange={setView}>
         <TabsList className="h-auto flex-wrap justify-start">
           <TabsTrigger value="wind">Wind</TabsTrigger><TabsTrigger value="moist">Wolken & Feuchte</TabsTrigger><TabsTrigger value="temp">Temperatur</TabsTrigger><TabsTrigger value="sounding">Sounding & Konvektion</TabsTrigger>
@@ -76,13 +76,13 @@ export default function AtmospherePanel() {
           {section('wind', 'Wind im Zeit-Höhen-Schnitt', <><p className="mb-2 text-sm text-muted-foreground">Farbe: Windgeschwindigkeit · Windfiedern in Knoten, alle drei Stunden</p><Scale label="Windfarbskala" stops={SPEED_STOPS.slice(0, 7).map(x => x[0])} tone={speedRgb} unit="km/h" /></>)}
         </TabsContent>
         <TabsContent value="moist" className="space-y-5">
-          {section('moist', 'Wolken und Feuchte', <><p className="mb-2 text-sm text-muted-foreground">Farbe: relative Feuchte · weisser Schleier: Bewölkung der Höhe · gestrichelte Linien: Grenzen zwischen tiefen, mittelhohen und hohen Wolken (800 und 400 hPa) · weisse Punkte: 0 °C · Streifen unten: Bedeckung je Stockwerk (weiss = bedeckt), darunter Niederschlag je Stunde</p><Scale label="Feuchtefarbskala" stops={HUMIDITY_STOPS.slice(0, 6).map(x => x[0])} tone={humidityRgb} unit="%" /></>)}
+          {section('moist', 'Wolken und Feuchte', <><p className="mb-2 text-sm text-muted-foreground">Helle Flächen: Wolken auf ihrer Höhe, je dicker, desto dichter bedeckt · dezente Farbe dahinter: relative Feuchte · gestrichelte Linien: Grenzen zwischen tiefen, mittelhohen und hohen Wolken · blaue Punkte: 0 °C · Säulen unten: Bedeckung je Stockwerk in Achteln (voll = 8/8), darunter Niederschlag je Stunde</p><Scale label="Feuchtefarbskala" stops={HUMIDITY_STOPS.slice(0, 6).map(x => x[0])} tone={humidityRgb} unit="%" /></>)}
           <section className={card}>
             <h2 className="text-lg font-semibold">Wolken und Wasserdampf · {airTime(picked.time)}</h2>
             <ul data-testid="air-cloud-now" className="my-4 grid gap-2">{DECKS.map(d => { const cover = s?.[d.key] ?? null; return <li key={d.key} className="grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)_3.5rem] items-center gap-3 text-sm">
               <span><span className="font-medium">{d.label}</span><span className="block text-xs text-muted-foreground">{d.range}</span></span>
-              <span className="h-5 overflow-hidden rounded-sm bg-slate-800"><span className="block h-full bg-white" style={{ width: `${cover ?? 0}%` }} /></span>
-              <span className="text-right font-semibold">{cover === null ? '–' : `${Math.round(cover)} %`}</span>
+              <span data-okta={okta(cover) ?? ''} className="grid h-5 grid-cols-8 gap-0.5">{Array.from({ length: 8 }, (_, i) => <span key={i} className={`rounded-xs ${i < (okta(cover) ?? 0) ? 'bg-slate-200' : 'bg-slate-800'}`} />)}</span>
+              <span className="text-right font-semibold">{cover === null ? '–' : `${okta(cover)}/8`}<span className="block text-xs font-normal text-muted-foreground">{cover === null ? '' : `${Math.round(cover)} %`}</span></span>
             </li>; })}</ul>
             <Facts items={[['Niederschlag (Stunde davor)', text(s?.precip, 'mm')], ['Ausfällbares Wasser', text(a.water, 'mm')], ['Wolkenbasis eines Bodenpakets', a.level(sb?.lcl)], ['Feuchte auf 850 hPa', text(l850?.rh, '%', 0)], ['Taupunkt am Boden', text(s?.td, '°C')]]} />
             <p className="mt-3 text-xs text-muted-foreground">Die Bewölkung je Höhe leitet der Datenanbieter aus der Modellfeuchte ab; sie ist ein Hinweis, kein Wolkennachweis. Das ausfällbare Wasser umfasst die Säule bis 200 hPa.</p>
@@ -112,6 +112,24 @@ export default function AtmospherePanel() {
           <details className={card}><summary className="cursor-pointer font-medium">Druckflächen und Einzelwerte</summary><LevelTable hour={picked} /></details>
         </TabsContent>
       </Tabs>
+      <section aria-label="Zeitsteuerung" data-testid="air-timebar" className="sticky bottom-2 z-20 rounded-lg border border-border bg-card/95 p-3 shadow-lg backdrop-blur">
+        <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
+          <div className="flex items-center gap-1">
+            <Button size="icon" variant="ghost" aria-label="Eine Stunde zurück" onClick={() => step(-1)}><SkipBack className="size-4" /></Button>
+            <Button size="icon" aria-label={playing ? 'Anhalten' : 'Abspielen'} onClick={() => setPlaying(v => !v)}>{playing ? <Pause className="size-4" /> : <Play className="size-4" />}</Button>
+            <Button size="icon" variant="ghost" aria-label="Eine Stunde vor" onClick={() => step(1)}><SkipForward className="size-4" /></Button>
+          </div>
+          <div className="min-w-0">
+            <div className="flex items-center justify-between gap-3 text-sm">
+              <span data-testid="air-time-label" className="truncate font-semibold">{at === 0 ? `Jetzt · ${airTime(picked.time)}` : `${airTime(picked.time)} · +${Math.round((picked.time - hours[0]!.time) / 3600000)} h`}</span>
+              <select aria-label="Abspieltempo" className="h-8 shrink-0 rounded-md border border-input bg-background px-2 text-xs text-foreground" value={pace} onChange={e => setPace(Number(e.target.value))}><option value={900}>langsam</option><option value={500}>normal</option><option value={220}>schnell</option></select>
+            </div>
+            <input aria-label="Zeitpunkt" className="mt-1 block w-full" type="range" min="0" max={count - 1} step="1" value={at} onChange={e => { setPlaying(false); setIndex(Number(e.target.value)); }} />
+            <div aria-hidden className="relative h-4 text-[11px] text-muted-foreground">{hours.map((h, i) => i % 12 === 0 && i < count - 9 ? <span key={h.time} className="absolute -translate-x-1/2 first:translate-x-0" style={{ left: `${i / (count - 1) * 100}%` }}>{i === 0 ? 'Jetzt' : `+${i} h`}</span> : null)}<span className="absolute right-0">+{count - 1} h</span></div>
+          </div>
+        </div>
+      </section>
+      {hours.at(-1)!.time < now + 47 * 3600000 ? <p className="text-xs text-muted-foreground">Dieser Modelllauf reicht nur bis {airTime(hours.at(-1)!.time)}; fehlende Stunden werden nicht ergänzt.</p> : null}
       <p className="text-xs text-muted-foreground">Quelle: DWD ICON-D2 (2,2 km), bereitgestellt durch Open-Meteo · abgerufen {airTime(q.data!.fetched)}. Taupunkt aus relativer Feuchte; θe nach Bolton, θw wie in der Bodendruckanalyse. Paketkennzahlen (CAPE, CIN, Niveaus, Lifted Index), ausfällbares Wasser, Scherung und Helizität sind hier aus höchstens 14 Druckflächen und den Bodenwerten des Modells berechnet, mit virtueller Temperatur und der Zugrichtung nach Bunkers; feine Sperrschichten zwischen den Flächen fehlen, deshalb können sie vom CAPE des Modells abweichen. Fehlende Druckflächen bleiben ohne Wert; die Grafiken interpolieren zwischen vorhandenen Flächen. Scrollrad und Zweifinger-Geste zoomen; «Ansicht zurücksetzen» stellt das ganze Diagramm wieder her.</p>
     </>}
   </div>;

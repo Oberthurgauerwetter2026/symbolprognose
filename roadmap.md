@@ -1,5 +1,6 @@
 ## Atmosphärenanalyse nach Vorbild alpen-wetter
 - [x] Reiter Wind (animierte Höhenebenen + Zeit-Höhen-Schnitt), Wolken & Feuchte, Temperatur, Sounding & Konvektion (Skew-T, Paket, Hodograph, Kennzahlen); gemeinsame Zeitwahl, Messabgleich unverändert.
+- [x] Wolken als klare Schichten auf ihrer Höhe mit dezenter Feuchte, Bedeckung je Stockwerk in Achteln, Abspielleiste (Abspielen, Stundenschritte, Tempo) direkt unter den Ansichten.
 - [ ] Antwort offen: Windanimation als Ebenen übereinander (gebaut) oder seitlich wie in der Schneefallgrenze.
 
 ## Handy-Ortsbereich nach Tag und Nacht
