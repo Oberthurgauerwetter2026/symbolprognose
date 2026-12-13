@@ -1,0 +1,1 @@
+- Station product desktop surfaces use useDesktopStationFit to measure remaining height after controls, stats, legend and sources; tables cap their own scroll area, because the chart/map must fill the viewport without page scrolling while phones and other products stay unchanged.

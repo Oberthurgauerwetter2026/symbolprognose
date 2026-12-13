@@ -1,3 +1,7 @@
+## Messwerte auf Desktop einpassen
+- [x] Diagramme und Summenkarte nutzen die gemessene freie Bildschirmhöhe inklusive Bedienung, Legende und Quellen; Tabellenhöhe begrenzt, Handy und Live-Messwerte unverändert.
+- [x] Geladene Kurven und Summenkarte auf 1280×1800, 1651×1241, 1366×768 und 402×725 geprüft; alle Messgrössen, freier Zeitraum und Tabelle bedienbar, Desktop ohne Seitenscrollen, Handy unverändert. Screenshots geprüft; Build OK. Noch nicht veröffentlicht.
+
 ## Bericht: Temperatur und Wind getrennt bearbeiten
 - [x] Eigene Wetter-, Temperatur- und Windfelder in Prognoseblöcken und Aussichtstagen; öffentliche Textblöcke bleiben gleich.
 - [x] 24 Tests bestanden. 1280/402 px mit nachgebildeter Anmeldung: getrennte Felder, unabhängige Änderungen, gemeinsamer Vorschautext und Neuladen des lokalen Entwurfs geprüft; Build OK. Keine echte Speicherung oder Veröffentlichung ausgelöst.

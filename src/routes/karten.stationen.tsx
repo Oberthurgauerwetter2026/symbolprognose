@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { queryOptions, useQuery } from '@tanstack/react-query';
 import { ChartLine, Sigma, Trophy } from 'lucide-react';
@@ -15,6 +15,7 @@ import { initialSumMetric } from '@/lib/station-view';
 import { canonicalLink, ogUrl, logoShareMeta } from '@/lib/seo';
 import { recordsNew, recordsPreview, recordsPublic } from '@/lib/station-records-release';
 import { hasStoredAdminLogin } from '@/components/admin/use-admin-session';
+import { useDesktopStationFit } from '@/hooks/use-desktop-station-fit';
 
 const stationsQuery = () => queryOptions({ queryKey: ['overview-stations'], queryFn: () => getStationExtremes(), staleTime: 60_000, refetchInterval: 120_000 });
 
@@ -61,6 +62,8 @@ export const Route = createFileRoute('/karten/stationen')({
 });
 
 function StationDataPage() {
+  const fitRef = useRef<HTMLDivElement>(null);
+  useDesktopStationFit(fitRef);
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const { data } = useQuery(stationsQuery());
@@ -79,7 +82,7 @@ function StationDataPage() {
   const charts: ChartState = { stationId: stations.some(s => s.id === search.st) ? search.st ?? '' : fallback?.id ?? '', metric: search.m ?? 'temperature', range: search.r ?? 'day', anchor: search.a ?? today, from: search.f ?? today, to: search.t ?? today };
   const sums: SumState = { metric: initialSumMetric(search.sm), period: search.sp ?? 'today', anchor: search.sa ?? today, from: search.sf ?? today, to: search.su ?? today, tempStat: search.ss ?? 'avg', view: search.sv ?? 'map' };
   return <DashboardLayout title="Messwerte">
-    <div className="mx-auto max-w-6xl px-3 py-4 sm:px-8 sm:py-6">
+    <div ref={fitRef} data-station-product className="mx-auto max-w-6xl px-3 py-4 sm:px-8 sm:py-6">
       <Tabs value={tab} onValueChange={value => set({ tab: value === 'summen' || (value === 'rekorde' && records) ? value : 'grafiken' })}>
         <TabsList aria-label="Ansicht" className={`mb-4 grid h-12 w-full gap-1 bg-accent/10 p-1 ${records ? 'grid-cols-3' : 'grid-cols-2'}`}>
           <TabsTrigger value="grafiken" className="h-10 gap-1.5 text-sm data-[state=active]:bg-accent data-[state=active]:text-accent-foreground"><ChartLine className="size-4" />Grafiken</TabsTrigger>
