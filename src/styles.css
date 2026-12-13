@@ -876,6 +876,7 @@ html.home-return::view-transition-new(product-card) { width: 100%; height: auto;
 .sc-stage { background: var(--tile-dark); border: 1px solid var(--border); }
 .sc-glass { background: var(--tile-dark); border: 1px solid var(--border); }
 .sc-glass option { color: #122d4d; }
+.sc-wind-scale { background: linear-gradient(90deg, rgb(226 240 255), rgb(120 188 246), rgb(150 222 220), rgb(240 200 120), rgb(244 158 96)); }
 .sc-temp-scale { background: linear-gradient(90deg, rgb(34 52 112), rgb(70 120 166), rgb(112 156 184), rgb(176 140 98), rgb(176 106 76)); }
 .sc-flake { opacity: 0.95; filter: drop-shadow(0 0 1.5px rgb(220 240 255 / 0.65)); animation: sc-flake 3.4s ease-in-out infinite; }
 .sc-drop { opacity: 0.95; filter: drop-shadow(0 0 1px rgb(140 215 255 / 0.55)); animation: sc-drop 1.8s ease-in-out infinite; }

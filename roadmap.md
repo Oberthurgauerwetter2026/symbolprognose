@@ -284,3 +284,6 @@
 - [ ] Phase von ICON-D2 an einer Schneelage gegen Stationen prüfen; Gewitter-/Schauerlagen sobald Daten vorliegen.
 - [ ] Nowcast: drei weitere Lagen auswerten (Rechnung lief beim Abschluss noch), Bewegung je Niederschlagsgebiet offen.
 - [ ] Live-Hybrid lief um 20:40 im Rückfall «anderer Modelllauf» – Ursache prüfen.
+
+## SnowCast – Relief und Höhenwind (13. Dez., 10:35 UTC)
+- [x] Relief in Fels-Anthrazit mit silbergrauer Gratlinie (Nutzerwahl A); Windpixel heller und kräftiger, Höhenkälte eisweiss statt dunkelblau; Legende angepasst.

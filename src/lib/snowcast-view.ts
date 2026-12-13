@@ -58,10 +58,29 @@ export function tempRgb(t: number): [number, number, number] {
   return last[1];
 }
 
+/**
+ * Helle Fassung der Temperaturskala für die Windpixel: gleiche Farbfolge wie tempRgb, aber auf Nachtblau lesbar –
+ * extreme Höhenkälte leuchtet eisweiss statt ins Dunkle abzutauchen.
+ */
+const WIND_STOPS: [number, [number, number, number]][] = [
+  [-25, [226, 240, 255]], [-15, [170, 214, 255]], [-8, [120, 188, 246]], [-3, [118, 206, 232]], [0, [150, 222, 220]],
+  [3, [214, 220, 180]], [8, [240, 200, 120]], [15, [244, 158, 96]], [25, [238, 112, 96]],
+];
+export function windRgb(t: number): [number, number, number] {
+  const first = WIND_STOPS[0]!, last = WIND_STOPS[WIND_STOPS.length - 1]!;
+  if (t <= first[0]) return first[1];
+  if (t >= last[0]) return last[1];
+  for (let i = 1; i < WIND_STOPS.length; i++) {
+    const [tb, cb] = WIND_STOPS[i]!, [ta, ca] = WIND_STOPS[i - 1]!;
+    if (t <= tb) { const f = (t - ta) / (tb - ta); return [Math.round(lerp(ca[0], cb[0], f)), Math.round(lerp(ca[1], cb[1], f)), Math.round(lerp(ca[2], cb[2], f))]; }
+  }
+  return last[1];
+}
+
 /** Feste Farben des Diagramms (literal, damit der Bildexport sie behält). */
 export const SC = {
   ink: "#122d4d", ice: "#bfe3f7", iceSoft: "#8fc4e6", teal: "#5fd4c8", white: "#f4faff", muted: "#9db4cf", drop: "#bee6fa",
-  terrainTop: "#3a4f6b", terrainBottom: "#0c2038", terrainEdge: "#8ea6c4",
+  terrainTop: "#34373d", terrainBottom: "#14161a", terrainEdge: "#c9ced6",
 } as const;
 
 export type Phase = "freezing" | "snow" | "sleet" | "rain";

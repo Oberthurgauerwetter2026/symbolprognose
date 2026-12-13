@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { flowStep, hash01, tempRgb } from "@/lib/snowcast-view";
+import { flowStep, hash01, windRgb } from "@/lib/snowcast-view";
 
 /** Raster über die Grafikfläche: Zeile 0 = Oberkante, Spalte 0 = Streckenanfang. */
 export type FlowField = {
@@ -16,7 +16,7 @@ export type FlowField = {
 
 const TRAIL = 26, TICK = 0.04, CALM = 1.5;
 // Schweif von hinten nach vorn: Abstand zum Kopf, Deckkraft, Strichstärke
-const BANDS = [[18, 99, 0.05, 0.65], [10, 18, 0.1, 0.75], [5, 10, 0.2, 0.9], [0, 5, 0.36, 1.05]] as const;
+const BANDS = [[18, 99, 0.07, 0.7], [10, 18, 0.14, 0.85], [5, 10, 0.27, 1], [0, 5, 0.46, 1.2]] as const;
 type Particle = { x: number; y: number; u: number; temperature: number; age: number; max: number; dying: boolean; acc: number; hx: number[]; hy: number[] };
 
 export function sampleFlow(f: FlowField, x: number, y: number, w: number, h: number) {
@@ -84,7 +84,7 @@ export function WindFlow({ field, left, top, width, height }: { field: FlowField
       ctx.clearRect(0, 0, width, height);
       for (const p of particles) {
         if (!Number.isFinite(p.temperature)) continue;
-        const tone = tempRgb(p.temperature).join(",");
+        const tone = windRgb(p.temperature).join(",");
         for (const [d0, d1, alpha, lw] of BANDS) {
           const m = p.hx.length + (p.dying ? 0 : 1), from = m - 1 - d0, to = Math.max(0, m - 1 - d1);
           if (m < 2 || from <= to) continue;
