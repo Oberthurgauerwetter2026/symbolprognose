@@ -6,6 +6,7 @@ import { CalendarDays, Check, CloudSun, Copy, Eye, Globe2, Heading1, Moon, Penci
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { ReportTextFields } from './report-text-fields';
 import { WeatherReportArticle } from '@/components/weather-report-view';
 import { discardWeatherReportDraft, getWeatherReport, getWeatherReportDraft, publishWeatherReport, saveWeatherReportDraft } from '@/lib/weather-report.functions';
 import { WEEKDAYS, copyFirstDayToForecast, copyFollowingDayText, defaultEdition, editionWeekday, followOutlookTitle, forecastProblem, joinForecast, nextWeekday, NIGHT_HEADING, reportDraftSchema, reportSchedule, reportSchema, reportTime, rollReport, rememberTexts, scheduleMatches, splitForecast, type ForecastBlock, type ReportDay, type ReportEdition, type ReportInput } from '@/lib/weather-report';
@@ -208,8 +209,7 @@ export default function ReportPanel({ password }: { password: string }) {
             <div><label htmlFor={`report-block-${i}`} className={label}>Block {i + 1}: fette Überschrift</label><Input id={`report-block-${i}`} value={block.heading} maxLength={80} placeholder="Ohne Überschrift" onChange={e => updateBlock(i, { heading: e.target.value.replace(/\*/g, '') })} className="h-12 text-lg font-bold md:text-lg" /></div>
             <Button type="button" variant="outline" size="icon" className="size-11" disabled={blocks.length < 2} aria-label={`Block ${i + 1} entfernen`} title="Block entfernen" onClick={() => updateBlocks(blocks.filter((_, j) => j !== i))}><Trash2 /></Button>
           </div>
-          <label htmlFor={`report-block-text-${i}`} className="sr-only">Text für Block {i + 1}</label>
-          <Textarea id={`report-block-text-${i}`} rows={6} value={block.text} maxLength={Math.max(block.text.length, 7800 - joinForecast(blocks.filter((_, j) => j !== i)).length)} placeholder="Wetter, Temperaturen, Wind" onChange={e => updateBlock(i, { text: e.target.value })} className={`mt-2 ${field}`} />
+          <ReportTextFields id={`report-block-text-${i}`} name={`Block ${i + 1}`} text={block.text} maxLength={Math.max(block.text.length, 7800 - joinForecast(blocks.filter((_, j) => j !== i)).length)} onChange={text => updateBlock(i, { text })} />
           {i === blocks.length - 1 && <Button
             type="button"
             variant="ghost"
@@ -235,8 +235,7 @@ export default function ReportPanel({ password }: { password: string }) {
             <div><label htmlFor={`report-day-${i}`} className={label}>Tag {i + 1}</label><Input id={`report-day-${i}`} list="report-weekdays" value={day.label} maxLength={60} placeholder="Wochentag wählen oder selber schreiben" onChange={e => updateDay(i, { label: e.target.value })} className="h-12 text-lg font-bold md:text-lg" /></div>
             <Button type="button" variant="outline" size="icon" className="size-11" disabled={form.days.length <= 4} aria-label={`Tag ${i + 1} entfernen`} title={form.days.length <= 4 ? 'Vier Tage sind Pflicht.' : 'Tag entfernen'} onClick={() => setDays(form.days.filter((_, j) => j !== i))}><Trash2 /></Button>
           </div>
-          <label htmlFor={`report-day-text-${i}`} className="sr-only">Text für Tag {i + 1}</label>
-          <Textarea id={`report-day-text-${i}`} rows={5} value={day.text} maxLength={4000} placeholder="Wetter, Tiefst- und Höchstwerte, Wind" onChange={e => updateDay(i, { text: e.target.value })} className={`mt-2 ${field}`} />
+          <ReportTextFields id={`report-day-text-${i}`} name={`Tag ${i + 1}`} text={day.text} maxLength={4000} onChange={text => updateDay(i, { text })} />
           <Button
             type="button"
             variant="ghost"

@@ -1,3 +1,7 @@
+## Bericht: Temperatur und Wind getrennt bearbeiten
+- [x] Eigene Wetter-, Temperatur- und Windfelder in Prognoseblöcken und Aussichtstagen; öffentliche Textblöcke bleiben gleich.
+- [x] 24 Tests bestanden. 1280/402 px mit nachgebildeter Anmeldung: getrennte Felder, unabhängige Änderungen, gemeinsamer Vorschautext und Neuladen des lokalen Entwurfs geprüft; Build OK. Keine echte Speicherung oder Veröffentlichung ausgelöst.
+
 ## Desktop-Kartenfläche
 - [x] Breite und Höhe für alle geöffneten Karten und Schneefallgrenze vergrössert; Handy, Home und Post bleiben unverändert.
 - [x] Alle elf Produkte auf 1651×1241, 1280×1800 und 402×725 geprüft: breite Karten, passende Höhen, kein seitlicher Überlauf; SFG-Höhenschalter und Legende bedienbar. Desktop-Screenshots von SFG, Radar und Warnkarte geprüft. Lokalprognose zusätzlich mit echten Stunden für Güttingen in voller Desktop-Breite geprüft und Screenshot kontrolliert; Build OK. Noch nicht veröffentlicht.
