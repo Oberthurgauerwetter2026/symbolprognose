@@ -6,7 +6,7 @@ import { getLayerStations, getSunStations } from '@/lib/current-conditions.funct
 import { tempRgb } from '@/lib/snowcast-view';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { airTime, HODOGRAPH_BANDS, Hodograph, LevelTable, SkewT, Sounding, TimeHeight } from './atmosphere-charts';
+import { airTime, DECKS, HODOGRAPH_BANDS, Hodograph, LevelTable, SkewT, Sounding, TimeHeight } from './atmosphere-charts';
 import { WindLevels } from './wind-levels';
 
 const text = (n: number | null | undefined, unit: string, digits = 1) => n == null ? 'nicht verfügbar' : `${n.toFixed(digits)} ${unit}`;
@@ -68,18 +68,23 @@ export default function AtmospherePanel() {
         </TabsList>
         <TabsContent value="wind" className="space-y-5">
           <section className={card}>
-            <h2 className="text-lg font-semibold">Wind auf den Höhenebenen · {airTime(picked.time)}</h2>
-            <p className="mb-3 text-sm text-muted-foreground">Jede Scheibe ist eine Höhe über {selected.name}, von Süden her gesehen: Norden hinten, Osten rechts. Die Teilchen ziehen in der echten Windrichtung, umso schneller, je stärker der Wind; die Farbe zeigt die Stärke.</p>
+            <h2 className="text-lg font-semibold">Wind über das ganze Höhenprofil · {airTime(picked.time)}</h2>
+            <p className="mb-3 text-sm text-muted-foreground">Die Luftsäule über {selected.name}, von Süden her gesehen: Boden unten, Norden hinten, Osten rechts. Die Teilchen ziehen auf jeder Höhe in der echten Windrichtung, umso schneller, je stärker der Wind; zwischen den Druckflächen ist der Wind interpoliert. Farbe: Stärke · Pfeil rechts: Richtung auf der Karte (Norden oben).</p>
             <WindLevels profile={a.profile} hasSurface={Boolean(s)} />
             <Facts items={[['Böen am Boden', text(s?.gust, 'km/h', 0)], ['Stärkster Wind der Säule', a.strongest ? `${Math.round(a.strongest.ws!)} km/h auf ${a.strongest.p} hPa${a.strongest.wd === null ? '' : ` aus ${compass(a.strongest.wd)}`}` : 'nicht verfügbar'], ['Scherung 0–1 km', speed(a.shear1)], ['Scherung 0–6 km', speed(a.shear6)]]} />
           </section>
           {section('wind', 'Wind im Zeit-Höhen-Schnitt', <><p className="mb-2 text-sm text-muted-foreground">Farbe: Windgeschwindigkeit · Windfiedern in Knoten, alle drei Stunden</p><Scale label="Windfarbskala" stops={SPEED_STOPS.slice(0, 7).map(x => x[0])} tone={speedRgb} unit="km/h" /></>)}
         </TabsContent>
         <TabsContent value="moist" className="space-y-5">
-          {section('moist', 'Wolken und Feuchte', <><p className="mb-2 text-sm text-muted-foreground">Farbe: relative Feuchte · Schraffur: Bewölkung der Höhe ab 60 % · weisse Punkte: 0 °C · Balken unten: Niederschlag je Stunde</p><Scale label="Feuchtefarbskala" stops={HUMIDITY_STOPS.slice(0, 6).map(x => x[0])} tone={humidityRgb} unit="%" /></>)}
+          {section('moist', 'Wolken und Feuchte', <><p className="mb-2 text-sm text-muted-foreground">Farbe: relative Feuchte · weisser Schleier: Bewölkung der Höhe · gestrichelte Linien: Grenzen zwischen tiefen, mittelhohen und hohen Wolken (800 und 400 hPa) · weisse Punkte: 0 °C · Streifen unten: Bedeckung je Stockwerk (weiss = bedeckt), darunter Niederschlag je Stunde</p><Scale label="Feuchtefarbskala" stops={HUMIDITY_STOPS.slice(0, 6).map(x => x[0])} tone={humidityRgb} unit="%" /></>)}
           <section className={card}>
             <h2 className="text-lg font-semibold">Wolken und Wasserdampf · {airTime(picked.time)}</h2>
-            <Facts items={[['Tiefe Wolken', text(s?.low, '%', 0)], ['Mittelhohe Wolken', text(s?.mid, '%', 0)], ['Hohe Wolken', text(s?.high, '%', 0)], ['Niederschlag (Stunde davor)', text(s?.precip, 'mm')], ['Ausfällbares Wasser', text(a.water, 'mm')], ['Wolkenbasis eines Bodenpakets', a.level(sb?.lcl)], ['Feuchte auf 850 hPa', text(l850?.rh, '%', 0)], ['Taupunkt am Boden', text(s?.td, '°C')]]} />
+            <ul data-testid="air-cloud-now" className="my-4 grid gap-2">{DECKS.map(d => { const cover = s?.[d.key] ?? null; return <li key={d.key} className="grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)_3.5rem] items-center gap-3 text-sm">
+              <span><span className="font-medium">{d.label}</span><span className="block text-xs text-muted-foreground">{d.range}</span></span>
+              <span className="h-5 overflow-hidden rounded-sm bg-slate-800"><span className="block h-full bg-white" style={{ width: `${cover ?? 0}%` }} /></span>
+              <span className="text-right font-semibold">{cover === null ? '–' : `${Math.round(cover)} %`}</span>
+            </li>; })}</ul>
+            <Facts items={[['Niederschlag (Stunde davor)', text(s?.precip, 'mm')], ['Ausfällbares Wasser', text(a.water, 'mm')], ['Wolkenbasis eines Bodenpakets', a.level(sb?.lcl)], ['Feuchte auf 850 hPa', text(l850?.rh, '%', 0)], ['Taupunkt am Boden', text(s?.td, '°C')]]} />
             <p className="mt-3 text-xs text-muted-foreground">Die Bewölkung je Höhe leitet der Datenanbieter aus der Modellfeuchte ab; sie ist ein Hinweis, kein Wolkennachweis. Das ausfällbare Wasser umfasst die Säule bis 200 hPa.</p>
           </section>
         </TabsContent>
