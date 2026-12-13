@@ -1,6 +1,7 @@
 # Offene Aufgaben
 
 ## SnowCast – Feinschliff (13. Dez., 09:17 UTC)
+- [x] Bekannte Berg-/Hügelnamen dezent am Profil und Cursor; seitliche Gipfel ausdrücklich bezeichnet, Gipfelhöhen exakt, Ortsnamen/Wetterdaten unverändert. 42 Tests grün; 402/1280 px mit nachgebildeten Wetterdaten geprüft, echtes Handy nicht geprüft. Nicht veröffentlicht.
 - [x] Wind dezenter, Filmstreifen/Kurve kompakt (Kurvenbereich 47 px) und reale Zwischenorte beim Antippen; 41 Tests bestanden und Handy/Computer mit nachgebildeten Wetterdaten geprüft. Echtes Handy nicht geprüft, nicht veröffentlicht.
 - [x] Zoomlösung beurteilt: zuschaltbare geografische Karte empfohlen, weil Profilzoom keine zusätzliche Wetterauflösung schafft. Noch nicht ergänzt: frühere Entfernung der Standardkarte bleibt bestehen, bis der Nutzer die neue zuschaltbare Karte freigibt.
 
