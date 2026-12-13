@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { useAnalyses } from "@/components/snowcast/section-chart";
 import { WindFlow, type FlowField } from "@/components/snowcast/wind-flow";
+import { nearbySnowcastPlace } from "@/lib/snowcast-places";
 import { interpAt, wetBulb, type Level } from "@/lib/snowcast";
 import type { Column, SectionHour } from "@/lib/snowcast-data";
 import { SC, WET_MM, zoneRgba, type Phase, axisTicks, dirName, dryLine, fitLabels, fmtM, groundPhase, hash01, inversionLayers, kmStep, monotonePath, phaseCss, precipParticleCount, sectionWind, probeAt, smoothPath, snowChance, tempRgb } from "@/lib/snowcast-view";
@@ -240,6 +241,7 @@ export function SnowProfile({ hour, marks, terrain, layers: chosen, cursor, onCu
   const pills = [lowest, highest && lowest && highest.z - lowest.z >= 200 && Math.abs(cx(highest.i) - cx(lowest.i)) > 90 && highest.z > cols[highest.i]!.ground + 50 ? highest : null].filter((v): v is { i: number; z: number } => v != null && v.z < top);
   const zoneAt = simple && lowest ? (lowest.i < last / 2 ? last : 0) : -1, zoneZ = zoneAt >= 0 ? an[zoneAt]?.snowLine ?? null : null;
   const probe = cursor ? probeAt(hour, an, Math.max(0, Math.min(kmMax, cursor.km)), simple ? null : cursor.z) : null;
+  const probePlace = probe ? nearbySnowcastPlace(probe, marks.map((m) => ({ ...cols[near(m.km)]!.sample, name: m.name }))) : null;
   // Finger: die Anzeige bleibt nach dem Loslassen kurz stehen, statt sofort zu verschwinden
   const hide = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(hide.current), []);
@@ -356,11 +358,13 @@ export function SnowProfile({ hour, marks, terrain, layers: chosen, cursor, onCu
       {/* Standardansicht: schmale Anzeige am oberen Rand, fährt waagrecht mit und liegt nie unter dem Finger */}
       {probe && simple && (() => { const j = near(probe.km), kind = wet[j] ? phases[j]! : null, tw = 168;
         return <div data-testid="snowcast-tooltip" className="sc-glass sc-tip pointer-events-none absolute z-10 rounded-md px-2.5 py-1.5 text-[11px] leading-tight text-foreground" style={{ width: tw, top: 2, left: Math.max(2, Math.min(W - tw - (fill ? 2 : 46), tipLeft - tw / 2)) }}>
+          {probePlace && <div className="mb-0.5 font-semibold">Bei {probePlace}</div>}
           <div className="flex items-baseline justify-between gap-2"><span className="text-muted-foreground">km {probe.km.toFixed(0)} · {fmtM(probe.ground)} m</span><span className="font-display text-sm font-semibold tabular-nums">{probe.t != null ? `${Math.round(probe.t) + 0}°` : "–"}</span></div>
           <div className="mt-0.5 flex items-baseline justify-between gap-2"><span className="text-muted-foreground">Schneefallgrenze</span><span className="font-semibold tabular-nums">{probe.snowLine != null ? `${fmtM(probe.snowLine)} m` : "–"}</span></div>
           <div className="mt-0.5 font-semibold" style={{ color: kind ? phaseCss(kind, 0.3) : SC.muted }}>{kind ? `${SHORT[kind]} · ${probe.precip.toFixed(1)} mm/h` : "trocken"}</div>
         </div>; })()}
       {probe && !simple && <div data-testid="snowcast-tooltip" className="sc-glass sc-tip pointer-events-none absolute z-10 w-48 rounded-md px-3 py-2 text-xs text-foreground" style={{ left: tipRight ? undefined : tipLeft + 12, right: tipRight ? W - tipLeft + 12 : undefined, top: Math.max(4, Math.min(H - 176, probe.z != null ? y(probe.z) - 40 : t + 8)) }}>
+        {probePlace && <div className="font-semibold">Bei {probePlace}</div>}
         <div className="text-muted-foreground">km {probe.km.toFixed(1)} · {fmtM(probe.z ?? probe.ground)} m</div>
         <div className="mt-0.5 font-display text-2xl font-semibold leading-none">{probe.t != null ? `${probe.t.toFixed(1)}°` : "–"}</div>
         <dl className="mt-1.5 grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-[11px]">

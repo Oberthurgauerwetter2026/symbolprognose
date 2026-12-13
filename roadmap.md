@@ -1,5 +1,9 @@
 # Offene Aufgaben
 
+## SnowCast – Feinschliff (13. Dez., 09:17 UTC)
+- [x] Wind dezenter, Filmstreifen/Kurve kompakt (Kurvenbereich 47 px) und reale Zwischenorte beim Antippen; 41 Tests bestanden und Handy/Computer mit nachgebildeten Wetterdaten geprüft. Echtes Handy nicht geprüft, nicht veröffentlicht.
+- [x] Zoomlösung beurteilt: zuschaltbare geografische Karte empfohlen, weil Profilzoom keine zusätzliche Wetterauflösung schafft. Noch nicht ergänzt: frühere Entfernung der Standardkarte bleibt bestehen, bis der Nutzer die neue zuschaltbare Karte freigibt.
+
 ## SnowCast – Niederschlag und Wind (13. Dez.)
 - [x] Starre Windbänder durch weich auslaufende Fäden über alle verfügbaren Höhen ersetzt; Standardfarben an bestehende Flächen angepasst, Flocken/Tropfen sichtbarer.
 - [x] Handy (375/402 px) und Computer (1280 px) mit nachgebildeten Wetterdaten geprüft: Fäden über mehrere Höhen, Niederschlag sichtbar, Zeitwechsel, reduzierte Bewegung und Handyhöhe.

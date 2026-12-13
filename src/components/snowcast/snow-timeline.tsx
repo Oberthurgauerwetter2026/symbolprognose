@@ -29,7 +29,7 @@ export function SnowTimeline({ hours, previews, idx, frac = 0, nowPos, pos, nowI
   const lowIdx = previews.reduce((m, p, i) => (p.snowMin != null && (m < 0 || p.snowMin < (previews[m]?.snowMin ?? Infinity)) ? i : m), -1), low = lowIdx >= 0 ? previews[lowIdx]?.snowMin ?? null : null;
   const left = (i: number) => `${((i + 0.5) / n) * 100}%`;
   // Standard ohne Zeichenreihe: die Kurve rückt nach oben
-  const top0 = simple ? 6 : 18;
+  const top0 = simple ? 3 : 18, curveH = 28;
   const isMobile = useIsMobile();
   // Ein Bild je Viertelstunde; der Streifen folgt der weich laufenden Anzeigezeit
   const frames = useMemo(() => {
@@ -42,8 +42,8 @@ export function SnowTimeline({ hours, previews, idx, frac = 0, nowPos, pos, nowI
   const playhead = useMemo<Playhead>(() => ({ get: () => posMs.current, set: () => {}, subscribe: () => () => {} }), []);
   const hp = hover != null ? previews[hover] : undefined, hh = hover != null ? hours[hover] : undefined;
   return (
-    <div className="sc-glass rounded-md px-3 py-2.5">
-    <div className="flex items-end gap-3">
+    <div className="sc-glass rounded-md px-2.5 py-1.5">
+    <div className="flex items-end gap-2">
       <button onClick={onToggle} disabled={!hours.length} aria-label={playing ? "Pause" : "Abspielen"} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent text-accent-foreground shadow-sm transition-transform active:scale-95 disabled:opacity-40">
         {playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4 translate-x-px" />}
       </button>
@@ -51,11 +51,11 @@ export function SnowTimeline({ hours, previews, idx, frac = 0, nowPos, pos, nowI
         {SPEEDS.map((s) => <button key={s} aria-pressed={speed === s} onClick={() => onSpeed(s)} className={`rounded-sm px-2 py-1 text-[11px] font-semibold tabular-nums transition-colors ${speed === s ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:text-foreground"}`}>{s === 0.5 ? "½" : s}×</button>)}
       </div>}
       <div className="min-w-0 flex-1">
-        {frames.length > 1 && <FilmstripTimeline frames={frames} idx={Math.round((idx + frac) * 4)} onChange={(i) => onChange(i / 4)} isMobile={isMobile} playing={playing} playhead={playhead}
+        {frames.length > 1 && <FilmstripTimeline frames={frames} idx={Math.round((idx + frac) * 4)} onChange={(i) => onChange(i / 4)} isMobile={isMobile} compact playing={playing} playhead={playhead}
           color="#2561a1" bandMode="measurement-forecast" formatBubble={bubble} ariaLabel="Prognosezeit" compressAfterMs={t0} compressedPxPerHour={isMobile ? 72 : 88} />}
       </div>
     </div>
-    <div data-testid="snowcast-trend" className="relative mt-2.5 cursor-pointer touch-manipulation" style={{ height: top0 + 58 }}
+    <div data-testid="snowcast-trend" className="relative mt-1 cursor-pointer touch-manipulation" style={{ height: top0 + curveH + 16 }}
         onClick={(e) => { const box = e.currentTarget.getBoundingClientRect(); onChange(Math.max(0, Math.min(hours.length - 1, Math.floor(((e.clientX - box.left) / box.width) * n)))); }}
         onPointerMove={(e) => { if (e.pointerType !== "mouse") return; const box = e.currentTarget.getBoundingClientRect(); setHover(Math.max(0, Math.min(hours.length - 1, Math.floor(((e.clientX - box.left) / box.width) * n)))); }}
         onPointerLeave={() => setHover(null)}>
@@ -68,7 +68,7 @@ export function SnowTimeline({ hours, previews, idx, frac = 0, nowPos, pos, nowI
               {Icon && wet ? <Icon className="h-3.5 w-3.5" strokeWidth={2} style={{ color: phaseCss(ph, Math.max(mm, 0.3)) }} /> : <span className="h-1 w-1 rounded-full bg-foreground/25" />}
             </span>; })}
         </div>}
-        <svg viewBox={`0 0 ${n} 100`} preserveAspectRatio="none" className="absolute inset-x-0 h-[40px] w-full overflow-visible" style={{ top: top0 }} aria-hidden>
+        <svg viewBox={`0 0 ${n} 100`} preserveAspectRatio="none" className="absolute inset-x-0 h-[28px] w-full overflow-visible" style={{ top: top0 }} aria-hidden>
           {hours.map((h, i) => new Date(h.time).getHours() === 0 && i > 0 ? <line key={`d${i}`} x1={i} x2={i} y1={0} y2={100} stroke={SC.white} strokeOpacity={0.22} vectorEffect="non-scaling-stroke" /> : null)}
           {previews.map((p, i) => { if (p.precipMax < WET_MM || !p.phases.length) return null;
             const hgt = (p.precipMax / Math.max(0.1, precipMax)) * 72, part = hgt / p.phases.length;
@@ -77,19 +77,19 @@ export function SnowTimeline({ hours, previews, idx, frac = 0, nowPos, pos, nowI
           <line x1={0} x2={n} y1={100} y2={100} stroke={SC.white} strokeOpacity={0.18} vectorEffect="non-scaling-stroke" />
           {lines.length > 1 && <polyline points={previews.map((p, i) => (p.snowMin == null ? "" : `${i + 0.5},${ly(p.snowMin).toFixed(1)}`)).join(" ")} fill="none" stroke={SC.white} strokeOpacity={0.9} strokeWidth={simple ? 2 : 1.6} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />}
         </svg>
-        {lines.length > 1 && zMax - zMin >= 100 && <div className="pointer-events-none absolute right-0 flex h-[40px] flex-col items-end justify-between text-[9.5px] font-medium leading-none tabular-nums text-muted-foreground" style={{ top: top0 }} aria-hidden><span>{fmtM(zMax)} m</span><span>{fmtM(zMin)} m</span></div>}
+        {lines.length > 1 && zMax - zMin >= 100 && <div className="pointer-events-none absolute right-0 flex h-[28px] flex-col items-end justify-between text-[9.5px] font-medium leading-none tabular-nums text-muted-foreground" style={{ top: top0 }} aria-hidden><span>{fmtM(zMax)} m</span><span>{fmtM(zMin)} m</span></div>}
         <div className="absolute inset-x-0 bottom-0 h-4 text-[10px] leading-4 text-muted-foreground" aria-hidden>
           {hours.map((h, i) => { const hr = new Date(h.time).getHours(); if (hr % 3 !== 0) return null;
             return <span key={i} className={`absolute -translate-x-1/2 tabular-nums ${hr === 0 ? "font-semibold text-foreground" : hr % 6 !== 0 ? "hidden md:inline" : ""}`} style={{ left: left(i) }}>{hr === 0 ? day(h.time) : String(hr).padStart(2, "0")}</span>; })}
         </div>
-        {low != null && lines.length > 1 && <div className="absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[var(--sc-ink)] bg-[var(--sc-ice)]" style={{ left: left(lowIdx), top: top0 + (ly(low) / 100) * 40 }} aria-hidden />}
-        {dropAt != null && dropAt < n && <div className="absolute top-[52px] h-0 w-0 -translate-x-1/2 border-x-[5px] border-t-[7px] border-x-transparent border-t-[var(--sc-teal)]" style={{ left: left(dropAt) }} aria-hidden />}
+        {low != null && lines.length > 1 && <div className="absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[var(--sc-ink)] bg-[var(--sc-ice)]" style={{ left: left(lowIdx), top: top0 + (ly(low) / 100) * curveH }} aria-hidden />}
+        {dropAt != null && dropAt < n && <div className="absolute h-0 w-0 -translate-x-1/2 border-x-[5px] border-t-[7px] border-x-transparent border-t-[var(--sc-teal)]" style={{ left: left(dropAt), top: top0 + curveH - 2 }} aria-hidden />}
         {nowIdx >= 0 && nowIdx < n && <div className="absolute -translate-x-1/2" style={{ left: `${(((nowPos ?? nowIdx) + 0.5) / n) * 100}%`, top: top0 - 4 }} aria-hidden>
-          <div className="mx-auto h-[46px] w-0.5 rounded-full bg-[var(--sc-teal)] opacity-70" />
+          <div className="mx-auto h-[34px] w-0.5 rounded-full bg-[var(--sc-teal)] opacity-70" />
           <div className="absolute -top-px left-1/2 -translate-x-1/2 rounded-sm bg-[var(--sc-teal)] px-1.5 text-[9px] font-bold uppercase leading-[13px] tracking-wide text-[var(--sc-ink)]">Jetzt</div>
         </div>}
-        <div data-testid="snowcast-trend-cursor" className="absolute h-[44px] w-[3px] -translate-x-1/2 rounded-full bg-foreground shadow-[0_0_12px_2px_rgb(191_227_247/0.55)]" style={{ left: `${((pos + 0.5) / n) * 100}%`, top: top0 - 2 }} aria-hidden />
-        {hover != null && hover !== idx && <div className="absolute h-[40px] -translate-x-1/2 rounded-sm bg-foreground/15" style={{ left: left(hover), width: `${100 / n}%`, top: top0 }} aria-hidden />}
+        <div data-testid="snowcast-trend-cursor" className="absolute h-[32px] w-[3px] -translate-x-1/2 rounded-full bg-foreground shadow-[0_0_12px_2px_rgb(191_227_247/0.55)]" style={{ left: `${((pos + 0.5) / n) * 100}%`, top: top0 - 2 }} aria-hidden />
+        {hover != null && hover !== idx && <div className="absolute h-[28px] -translate-x-1/2 rounded-sm bg-foreground/15" style={{ left: left(hover), width: `${100 / n}%`, top: top0 }} aria-hidden />}
         {hp && hh && <div data-testid="snowcast-hover" className="sc-glass sc-tip pointer-events-none absolute bottom-full z-20 mb-2 w-48 rounded-md px-3 py-2 text-xs text-foreground" style={{ left: `clamp(0px, calc(${left(hover!)} - 6rem), calc(100% - 12rem))` }}>
           <div className="font-semibold">{fmtTime(hh.time)}</div>
           <div className="mt-1 flex items-center gap-1.5">
@@ -99,7 +99,7 @@ export function SnowTimeline({ hours, previews, idx, frac = 0, nowPos, pos, nowI
           <div className="mt-0.5 text-muted-foreground">Schneefallgrenze {hp.snowMin == null ? "–" : hp.allToGround ? "am Boden" : `ab ${fmtM(hp.snowMin)} m`}</div>
         </div>}
       </div>
-    {low != null && lines.length > 1 && hours[lowIdx] && <div data-testid="snowcast-curve" className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-0.5 text-[11px] text-muted-foreground">
+    {low != null && lines.length > 1 && hours[lowIdx] && <div data-testid="snowcast-curve" className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0 text-[10px] leading-[13px] text-muted-foreground">
       <span className="flex items-center gap-1.5" title="Stündlicher Höchstwert entlang der Strecke, keine Streckensumme">Balken: Niederschlag · max. {precipMax.toFixed(1)} mm/h</span>
       <span className="flex items-center gap-1.5"><span className="h-0.5 w-4 rounded-full bg-[var(--sc-white)]" />{simple ? "Verlauf der Schneefallgrenze" : "Tiefste Schneefallgrenze entlang der Strecke"}</span>
       <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-[var(--sc-ice)]" />Tiefststand {fmtTime(hours[lowIdx]!.time)}: {fmtM(low)} m</span>

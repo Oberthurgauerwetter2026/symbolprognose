@@ -17,7 +17,7 @@ export type FlowField = {
 const TRAIL = 26, TICK = 0.04, CALM = 1.5;
 const TONE = ["255,222,170", "198,238,255"] as const;
 // Schweif von hinten nach vorn: Abstand zum Kopf, Deckkraft, Strichstärke
-const BANDS = [[18, 99, 0.1, 0.9], [10, 18, 0.24, 1.1], [5, 10, 0.5, 1.35], [0, 5, 0.9, 1.6]] as const;
+const BANDS = [[18, 99, 0.05, 0.65], [10, 18, 0.1, 0.75], [5, 10, 0.2, 0.9], [0, 5, 0.36, 1.05]] as const;
 type Particle = { x: number; y: number; u: number; cold: number; age: number; max: number; dying: boolean; acc: number; hx: number[]; hy: number[] };
 
 function sample(f: FlowField, x: number, y: number, w: number, h: number) {
@@ -43,7 +43,7 @@ export function WindFlow({ field, left, top, width, height }: { field: FlowField
     const ctx = cv.getContext("2d"); if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.lineCap = "round"; ctx.lineJoin = "round";
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const count = Math.max(50, Math.min(360, Math.round((width * height) / 1100)));
+    const count = Math.max(25, Math.min(220, Math.round((width * height) / 1900)));
     let seed = 1;
     const rnd = () => (reduced ? hash01(seed++ * 7 + 3) : Math.random());
     const spawn = (p: Particle) => {

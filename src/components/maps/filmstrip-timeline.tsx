@@ -37,7 +37,10 @@ export function FilmstripTimeline({
   playhead,
   snapLabel = false,
   labelMs,
+  compact = false,
 }: {
+  /** Smaller time label row; keeps the draggable band unchanged. */
+  compact?: boolean;
   frames: FilmstripFrame[];
   idx: number;
   onChange: (i: number) => void;
@@ -393,11 +396,11 @@ export function FilmstripTimeline({
   return (
     <div data-weather-filmstrip className="select-none">
       {/* Bubble über fixer Mittellinie */}
-      <div className="relative h-9">
+      <div className={compact ? "relative h-7" : "relative h-9"}>
         <div className="pointer-events-none absolute bottom-0 left-1/2 flex -translate-x-1/2 flex-col items-center">
           <span
             ref={bubbleRef}
-            className="whitespace-nowrap rounded-md px-3 py-1.5 text-[13px] font-semibold text-white shadow-md"
+            className={`whitespace-nowrap rounded-md px-3 font-semibold text-white shadow-md ${compact ? "py-1 text-xs" : "py-1.5 text-[13px]"}`}
             style={{ background: color }}
           >
             {bubbleLabel}
