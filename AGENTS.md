@@ -1,5 +1,5 @@
 # Project rules
-- SnowCast peak labels never alter terrain; placement rules: src/AGENTS.md.
+- SnowCast labels never alter terrain; rendering and future-only time rules: src/AGENTS.md.
 - App mobile maps fit measured controls; embeds keep their sizing.
 - Partner footer reads site_content through the shared editorial API so embeds stay unchanged.
 - Home outlook samples radar PNGs with tested 30/60-min coverage or rigid-motion fallback with target phase. Only absent nowcasts permit a native-pixel dry-radius fallback (approach speed from the published steering wind, 100 km/h when unknown, plus frame age, image-bounded); missing/stale images never imply dryness.

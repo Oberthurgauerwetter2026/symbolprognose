@@ -4,20 +4,20 @@ import { FilmstripTimeline } from "@/components/maps/filmstrip-timeline";
 import type { Playhead } from "@/components/maps/radar-playback";
 import { useIsMobile } from "@/hooks/use-mobile";
 import type { SectionHour } from "@/lib/snowcast-data";
-import { PHASE_LABEL, SC, WET_MM, fmtM, phaseCss, type HourPreview, type Phase } from "@/lib/snowcast-view";
+import { PHASE_LABEL, SC, WET_MM, fmtM, sectionTimeAt, phaseCss, type HourPreview, type Phase } from "@/lib/snowcast-view";
 
 const day = (iso: string) => new Date(iso).toLocaleDateString("de-CH", { weekday: "short" }).replace(".", "");
 const fmtTime = (iso: string) => new Date(iso).toLocaleString("de-CH", { weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 /** Ein Zeichensatz für alle Niederschlagsarten im SnowCast. */
 export const PHASE_ICON: Record<Phase, LucideIcon> = { freezing: CloudDrizzle, snow: Snowflake, sleet: CloudSnow, rain: CloudRain };
 export const SPEEDS = [0.5, 1, 2] as const;
-const QUARTER_MS = 900_000, WD = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
+const WD = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
 /** Uhrzeit über dem Filmstreifen, ruhig in 5-Minuten-Schritten. */
 const bubble = (d: Date) => { const r = new Date(Math.round(d.getTime() / 300_000) * 300_000); return `${WD[r.getDay()]}, ${String(r.getHours()).padStart(2, "0")}:${String(r.getMinutes()).padStart(2, "0")}`; };
 
 /** Zeitleiste: Filmstreifen wie im Radar (Viertelstunden), darunter der Verlauf der tiefsten Schneefallgrenze über die ganze Prognose; Niederschlagsbalken in beiden Ansichten, Wetterzeichen nur in «Experte». */
 export function SnowTimeline({ hours, previews, idx, frac = 0, nowPos, pos, nowIdx, playing, onToggle, onNow, atNow = false, onChange, speed, onSpeed, dropAt, simple = false }: {
-  hours: SectionHour[]; previews: HourPreview[]; idx: number; /** Anteil der laufenden Stunde (Viertelstunden). */ frac?: number; /** «Jetzt» auf dem Viertelstundenraster. */ nowPos?: number; pos: number; nowIdx: number; playing: boolean; onToggle: () => void; /** Zurück auf die laufende Viertelstunde. */ onNow?: () => void; atNow?: boolean; onChange: (i: number) => void;
+  hours: SectionHour[]; previews: HourPreview[]; idx: number; /** Anteil der laufenden Stunde (Viertelstunden). */ frac?: number; /** «Jetzt» am Beginn der Zeitachse. */ nowPos?: number; pos: number; nowIdx: number; playing: boolean; onToggle: () => void; /** Zurück auf den aktuellen Zustand. */ onNow?: () => void; atNow?: boolean; onChange: (i: number) => void;
   speed: number; onSpeed: (s: number) => void; /** Stunde, in der das stärkste Absinken endet. */ dropAt: number | null; /** Standardansicht: ohne Tempowahl. */ simple?: boolean;
 }) {
   const [hover, setHover] = useState<number | null>(null);
@@ -34,11 +34,11 @@ export function SnowTimeline({ hours, previews, idx, frac = 0, nowPos, pos, nowI
   // Ein Bild je Viertelstunde; der Streifen folgt der weich laufenden Anzeigezeit
   const frames = useMemo(() => {
     const out: { ms: number }[] = [];
-    hours.forEach((h, i) => { const t = new Date(h.time).getTime(); for (let k = 0; k < (i < hours.length - 1 ? 4 : 1); k++) out.push({ ms: t + k * QUARTER_MS }); });
+    hours.forEach((_, i) => { for (let k = 0; k < (i < hours.length - 1 ? 4 : 1); k++) out.push({ ms: sectionTimeAt(hours, i + k / 4)! }); });
     return out;
   }, [hours]);
   const t0 = frames[0]?.ms ?? 0, posMs = useRef<number | null>(null);
-  posMs.current = frames.length ? t0 + pos * 4 * QUARTER_MS : null;
+  posMs.current = sectionTimeAt(hours, pos);
   const playhead = useMemo<Playhead>(() => ({ get: () => posMs.current, set: () => {}, subscribe: () => () => {} }), []);
   const hp = hover != null ? previews[hover] : undefined, hh = hover != null ? hours[hover] : undefined;
   return (
@@ -82,7 +82,7 @@ export function SnowTimeline({ hours, previews, idx, frac = 0, nowPos, pos, nowI
         </svg>
         {lines.length > 1 && zMax - zMin >= 100 && <div className="pointer-events-none absolute right-0 flex h-[28px] flex-col items-end justify-between text-[9.5px] font-medium leading-none tabular-nums text-muted-foreground" style={{ top: top0 }} aria-hidden><span>{fmtM(zMax)} m</span><span>{fmtM(zMin)} m</span></div>}
         <div className="absolute inset-x-0 bottom-0 h-4 text-[10px] leading-4 text-muted-foreground" aria-hidden>
-          {hours.map((h, i) => { const hr = new Date(h.time).getHours(); if (hr % 3 !== 0) return null;
+          {hours.map((h, i) => { const hr = new Date(h.time).getHours(); if (i === 0 || hr % 3 !== 0) return null;
             return <span key={i} className={`absolute -translate-x-1/2 tabular-nums ${hr === 0 ? "font-semibold text-foreground" : hr % 6 !== 0 ? "hidden md:inline" : ""}`} style={{ left: left(i) }}>{hr === 0 ? day(h.time) : String(hr).padStart(2, "0")}</span>; })}
         </div>
         {low != null && lines.length > 1 && <div className="absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[var(--sc-ink)] bg-[var(--sc-ice)]" style={{ left: left(lowIdx), top: top0 + (ly(low) / 100) * curveH }} aria-hidden />}

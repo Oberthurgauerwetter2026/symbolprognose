@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import type { Level } from "./snowcast";
 import type { Column, SectionHour } from "./snowcast-data";
-import { HIGH_TOP, simpleTicks, flowStep, precipParticleCount, sectionWind, zoneRgba, zoneSide, autoTop, fitLabels, axisTicks, dayPart, blendHour, dryLine, groundPhase, hourPreview, inversionLayers, kmStep, lerpAngle, lineTrend, placeOutlook, monotonePath, phaseRgb, probeAt, routeSegments, sectionSummary, smoothPath, snowChance, strongestDrop, tempRgb } from "./snowcast-view";
+import { forecastFromNow, sectionTimeAt, HIGH_TOP, simpleTicks, flowStep, precipParticleCount, sectionWind, zoneRgba, zoneSide, autoTop, fitLabels, axisTicks, dayPart, blendHour, dryLine, groundPhase, hourPreview, inversionLayers, kmStep, lerpAngle, lineTrend, placeOutlook, monotonePath, phaseRgb, probeAt, routeSegments, sectionSummary, smoothPath, snowChance, strongestDrop, tempRgb } from "./snowcast-view";
 import { DISPLAY_SCALE, FZRA_SCALE, SLEET_SCALE, SNOW_SCALE } from "./radar-palette";
 
 const lv = (z: number, t: number, wd = 0): Level => ({ z, t, rh: 100, ws: 20, wd });
@@ -230,5 +230,27 @@ describe("snowcast-view", () => {
     // sinkt die Grenze, wird dieselbe Höhe eisblau
     expect(zoneSide(800, 600, 550, 650)).toBe(1);
     expect(zoneRgba(1600, 1000, 950, 1050, 0, 800)[3]).toBeLessThan(up[3] / 2);
+  });
+});
+
+
+describe("SnowCast nur Jetzt und Zukunft", () => {
+  const raw = () => [10, 11, 12, 13].map((h) => ({ time: `2026-12-13T${h}:00:00Z`, columns: [col(0, 400, h, 1)] }));
+  it("beginnt bei Jetzt mit interpoliertem Zustand, ohne vergangene Stunden", () => {
+    const now = Date.parse("2026-12-13T11:37:00Z"), out = forecastFromNow(raw(), now);
+    expect(out.map((h) => new Date(h.time).getTime())).toEqual([now, Date.parse("2026-12-13T12:00:00Z"), Date.parse("2026-12-13T13:00:00Z")]);
+    expect(out[0]!.columns[0]!.t2).toBeCloseTo(11 + 37 / 60);
+    expect(sectionTimeAt(out, 0)).toBe(now);
+    expect(sectionTimeAt(out, 0.5)).toBe(Date.parse("2026-12-13T11:48:30Z"));
+  });
+  it("dupliziert die aktuelle volle Stunde nicht und behält zukünftige Modellwerte", () => {
+    const source = raw(), out = forecastFromNow(source, Date.parse("2026-12-13T11:00:00Z"));
+    expect(out).toEqual(source.slice(1));
+    expect(out[1]).toBe(source[2]);
+  });
+  it("erfindet bei fehlender aktueller Abdeckung keinen Jetzt-Zustand", () => {
+    expect(forecastFromNow([], Date.now())).toEqual([]);
+    expect(forecastFromNow(raw(), Date.parse("2026-12-13T14:00:00Z"))).toEqual([]);
+    expect(forecastFromNow(raw(), Date.parse("2026-12-13T09:00:00Z"))[0]!.time).toBe("2026-12-13T10:00:00Z");
   });
 });

@@ -29,6 +29,24 @@ export function blendHour(a: SectionHour, b: SectionHour, f: number): SectionHou
   };
 }
 
+/** Zeit an einem Anzeigeindex, auch im verkürzten ersten Intervall von Jetzt zur nächsten Modellstunde. */
+export function sectionTimeAt(hours: SectionHour[], pos: number): number | null {
+  if (!hours.length) return null;
+  const p = Math.max(0, Math.min(hours.length - 1, pos)), i = Math.floor(p);
+  const a = new Date(hours[i]!.time).getTime(), b = new Date((hours[i + 1] ?? hours[i]!).time).getTime();
+  return lerp(a, b, p - i);
+}
+
+/** Nur Jetzt und zukünftige Stunden; die vergangene Modellstunde dient allein zur Interpolation. */
+export function forecastFromNow(hours: SectionHour[], now: number): SectionHour[] {
+  const next = hours.findIndex((h) => new Date(h.time).getTime() >= now);
+  if (next < 0) return [];
+  const b = hours[next]!;
+  if (new Date(b.time).getTime() === now || next === 0) return hours.slice(next);
+  const a = hours[next - 1]!, t0 = new Date(a.time).getTime(), t1 = new Date(b.time).getTime();
+  return [{ ...blendHour(a, b, (now - t0) / (t1 - t0)), time: new Date(now).toISOString() }, ...hours.slice(next)];
+}
+
 /** Leicht geglätteter Linienzug (Catmull-Rom als Bézier); `lead` = "M" für neue Linie, "L" zum Anhängen. */
 export function smoothPath(pts: [number, number][], lead: "M" | "L" = "M"): string {
   if (!pts.length) return "";

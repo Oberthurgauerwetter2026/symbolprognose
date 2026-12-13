@@ -14,7 +14,7 @@ import { SECTION_CACHE, TERRAIN_CACHE, cachedLoad, deviceStore } from "@/lib/sno
 import { loadSection, loadTerrain } from "@/lib/snowcast-data";
 import { applyObserved } from "@/lib/snowcast-observed";
 import { getLayerStations } from "@/lib/current-conditions.functions";
-import { AXIS_TOPS, HIGH_TOP, DRY_COLOR, SC, WET_MM, autoTop, blendHour, dirName, fmtM, groundPhase, hourPreview, kmStep, phaseCss, placeOutlook, pointAtKm, probeAt, routeSegments, sectionSummary, strongestDrop, type Phase, type SummaryIcon } from "@/lib/snowcast-view";
+import { AXIS_TOPS, HIGH_TOP, DRY_COLOR, SC, WET_MM, autoTop, blendHour, forecastFromNow, sectionTimeAt, dirName, fmtM, groundPhase, hourPreview, kmStep, phaseCss, placeOutlook, pointAtKm, probeAt, routeSegments, sectionSummary, strongestDrop, type Phase, type SummaryIcon } from "@/lib/snowcast-view";
 import { mobileProductHeight } from '@/lib/mobile-product-fit';
 import { canonicalLink, ogUrl } from '@/lib/seo';
 
@@ -130,16 +130,17 @@ function SnowcastPage() {
   // Aktuelle Stationsmessungen aller Höhen: «Jetzt» zeigt die gemessene Lage, danach klingt der Abgleich ab
   const loadStations = useServerFn(getLayerStations);
   const stationsQ = useQuery({ queryKey: ["overview-layer-stations"], queryFn: () => loadStations(), staleTime: 5 * 60_000, refetchInterval: 5 * 60_000, retry: 1 });
-  const observed = useMemo(() => applyObserved(q.data?.hours ?? [], stationsQ.data?.stations ?? [], Date.now()), [q.data, stationsQ.data]);
-  const hours = observed.hours;
-  const nowIdx = useMemo(() => { const n = Date.now(); const i = hours.findIndex((h) => new Date(h.time).getTime() > n); return Math.max(0, i - 1); }, [hours]);
-  // «Jetzt» liegt auf der laufenden Viertelstunde, nicht auf der vollen Modellstunde
-  const nowPos = useMemo(() => {
-    const a = hours[nowIdx], b = hours[nowIdx + 1]; if (!a || !b) return nowIdx;
-    const t0 = new Date(a.time).getTime(), f = (Date.now() - t0) / (new Date(b.time).getTime() - t0);
-    return nowIdx + Math.max(0, Math.min(1 - QUARTER, Math.floor(f / QUARTER) * QUARTER));
-  }, [hours, nowIdx]);
-  useEffect(() => { setHourIdx(nowPos); }, [nowPos]);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const refresh = () => setNow(Date.now());
+    const timer = setInterval(refresh, 60_000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => { clearInterval(timer); document.removeEventListener("visibilitychange", refresh); };
+  }, []);
+  const observed = useMemo(() => applyObserved(q.data?.hours ?? [], stationsQ.data?.stations ?? [], now), [q.data, stationsQ.data, now]);
+  const hours = useMemo(() => forecastFromNow(observed.hours, now), [observed.hours, now]);
+  const nowIdx = 0, nowPos = 0;
+  useEffect(() => { setHourIdx(0); }, [q.data]);
   useEffect(() => {
     if (!playing || !hours.length) return;
     const t = setInterval(() => setHourIdx((i) => (i + QUARTER > hours.length - 1 ? 0 : i + QUARTER)), STEP_MS / speed); return () => clearInterval(t);
@@ -160,7 +161,7 @@ function SnowcastPage() {
   // Zwischenzustand zweier Modellstunden: Linien und Felder wandern, statt zu springen
   const hour = useMemo(() => {
     const i0 = Math.floor(pos), a = hours[i0];
-    return a ? blendHour(a, hours[i0 + 1] ?? a, pos - i0) : undefined;
+    return a ? { ...blendHour(a, hours[i0 + 1] ?? a, pos - i0), time: new Date(sectionTimeAt(hours, pos)!).toISOString() } : undefined;
   }, [hours, pos]);
   const an = useAnalyses(hour);
   const atNow = !playing && Math.abs(hourIdx - nowPos) < 1e-6;
@@ -241,7 +242,7 @@ function SnowcastPage() {
           </div>}
         </div>
       </div>
-      <SnowTimeline hours={hours} previews={previews} idx={idx} frac={frac} nowPos={nowPos} pos={pos} nowIdx={nowIdx} playing={playing} onToggle={() => setPlaying((p) => !p)} onNow={() => { setPlaying(false); setHourIdx(nowPos); }} atNow={atNow} onChange={(i) => { setPlaying(false); setHourIdx(i); }}
+      <SnowTimeline hours={hours} previews={previews} idx={idx} frac={frac} nowPos={nowPos} pos={pos} nowIdx={nowIdx} playing={playing} onToggle={() => setPlaying((p) => !p)} onNow={() => { setNow(Date.now()); setPlaying(false); setHourIdx(nowPos); }} atNow={atNow} onChange={(i) => { setPlaying(false); setHourIdx(i); }}
         speed={speed} onSpeed={(v) => { setSpeed(v); persist({ speed: v }); }} dropAt={expert ? drop?.to ?? null : null} simple={!expert} />
     </div>
   );
