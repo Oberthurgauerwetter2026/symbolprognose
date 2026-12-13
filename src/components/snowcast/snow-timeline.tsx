@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { CloudDrizzle, CloudRain, CloudSnow, Pause, Play, Snowflake, type LucideIcon } from "lucide-react";
+import { Clock, CloudDrizzle, CloudRain, CloudSnow, Pause, Play, Snowflake, type LucideIcon } from "lucide-react";
 import { FilmstripTimeline } from "@/components/maps/filmstrip-timeline";
 import type { Playhead } from "@/components/maps/radar-playback";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -16,8 +16,8 @@ const QUARTER_MS = 900_000, WD = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
 const bubble = (d: Date) => { const r = new Date(Math.round(d.getTime() / 300_000) * 300_000); return `${WD[r.getDay()]}, ${String(r.getHours()).padStart(2, "0")}:${String(r.getMinutes()).padStart(2, "0")}`; };
 
 /** Zeitleiste: Filmstreifen wie im Radar (Viertelstunden), darunter der Verlauf der tiefsten Schneefallgrenze über die ganze Prognose; Niederschlagsbalken in beiden Ansichten, Wetterzeichen nur in «Experte». */
-export function SnowTimeline({ hours, previews, idx, frac = 0, nowPos, pos, nowIdx, playing, onToggle, onChange, speed, onSpeed, dropAt, simple = false }: {
-  hours: SectionHour[]; previews: HourPreview[]; idx: number; /** Anteil der laufenden Stunde (Viertelstunden). */ frac?: number; /** «Jetzt» auf dem Viertelstundenraster. */ nowPos?: number; pos: number; nowIdx: number; playing: boolean; onToggle: () => void; onChange: (i: number) => void;
+export function SnowTimeline({ hours, previews, idx, frac = 0, nowPos, pos, nowIdx, playing, onToggle, onNow, atNow = false, onChange, speed, onSpeed, dropAt, simple = false }: {
+  hours: SectionHour[]; previews: HourPreview[]; idx: number; /** Anteil der laufenden Stunde (Viertelstunden). */ frac?: number; /** «Jetzt» auf dem Viertelstundenraster. */ nowPos?: number; pos: number; nowIdx: number; playing: boolean; onToggle: () => void; /** Zurück auf die laufende Viertelstunde. */ onNow?: () => void; atNow?: boolean; onChange: (i: number) => void;
   speed: number; onSpeed: (s: number) => void; /** Stunde, in der das stärkste Absinken endet. */ dropAt: number | null; /** Standardansicht: ohne Tempowahl. */ simple?: boolean;
 }) {
   const [hover, setHover] = useState<number | null>(null);
@@ -44,9 +44,12 @@ export function SnowTimeline({ hours, previews, idx, frac = 0, nowPos, pos, nowI
   return (
     <div className="sc-glass rounded-md px-2.5 py-1.5">
     <div className="flex items-end gap-2">
-      <button onClick={onToggle} disabled={!hours.length} aria-label={playing ? "Pause" : "Abspielen"} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent text-accent-foreground shadow-sm transition-transform active:scale-95 disabled:opacity-40">
+      <button onClick={onToggle} disabled={!hours.length} aria-label={playing ? "Pause" : "Abspielen"} className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent text-accent-foreground shadow-sm transition-transform active:scale-95 disabled:opacity-40">
         {playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4 translate-x-px" />}
       </button>
+      {onNow && <button type="button" data-testid="snowcast-now" onClick={onNow} disabled={atNow || !hours.length} aria-label="Auf die aktuelle Zeit zurückspringen" className="sc-glass inline-flex h-8 shrink-0 items-center gap-1 rounded-md px-2 text-[11px] font-semibold text-foreground transition-opacity disabled:opacity-50">
+        <Clock className="h-3.5 w-3.5" /><span>Jetzt</span>
+      </button>}
       {!simple && <div className="flex shrink-0 rounded-md bg-accent/10 p-0.5" role="group" aria-label="Abspieltempo">
         {SPEEDS.map((s) => <button key={s} aria-pressed={speed === s} onClick={() => onSpeed(s)} className={`rounded-sm px-2 py-1 text-[11px] font-semibold tabular-nums transition-colors ${speed === s ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:text-foreground"}`}>{s === 0.5 ? "½" : s}×</button>)}
       </div>}

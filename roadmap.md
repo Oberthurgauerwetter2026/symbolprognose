@@ -1,5 +1,8 @@
 # Offene Aufgaben
 
+## SnowCast – Jetzt-Knopf und gemessene Schneefallgrenze (13. Dez., 10:44 UTC)
+- [x] «Jetzt»-Knopf, Abspielknopf 32 px; erste drei Stunden mit Stationsmessungen abgeglichen (abklingend), Hinweis «Gemessen HH:MM» bei «Jetzt». 59 Tests grün; 402/1280 px mit echten Modell- und Stationsdaten geprüft (20 Stationen). Stationen nur Ostschweiz: Genf/Tessin-Abschnitte bleiben Modell. Echtes Handy nicht geprüft, nicht veröffentlicht.
+
 ## SnowCast – Ottenberg, Höhenschalter, Tooltip (13. Dez., 10:26 UTC)
 - [x] Kilometerangabe beim Antippen entfernt; Thurtalstrecke nach Weinfelden über den Ottenberg (echtes Gelände bis 689 m), Mittellandstrecke weiter im Tal; Knopf «5'000 m» in der Standardansicht. 51 Tests grün; 402/1280 px mit echtem Gelände und nachgebildeten Wetterdaten geprüft. Echtes Handy nicht geprüft, nicht veröffentlicht.
 

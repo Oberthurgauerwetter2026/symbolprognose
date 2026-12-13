@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { ChevronDown, Info, CloudOff, CloudSnow, Download, Maximize2, Minimize2, Save, Snowflake, TrendingDown, type LucideIcon } from "lucide-react";
 import { DashboardLayout } from "@/components/dashboard-layout";
 import { hasStoredAdminLogin } from "@/components/admin/use-admin-session";
@@ -11,6 +12,8 @@ import { PHASE_ICON, SPEEDS, SnowTimeline } from "@/components/snowcast/snow-tim
 import { PRESET_ROUTES, analyseColumn, columnStepKm, haversineKm, sampleStops, type LatLon } from "@/lib/snowcast";
 import { SECTION_CACHE, TERRAIN_CACHE, cachedLoad, deviceStore } from "@/lib/snowcast-cache";
 import { loadSection, loadTerrain } from "@/lib/snowcast-data";
+import { applyObserved } from "@/lib/snowcast-observed";
+import { getLayerStations } from "@/lib/current-conditions.functions";
 import { AXIS_TOPS, HIGH_TOP, DRY_COLOR, SC, WET_MM, autoTop, blendHour, dirName, fmtM, groundPhase, hourPreview, kmStep, phaseCss, placeOutlook, pointAtKm, probeAt, routeSegments, sectionSummary, strongestDrop, type Phase, type SummaryIcon } from "@/lib/snowcast-view";
 import { mobileProductHeight } from '@/lib/mobile-product-fit';
 import { canonicalLink, ogUrl } from '@/lib/seo';
@@ -124,7 +127,11 @@ function SnowcastPage() {
   const key = samples.map((s) => `${s.lat.toFixed(3)},${s.lon.toFixed(3)}`).join(";");
   const q = useQuery({ queryKey: ["snowcast", key], queryFn: () => cachedLoad(deviceStore(), SECTION_CACHE, key, () => loadSection(samples)), staleTime: 15 * 60_000, placeholderData: keepPreviousData });
   const terrainQ = useQuery({ queryKey: ["snowcast-terrain", key], queryFn: () => cachedLoad(deviceStore(), TERRAIN_CACHE, key, () => loadTerrain(points)), staleTime: Infinity, retry: 1 });
-  const hours = q.data?.hours ?? [];
+  // Aktuelle Stationsmessungen aller Höhen: «Jetzt» zeigt die gemessene Lage, danach klingt der Abgleich ab
+  const loadStations = useServerFn(getLayerStations);
+  const stationsQ = useQuery({ queryKey: ["overview-layer-stations"], queryFn: () => loadStations(), staleTime: 5 * 60_000, refetchInterval: 5 * 60_000, retry: 1 });
+  const observed = useMemo(() => applyObserved(q.data?.hours ?? [], stationsQ.data?.stations ?? [], Date.now()), [q.data, stationsQ.data]);
+  const hours = observed.hours;
   const nowIdx = useMemo(() => { const n = Date.now(); const i = hours.findIndex((h) => new Date(h.time).getTime() > n); return Math.max(0, i - 1); }, [hours]);
   // «Jetzt» liegt auf der laufenden Viertelstunde, nicht auf der vollen Modellstunde
   const nowPos = useMemo(() => {
@@ -156,6 +163,7 @@ function SnowcastPage() {
     return a ? blendHour(a, hours[i0 + 1] ?? a, pos - i0) : undefined;
   }, [hours, pos]);
   const an = useAnalyses(hour);
+  const atNow = !playing && Math.abs(hourIdx - nowPos) < 1e-6;
   const view = useMemo(() => (hour ? hourPreview(hour, an) : null), [hour, an]);
   const summary = view ? sectionSummary(view) : null;
   const Icon = summary ? SUMMARY_ICON[summary.icon] : Snowflake;
@@ -226,13 +234,14 @@ function SnowcastPage() {
           <button onClick={() => setFull((f) => !f)} aria-label={full ? "Vollbild schliessen" : "Höhenprofil im Vollbild"} className="sc-glass absolute right-3 top-3 z-20 inline-flex h-9 w-9 items-center justify-center rounded-md text-foreground">
             {full ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
           </button>
+          {hour && atNow && observed.info && !cursor && <div data-testid="snowcast-measured" className="sc-glass pointer-events-none absolute left-14 top-3 z-10 rounded-md px-2 py-1 text-[10.5px] font-semibold leading-none text-foreground">Gemessen {new Date(observed.info.at).toLocaleTimeString("de-CH", { hour: "2-digit", minute: "2-digit" })}</div>}
           {!hour && <div className="flex h-[320px] items-center justify-center text-sm text-muted-foreground">{q.error ? (q.error as Error).message : "Modelldaten werden geladen …"}</div>}
           {hour && <div key={hour.columns.length + ":" + (hour.columns[0]?.sample.lat ?? 0) + ":" + (hour.columns.at(-1)?.sample.lon ?? 0)} className={`sc-in transition-opacity duration-300 ${full ? "h-full" : ""} ${q.isPlaceholderData ? "opacity-40" : ""}`}>
             <SnowProfile hour={hour} marks={sameRoute ? noted : []} terrain={sameRoute ? terrainQ.data ?? null : null} layers={layers} cursor={cursor} onCursor={setCursor} top={top} fill={full} simple={!expert} height={expert ? null : fitH} />
           </div>}
         </div>
       </div>
-      <SnowTimeline hours={hours} previews={previews} idx={idx} frac={frac} nowPos={nowPos} pos={pos} nowIdx={nowIdx} playing={playing} onToggle={() => setPlaying((p) => !p)} onChange={(i) => { setPlaying(false); setHourIdx(i); }}
+      <SnowTimeline hours={hours} previews={previews} idx={idx} frac={frac} nowPos={nowPos} pos={pos} nowIdx={nowIdx} playing={playing} onToggle={() => setPlaying((p) => !p)} onNow={() => { setPlaying(false); setHourIdx(nowPos); }} atNow={atNow} onChange={(i) => { setPlaying(false); setHourIdx(i); }}
         speed={speed} onSpeed={(v) => { setSpeed(v); persist({ speed: v }); }} dropAt={expert ? drop?.to ?? null : null} simple={!expert} />
     </div>
   );
@@ -329,7 +338,7 @@ function SnowcastPage() {
               {(["rain", "sleet", "snow"] as const).map((ph) => <span key={ph} className="flex items-center gap-2"><span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: phaseCss(ph, 0.3) }} />{PLACE_TEXT[ph]}</span>)}
             </div>
             <p>Windteilchen ziehen mit dem gerechneten Wind entlang der Strecke durch alle Höhen; nahe am Boden gleiten sie dem Gelände nach (keine gerechnete Auf- oder Abwindstärke). Ihre Farben folgen in jeder Höhe der lokalen Lufttemperatur gemäss Temperaturskala, unabhängig von den Schneefallgrenzenflächen; kein Nachweis von Kalt- oder Warmluftzufuhr. Querwind erscheint kaum. Mehr Flocken/Tropfen bedeuten stärkeren Niederschlag. Balken: stündlicher Höchstwert entlang der Strecke, keine Summe über alle Orte.</p>
-            <p className="text-[11px] leading-snug">Modellschätzung aus {q.data?.upperModel ?? "ICON-D2 (DWD)"} und {q.data?.surfaceModel ?? "ICON-CH1 (MeteoSchweiz)"}; zwischen den Modellstunden fliessend in Viertelstunden. Daten: Open-Meteo.</p>
+            <p className="text-[11px] leading-snug">Modellschätzung aus {q.data?.upperModel ?? "ICON-D2 (DWD)"} und {q.data?.surfaceModel ?? "ICON-CH1 (MeteoSchweiz)"}; zwischen den Modellstunden fliessend in Viertelstunden. Bei «Jetzt» ist die Schneefallgrenze mit den aktuellen Messwerten der Stationen in der Ostschweiz (Tal bis Säntis) abgeglichen{observed.info ? ` (${observed.info.count} Stationen)` : ""}; dieser Abgleich klingt über drei Stunden ab, danach gilt das Modell. Daten: Open-Meteo, MeteoSchweiz, eigene Stationen.</p>
           </div>}
 
           {expert && <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
@@ -361,7 +370,7 @@ function SnowcastPage() {
               <div className="flex items-center gap-3"><span className="mx-auto h-0 w-0 shrink-0 border-x-[5px] border-t-[7px] border-x-transparent border-t-[var(--sc-teal)]" /><span>Zeitleiste: stärkstes Absinken der Schneefallgrenze innert drei Stunden</span></div>
             </div>
             <p className="mt-4 text-[11px] leading-snug text-muted-foreground">
-              Höhen: {q.data?.upperModel ?? "ICON-D2 (DWD)"}, Boden: {q.data?.surfaceModel ?? "ICON-CH1 (MeteoSchweiz)"}. Zwischen zwei Modellstunden blendet die Anzeige nur für den Übergang über. Daten: Open-Meteo, Karte © swisstopo.
+              Höhen: {q.data?.upperModel ?? "ICON-D2 (DWD)"}, Boden: {q.data?.surfaceModel ?? "ICON-CH1 (MeteoSchweiz)"}. Zwischen zwei Modellstunden blendet die Anzeige nur für den Übergang über. Die ersten drei Stunden sind mit aktuellen Stationsmessungen abgeglichen (abklingend). Daten: Open-Meteo, Karte © swisstopo.
             </p>
           </details>}
         </div>
