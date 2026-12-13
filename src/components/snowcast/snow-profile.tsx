@@ -333,11 +333,11 @@ export function SnowProfile({ hour, marks, terrain, layers: chosen, cursor, onCu
         {caps.map((c, j) => <path key={j} d={c.d} fill="none" stroke={c.color} strokeOpacity={0.95} strokeWidth={2.6} strokeLinecap="round" />)}
         {visiblePeaks.map((p) => {
           const i = peaks.indexOf(p), px = x(p.km), terrainPoint = tp.reduce((best, pt) => Math.abs(pt[0] - px) < Math.abs(best[0] - px) ? pt : best, tp[0] ?? [px, base]);
-          const py = Math.max(t + 24, terrainPoint[1] - 32);
+          const py = Math.min(base - 8, terrainPoint[1] + 30);
+          const labelCenter = peakX[i]! + peakWidths[i]! / 2;
           return <g key={p.name} data-testid="snowcast-peak" pointerEvents="none">
-            <line x1={px} x2={px} y1={py + 14} y2={terrainPoint[1] - 3} stroke={SC.muted} strokeOpacity={0.45} strokeWidth={0.8} />
-            <text x={peakX[i]} y={py} fontSize={small ? 9.5 : 10.5} fill={SC.muted} {...halo}>{peakLabels[i]}</text>
-            {p.lateral && <text x={peakX[i]} y={py + 12} fontSize={8.5} fill={SC.muted} {...halo}>seitlich der Strecke</text>}
+            <line x1={px} x2={labelCenter} y1={terrainPoint[1] + 2} y2={py - 11} stroke={SC.muted} strokeOpacity={0.5} strokeWidth={0.8} />
+            <text x={labelCenter} y={py} textAnchor="middle" fontSize={small ? 9.5 : 10.5} fill={SC.muted} {...halo}>{peakLabels[i]}</text>
           </g>;
         })}
         {invLabel && <text x={Math.min(Math.max(cx(invLabel.i), l + 60), W - r - 60)} y={y(invLabel.top) - 5} textAnchor="middle" fontSize={10.5} fontWeight={600} fill={WARM} {...halo}>Inversion +{invLabel.dT.toFixed(1)}°</text>}
@@ -374,13 +374,13 @@ export function SnowProfile({ hour, marks, terrain, layers: chosen, cursor, onCu
       {/* Standardansicht: schmale Anzeige am oberen Rand, fährt waagrecht mit und liegt nie unter dem Finger */}
       {probe && simple && (() => { const j = near(probe.km), kind = wet[j] ? phases[j]! : null, tw = 168;
         return <div data-testid="snowcast-tooltip" className="sc-glass sc-tip pointer-events-none absolute z-10 rounded-md px-2.5 py-1.5 text-[11px] leading-tight text-foreground" style={{ width: tw, top: 2, left: Math.max(2, Math.min(W - tw - (fill ? 2 : 46), tipLeft - tw / 2)) }}>
-          {probePeak ? <div className="mb-0.5 font-semibold">{probePeak.name} · {probePeak.elev.toLocaleString("de-CH")} m{probePeak.lateral ? " (seitlich)" : ""}</div> : probePlace && <div className="mb-0.5 font-semibold">Bei {probePlace}</div>}
+          {probePeak ? <div className="mb-0.5 font-semibold">{probePeak.name} · {probePeak.elev.toLocaleString("de-CH")} m</div> : probePlace && <div className="mb-0.5 font-semibold">Bei {probePlace}</div>}
           <div className="flex items-baseline justify-between gap-2"><span className="text-muted-foreground">km {probe.km.toFixed(0)} · {fmtM(probe.ground)} m</span><span className="font-display text-sm font-semibold tabular-nums">{probe.t != null ? `${Math.round(probe.t) + 0}°` : "–"}</span></div>
           <div className="mt-0.5 flex items-baseline justify-between gap-2"><span className="text-muted-foreground">Schneefallgrenze</span><span className="font-semibold tabular-nums">{probe.snowLine != null ? `${fmtM(probe.snowLine)} m` : "–"}</span></div>
           <div className="mt-0.5 font-semibold" style={{ color: kind ? phaseCss(kind, 0.3) : SC.muted }}>{kind ? `${SHORT[kind]} · ${probe.precip.toFixed(1)} mm/h` : "trocken"}</div>
         </div>; })()}
       {probe && !simple && <div data-testid="snowcast-tooltip" className="sc-glass sc-tip pointer-events-none absolute z-10 w-48 rounded-md px-3 py-2 text-xs text-foreground" style={{ left: tipRight ? undefined : tipLeft + 12, right: tipRight ? W - tipLeft + 12 : undefined, top: Math.max(4, Math.min(H - 176, probe.z != null ? y(probe.z) - 40 : t + 8)) }}>
-        {probePeak ? <div className="font-semibold">{probePeak.name} · {probePeak.elev.toLocaleString("de-CH")} m{probePeak.lateral ? " (seitlich)" : ""}</div> : probePlace && <div className="font-semibold">Bei {probePlace}</div>}
+        {probePeak ? <div className="font-semibold">{probePeak.name} · {probePeak.elev.toLocaleString("de-CH")} m</div> : probePlace && <div className="font-semibold">Bei {probePlace}</div>}
         <div className="text-muted-foreground">km {probe.km.toFixed(1)} · {fmtM(probe.z ?? probe.ground)} m</div>
         <div className="mt-0.5 font-display text-2xl font-semibold leading-none">{probe.t != null ? `${probe.t.toFixed(1)}°` : "–"}</div>
         <dl className="mt-1.5 grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-[11px]">
