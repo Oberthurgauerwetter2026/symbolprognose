@@ -1,3 +1,7 @@
+## Atmosphärenanalyse nach Vorbild alpen-wetter
+- [x] Reiter Wind (animierte Höhenebenen + Zeit-Höhen-Schnitt), Wolken & Feuchte, Temperatur, Sounding & Konvektion (Skew-T, Paket, Hodograph, Kennzahlen); gemeinsame Zeitwahl, Messabgleich unverändert.
+- [ ] Antwort offen: Windanimation als Ebenen übereinander (gebaut) oder seitlich wie in der Schneefallgrenze.
+
 ## Handy-Ortsbereich nach Tag und Nacht
 - [x] Helle Orts-Box entfernt: tagsüber gewohnter blauer Seitenverlauf, nachts dunkler Verlauf samt Kopfzeile, weisse Schrift; gemeinsame Sonnenzeiten mit dem Symbol. Kacheln, Desktop und Detailseiten unverändert.
 - [x] 402/375 px: gewohnter Tagesverlauf, dunkler Nachtverlauf, weisse Schrift ohne Orts-Box, automatischer Wechsel und Ortswahl geprüft; 1280 px Desktop unverändert. Screenshots geprüft, acht Sonnenzeit-Tests bestanden, Build OK; noch nicht veröffentlicht.

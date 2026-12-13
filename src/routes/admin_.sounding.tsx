@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 const AtmospherePanel=lazy(()=>import('@/components/admin/atmosphere-panel'));
 export const Route=createFileRoute('/admin_/sounding')({
  staticData:{sitemap:false},ssr:false,
- head:()=>({meta:[{title:'Atmosphärenanalyse · Oberthurgauer Wetter'},{name:'description',content:'Interne Atmosphärenanalyse: Temperatur, Taupunkt und Wind als Momentaufnahme und Zeit-Höhen-Schnitt.'},{property:'og:title',content:'Atmosphärenanalyse · Oberthurgauer Wetter'},{property:'og:description',content:'Interne Modellprofile für Güttingen und Umgebung.'},{property:'og:type',content:'website'},{name:'twitter:card',content:'summary'},{name:'robots',content:'noindex, nofollow'}]}),component:Page,
+ head:()=>({meta:[{title:'Atmosphärenanalyse · Oberthurgauer Wetter'},{name:'description',content:'Interne Atmosphärenanalyse: Wind auf den Höhenebenen, Wolken und Feuchte, Temperatur und Sounding mit Gewitterkennzahlen.'},{property:'og:title',content:'Atmosphärenanalyse · Oberthurgauer Wetter'},{property:'og:description',content:'Interne Modellprofile für Güttingen und Umgebung.'},{property:'og:type',content:'website'},{name:'twitter:card',content:'summary'},{name:'robots',content:'noindex, nofollow'}]}),component:Page,
 });
 function Page(){
  const {password,checking}=useAdminSession(),theme=useAdminTheme();

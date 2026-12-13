@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { compass, speedRgb, type AirLevel } from '@/lib/atmosphere';
 import { hash01 } from '@/lib/snowcast-view';
 
-const W = 960, ROW = 64, PAD = 34, CX = 430, RX = 250, RY = 21, CALM = 2, TRAIL = 18, TICK = 0.03, PER_ROW = 30;
+const CALM = 2, TRAIL = 18, TICK = 0.03;
+/** Wide and phone geometry in drawing units; the phone one keeps the labels readable. */
+const WIDE = { W: 960, ROW: 64, PAD: 34, CX: 430, RX: 250, RY: 21, each: 30, gap: 34, big: 15, small: 12 }, NARROW = { W: 470, ROW: 60, PAD: 30, CX: 222, RX: 112, RY: 15, each: 16, gap: 12, big: 14, small: 11 };
 const WANTED = [925, 850, 700, 600, 500, 400, 300, 200];
 type Row = { key: string; title: string; height: string; ws: number | null; wd: number | null };
 type Particle = { e: number; n: number; age: number; max: number; acc: number; he: number[]; hn: number[] };
@@ -26,6 +28,7 @@ export function WindLevels({ profile, hasSurface }: { profile: AirLevel[]; hasSu
   const wrap = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), live = useRef(rows), still = useRef<(() => void) | null>(null);
   const [width, setWidth] = useState(0);
   live.current = rows;
+  const { W, ROW, PAD, CX, RX, RY, each, gap, big, small } = width > 0 && width < 560 ? NARROW : WIDE;
   const count = rows.length, HT = PAD + count * ROW + 10, cy = (i: number) => PAD + i * ROW + ROW / 2;
   useEffect(() => {
     const el = wrap.current; if (!el) return;
@@ -47,7 +50,7 @@ export function WindLevels({ profile, hasSurface }: { profile: AirLevel[]; hasSu
       const r = Math.sqrt(rnd()) * 0.96, a = rnd() * Math.PI * 2;
       p.e = r * Math.cos(a); p.n = r * Math.sin(a); p.age = 0; p.max = 1.2 + rnd() * 2.4; p.acc = 0; p.he.length = 0; p.hn.length = 0;
     };
-    const particles = Array.from({ length: count }, () => Array.from({ length: PER_ROW }, () => { const p: Particle = { e: 0, n: 0, age: 0, max: 0, acc: 0, he: [], hn: [] }; spawn(p); return p; }));
+    const particles = Array.from({ length: count }, () => Array.from({ length: each }, () => { const p: Particle = { e: 0, n: 0, age: 0, max: 0, acc: 0, he: [], hn: [] }; spawn(p); return p; }));
     const advance = (dt: number) => {
       particles.forEach((set, i) => {
         const row = live.current[i]; if (!row || row.ws === null || row.wd === null || row.ws < CALM) { for (const p of set) { p.he.length = 0; p.hn.length = 0; } return; }
@@ -87,21 +90,21 @@ export function WindLevels({ profile, hasSurface }: { profile: AirLevel[]; hasSu
     const tick = (now: number) => { advance(Math.min(0.05, Math.max(0, (now - prev) / 1000))); prev = now; draw(); raf = requestAnimationFrame(tick); };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [width, count, HT]);
+  }, [width, count, HT, W, ROW, PAD, CX, RX, RY, each]);
   useEffect(() => { still.current?.(); }, [rows]);
   if (!count) return <p role="status" className="text-sm text-muted-foreground">Für diese Stunde fehlen Winddaten.</p>;
   return <div ref={wrap} className="relative w-full" data-testid="air-wind-levels">
     <svg role="img" aria-label="Wind auf den Höhenebenen: Stärke und Himmelsrichtung je Ebene" viewBox={`0 0 ${W} ${HT}`} className="block w-full">
-      {(['N', 'S', 'W', 'O'] as const).map(d => <text key={d} fontSize="12" fill="currentColor" opacity="0.75" textAnchor="middle" x={d === 'W' ? CX - RX - 12 : d === 'O' ? CX + RX + 12 : CX} y={d === 'N' ? cy(0) - RY - 6 : d === 'S' ? cy(0) + RY + 14 : cy(0) + 4}>{d}</text>)}
+      {(['N', 'S', 'W', 'O'] as const).map(d => <text key={d} fontSize={small} fill="currentColor" opacity="0.75" textAnchor="middle" x={d === 'W' ? CX - RX - 8 : d === 'O' ? CX + RX + 8 : CX} y={d === 'N' ? cy(0) - RY - 6 : d === 'S' ? cy(0) + RY + 14 : cy(0) + 4}>{d}</text>)}
       {rows.map((row, i) => {
         const moving = row.ws !== null && row.wd !== null, tone = moving ? `rgb(${speedRgb(row.ws!).join(',')})` : 'currentColor';
         return <g key={row.key} data-wind-level={row.key}>
           <ellipse cx={CX} cy={cy(i)} rx={RX} ry={RY} fill={tone} fillOpacity="0.16" stroke="currentColor" strokeOpacity="0.3" />
-          <text x="12" y={cy(i) - 2} fontSize="15" fontWeight="600" fill="currentColor">{row.title}</text>
-          <text x="12" y={cy(i) + 15} fontSize="12" fill="currentColor" opacity="0.7">{row.height}</text>
-          <rect x={CX + RX + 34} y={cy(i) - 13} width="8" height="26" rx="2" fill={tone} />
-          <text x={CX + RX + 50} y={cy(i) - 2} fontSize="15" fontWeight="600" fill="currentColor">{!moving ? 'kein Wind im Modell' : row.ws! < CALM ? 'windstill' : `${Math.round(row.ws!)} km/h`}</text>
-          {moving && row.ws! >= CALM ? <text x={CX + RX + 50} y={cy(i) + 15} fontSize="12" fill="currentColor" opacity="0.7">{`aus ${compass(row.wd!)} (${Math.round(row.wd!)}°)`}</text> : null}
+          <text x="4" y={cy(i) - 2} fontSize={big} fontWeight="600" fill="currentColor">{row.title}</text>
+          <text x="4" y={cy(i) + 14} fontSize={small} fill="currentColor" opacity="0.7">{row.height}</text>
+          <rect x={CX + RX + gap} y={cy(i) - 13} width="6" height="26" rx="2" fill={tone} />
+          <text x={CX + RX + gap + 12} y={cy(i) - 2} fontSize={big} fontWeight="600" fill="currentColor">{!moving ? 'kein Wind im Modell' : row.ws! < CALM ? 'windstill' : `${Math.round(row.ws!)} km/h`}</text>
+          {moving && row.ws! >= CALM ? <text x={CX + RX + gap + 12} y={cy(i) + 14} fontSize={small} fill="currentColor" opacity="0.7">{`aus ${compass(row.wd!)} (${Math.round(row.wd!)}°)`}</text> : null}
         </g>;
       })}
     </svg>

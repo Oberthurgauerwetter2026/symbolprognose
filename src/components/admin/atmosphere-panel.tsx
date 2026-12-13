@@ -6,7 +6,7 @@ import { getLayerStations, getSunStations } from '@/lib/current-conditions.funct
 import { tempRgb } from '@/lib/snowcast-view';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { airTime, HODOGRAPH_BANDS, Hodograph, LevelTable, SkewT, TimeHeight } from './atmosphere-charts';
+import { airTime, HODOGRAPH_BANDS, Hodograph, LevelTable, SkewT, Sounding, TimeHeight } from './atmosphere-charts';
 import { WindLevels } from './wind-levels';
 
 const text = (n: number | null | undefined, unit: string, digits = 1) => n == null ? 'nicht verfügbar' : `${n.toFixed(digits)} ${unit}`;
@@ -76,7 +76,7 @@ export default function AtmospherePanel() {
           {section('wind', 'Wind im Zeit-Höhen-Schnitt', <><p className="mb-2 text-sm text-muted-foreground">Farbe: Windgeschwindigkeit · Windfiedern in Knoten, alle drei Stunden</p><Scale label="Windfarbskala" stops={SPEED_STOPS.slice(0, 7).map(x => x[0])} tone={speedRgb} unit="km/h" /></>)}
         </TabsContent>
         <TabsContent value="moist" className="space-y-5">
-          {section('moist', 'Wolken und Feuchte', <><p className="mb-2 text-sm text-muted-foreground">Farbe: relative Feuchte · weisser Schleier: Bewölkung der Höhe · weisse Punkte: 0 °C · Balken unten: Niederschlag je Stunde</p><Scale label="Feuchtefarbskala" stops={HUMIDITY_STOPS.slice(0, 6).map(x => x[0])} tone={humidityRgb} unit="%" /></>)}
+          {section('moist', 'Wolken und Feuchte', <><p className="mb-2 text-sm text-muted-foreground">Farbe: relative Feuchte · Schraffur: Bewölkung der Höhe ab 60 % · weisse Punkte: 0 °C · Balken unten: Niederschlag je Stunde</p><Scale label="Feuchtefarbskala" stops={HUMIDITY_STOPS.slice(0, 6).map(x => x[0])} tone={humidityRgb} unit="%" /></>)}
           <section className={card}>
             <h2 className="text-lg font-semibold">Wolken und Wasserdampf · {airTime(picked.time)}</h2>
             <Facts items={[['Tiefe Wolken', text(s?.low, '%', 0)], ['Mittelhohe Wolken', text(s?.mid, '%', 0)], ['Hohe Wolken', text(s?.high, '%', 0)], ['Niederschlag (Stunde davor)', text(s?.precip, 'mm')], ['Ausfällbares Wasser', text(a.water, 'mm')], ['Wolkenbasis eines Bodenpakets', a.level(sb?.lcl)], ['Feuchte auf 850 hPa', text(l850?.rh, '%', 0)], ['Taupunkt am Boden', text(s?.td, '°C')]]} />
@@ -85,7 +85,7 @@ export default function AtmospherePanel() {
         </TabsContent>
         <TabsContent value="temp" className="space-y-5">
           {section('temp', 'Temperatur im Zeit-Höhen-Schnitt', <><p className="mb-2 text-sm text-muted-foreground">Farbe: Temperatur · Schraffur: T − Td unter 2 K · weisse Punkte: 0 °C · helle Punkte: −10 °C · Windfiedern in Knoten</p><Scale label="Temperaturfarbskala" stops={[-40, -20, -10, 0, 10, 20]} tone={tempRgb} unit="°C" /></>)}
-          <section className={card}><h2 className="text-lg font-semibold">Luftmasse · {airTime(picked.time)}</h2><Facts items={airMass(picked)} /></section>
+          <section className={card}><h2 className="text-lg font-semibold">Luftmasse · {airTime(picked.time)}</h2><p className="text-sm text-muted-foreground">Rot: Temperatur · Blau: Taupunkt · Violett gestrichelt: θw (pseudopotentielle Feuchttemperatur) jeder Höhe. Temperaturachse gerade, nicht geneigt.</p><Sounding hour={picked} /><Facts items={airMass(picked)} /></section>
         </TabsContent>
         <TabsContent value="sounding" className="space-y-5">
           <section className={card}>

@@ -6,7 +6,7 @@ import { tempRgb } from '@/lib/snowcast-view';
 import type { ReactNode } from 'react';
 
 const W = 960, H = 370, L = 65, R = 35, T = 25, B = 40, TOP = 200, SPAN = Math.log(1000 / TOP);
-const y = (p: number) => T + Math.log(1000 / p) / SPAN * (H - T - B);
+const y = (p: number) => H - B - Math.log(1000 / p) / SPAN * (H - T - B);
 const ticks = [1000, 925, 850, 700, 600, 500, 400, 300, 200];
 export const airTime = (n: number) => new Intl.DateTimeFormat('de-CH', { timeZone: 'Europe/Zurich', weekday: 'short', hour: '2-digit', minute: '2-digit' }).format(n);
 export type SectionMode = 'temp' | 'wind' | 'moist';
@@ -45,7 +45,7 @@ function Barb({ level, x, py = y }: { level: AirLevel; x: number; py?: (p: numbe
 
 const SECTION = {
   temp: { label: 'Zeit-Höhen-Schnitt der Temperatur für die nächsten 48 Stunden', barbs: [925, 850, 700, 600, 400, 300], every: 6 },
-  wind: { label: 'Zeit-Höhen-Schnitt des Windes für die nächsten 48 Stunden', barbs: [925, 850, 700, 600, 500, 400, 300, 200], every: 3 },
+  wind: { label: 'Zeit-Höhen-Schnitt des Windes für die nächsten 48 Stunden', barbs: [925, 850, 700, 600, 500, 400, 300], every: 3 },
   moist: { label: 'Zeit-Höhen-Schnitt von Feuchte und Bewölkung für die nächsten 48 Stunden', barbs: [], every: 6 },
 } as const;
 
@@ -57,7 +57,7 @@ export function TimeHeight({ hours, index, onPick, mode = 'temp' }: { hours: Air
     const p = 1000 * Math.exp(-j / rows * SPAN), pn = 1000 * Math.exp(-(j + 1) / rows * SPAN), a = atPressure(h.levels, (p + pn) / 2); if (!a) return null;
     const box = { x: left(i), y: y(pn), width: right(i) - left(i) + 0.3, height: y(p) - y(pn) + 0.3 };
     if (mode === 'wind') return a.ws === null ? null : <rect key={`${i}-${j}`} {...box} fill={`rgb(${speedRgb(a.ws).join(',')})`} opacity="0.85" />;
-    if (mode === 'moist') return <g key={`${i}-${j}`}><rect {...box} fill={`rgb(${humidityRgb(a.rh).join(',')})`} opacity="0.8" />{a.cc != null && a.cc > 5 ? <rect {...box} fill="white" opacity={Math.min(1, a.cc / 100) * 0.55} /> : null}</g>;
+    if (mode === 'moist') return <g key={`${i}-${j}`}><rect {...box} fill={`rgb(${humidityRgb(a.rh).join(',')})`} opacity="0.8" />{a.cc != null && a.cc >= 60 ? <rect {...box} fill="url(#air-moist)" /> : null}</g>;
     const td = dewpoint(a.t, a.rh);
     return <g key={`${i}-${j}`}><rect {...box} fill={`rgb(${tempRgb(a.t).join(',')})`} opacity="0.72" />{td !== null && a.t - td < 2 ? <rect {...box} fill="url(#air-moist)" /> : null}</g>;
   }));
@@ -70,7 +70,7 @@ export function TimeHeight({ hours, index, onPick, mode = 'temp' }: { hours: Air
   return <Zoom><svg role="img" aria-label={cfg.label} data-section={mode} viewBox={`0 0 ${W} ${H + strip}`} className="block w-full" style={{ minHeight: 230 }}>
     <defs><pattern id="air-moist" width="7" height="7" patternUnits="userSpaceOnUse"><path d="M0 7 L7 0" stroke="white" strokeWidth="1" opacity="0.6" /></pattern></defs>
     {cells}<Grid />{contours}
-    {hours.map((h, i) => i % cfg.every === 0 ? <g key={`b${h.time}`}>{h.levels.filter(l => (cfg.barbs as readonly number[]).includes(l.p)).map(l => <Barb key={l.p} level={l} x={x(h.time)} />)}</g> : null)}
+    {hours.map(h => h.time % (cfg.every * 3600000) === 0 && x(h.time) > L + 26 ? <g key={`b${h.time}`}>{h.levels.filter(l => (cfg.barbs as readonly number[]).includes(l.p)).map(l => <Barb key={l.p} level={l} x={x(h.time)} />)}</g> : null)}
     {hours.map((h, i) => i % 6 === 0 ? <text key={`t${h.time}`} x={x(h.time)} y={H - 12} textAnchor="middle" fontSize="12" fill="currentColor">{i === 0 ? 'Jetzt' : airTime(h.time)}</text> : null)}
     {strip ? <g data-testid="air-precip-strip"><text x={L - 10} y={H + 20} textAnchor="end" fontSize="11" fill="currentColor">mm/h</text><line x1={L} x2={W - R} y1={H + 28} y2={H + 28} stroke="currentColor" opacity="0.3" />
       {hours.map((h, i) => { const mm = h.surface?.precip ?? null; if (mm === null || mm <= 0) return null; const bar = Math.max(2, mm / wettest * 26); return <rect key={`p${h.time}`} x={left(i) + 1} width={Math.max(1, right(i) - left(i) - 2)} y={H + 28 - bar} height={bar} fill="#38bdf8"><title>{`${airTime(h.time)}: ${mm.toFixed(1)} mm in der Stunde davor`}</title></rect>; })}
@@ -80,8 +80,21 @@ export function TimeHeight({ hours, index, onPick, mode = 'temp' }: { hours: Air
   </svg></Zoom>;
 }
 
+/** Linear profile: temperature, dew point and the wet-bulb potential temperature of every level. */
+export function Sounding({ hour }: { hour: AirHour }) {
+  const x = (v: number) => L + (v + 70) / 120 * (W - L - R - 90);
+  const curve = (get: (l: AirLevel) => number | null) => hour.levels.reduce((out, l) => { const v = get(l); return v === null ? out : `${out}${out ? 'L' : 'M'}${x(v)},${y(l.p)} `; }, '');
+  return <Zoom><svg role="img" aria-label="Profil mit Temperatur, Taupunkt, θw und Wind" viewBox={`0 0 ${W} ${H}`} className="block w-full" style={{ minHeight: 230 }}>
+    <Grid />
+    {[-60, -40, -20, 0, 20, 40].map(t => <g key={t}><line x1={x(t)} x2={x(t)} y1={T} y2={H - B} stroke="currentColor" opacity={t === 0 ? 0.5 : 0.1} /><text x={x(t)} y={H - 15} textAnchor="middle" fill="currentColor" fontSize="12">{t} °C</text></g>)}
+    <path d={curve(l => l.t)} stroke="#fb7185" strokeWidth="3" fill="none" /><path d={curve(l => dewpoint(l.t, l.rh))} stroke="#38bdf8" strokeWidth="3" fill="none" />
+    <path d={curve(l => { const v = thetaW(l.t, l.rh, l.p); return v === null ? null : v - 273.15; })} stroke="#c4b5fd" strokeWidth="2" strokeDasharray="5 3" fill="none" />
+    {hour.levels.map(l => <Barb key={l.p} level={l} x={W - 60} />)}
+  </svg></Zoom>;
+}
+
 const HS = 600, PR = W - R - 85, YB = HS - B, SKEW = 0.75;
-const ys = (p: number) => T + Math.log(1000 / p) / SPAN * (YB - T);
+const ys = (p: number) => YB - Math.log(1000 / p) / SPAN * (YB - T);
 const xs = (t: number, p: number) => L + (t + 35) / 75 * (PR - L) + (YB - ys(p)) * SKEW;
 const STEPS = Array.from({ length: 17 }, (_, i) => 1000 - i * 50);
 const line = (points: [number, number][]) => points.map(([t, p], i) => `${i ? 'L' : 'M'}${xs(t, p).toFixed(1)},${ys(p).toFixed(1)}`).join(' ');
@@ -131,7 +144,7 @@ export function Hodograph({ profile, storm }: { profile: AirLevel[]; storm: Wind
   const reach = Math.max(20, Math.ceil(Math.max(...points.map(w => Math.hypot(w.u, w.v)), storm ? Math.hypot(storm.u, storm.v) : 0) / 10) * 10), k = (c - 22) / reach;
   const sx = (u: number) => c + u * k, sy = (v: number) => c - v * k;
   return <svg role="img" aria-label="Hodograph: Winddrehung mit der Höhe" viewBox={`0 0 ${S} ${S}`} className="block w-full max-w-sm">
-    {Array.from({ length: reach / 10 }, (_, i) => (i + 1) * 10).map(r => <g key={r}><circle cx={c} cy={c} r={r * k} fill="none" stroke="currentColor" opacity="0.2" /><text x={c + 3} y={c - r * k - 3} fontSize="10" fill="currentColor" opacity="0.7">{r} m/s</text></g>)}
+    {Array.from({ length: reach / 10 }, (_, i) => (i + 1) * 10).map(r => <g key={r}><circle cx={c} cy={c} r={r * k} fill="none" stroke="currentColor" opacity="0.2" /><text x={c - 4} y={c + r * k - 3} textAnchor="end" fontSize="10" fill="currentColor" opacity="0.7">{r} m/s</text></g>)}
     <line x1={c - reach * k} x2={c + reach * k} y1={c} y2={c} stroke="currentColor" opacity="0.2" /><line y1={c - reach * k} y2={c + reach * k} x1={c} x2={c} stroke="currentColor" opacity="0.2" />
     <text x={S - 4} y={c - 4} textAnchor="end" fontSize="10" fill="currentColor">nach O</text><text x={c + 4} y={12} fontSize="10" fill="currentColor">nach N</text>
     {points.slice(1).map((b, i) => { const a = points[i]!, tone = BANDS.find(x => a.agl < x[0])![1]; return <line key={b.p} x1={sx(a.u)} y1={sy(a.v)} x2={sx(b.u)} y2={sy(b.v)} stroke={tone} strokeWidth="2.5" strokeLinecap="round" />; })}

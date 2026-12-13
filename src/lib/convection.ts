@@ -100,7 +100,8 @@ export function liftParcel(profile: AirLevel[], start: ParcelStart | null, step 
     }
     return sum;
   };
-  const elIndex = path.findLastIndex(x => x.buoyancy > 0 && x.p <= lcl + step);
+  let elIndex = -1;
+  path.forEach((x, i) => { if (x.buoyancy > 0 && x.p <= lcl + step) elIndex = i; });
   const lfcIndex = path.findIndex(x => x.buoyancy > 0 && x.p <= lcl + 1e-6);
   const at500 = path.find(x => Math.abs(x.p - 500) < step / 2 + 1e-6), lifted = at500 ? at500.env - at500.t : null;
   if (elIndex < 0 || lfcIndex < 0 || elIndex <= lfcIndex) return { cape: 0, cin: null, lcl, lfc: null, el: null, lifted, path };
