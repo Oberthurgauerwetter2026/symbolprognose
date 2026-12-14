@@ -52,6 +52,24 @@ describe("Stationsverläufe", () => {
     assert.equal(timeTicks(resolveWindow("day", "2026-11-28")).length, 9);
     assert.equal(timeTicks(resolveWindow("year", "2026-11-28")).length, 12);
   });
+  it("Tagesregen trennt zehn Minuten und erhält die laufende Summe und Messlücken", () => {
+    const w = resolveWindow("day", "2026-12-14");
+    const base = { temp: null, tmin: null, tmax: null, dew: null, hum: null, pres: null, wind: null, gust: null, dir: null };
+    const points = [{ ...base, t: w.from + 600_000, rain: 0.4 }, { ...base, t: w.from + 1_200_000, rain: 0.6 }, { ...base, t: w.from + 2_400_000, rain: 0 }];
+    const b = rainBuckets(points, w, 10);
+    assert.equal(b.length, 144);
+    assert.deepEqual(b.slice(0, 6).map(x => [x.label, x.rain, x.sum]), [["00:00 Uhr", null, 0], ["00:10 Uhr", 0.4, 0.4], ["00:20 Uhr", 0.6, 1], ["00:30 Uhr", null, 1], ["00:40 Uhr", 0, 1], ["00:50 Uhr", null, null]]);
+    assert.equal(seriesStats(points, "rain").sum, b[4]?.sum);
+  });
+  it("Zehn-Minuten-Balken folgen auch kurzen und langen Schweizer Tagen", () => {
+    assert.equal(rainBuckets([], resolveWindow("day", "2026-03-29"), 10).length, 138);
+    assert.equal(rainBuckets([], resolveWindow("day", "2026-10-25"), 10).length, 150);
+  });
+  it("Monat, Jahr und freie Rohwertzeiträume behalten ihre Regenintervalle", () => {
+    assert.equal(rainBuckets([], resolveWindow("month", "2026-12-14"), 10).length, 31);
+    assert.equal(rainBuckets([], resolveWindow("year", "2026-12-14"), 10).length, 12);
+    assert.equal(rainBuckets([], resolveWindow("custom", "2026-12-14", undefined, "2026-12-13", "2026-12-14")).length, 48);
+  });
 });
 
 describe("Periodensummen", () => {

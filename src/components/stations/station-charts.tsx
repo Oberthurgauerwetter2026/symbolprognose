@@ -65,7 +65,7 @@ function Chart({ points, win, metric, buckets }: { points: SeriesPoint[]; win: S
   if (metric === 'rain') return <ResponsiveContainer width="100%" height="100%">
     <ComposedChart data={buckets} margin={{ top: 8, right: -6, left: 0, bottom: 0 }}>
       <CartesianGrid stroke={GRID} vertical={false} />
-      <XAxis dataKey="label" tick={TICK} stroke={GRID} tickLine={false} minTickGap={14} interval="preserveStartEnd" />
+      <XAxis dataKey="label" ticks={raw && days === 1 && buckets.length > 25 ? buckets.filter(b => timeTicks(win).includes(b.t)).map(b => b.label) : undefined} tick={TICK} stroke={GRID} tickLine={false} minTickGap={14} interval="preserveStartEnd" />
       <YAxis yAxisId="bar" tick={TICK} stroke={GRID} tickLine={false} width={64} domain={wet ? [0, 'auto'] : [0, 1]} unit=" mm" />
       <YAxis yAxisId="sum" orientation="right" tick={TICK} stroke={GRID} tickLine={false} width={48} domain={wet ? [0, 'auto'] : [0, 1]} />
       <Tooltip {...TIP} cursor={{ fill: 'rgba(255,255,255,0.08)' }} formatter={value} />
@@ -113,7 +113,7 @@ export function StationCharts({ stations, state, today, onChange }: { stations: 
   const input = range === 'custom' ? { stationId, range, from, to } : { stationId, range, anchor };
   const series = useQuery({ ...seriesQuery(input), enabled: stationId !== '', placeholderData: keepPreviousData });
   const data = series.data, win = data?.window, points = data?.points ?? [];
-  const buckets = win ? rainBuckets(points, win) : [];
+  const buckets = win ? rainBuckets(points, win, range === 'day' ? 10 : 60) : [];
   const empty = metric === 'rain' ? buckets.every(b => b.rain === null) : !points.some(p => (metric === 'temperature' ? p.temp : metric === 'dew' ? p.dew ?? p.hum : metric === 'pressure' ? p.pres : p.wind ?? p.gust) !== null);
   const step = range === 'custom' ? null : range;
   const first = `${FIRST_YEAR}-01-01`;
@@ -149,7 +149,7 @@ export function StationCharts({ stations, state, today, onChange }: { stations: 
           {series.isPending ? 'Messwerte werden geladen …' : data?.failed ? 'Die Messwerte sind momentan nicht erreichbar.' : 'Für diesen Zeitraum liegen keine Messwerte vor.'}</p>}
       </div>
       <ul className="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-        {legend.map(key => <li key={key} className="flex items-center gap-1.5"><span aria-hidden className="h-0.5 w-4 rounded-full" style={{ background: C[key] }} />{LEGEND_NAMES[key] ?? NAMES[key]}</li>)}
+        {legend.map(key => <li key={key} className="flex items-center gap-1.5"><span aria-hidden className="h-0.5 w-4 rounded-full" style={{ background: C[key] }} />{key === 'rainBar' && range === 'day' ? 'Niederschlag pro 10 Minuten' : LEGEND_NAMES[key] ?? NAMES[key]}</li>)}
       </ul>
     </div>
     <SourceFooter data="eigene Stationen, MeteoSchweiz" className="mt-2" />

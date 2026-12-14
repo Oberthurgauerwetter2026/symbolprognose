@@ -91,11 +91,14 @@ export function seriesStats(points: SeriesPoint[], metric: SeriesMetric | "hum")
 
 export interface RainBucket { t: number; label: string; rain: number | null; sum: number | null }
 const MONTHS_SHORT = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
-/** Regenbalken: Stunden bei Rohwerten, Tage bei Stundenwerten, Tage oder Monate bei Tageswerten; dazu die laufende Summe bis zur letzten Messung. */
-export function rainBuckets(points: SeriesPoint[], win: SeriesWindow): RainBucket[] {
+/** Regenbalken: wählbare Rohwertintervalle, sonst Tage/Monate; laufende Summe bis zur letzten Messung. */
+export function rainBuckets(points: SeriesPoint[], win: SeriesWindow, rawMinutes: 10 | 60 = 60): RainBucket[] {
   const starts: { t: number; label: string }[] = [];
   if (win.resolution === "raw") {
-    for (let t = win.from; t < win.to; t += 3_600_000) starts.push({ t, label: `${ZURICH.formatToParts(t).find((p) => p.type === "hour")?.value ?? ""} Uhr` });
+    for (let t = win.from; t < win.to; t += rawMinutes * 60_000) {
+      const parts = ZURICH.formatToParts(t), hour = parts.find(p => p.type === "hour")?.value ?? "", minute = parts.find(p => p.type === "minute")?.value ?? "";
+      starts.push({ t, label: `${hour}${rawMinutes === 10 ? `:${minute}` : ""} Uhr` });
+    }
   } else if (win.resolution === "hourly" || daySpan(win.fromDay, win.toDay) <= 92) {
     for (let day = win.fromDay; day <= win.toDay; day = addDays(day, 1)) { const [, m, d] = parts(day); starts.push({ t: dayStart(day), label: `${d}.${m}.` }); }
   } else {

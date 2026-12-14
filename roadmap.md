@@ -1,3 +1,7 @@
+## Tagesregen in zehn Minuten
+- [x] Tagesbalken und Höchstwert auf zehn Minuten; andere Zeiträume und Summen unverändert.
+- [x] 19 Tests bestanden; echte Regenwerte auf 402/1280 px geprüft: Zehn-Minuten-Tooltip und Höchstwert, unveränderte Monatssicht; Build OK.
+
 ## Schneefallgrenze und Smartphone-Kacheln
 - [x] Höhen- und Bodenwerte fest aus ICON-D2; Cache und Modellhinweis angepasst, Stationsabgleich erhalten.
 - [x] «Neu» auf Bildkacheln ins Bild gesetzt; lange Titel ohne Überlappung.
