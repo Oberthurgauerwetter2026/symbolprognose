@@ -23,7 +23,7 @@ export const TICKER_PRODUCTS: TickerProduct[] = [
   { id: "wind", label: "Wind", group: "Karten", path: "/karten/wind", embed: "/vorschau/wind?clean=1", hint: "z. B. Böen bis 75 km/h" },
   { id: "wind-max", label: "Stärkste Böen nächste 24 h", group: "Karten", path: "/karten/wind?max=1", embed: "/vorschau/wind?clean=1&max=1", hint: "z. B. Säntis bis 110 km/h" },
   { id: "satellit", label: "Satellitenbild", group: "Karten", path: "/karten/satellit", embed: "/vorschau/satellit-loop?clean=1",  hint: "z. B. Hochnebel bis 900 m" },
-  { id: "bodendruck", label: "Bodendruck", group: "Karten", path: "/karten/bodendruck", image: AMR + "/api/public/maps/europe-pressure-latest.svg", hint: "z. B. Tief über der Nordsee" },
+  { id: "bodendruck", label: "Bodendruck", group: "Karten", path: "/karten/bodendruck", image: "/api/public/maps/europe-pressure.svg", hint: "z. B. Tief über der Nordsee" },
   { id: "warnungen", label: "Warnungen", group: "Karten", path: "/karten/warnungen", embed: "/vorschau/warnungen?clean=1",  site: WEB + "/warnkarte/", hint: "z. B. Stufe 2 Glätte" },
   { id: "lokal", label: "Lokalprognose", group: "Karten", path: "/karten/lokal", embed: "/vorschau/lokalprognose",  hint: "z. B. morgen sonnig, 8 °C" },
   { id: "temp-current", label: "Aktuelle Temperaturen (Live)", group: "Messwerte", path: "/karten/messwerte?stat=current", embed: "/vorschau/stationen-extrem?stat=current&clean=1", hint: "z. B. Amriswil 2.1 °C" },

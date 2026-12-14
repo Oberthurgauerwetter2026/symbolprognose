@@ -6,6 +6,8 @@ on:
     # From 15 UTC: tomorrow's chart for the evening report; 12Z run ~16 UTC.
     - cron: "15 16 * * *"
     - cron: "15 19 * * *"
+    # Safety net only: the managed schedule calls /api/public/maps/pressure-trigger
+    # at the same times, because GitHub delays or skips scheduled runs.
     - cron: "15 5 * * *"
   push:
     branches: [main]

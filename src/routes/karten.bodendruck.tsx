@@ -4,7 +4,7 @@ import { DashboardLayout } from "@/components/dashboard-layout";
 import { SourceFooter } from "@/components/source-footer";
 import { canonicalLink, ogUrl, logoShareMeta } from '@/lib/seo';
 
-const SRC = "https://oberthurgauerwetter2026.lovable.app/api/public/maps/europe-pressure-latest.svg";
+const SRC = "/api/public/maps/europe-pressure.svg";
 const DESC = "Aktuelle Bodendruckverteilung über Europa mit Isobaren, Hoch- und Tiefdruckgebieten.";
 
 export const Route = createFileRoute("/karten/bodendruck")({

@@ -68,6 +68,7 @@ import { Route as ApiPublicDebugR2CacheRouteImport } from './routes/api/public/d
 import { Route as ApiPublicFrontsArchiveConfigRouteImport } from './routes/api/public/fronts/archive-config'
 import { Route as ApiPublicLightningIngestTriggerRouteImport } from './routes/api/public/lightning/ingest-trigger'
 import { Route as ApiPublicMapsEuropePressureDotsvgRouteImport } from './routes/api/public/maps/europe-pressure[.]svg'
+import { Route as ApiPublicMapsPressureTriggerRouteImport } from './routes/api/public/maps/pressure-trigger'
 import { Route as ApiPublicMchIngestTriggerRouteImport } from './routes/api/public/mch/ingest-trigger'
 import { Route as ApiPublicOpenmeteoIngestTriggerRouteImport } from './routes/api/public/openmeteo/ingest-trigger'
 import { Route as ApiPublicRadarIngestTriggerRouteImport } from './routes/api/public/radar/ingest-trigger'
@@ -381,6 +382,12 @@ const ApiPublicMapsEuropePressureDotsvgRoute =
     path: '/api/public/maps/europe-pressure.svg',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicMapsPressureTriggerRoute =
+  ApiPublicMapsPressureTriggerRouteImport.update({
+    id: '/api/public/maps/pressure-trigger',
+    path: '/api/public/maps/pressure-trigger',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicMchIngestTriggerRoute =
   ApiPublicMchIngestTriggerRouteImport.update({
     id: '/api/public/mch/ingest-trigger',
@@ -503,6 +510,7 @@ export interface FileRoutesByFullPath {
   '/api/public/fronts/archive-config': typeof ApiPublicFrontsArchiveConfigRoute
   '/api/public/lightning/ingest-trigger': typeof ApiPublicLightningIngestTriggerRoute
   '/api/public/maps/europe-pressure.svg': typeof ApiPublicMapsEuropePressureDotsvgRoute
+  '/api/public/maps/pressure-trigger': typeof ApiPublicMapsPressureTriggerRoute
   '/api/public/mch/ingest-trigger': typeof ApiPublicMchIngestTriggerRoute
   '/api/public/openmeteo/ingest-trigger': typeof ApiPublicOpenmeteoIngestTriggerRoute
   '/api/public/radar/ingest-trigger': typeof ApiPublicRadarIngestTriggerRoute
@@ -575,6 +583,7 @@ export interface FileRoutesByTo {
   '/api/public/fronts/archive-config': typeof ApiPublicFrontsArchiveConfigRoute
   '/api/public/lightning/ingest-trigger': typeof ApiPublicLightningIngestTriggerRoute
   '/api/public/maps/europe-pressure.svg': typeof ApiPublicMapsEuropePressureDotsvgRoute
+  '/api/public/maps/pressure-trigger': typeof ApiPublicMapsPressureTriggerRoute
   '/api/public/mch/ingest-trigger': typeof ApiPublicMchIngestTriggerRoute
   '/api/public/openmeteo/ingest-trigger': typeof ApiPublicOpenmeteoIngestTriggerRoute
   '/api/public/radar/ingest-trigger': typeof ApiPublicRadarIngestTriggerRoute
@@ -648,6 +657,7 @@ export interface FileRoutesById {
   '/api/public/fronts/archive-config': typeof ApiPublicFrontsArchiveConfigRoute
   '/api/public/lightning/ingest-trigger': typeof ApiPublicLightningIngestTriggerRoute
   '/api/public/maps/europe-pressure.svg': typeof ApiPublicMapsEuropePressureDotsvgRoute
+  '/api/public/maps/pressure-trigger': typeof ApiPublicMapsPressureTriggerRoute
   '/api/public/mch/ingest-trigger': typeof ApiPublicMchIngestTriggerRoute
   '/api/public/openmeteo/ingest-trigger': typeof ApiPublicOpenmeteoIngestTriggerRoute
   '/api/public/radar/ingest-trigger': typeof ApiPublicRadarIngestTriggerRoute
@@ -722,6 +732,7 @@ export interface FileRouteTypes {
     | '/api/public/fronts/archive-config'
     | '/api/public/lightning/ingest-trigger'
     | '/api/public/maps/europe-pressure.svg'
+    | '/api/public/maps/pressure-trigger'
     | '/api/public/mch/ingest-trigger'
     | '/api/public/openmeteo/ingest-trigger'
     | '/api/public/radar/ingest-trigger'
@@ -794,6 +805,7 @@ export interface FileRouteTypes {
     | '/api/public/fronts/archive-config'
     | '/api/public/lightning/ingest-trigger'
     | '/api/public/maps/europe-pressure.svg'
+    | '/api/public/maps/pressure-trigger'
     | '/api/public/mch/ingest-trigger'
     | '/api/public/openmeteo/ingest-trigger'
     | '/api/public/radar/ingest-trigger'
@@ -866,6 +878,7 @@ export interface FileRouteTypes {
     | '/api/public/fronts/archive-config'
     | '/api/public/lightning/ingest-trigger'
     | '/api/public/maps/europe-pressure.svg'
+    | '/api/public/maps/pressure-trigger'
     | '/api/public/mch/ingest-trigger'
     | '/api/public/openmeteo/ingest-trigger'
     | '/api/public/radar/ingest-trigger'
@@ -939,6 +952,7 @@ export interface RootRouteChildren {
   ApiPublicFrontsArchiveConfigRoute: typeof ApiPublicFrontsArchiveConfigRoute
   ApiPublicLightningIngestTriggerRoute: typeof ApiPublicLightningIngestTriggerRoute
   ApiPublicMapsEuropePressureDotsvgRoute: typeof ApiPublicMapsEuropePressureDotsvgRoute
+  ApiPublicMapsPressureTriggerRoute: typeof ApiPublicMapsPressureTriggerRoute
   ApiPublicMchIngestTriggerRoute: typeof ApiPublicMchIngestTriggerRoute
   ApiPublicOpenmeteoIngestTriggerRoute: typeof ApiPublicOpenmeteoIngestTriggerRoute
   ApiPublicRadarIngestTriggerRoute: typeof ApiPublicRadarIngestTriggerRoute
@@ -1367,6 +1381,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicMapsEuropePressureDotsvgRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/maps/pressure-trigger': {
+      id: '/api/public/maps/pressure-trigger'
+      path: '/api/public/maps/pressure-trigger'
+      fullPath: '/api/public/maps/pressure-trigger'
+      preLoaderRoute: typeof ApiPublicMapsPressureTriggerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/mch/ingest-trigger': {
       id: '/api/public/mch/ingest-trigger'
       path: '/api/public/mch/ingest-trigger'
@@ -1508,6 +1529,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicLightningIngestTriggerRoute: ApiPublicLightningIngestTriggerRoute,
   ApiPublicMapsEuropePressureDotsvgRoute:
     ApiPublicMapsEuropePressureDotsvgRoute,
+  ApiPublicMapsPressureTriggerRoute: ApiPublicMapsPressureTriggerRoute,
   ApiPublicMchIngestTriggerRoute: ApiPublicMchIngestTriggerRoute,
   ApiPublicOpenmeteoIngestTriggerRoute: ApiPublicOpenmeteoIngestTriggerRoute,
   ApiPublicRadarIngestTriggerRoute: ApiPublicRadarIngestTriggerRoute,
