@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dryLayerBelow, firstWetRate, parseLayerStations, parseModelLayers, rateFromRgb, type LayerStation } from './dry-layer';
+import { dryLayerBelow, firstWetRate, rainUnconfirmed, parseLayerStations, parseModelLayers, rateFromRgb, type LayerStation } from './dry-layer';
 
 const now = Date.parse('2026-11-29T18:05:00Z');
 const amriswil = { lat: 47.547, lon: 9.3, now };
@@ -19,9 +19,10 @@ describe('trockene Schicht unter dem Radar-Niederschlag', () => {
     expect(dryLayerBelow({ ...amriswil, phase: 'rain', rate: 0.3, stations: [station({}), stGallen(92)], model: [{ altitude: 860, humidity: 40 }] })).toBe(false);
     expect(dryLayerBelow({ ...amriswil, phase: 'rain', rate: 0.3, stations: [], model: [{ altitude: 860, humidity: 40 }] })).toBe(true);
   });
-  it('behandelt Schnee empfindlicher als Regen', () => {
+  it('nimmt schwachen Regen und Schnee unter 75 % Feuchte zurück', () => {
     expect(dryLayerBelow({ ...amriswil, phase: 'snow', rate: 0.1, stations: [hoernli(72)], model: null })).toBe(true);
-    expect(dryLayerBelow({ ...amriswil, phase: 'rain', rate: 0.1, stations: [hoernli(72)], model: null })).toBe(false);
+    expect(dryLayerBelow({ ...amriswil, phase: 'rain', rate: 0.1, stations: [hoernli(72)], model: null })).toBe(true);
+    expect(dryLayerBelow({ ...amriswil, phase: 'rain', rate: 0.1, stations: [hoernli(80)], model: null })).toBe(false);
   });
   it('nimmt nichts zurück bei kräftigem Niederschlag, gemessenem Regen, gefrierendem Regen oder fehlenden Angaben', () => {
     expect(dryLayerBelow({ ...amriswil, phase: 'snow', rate: 2, stations: [hoernli(36)], model: null })).toBe(false);
@@ -44,5 +45,30 @@ describe('trockene Schicht unter dem Radar-Niederschlag', () => {
     expect(parseModelLayers({ hourly: { time: [hour, hour + 3600], relative_humidity_925hPa: [58, 63], relative_humidity_850hPa: [43, 61], geopotential_height_925hPa: [857, 861], geopotential_height_850hPa: [1542, 1547] } }, now))
       .toEqual([{ altitude: 857, humidity: 58 }, { altitude: 1542, humidity: 43 }]);
     expect(parseModelLayers({ hourly: { time: [hour - 7200] } }, now)).toBeNull();
+  });
+});
+
+describe('schwacher Radarregen braucht einen Regenmesser', () => {
+  const salmsach = (over: Partial<LayerStation>) => station({ id: 'SAL', lat: 47.556, lon: 9.37, ...over });
+  const check = (rate: number | null, stations: LayerStation[], phase: 'rain' | 'snow' = 'rain') => rainUnconfirmed({ ...amriswil, phase, rate, stations });
+  it('zeigt keinen Regen, wenn alle Messer in der Nähe trocken bleiben', () => {
+    expect(check(0.5, [station({}), salmsach({})])).toBe(true);
+    expect(check(0.5, [station({ lat: 47.55, lon: 9.31 })])).toBe(true);
+  });
+  it('zeigt Regen, sobald ein Messer in der Nähe etwas misst, auch nur in der letzten halben Stunde', () => {
+    expect(check(0.5, [station({ rain: 0.1 }), salmsach({})])).toBe(false);
+    expect(check(0.5, [station({ rain: 0, rain30: 0.2 }), salmsach({})])).toBe(false);
+  });
+  it('lässt kräftigen Regen, Schnee und unbekannte Stärke beim Radar', () => {
+    expect(check(1, [station({}), salmsach({})])).toBe(false);
+    expect(check(0.5, [station({}), salmsach({})], 'snow')).toBe(false);
+    expect(check(null, [station({}), salmsach({})])).toBe(false);
+  });
+  it('urteilt nicht ohne genügend frische, nahe und eisfreie Messer', () => {
+    expect(check(0.5, [])).toBe(false);
+    expect(check(0.5, [station({})])).toBe(false);
+    expect(check(0.5, [station({ t: now - 45 * 60_000 }), salmsach({ t: now - 45 * 60_000 })])).toBe(false);
+    expect(check(0.5, [station({ rain: null }), salmsach({ temperature: 0.4 })])).toBe(false);
+    expect(check(0.5, [stGallen(92), hoernli(90)])).toBe(false);
   });
 });

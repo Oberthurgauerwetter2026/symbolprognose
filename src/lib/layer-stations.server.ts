@@ -42,7 +42,9 @@ export async function loadOwnColumn(now: number): Promise<{ stations: LayerStati
     const row = latest.get(def.id), t = row ? Date.parse(row.measured_at) : NaN;
     const humidity = finite(row?.humidity), rain = finite(row?.rain_inc);
     if (!row || !Number.isFinite(t) || humidity === null || def.alt === undefined) return;
-    stations.push({ id: def.id, lat: def.lat, lon: def.lon, altitude: def.alt, humidity, rain: rain !== null && rain >= 0 ? rain : null, t, temperature: finite(row.temperature), frostHours: frost.get(def.id) ?? null });
+    // Schwacher Regen kippt die Wippe nicht in jedem Zehn-Minuten-Wert: Summe der letzten halben Stunde.
+    const recent = (latestRes.data ?? []).filter(r => r.station_id === def.id && t - Date.parse(r.measured_at) < 30 * 60_000).map(r => finite(r.rain_inc)).filter((v): v is number => v !== null && v >= 0);
+    stations.push({ id: def.id, lat: def.lat, lon: def.lon, altitude: def.alt, humidity, rain: rain !== null && rain >= 0 ? rain : null, rain30: recent.length ? recent.reduce((a, b) => a + b, 0) : null, t, temperature: finite(row.temperature), frostHours: frost.get(def.id) ?? null });
   });
   return { stations, frost, soil: parseSoil(soilCsv, GUETTINGEN) };
 }

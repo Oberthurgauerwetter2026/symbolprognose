@@ -4,14 +4,16 @@ import type { PointSample, PrecipPhase } from './point-nowcast';
 import { SCALE } from './radar-palette';
 import { distanceKm } from './weather-overview';
 
-export interface LayerStation { id: string; lat: number; lon: number; altitude: number; humidity: number; rain: number | null; t: number; temperature?: number | null; frostHours?: number | null }
+export interface LayerStation { id: string; lat: number; lon: number; altitude: number; humidity: number; rain: number | null; /** Regensumme der letzten 30 Minuten, wo die Quelle sie führt. */ rain30?: number | null; t: number; temperature?: number | null; frostHours?: number | null }
 export interface ModelLayer { altitude: number; humidity: number; temperature?: number }
 
 const MINUTE = 60_000;
 /** Ab dieser Radarstärke feuchtet der Niederschlag die Luft rasch an und erreicht den Boden. */
 const STRONG_MMH = 2;
 /** Schnee sublimiert leichter als Regen verdunstet. */
-const DRY_LIMIT: Partial<Record<PrecipPhase, number>> = { snow: 75, sleet: 75, rain: 65 };
+/** Darunter muss ein Regenmesser in der Nähe den Radarregen bestätigen. */
+const WEAK_MMH = 1;
+const DRY_LIMIT: Partial<Record<PrecipPhase, number>> = { snow: 75, sleet: 75, rain: 75 };
 
 /** Niederschlagsstärke eines Radarbild-Pixels: nächste Stufe der Kodier-Farbskala. */
 export function rateFromRgb(r: number, g: number, b: number): number | null {
@@ -98,4 +100,19 @@ export function dryLayerBelow(input: { phase: PrecipPhase; rate: number | null; 
     if (layer.altitude >= 600 && layer.altitude <= 1800 && measured.every(altitude => Math.abs(altitude - layer.altitude) > 250)) levels.push(layer);
   }
   return levels.some(level => level.humidity <= limit);
+}
+
+/**
+ * Schwacher Radarregen über dem Ort, aber kein Regenmesser in der Nähe misst etwas: Er erreicht den Boden nicht.
+ * Nur Regen (ungeheizte Messer erfassen Schnee nicht), nur bei bekannter schwacher Stärke und nur mit genügend frischen Messern;
+ * sonst gilt die Radaraussage.
+ */
+export function rainUnconfirmed(input: { phase: PrecipPhase; rate: number | null; lat: number; lon: number; now: number; stations: LayerStation[] }): boolean {
+  if (input.phase !== 'rain' || input.rate === null || input.rate >= WEAK_MMH) return false;
+  const gauges = input.stations
+    .filter(s => input.now - s.t >= 0 && input.now - s.t <= 30 * MINUTE && s.altitude < 900 && (s.rain30 ?? s.rain) !== null && !(typeof s.temperature === 'number' && s.temperature <= 1))
+    .map(station => ({ fallen: station.rain30 ?? station.rain ?? 0, distance: distanceKm(input.lat, input.lon, station) }))
+    .filter(entry => entry.distance <= 15);
+  if (gauges.some(entry => entry.fallen > 0)) return false;
+  return gauges.length >= 2 || gauges.some(entry => entry.distance <= 5);
 }

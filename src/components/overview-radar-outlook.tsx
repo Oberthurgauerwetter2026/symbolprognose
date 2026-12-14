@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { getPointRadarFrames } from '@/lib/point-nowcast.functions';
 import { useMeasuredColumn } from '@/components/use-measured-column';
 import { groundPhase } from '@/lib/ground-phase';
-import { dryLayerBelow, firstWetRate, rateFromRgb } from '@/lib/dry-layer';
+import { dryLayerBelow, firstWetRate, rainUnconfirmed, rateFromRgb } from '@/lib/dry-layer';
 import { pointOutlook, pointOutlookLabel, pointPhase, radarDryRadiusKm, regionalDryOutlook, showHomeRadarOutlook, type PointRadarData, type PointSample } from '@/lib/point-nowcast';
 
 async function samplePoint(data: PointRadarData, location: { lat: number; lon: number }, signal: AbortSignal): Promise<{ samples: PointSample[]; dryRadiusKm: number | null }> {
@@ -98,12 +98,14 @@ export function usePointRadarOutlook(location: { lat: number; lon: number } | nu
   const column = { now, stations: stations.data?.stations ?? [], model: model.data?.layers ?? null };
   const ground = wet && !checking && location !== null && measured !== null ? groundPhase({ ...column, phase: measured.phase, lat: location.lat, lon: location.lon, soil: stations.data?.soil ?? null }) : null;
   const outlook = measured && ground ? { ...measured, phase: ground.phase } : measured;
-  const aloft = ground !== null && location !== null && dryLayerBelow({ ...column, phase: ground.phase, rate, lat: location.lat, lon: location.lon });
-  return { samples: points.data?.samples ?? null, sourceT: manifest.data?.sourceT ?? null, outlook, loading: manifest.isFetching || points.isFetching, settling: manifest.isFetching || points.isFetching || checking || (wet && (stations.isFetching || model.isFetching)), now, aloft, checking, drizzle: rate !== null && rate <= 0.1, ice: ground?.ice === true && !aloft };
+  // Schwacher Radarregen jetzt am Ort, den kein Regenmesser in der Nähe bestätigt: kein Regensymbol und keine Ausblickzeile.
+  const unconfirmed = ground !== null && location !== null && measured !== null && (measured.minutes === 0 || measured.trend !== undefined) && rainUnconfirmed({ ...column, phase: ground.phase, rate, lat: location.lat, lon: location.lon });
+  const aloft = unconfirmed || (ground !== null && location !== null && dryLayerBelow({ ...column, phase: ground.phase, rate, lat: location.lat, lon: location.lon }));
+  return { samples: points.data?.samples ?? null, sourceT: manifest.data?.sourceT ?? null, outlook, loading: manifest.isFetching || points.isFetching, settling: manifest.isFetching || points.isFetching || checking || (wet && (stations.isFetching || model.isFetching)), now, aloft, unconfirmed, checking, drizzle: rate !== null && rate <= 0.1, ice: ground?.ice === true && !aloft };
 }
 
 export function OverviewRadarOutlook({ location }: { location: { lat: number; lon: number } | null }) {
-  const { outlook, loading, aloft, checking, drizzle, ice } = usePointRadarOutlook(location);
-  if (!showHomeRadarOutlook(outlook)) return null;
+  const { outlook, loading, aloft, unconfirmed, checking, drizzle, ice } = usePointRadarOutlook(location);
+  if (!showHomeRadarOutlook(outlook) || unconfirmed) return null;
   return <p role="status" className="mt-1 text-center text-xs font-medium leading-snug" title={aloft ? 'Radar misst Niederschlag in der Höhe · darunter liegt trockene Luft, er erreicht den Boden nur vielleicht' : 'Radar-Nowcast · ungefähre Ankunft, keine Garantie für neu entstehende Schauer · Niederschlagsart aus den Temperaturen der Stationen bis 1500 m'}>{outlook && !checking ? pointOutlookLabel(outlook, { aloft, drizzle, ice }) : loading || checking ? 'Radar-Ausblick lädt …' : pointOutlookLabel(null)}</p>;
 }
