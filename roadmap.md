@@ -1,3 +1,7 @@
+## Bericht: Neu verfassten Text korrekt verteilen
+- [x] Wetter, Temperatur und Wind auch innerhalb desselben Absatzes satzweise trennen; mehrdeutige Sätze bleiben unverändert bei Wetter.
+- [x] Fehler vorher nachgestellt; fünf Verteilungstests und 21 bestehende Berichtstests grün, Typprüfung und Build OK. «Folgetag übernehmen» mit gemischtem Text in der Redaktion geprüft, ohne Speicherung oder Veröffentlichung.
+
 ## Tagesregen in zehn Minuten
 - [x] Tagesbalken und Höchstwert auf zehn Minuten; andere Zeiträume und Summen unverändert.
 - [x] 19 Tests bestanden; echte Regenwerte auf 402/1280 px geprüft: Zehn-Minuten-Tooltip und Höchstwert, unveränderte Monatssicht; Build OK.
