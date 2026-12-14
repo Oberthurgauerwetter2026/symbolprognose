@@ -75,7 +75,7 @@ export function windSteps(rows: WindRow[], w: WindWindow, room: number): { at: n
  * only the height axis around the pointer: labels stay beside the column, the levels between the main rows get
  * their own labels and, with enough room, interpolated values marked «≈».
  */
-export function WindLevels({ profile, hasSurface }: { profile: AirLevel[]; hasSurface: boolean }) {
+export function WindLevels({ profile, hasSurface, controls = true }: { profile: AirLevel[]; hasSurface: boolean; controls?: boolean }) {
   const rows = useMemo(() => windRows(profile, hasSurface), [profile, hasSurface]);
   const count = useMemo(() => rows.filter(r => !r.minor).length, [rows]);
   const wrap = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), live = useRef(rows), still = useRef<(() => void) | null>(null);
@@ -103,9 +103,9 @@ export function WindLevels({ profile, hasSurface }: { profile: AirLevel[]; hasSu
     const ro = new ResizeObserver(measure); ro.observe(el);
     // fully zoomed out, the wheel scrolls the page on
     const wheel = (e: WheelEvent) => { if (e.deltaY > 0 && seen.current.span >= geo.current.count - 1e-6) return; e.preventDefault(); act.current.zoomAt(e.clientY, Math.exp(-e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 100 : 1) * 0.0015)); };
-    el.addEventListener('wheel', wheel, { passive: false });
+    if (controls) el.addEventListener('wheel', wheel, { passive: false });
     return () => { ro.disconnect(); el.removeEventListener('wheel', wheel); };
-  }, [count]);
+  }, [count, controls]);
   useEffect(() => {
     const cv = canvas.current; if (!cv || width <= 0 || !count) return;
     const k = width / W, dpr = Math.max(2, Math.min(3, window.devicePixelRatio || 1));
@@ -176,12 +176,12 @@ export function WindLevels({ profile, hasSurface }: { profile: AirLevel[]; hasSu
   };
   const up = (e: React.PointerEvent<HTMLDivElement>) => { touches.current.delete(e.pointerId); };
   return <div>
-    <div className="mb-2 flex justify-end gap-1">
+    {controls ? <div className="mb-2 flex justify-end gap-1">
       <Button size="sm" variant="outline" aria-label="Diagramm vergrössern" onClick={() => zoomAt(null, 1.5)}>+</Button>
       <Button size="sm" variant="outline" aria-label="Diagramm verkleinern" onClick={() => zoomAt(null, 1 / 1.5)}>−</Button>
       <Button size="sm" variant="ghost" onClick={() => setView({ top: 0, span: count })}>Ansicht zurücksetzen</Button>
-    </div>
-    <div ref={wrap} className={`relative w-full select-none ${zoom > 1.01 ? 'cursor-grab active:cursor-grabbing' : ''}`} style={{ touchAction: 'none' }} data-testid="air-wind-levels" data-wind-zoom={zoom.toFixed(2)} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+    </div> : null}
+    <div ref={wrap} className={`relative w-full select-none ${zoom > 1.01 ? 'cursor-grab active:cursor-grabbing' : ''}`} style={controls ? { touchAction: 'none' } : undefined} data-testid="air-wind-levels" data-wind-zoom={zoom.toFixed(2)} onPointerDown={controls ? down : undefined} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
     <svg role="img" aria-label="Wind über das ganze Höhenprofil: Stärke und Himmelsrichtung je Höhe" viewBox={`0 0 ${W} ${HT}`} className="block w-full">
       <defs><linearGradient id="air-wind-column" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1={cy(0)} y2={cy(count)}>
         {rows.map(row => <stop key={row.key} offset={row.at / count} stopColor={row.ws === null ? 'rgb(51,65,85)' : `rgb(${speedRgb(row.ws).join(',')})`} />)}
