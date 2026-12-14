@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Maximize2, Minimize2, Pause, Play, RefreshCw, SkipBack, SkipForward } from 'lucide-react';
+import { List, Maximize2, Minimize2, Pause, Play, RefreshCw, SkipBack, SkipForward } from 'lucide-react';
 import { AIR_PLACES, HUMIDITY_STOPS, SPEED_STOPS, airObservations, compass, dewpoint, airFromNow, humidityRgb, loadAtmosphere, okta, speedRgb, thetaE, thetaW, zeroHeights, type AirHour } from '@/lib/atmosphere';
 import { airProfile, bulkShear, heightAtPressure, helicity, liftParcel, mixedParcel, precipitableWater, stormMotion, surfaceParcel } from '@/lib/convection';
 import { getLayerStations, getSunStations } from '@/lib/current-conditions.functions';
@@ -20,6 +20,16 @@ function Scale({ label, stops, tone, unit }: { label: string; stops: number[]; t
   return <div aria-label={label} className="flex flex-wrap gap-x-2 gap-y-1 text-xs">{stops.map(v => <span key={v} className="inline-flex items-center gap-1"><span className="inline-block h-3 w-4 rounded-sm" style={{ background: `rgb(${tone(v).join(',')})` }} />{v} {unit}</span>)}</div>;
 }
 
+type KeyKind = 'line' | 'dash' | 'dot' | 'area';
+/** One legend entry: what a line, dashed line, dot or area in the chart stands for. */
+function Keys({ items }: { items: [KeyKind, string, string][] }) {
+  return <ul className="grid gap-1">{items.map(([kind, tone, label]) => <li key={label} className="grid grid-cols-[1.5rem_minmax(0,1fr)] items-center gap-2">
+    {kind === 'dot' ? <span className="mx-auto size-2 rounded-full" style={{ background: tone }} /> : kind === 'area' ? <span className="h-3 rounded-xs" style={{ background: tone, opacity: 0.55 }} /> : <span className="block border-t-2" style={{ borderColor: tone, borderTopStyle: kind === 'dash' ? 'dashed' : 'solid' }} />}
+    <span>{label}</span>
+  </li>)}</ul>;
+}
+const BARBS = 'Fiedern in Knoten: kurz 5 · lang 10 · Fahne 50';
+
 /** Everything derived from one model hour; nothing here is measured. */
 function analyse(hour: AirHour) {
   const profile = airProfile(hour), storm = stormMotion(profile);
@@ -29,17 +39,20 @@ function analyse(hour: AirHour) {
 }
 
 /** One product of the overview: chart only when small, chart with zoom plus key figures when opened. */
-function Tile({ id, title, note, span, open, onToggle, alt, side, children }: { id: TileId; title: string; note?: string; span: string; open: boolean; onToggle: () => void; alt?: { label: string; on: boolean; toggle: () => void }; side: ReactNode; children: ReactNode }) {
+function Tile({ id, title, note, span, open, onToggle, alt, side, legend, children }: { id: TileId; title: string; note?: string; span: string; open: boolean; onToggle: () => void; alt?: { label: string; on: boolean; toggle: () => void }; side: ReactNode; legend: ReactNode; children: ReactNode }) {
+  const [key, setKey] = useState(false);
   return <section data-testid={`air-tile-${id}`} data-open={open ? '' : undefined} className={`flex min-h-0 min-w-0 flex-col rounded-lg border border-border bg-card ${open ? 'lg:col-span-12 lg:row-span-full' : span}`}>
     <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 pl-3 pr-1 pt-1">
       <h2 className="truncate text-sm font-semibold">{title}{note ? <span className="ml-2 text-xs font-normal text-muted-foreground">{note}</span> : null}</h2>
       <div className="flex shrink-0 items-center gap-1">
         {open && alt ? <Button size="sm" variant="outline" className="h-7" aria-pressed={alt.on} onClick={alt.toggle}>{alt.label}</Button> : null}
+        <Button size="icon" variant={key ? 'secondary' : 'ghost'} className="size-7" aria-label={`${title}: Legende`} aria-pressed={key} onClick={() => setKey(v => !v)}><List className="size-4" /></Button>
         <Button size="icon" variant="ghost" className="size-7" aria-label={open ? `${title} verkleinern` : `${title} vergrössern`} onClick={onToggle}>{open ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}</Button>
       </div>
     </header>
     <div className="relative min-h-0 flex-1 p-2 lg:p-0">
       <div className={`lg:absolute lg:inset-y-2 lg:left-2 lg:[container-type:size] ${open ? 'lg:right-[19rem]' : 'lg:right-2'}`}><ChartPlain.Provider value={!open}>{children}</ChartPlain.Provider></div>
+      {key ? <div data-testid={`air-legend-${id}`} className="z-10 mt-2 max-h-[85%] space-y-2 overflow-y-auto rounded-md border border-border bg-card/95 p-2 text-xs shadow-lg lg:absolute lg:bottom-2 lg:left-2 lg:mt-0 lg:w-max lg:max-w-[min(20rem,90%)]">{legend}</div> : null}
       {open ? <aside className="mt-3 space-y-3 text-sm lg:absolute lg:inset-y-2 lg:right-2 lg:mt-0 lg:w-[17.5rem] lg:overflow-y-auto">{side}</aside> : null}
     </div>
   </section>;
@@ -58,7 +71,7 @@ export default function AtmospherePanel() {
   const count = hours.length;
   useEffect(() => { if (!playing || count < 2) return; const id = setInterval(() => setIndex(i => (Math.min(i, count - 1) + 1) % count), pace); return () => clearInterval(id); }, [playing, pace, count]);
   const step = (by: number) => { setPlaying(false); setIndex((at + by + count) % count); };
-  const l850 = picked?.levels.find(l => l.p === 850), s = picked?.surface, sb = a?.surfaceParcel, ml = a?.mixed;
+  const l850 = picked?.levels.find(l => l.p === 850), tw850 = l850 ? thetaW(l850.t, l850.rh, 850) : null, s = picked?.surface, sb = a?.surfaceParcel, ml = a?.mixed;
   const speed = (ms: number | null | undefined) => ms == null ? '–' : `${ms.toFixed(1)} m/s (${Math.round(ms * 1.944)} kn)`;
   const tile = (id: TileId) => ({ id, open: open === id, onToggle: () => { setAlt(false); setOpen(open === id ? null : id); } });
   const shown = (id: TileId) => open === null || open === id;
@@ -77,15 +90,18 @@ export default function AtmospherePanel() {
     {q.isPending ? <p role="status">Atmosphäre wird geladen …</p> : q.isError ? <p role="alert">{q.error.message} Bitte später erneut versuchen.</p> : !picked || !a ? <p role="alert">Der Modelllauf deckt die aktuelle Zeit nicht mehr ab. Bitte Daten aktualisieren.</p> : <>
       <div data-testid="air-tiles" className="grid min-h-0 flex-1 gap-2 lg:grid-cols-12 lg:grid-rows-[repeat(24,minmax(0,1fr))]">
         {shown('column') ? <Tile {...tile('column')} title="Wind · Säule" span="lg:col-span-3 lg:row-span-full" note={a.strongest ? `max. ${Math.round(a.strongest.ws!)} km/h · ${a.strongest.p} hPa` : ''}
+          legend={<><Scale label="Windfarbskala" stops={SPEED_STOPS.slice(0, 7).map(x => x[0])} tone={speedRgb} unit="km/h" /><p>Blick von Süden · Pfeil: wohin der Wind weht · ≈ Zwischenwert</p></>}
           side={<Facts items={[['Böen am Boden', text(s?.gust, 'km/h', 0)], ['Stärkster Wind', a.strongest ? `${Math.round(a.strongest.ws!)} km/h · ${a.strongest.p} hPa${a.strongest.wd === null ? '' : ` · ${compass(a.strongest.wd)}`}` : '–'], ['Scherung 0–1 km', speed(a.shear1)], ['Scherung 0–6 km', speed(a.shear6)]]} />}>
           <div className={`mx-auto w-full ${open ? 'lg:max-w-[calc((100cqh-3rem)*1.5)]' : 'lg:max-w-[calc(100cqh*0.78)]'}`}><WindLevels profile={a.profile} hasSurface={Boolean(s)} controls={open === 'column'} /></div>
         </Tile> : null}
         {shown('wind') ? <Tile {...tile('wind')} title="Wind · 48 h" span="lg:col-start-4 lg:col-span-5 lg:row-start-1 lg:row-span-7"
-          side={<><Scale label="Windfarbskala" stops={SPEED_STOPS.slice(0, 7).map(x => x[0])} tone={speedRgb} unit="km/h" /><Facts items={[['Böen am Boden', text(s?.gust, 'km/h', 0)], ['Stärkster Wind', a.strongest ? `${Math.round(a.strongest.ws!)} km/h · ${a.strongest.p} hPa` : '–'], ['Scherung 0–1 km', speed(a.shear1)], ['Scherung 0–6 km', speed(a.shear6)]]} /></>}>
+          legend={<><Scale label="Windfarbskala" stops={SPEED_STOPS.slice(0, 7).map(x => x[0])} tone={speedRgb} unit="km/h" /><p>{BARBS}</p></>}
+          side={<><Facts items={[['Böen am Boden', text(s?.gust, 'km/h', 0)], ['Stärkster Wind', a.strongest ? `${Math.round(a.strongest.ws!)} km/h · ${a.strongest.p} hPa` : '–'], ['Scherung 0–1 km', speed(a.shear1)], ['Scherung 0–6 km', speed(a.shear6)]]} /></>}>
           <TimeHeight hours={hours} index={at} onPick={setIndex} mode="wind" />
         </Tile> : null}
         {shown('moist') ? <Tile {...tile('moist')} title="Wolken & Feuchte" span="lg:col-start-4 lg:col-span-5 lg:row-start-8 lg:row-span-10" note={`PW ${short(a.water)} mm`}
-          side={<><Scale label="Feuchtefarbskala" stops={HUMIDITY_STOPS.slice(0, 6).map(x => x[0])} tone={humidityRgb} unit="%" />
+          legend={<><Scale label="Feuchtefarbskala" stops={HUMIDITY_STOPS.slice(0, 6).map(x => x[0])} tone={humidityRgb} unit="%" /><Keys items={[['area', '#e2e8f0', 'Wolkenschicht (Dicke = Bedeckung)'], ['dash', 'currentColor', 'Stockwerksgrenzen 800 / 400 hPa'], ['dot', '#38bdf8', 'Nullgradgrenze'], ['area', '#e2e8f0', 'Balken unten: Bedeckung in Achteln'], ['area', '#38bdf8', 'Niederschlag mm/h']]} /></>}
+          side={<>
             <ul data-testid="air-cloud-now" className="grid gap-2">{DECKS.map(d => { const cover = s?.[d.key] ?? null; return <li key={d.key} className="grid grid-cols-[3.5rem_minmax(0,1fr)_2.5rem] items-center gap-2">
               <span>{d.short}</span>
               <span data-okta={okta(cover) ?? ''} className="grid h-4 grid-cols-8 gap-0.5">{Array.from({ length: 8 }, (_, i) => <span key={i} className={`rounded-xs ${i < (okta(cover) ?? 0) ? 'bg-slate-200' : 'bg-slate-800'}`} />)}</span>
@@ -94,17 +110,19 @@ export default function AtmospherePanel() {
             <Facts items={[['Niederschlag', text(s?.precip, 'mm')], ['Ausfällbares Wasser', text(a.water, 'mm')], ['HKN Bodenpaket', a.level(sb?.lcl)], ['Feuchte 850 hPa', text(l850?.rh, '%', 0)], ['Taupunkt Boden', text(s?.td, '°C')]]} /></>}>
           <TimeHeight hours={hours} index={at} onPick={setIndex} mode="moist" />
         </Tile> : null}
-        {shown('temp') ? <Tile {...tile('temp')} title="Temperatur" span="lg:col-start-4 lg:col-span-5 lg:row-start-18 lg:row-span-7" note={`850 hPa ${short(l850?.t, 1)} °C`} alt={swap('Profil')}
-          side={<><Scale label="Temperaturfarbskala" stops={[-40, -20, -10, 0, 10, 20]} tone={tempRgb} unit="°C" /><Facts items={airMass(picked)} /></>}>
+        {shown('temp') ? <Tile {...tile('temp')} title="Temperatur" span="lg:col-start-4 lg:col-span-5 lg:row-start-18 lg:row-span-7" note={`850 hPa ${short(l850?.t, 1)} °C${tw850 === null ? '' : ` · θw ${(tw850 - 273.15).toFixed(1)} °C`}`} alt={swap('Profil')}
+          legend={<><Scale label="Temperaturfarbskala" stops={[-40, -20, -10, 0, 10, 20]} tone={tempRgb} unit="°C" /><Keys items={[['dash', 'currentColor', '850 hPa'], ['dot', '#38bdf8', '0 °C'], ['dot', '#cbd5e1', '−10 °C'], ['area', '#94a3b8', 'schraffiert: Spread unter 2 K']]} /><p>{BARBS}</p></>}
+          side={<><Facts items={airMass(picked)} /></>}>
           {open === 'temp' && alt ? <Sounding hour={picked} /> : <TimeHeight hours={hours} index={at} onPick={setIndex} mode="temp" />}
         </Tile> : null}
         {shown('skewt') ? <Tile {...tile('skewt')} title="Skew-T" span="lg:col-start-9 lg:col-span-4 lg:row-start-1 lg:row-span-15" note={`CAPE ${short(sb?.cape)} · LI ${short(sb?.lifted, 1)}`} alt={swap('Tabelle')}
+          legend={<><Keys items={[['line', '#fb7185', 'Temperatur'], ['line', '#38bdf8', 'Taupunkt'], ['dash', '#fbbf24', 'Gehobenes Bodenpaket'], ['area', '#f43f5e', 'CAPE'], ['area', '#38bdf8', 'CIN'], ['area', '#fde047', 'Inversion'], ['line', '#f59e0b', 'Trockenadiabaten'], ['dash', '#22c55e', 'Feuchtadiabaten'], ['dash', '#2dd4bf', 'Mischungsverhältnis 1 · 2 · 4 · 7 · 10 · 16 g/kg'], ['area', '#64748b', 'unter Grund']]} /><p>HKN · NFK · GGN, Höhen in m ü. M. · {BARBS}</p></>}
           side={<Facts items={[['CAPE Boden', text(sb?.cape, 'J/kg', 0)], ['CIN Boden', sb?.cin == null ? '–' : text(sb.cin, 'J/kg', 0)], ['CAPE ML 50 hPa', text(ml?.cape, 'J/kg', 0)], ['CAPE ICON-D2', text(s?.cape, 'J/kg', 0)], ['Lifted Index', text(sb?.lifted, 'K')], ['HKN', a.level(sb?.lcl)], ['NFK', a.level(sb?.lfc)], ['GGN', a.level(sb?.el)], ['Ausfällbares Wasser', text(a.water, 'mm')], ...airMass(picked).slice(1)]} />}>
           {open === 'skewt' && alt ? <div className="h-full overflow-auto"><LevelTable hour={picked} /></div> : <SkewT profile={a.profile} parcel={sb ?? null} />}
         </Tile> : null}
         {shown('hodo') ? <Tile {...tile('hodo')} title="Hodograph" span="lg:col-start-9 lg:col-span-4 lg:row-start-16 lg:row-span-9" note={`0–6 km ${short(a.shear6)} m/s`}
-          side={<><ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs">{HODOGRAPH_BANDS.map(b => <li key={b.label} className="inline-flex items-center gap-1"><span className="inline-block h-1 w-5 rounded-sm" style={{ background: b.tone }} />{b.label}</li>)}<li>✕ Zugrichtung</li></ul>
-            <Facts items={[['Scherung 0–1 km', speed(a.shear1)], ['Scherung 0–6 km', speed(a.shear6)], ['Helizität 0–1 km', text(a.srh1, 'm²/s²', 0)], ['Helizität 0–3 km', text(a.srh3, 'm²/s²', 0)]]} /></>}>
+          legend={<><Keys items={HODOGRAPH_BANDS.map((b): [KeyKind, string, string] => ['line', b.tone, `${b.label} über Grund`])} /><p>Ringe in m/s · Punkt = Modellfläche · ✕ Zugrichtung (Bunkers, rechts)</p></>}
+          side={<><Facts items={[['Scherung 0–1 km', speed(a.shear1)], ['Scherung 0–6 km', speed(a.shear6)], ['Helizität 0–1 km', text(a.srh1, 'm²/s²', 0)], ['Helizität 0–3 km', text(a.srh3, 'm²/s²', 0)]]} /></>}>
           <Hodograph profile={a.profile} storm={a.storm} />
         </Tile> : null}
       </div>

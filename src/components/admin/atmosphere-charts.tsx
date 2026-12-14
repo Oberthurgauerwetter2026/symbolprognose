@@ -1,9 +1,10 @@
 import { TransformWrapper, TransformComponent } from 'react-zoom-pan-pinch';
+import { RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { AIR_PRESSURES, atPressure, cloudThickness, dewpoint, humidityRgb, okta, speedRgb, thetaE, thetaW, type AirHour, type AirLevel } from '@/lib/atmosphere';
-import { dryAdiabat, moistAdiabat, windVector, type Parcel, type Wind } from '@/lib/convection';
+import { dryAdiabat, heightAtPressure, moistAdiabat, pressureAtHeight, windVector, type Parcel, type Wind } from '@/lib/convection';
 import { tempRgb } from '@/lib/snowcast-view';
-import { createContext, useContext, useMemo, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 const W = 960, H = 370, L = 65, R = 35, T = 25, B = 40, TOP = 200, SPAN = Math.log(1000 / TOP);
 const y = (p: number) => H - B - Math.log(1000 / p) / SPAN * (H - T - B);
@@ -11,19 +12,20 @@ const ticks = [1000, 925, 850, 700, 600, 500, 400, 300, 200];
 export const airTime = (n: number) => new Intl.DateTimeFormat('de-CH', { timeZone: 'Europe/Zurich', weekday: 'short', hour: '2-digit', minute: '2-digit' }).format(n);
 export type SectionMode = 'temp' | 'wind' | 'moist';
 
-/** True inside an overview tile: charts fit their tile and carry no zoom of their own. */
+/** True inside an overview tile: charts fit their tile, use larger thinned labels and keep the zoom buttons out of the way. */
 export const ChartPlain = createContext(false);
+/** Wheel/pinch zoom and drag for every chart; a tile shows only a reset button once zoomed, the opened chart the full buttons. */
 export function Zoom({ children }: { children: ReactNode }) {
-  const plain = useContext(ChartPlain);
-  if (plain) return <>{children}</>;
-  return <TransformWrapper minScale={1} maxScale={6} wheel={{ step: 0.05 }} doubleClick={{ disabled: true }} panning={{ velocityDisabled: true }}>
-    {({ zoomIn, zoomOut, resetTransform }) => <div className="flex h-full flex-col">
-      <div className="mb-1 flex shrink-0 justify-end gap-1">
+  const plain = useContext(ChartPlain), [zoomed, setZoomed] = useState(false);
+  return <TransformWrapper minScale={1} maxScale={8} wheel={{ step: 0.002 }} doubleClick={{ disabled: true }} panning={{ velocityDisabled: true }} onTransform={(_, state) => setZoomed(state.scale > 1.01)}>
+    {({ zoomIn, zoomOut, resetTransform }) => <div className="relative flex h-full flex-col" data-zoomed={zoomed ? '' : undefined}>
+      {plain ? (zoomed ? <Button size="icon" variant="secondary" className="absolute right-1 top-1 z-10 size-7" aria-label="Ansicht zurücksetzen" onClick={() => resetTransform()}><RotateCcw className="size-4" /></Button> : null) : <div className="mb-1 flex shrink-0 justify-end gap-1">
         <Button size="sm" variant="outline" aria-label="Diagramm vergrössern" onClick={() => zoomIn()}>+</Button>
         <Button size="sm" variant="outline" aria-label="Diagramm verkleinern" onClick={() => zoomOut()}>−</Button>
         <Button size="sm" variant="ghost" onClick={() => resetTransform()}>Ansicht zurücksetzen</Button>
-      </div>
-      <div className="min-h-0 flex-1"><TransformComponent wrapperStyle={{ width: '100%', height: '100%', touchAction: 'none' }} contentStyle={{ width: '100%', height: '100%' }}>{children}</TransformComponent></div>
+      </div>}
+      {/* one finger still scrolls the page until the chart is zoomed in */}
+      <div className="min-h-0 flex-1"><TransformComponent wrapperStyle={{ width: '100%', height: '100%', touchAction: zoomed ? 'none' : 'pan-y' }} contentStyle={{ width: '100%', height: '100%' }}>{children}</TransformComponent></div>
     </div>}
   </TransformWrapper>;
 }
@@ -114,7 +116,7 @@ export function TimeHeight({ hours, index, onPick, mode = 'temp' }: { hours: Air
     })));
     const wettest = Math.max(1, ...hours.map(h => h.surface?.precip ?? 0));
     return <>
-      {cells}{mode === 'moist' ? <g data-testid="air-clouds">{cloudBodies(hours, x)}</g> : null}<Grid plain={plain} />{contours}
+      {cells}{mode === 'moist' ? <g data-testid="air-clouds">{cloudBodies(hours, x)}</g> : null}<Grid plain={plain} />{mode === 'temp' ? <line data-testid="air-850" x1={L} x2={W - R} y1={y(850)} y2={y(850)} stroke="white" strokeWidth="1.2" strokeDasharray="10 6" opacity="0.7" /> : null}{contours}
       {hours.map(h => h.time % (cfg.every * 3600000) === 0 && x(h.time) > L + 26 ? <g key={`b${h.time}`}>{h.levels.filter(l => (cfg.barbs as readonly number[]).includes(l.p)).map(l => <Barb key={l.p} level={l} x={x(h.time)} />)}</g> : null)}
       {hours.map((h, i) => i % (plain ? 12 : 6) === 0 ? <text key={`t${h.time}`} x={x(h.time)} y={H - 12} textAnchor={plain && i === 0 ? 'start' : 'middle'} fontSize={plain ? 20 : 12} fill="currentColor">{i === 0 ? 'Jetzt' : airTime(h.time)}</text> : null)}
       {strip ? <g data-testid="air-cloud-decks">
@@ -159,23 +161,40 @@ export function Sounding({ hour }: { hour: AirHour }) {
   </svg></Zoom>;
 }
 
-const HS = 600, PR = W - R - 85, YB = HS - B, SKEW = 0.75;
-const ys = (p: number) => YB - Math.log(1000 / p) / SPAN * (YB - T);
-const xs = (t: number, p: number) => L + (t + 35) / 75 * (PR - L) + (YB - ys(p)) * SKEW;
+const PR = W - R - 110, SKEW = 0.75, MIX = [1, 2, 4, 7, 10, 16];
 const STEPS = Array.from({ length: 17 }, (_, i) => 1000 - i * 50);
-const line = (points: [number, number][]) => points.map(([t, p], i) => `${i ? 'L' : 'M'}${xs(t, p).toFixed(1)},${ys(p).toFixed(1)}`).join(' ');
-let guides: { dry: string[]; moist: string[] } | null = null;
-function adiabats() {
-  guides ??= {
+/** Skew-T geometry for a drawing height, so the diagram fills its tile instead of keeping one fixed shape. */
+function skewGeo(HS: number) {
+  const YB = HS - B, ys = (p: number) => YB - Math.log(1000 / p) / SPAN * (YB - T);
+  const xs = (t: number, p: number) => L + (t + 35) / 75 * (PR - L) + (YB - ys(p)) * SKEW;
+  const line = (points: [number, number][]) => points.map(([t, p], i) => `${i ? 'L' : 'M'}${xs(t, p).toFixed(1)},${ys(p).toFixed(1)}`).join(' ');
+  /** Dew point (°C) of a saturation mixing ratio in g/kg. */
+  const dewOf = (w: number, p: number) => { const k = Math.log(w * p / (622 + w) / 6.112); return 243.5 * k / (17.67 - k); };
+  return {
+    HS, YB, ys, xs, line,
     dry: Array.from({ length: 11 }, (_, i) => -30 + i * 20).map(theta => line(STEPS.map(p => [dryAdiabat(theta, 1000, p), p]))),
     moist: Array.from({ length: 7 }, (_, i) => -6 + i * 6).map(start => { let t = start, from = 1000; return line(STEPS.map(p => { t = moistAdiabat(t, from, p); from = p; return [t, p]; })); }),
+    mix: MIX.map(w => ({ w, d: line([1000, 900, 800, 700, 600].map(p => [dewOf(w, p), p])), x: xs(dewOf(w, 600), 600), y: ys(600) })),
   };
-  return guides;
 }
+/** Height-to-width ratio of the chart's box; a transform (zoom) does not change it. */
+function useRatio(initial: number) {
+  const ref = useRef<HTMLDivElement>(null), [ratio, setRatio] = useState(initial);
+  useEffect(() => {
+    const el = ref.current; if (!el) return;
+    const measure = () => { if (el.clientWidth > 0 && el.clientHeight > 0) setRatio(el.clientHeight / el.clientWidth); };
+    measure();
+    const ro = new ResizeObserver(measure); ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return [ref, ratio] as const;
+}
+const one = (n: number) => n.toFixed(1).replace('-', '−');
 
 /** Skew-T log-p: isotherms lean to the right, so an isothermal layer is a line parallel to them. */
 export function SkewT({ profile, parcel }: { profile: AirLevel[]; parcel: Parcel | null }) {
-  const plain = useContext(ChartPlain), lines = adiabats(), path = parcel?.path ?? [];
+  const plain = useContext(ChartPlain), [box, ratio] = useRatio(0.625), HS = Math.round(Math.min(1150, Math.max(480, W * ratio)) / 10) * 10;
+  const g = useMemo(() => skewGeo(HS), [HS]), { YB, ys, xs, line } = g, path = parcel?.path ?? [], fs = plain ? 19 : 12, sub = plain ? 17 : 11;
   const env = (get: (l: AirLevel) => number | null) => profile.reduce((out, l) => { const v = get(l); return v === null ? out : `${out}${out ? 'L' : 'M'}${xs(v, l.p).toFixed(1)},${ys(l.p).toFixed(1)} `; }, '');
   const areas = parcel?.lfc != null && parcel.el != null ? path.slice(1).flatMap((b, i) => {
     const a = path[i]!, warm = a.t + b.t > a.env + b.env, free = b.p <= parcel.lfc! && a.p >= parcel.el!, below = a.p >= parcel.lfc!;
@@ -183,22 +202,39 @@ export function SkewT({ profile, parcel }: { profile: AirLevel[]; parcel: Parcel
     return [<path key={b.p} d={`M${xs(a.t, a.p)},${ys(a.p)} L${xs(b.t, b.p)},${ys(b.p)} L${xs(b.env, b.p)},${ys(b.p)} L${xs(a.env, a.p)},${ys(a.p)} Z`} fill={warm ? '#f43f5e' : '#38bdf8'} opacity="0.3" />];
   }) : [];
   const marks: [string, number | null | undefined][] = [['HKN', parcel?.lcl], ['NFK', parcel?.lfc], ['GGN', parcel?.el]];
-  return <Zoom><svg role="img" aria-label="Skew-T-Diagramm mit Temperatur, Taupunkt, gehobenem Luftpaket und Wind" viewBox={`0 0 ${W} ${HS}`} className="block h-full w-full">
+  const ground = profile[0], halo = { stroke: 'var(--card)', paintOrder: 'stroke' } as const;
+  const inversions = profile.slice(1).flatMap((b, i) => { const a = profile[i]!; return b.t > a.t + 0.05 ? [<line key={b.p} data-inversion x1={xs(a.t, a.p)} y1={ys(a.p)} x2={xs(b.t, b.p)} y2={ys(b.p)} stroke="#fde047" strokeWidth="11" strokeLinecap="round" opacity="0.45"><title>{`Inversion ${Math.round(a.z)}–${Math.round(b.z)} m: +${(b.t - a.t).toFixed(1)} K`}</title></line>] : []; });
+  const zeros = profile.slice(1).flatMap((b, i) => { const a = profile[i]!; if (a.t === b.t || a.t * b.t > 0) return []; const f = a.t / (a.t - b.t); return [{ p: a.p * Math.exp(Math.log(b.p / a.p) * f), z: a.z + (b.z - a.z) * f }]; });
+  const kms = Array.from({ length: 12 }, (_, i) => i + 1).flatMap(km => { const p = pressureAtHeight(profile, km * 1000); return p === null || p < TOP ? [] : [{ km, p }]; });
+  const l850 = profile.find(l => l.p === 850), td850 = l850 ? dewpoint(l850.t, l850.rh) : null, tw850 = l850 ? thetaW(l850.t, l850.rh, 850) : null, te850 = l850 ? thetaE(l850.t, l850.rh, 850) : null;
+  return <Zoom><div ref={box} className="h-full w-full max-lg:aspect-[5/6]"><svg role="img" aria-label="Skew-T-Diagramm mit Temperatur, Taupunkt, gehobenem Luftpaket und Wind" data-testid="air-skewt" viewBox={`0 0 ${W} ${HS}`} className="block h-full w-full">
     <defs><clipPath id="air-skew"><rect x={L} y={T} width={PR - L} height={YB - T} /></clipPath></defs>
     <Grid py={ys} right={PR} plain={plain} />
     <g clipPath="url(#air-skew)">
-      {Array.from({ length: 16 }, (_, i) => -110 + i * 10).map(t => <line key={t} x1={xs(t, 1000)} y1={YB} x2={xs(t, TOP)} y2={T} stroke={t === 0 ? '#38bdf8' : 'currentColor'} opacity={t === 0 ? 0.7 : 0.16} />)}
-      {lines.dry.map((d, i) => <path key={`d${i}`} d={d} fill="none" stroke="#f59e0b" opacity="0.28" />)}
-      {lines.moist.map((d, i) => <path key={`m${i}`} d={d} fill="none" stroke="#22c55e" opacity="0.32" strokeDasharray="6 4" />)}
-      {areas}
-      <path d={env(l => l.t)} stroke="#fb7185" strokeWidth="3" fill="none" />
-      <path d={env(l => dewpoint(l.t, l.rh))} stroke="#38bdf8" strokeWidth="3" fill="none" />
+      {Array.from({ length: 18 }, (_, i) => -130 + i * 10).map(t => <line key={t} x1={xs(t, 1000)} y1={YB} x2={xs(t, TOP)} y2={T} stroke={t === 0 ? '#38bdf8' : 'currentColor'} strokeWidth={t === 0 ? 1.6 : 1} opacity={t === 0 ? 0.8 : t % 20 === 0 ? 0.22 : 0.1} />)}
+      {g.dry.map((d, i) => <path key={`d${i}`} d={d} fill="none" stroke="#f59e0b" opacity="0.22" />)}
+      {g.moist.map((d, i) => <path key={`m${i}`} d={d} fill="none" stroke="#22c55e" opacity="0.26" strokeDasharray="6 4" />)}
+      {g.mix.map(m => <path key={`w${m.w}`} d={m.d} fill="none" stroke="#2dd4bf" opacity="0.4" strokeDasharray="2 5" />)}
+      {plain ? null : g.mix.map(m => <text key={`wt${m.w}`} x={m.x} y={m.y - 4} textAnchor="middle" fontSize="10" fill="#2dd4bf">{m.w}</text>)}
+      {ground && ground.p < 1000 ? <rect data-testid="air-ground" x={L} y={ys(ground.p)} width={PR - L} height={YB - ys(ground.p)} fill="currentColor" opacity="0.28" /> : null}
+      {l850 ? <line x1={L} x2={PR} y1={ys(850)} y2={ys(850)} stroke="currentColor" opacity="0.45" /> : null}
+      {areas}{inversions}
+      <path d={env(l => l.t)} stroke="#fb7185" strokeWidth="3" strokeLinejoin="round" fill="none" />
+      <path d={env(l => dewpoint(l.t, l.rh))} stroke="#38bdf8" strokeWidth="3" strokeLinejoin="round" fill="none" />
       {path.length > 1 ? <path data-testid="air-parcel" d={line(path.map(x => [x.t, x.p]))} stroke="#fbbf24" strokeWidth="2" strokeDasharray="7 4" fill="none" /> : null}
+      {profile.map(l => { const td = dewpoint(l.t, l.rh), tip = `${Math.round(l.p)} hPa · ${Math.round(l.z)} m: T ${one(l.t)} °C${td === null ? '' : ` · Td ${one(td)} °C`} · ${Math.round(l.rh)} %`; return <g key={l.p} data-skew-level={l.p}>
+        <circle cx={xs(l.t, l.p)} cy={ys(l.p)} r="4" fill="#fb7185" style={halo} strokeWidth="1.5"><title>{tip}</title></circle>
+        {td === null ? null : <circle cx={xs(td, l.p)} cy={ys(l.p)} r="4" fill="#38bdf8" style={halo} strokeWidth="1.5"><title>{tip}</title></circle>}
+      </g>; })}
+      {zeros.map(z => <g key={z.p} data-skew-zero><circle cx={xs(0, z.p)} cy={ys(z.p)} r="6" fill="none" stroke="#38bdf8" strokeWidth="2" /><text x={xs(0, z.p) + 11} y={ys(z.p) + 5} fontSize={sub} fontWeight="600" fill="#38bdf8" style={halo} strokeWidth="4">{`0 °C ${Math.round(z.z / 10) * 10} m`}</text></g>)}
+      {l850 ? <text data-testid="air-skew-850" x={L + 8} y={ys(850) - 7} fontSize={sub} fontWeight="600" fill="currentColor" style={halo} strokeWidth="4">{`850  T ${one(l850.t)}${td850 === null ? '' : ` · Td ${one(td850)}`}${tw850 === null ? '' : ` · θw ${one(tw850 - 273.15)} °C`}${plain || te850 === null ? '' : ` · θe ${Math.round(te850)} K`}`}</text> : null}
+      {marks.map(([name, p]) => { if (p == null || p < TOP) return null; const z = heightAtPressure(profile, p); return <g key={name}><line x1={PR - 30} x2={PR} y1={ys(p)} y2={ys(p)} stroke="#fbbf24" strokeWidth="2.5" /><text x={PR - 35} y={ys(p) + 5} textAnchor="end" fontSize={sub} fontWeight="600" fill="#fbbf24" style={halo} strokeWidth="4">{`${name}${z === null ? '' : ` ${Math.round(z / 10) * 10} m`}`}</text></g>; })}
     </g>
-    {[-30, -20, -10, 0, 10, 20, 30, 40].filter(t => !plain || t % 20 === 0).map(t => <text key={t} x={xs(t, 1000)} y={HS - 15} textAnchor="middle" fill="currentColor" fontSize={plain ? 20 : 12}>{t} °C</text>)}
-    {marks.map(([name, p]) => p == null ? null : <g key={name}><line x1={PR - 26} x2={PR} y1={ys(p)} y2={ys(p)} stroke="#fbbf24" strokeWidth="2" /><text x={PR - 30} y={ys(p) + 4} textAnchor="end" fontSize={plain ? 20 : 12} fill="currentColor">{name}</text></g>)}
-    {profile.map(l => <Barb key={l.p} level={l} x={W - 60} py={ys} />)}
-  </svg></Zoom>;
+    <rect x={L} y={T} width={PR - L} height={YB - T} fill="none" stroke="currentColor" opacity="0.35" />
+    {[-30, -20, -10, 0, 10, 20, 30, 40].filter(t => !plain || t % 20 === 0).map(t => <text key={t} x={xs(t, 1000)} y={HS - 15} textAnchor="middle" fill="currentColor" fontSize={fs}>{t} °C</text>)}
+    <g data-testid="air-skew-km">{kms.map(({ km, p }) => <g key={km}><line x1={PR} x2={PR + 7} y1={ys(p)} y2={ys(p)} stroke="currentColor" opacity="0.7" /><text x={PR + 10} y={ys(p) + (plain ? 6 : 4)} fontSize={sub} fill="currentColor" opacity="0.85">{km} km</text></g>)}</g>
+    {profile.map(l => <Barb key={l.p} level={l} x={W - 42} py={ys} />)}
+  </svg></div></Zoom>;
 }
 
 const BANDS: [number, string, string][] = [[1000, '#f43f5e', '0–1 km'], [3000, '#22c55e', '1–3 km'], [6000, '#3b82f6', '3–6 km'], [Infinity, '#a78bfa', 'über 6 km']];
@@ -209,14 +245,14 @@ export function Hodograph({ profile, storm }: { profile: AirLevel[]; storm: Wind
   if (points.length < 2) return <p role="status" className="text-sm text-muted-foreground">Für den Hodographen fehlen Winddaten.</p>;
   const reach = Math.max(20, Math.ceil(Math.max(...points.map(w => Math.hypot(w.u, w.v)), storm ? Math.hypot(storm.u, storm.v) : 0) / 10) * 10), k = (c - 22) / reach;
   const sx = (u: number) => c + u * k, sy = (v: number) => c - v * k;
-  return <svg role="img" aria-label="Hodograph: Winddrehung mit der Höhe" viewBox={`0 0 ${S} ${S}`} className="mx-auto block h-full w-full max-w-sm lg:max-w-none">
+  return <Zoom><svg role="img" aria-label="Hodograph: Winddrehung mit der Höhe" data-testid="air-hodograph" viewBox={`0 0 ${S} ${S}`} className="mx-auto block h-full w-full max-w-sm lg:max-w-none">
     {Array.from({ length: reach / 10 }, (_, i) => (i + 1) * 10).map(r => <g key={r}><circle cx={c} cy={c} r={r * k} fill="none" stroke="currentColor" opacity="0.2" /><text x={c - 4} y={c + r * k - 3} textAnchor="end" fontSize={fs} fill="currentColor" opacity="0.7">{r} m/s</text></g>)}
     <line x1={c - reach * k} x2={c + reach * k} y1={c} y2={c} stroke="currentColor" opacity="0.2" /><line y1={c - reach * k} y2={c + reach * k} x1={c} x2={c} stroke="currentColor" opacity="0.2" />
     <text x={S - 4} y={c - 4} textAnchor="end" fontSize={fs} fill="currentColor">nach O</text><text x={c + 4} y={12} fontSize={fs} fill="currentColor">nach N</text>
     {points.slice(1).map((b, i) => { const a = points[i]!, tone = BANDS.find(x => a.agl < x[0])![1]; return <line key={b.p} x1={sx(a.u)} y1={sy(a.v)} x2={sx(b.u)} y2={sy(b.v)} stroke={tone} strokeWidth="2.5" strokeLinecap="round" />; })}
     {points.map(w => <circle key={w.p} cx={sx(w.u)} cy={sy(w.v)} r="2.6" fill="currentColor"><title>{`${Math.round(w.p)} hPa · ${Math.round(w.agl)} m über Boden: ${Math.round(w.ws)} km/h aus ${Math.round(w.wd)}°`}</title></circle>)}
     {storm ? <g data-testid="air-storm-motion" stroke="currentColor" strokeWidth="2"><line x1={sx(storm.u) - 5} y1={sy(storm.v) - 5} x2={sx(storm.u) + 5} y2={sy(storm.v) + 5} /><line x1={sx(storm.u) - 5} y1={sy(storm.v) + 5} x2={sx(storm.u) + 5} y2={sy(storm.v) - 5} /><title>Geschätzte Zugrichtung eines rechts ausscherenden Gewitters (Bunkers)</title></g> : null}
-  </svg>;
+  </svg></Zoom>;
 }
 export const HODOGRAPH_BANDS = BANDS.map(([, tone, label]) => ({ tone, label }));
 

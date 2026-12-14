@@ -47,6 +47,15 @@ export function heightAtPressure(profile: AirLevel[], p: number): number | null 
   return null;
 }
 
+/** Pressure (hPa) of a height above sea level inside the column; the inverse of `heightAtPressure`. */
+export function pressureAtHeight(profile: AirLevel[], z: number): number | null {
+  for (let i = 1; i < profile.length; i++) {
+    const a = profile[i - 1]!, b = profile[i]!;
+    if (z >= a.z && z <= b.z) return a.z === b.z ? a.p : a.p * Math.exp(Math.log(b.p / a.p) * (z - a.z) / (b.z - a.z));
+  }
+  return null;
+}
+
 export type ParcelPoint = { p: number; t: number; env: number; buoyancy: number };
 export type Parcel = {
   /** J/kg; cin is negative or 0, null without a level of free convection. */

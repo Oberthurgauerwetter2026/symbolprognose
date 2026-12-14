@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { airHours, thetaE, type AirLevel } from './atmosphere';
-import { airProfile, bulkShear, dryAdiabat, helicity, liftParcel, mixedParcel, moistAdiabat, precipitableWater, stormMotion, surfaceParcel, windVector } from './convection';
+import { airProfile, bulkShear, dryAdiabat, heightAtPressure, helicity, liftParcel, mixedParcel, moistAdiabat, precipitableWater, pressureAtHeight, stormMotion, surfaceParcel, windVector } from './convection';
 
 /** Column with a constant lapse rate (K/km) from 1000 hPa/100 m upwards. */
 const column = (lapse: number, rh: number, wind: (z: number) => [number, number] = () => [0, 0]): AirLevel[] =>
@@ -79,5 +79,15 @@ describe('Modellsäule', () => {
   it('ohne Bodenwerte bleibt nur die Säule der Druckflächen, nichts wird ergänzt', () => {
     const hour = airHours(hourly({ temperature_2m: [null] }), 435)[0]!;
     expect(hour.surface).toBeUndefined(); expect(airProfile(hour)).toBe(hour.levels);
+  });
+});
+
+describe('Höhe und Druck in der Säule', () => {
+  it('Druck einer Höhe ist die Umkehrung der Höhe eines Drucks; ausserhalb der Säule gibt es keinen Wert', () => {
+    const profile = column(6.5, 50);
+    for (const z of [1000, 3000, 5500, 9000]) expect(heightAtPressure(profile, pressureAtHeight(profile, z)!)!).toBeCloseTo(z, 6);
+    expect(pressureAtHeight(profile, profile[3]!.z)).toBeCloseTo(850, 6);
+    expect(pressureAtHeight(profile, 50)).toBeNull();
+    expect(pressureAtHeight(profile, 20000)).toBeNull();
   });
 });

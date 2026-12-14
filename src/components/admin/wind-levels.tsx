@@ -103,9 +103,9 @@ export function WindLevels({ profile, hasSurface, controls = true }: { profile: 
     const ro = new ResizeObserver(measure); ro.observe(el);
     // fully zoomed out, the wheel scrolls the page on
     const wheel = (e: WheelEvent) => { if (e.deltaY > 0 && seen.current.span >= geo.current.count - 1e-6) return; e.preventDefault(); act.current.zoomAt(e.clientY, Math.exp(-e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 100 : 1) * 0.0015)); };
-    if (controls) el.addEventListener('wheel', wheel, { passive: false });
+    el.addEventListener('wheel', wheel, { passive: false });
     return () => { ro.disconnect(); el.removeEventListener('wheel', wheel); };
-  }, [count, controls]);
+  }, [count]);
   useEffect(() => {
     const cv = canvas.current; if (!cv || width <= 0 || !count) return;
     const k = width / W, dpr = Math.max(2, Math.min(3, window.devicePixelRatio || 1));
@@ -181,7 +181,7 @@ export function WindLevels({ profile, hasSurface, controls = true }: { profile: 
       <Button size="sm" variant="outline" aria-label="Diagramm verkleinern" onClick={() => zoomAt(null, 1 / 1.5)}>−</Button>
       <Button size="sm" variant="ghost" onClick={() => setView({ top: 0, span: count })}>Ansicht zurücksetzen</Button>
     </div> : null}
-    <div ref={wrap} className={`relative w-full select-none ${zoom > 1.01 ? 'cursor-grab active:cursor-grabbing' : ''}`} style={controls ? { touchAction: 'none' } : undefined} data-testid="air-wind-levels" data-wind-zoom={zoom.toFixed(2)} onPointerDown={controls ? down : undefined} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+    <div ref={wrap} className={`relative w-full select-none ${zoom > 1.01 ? 'cursor-grab active:cursor-grabbing' : ''}`} style={{ touchAction: controls || zoom > 1.01 ? 'none' : 'pan-y' }} data-testid="air-wind-levels" data-wind-zoom={zoom.toFixed(2)} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
     <svg role="img" aria-label="Wind über das ganze Höhenprofil: Stärke und Himmelsrichtung je Höhe" viewBox={`0 0 ${W} ${HT}`} className="block w-full">
       <defs><linearGradient id="air-wind-column" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1={cy(0)} y2={cy(count)}>
         {rows.map(row => <stop key={row.key} offset={row.at / count} stopColor={row.ws === null ? 'rgb(51,65,85)' : `rgb(${speedRgb(row.ws).join(',')})`} />)}
