@@ -28,7 +28,7 @@ function MapTile({ icon: Icon, title, a, value, unit, note, field, legend, marke
   const color = TONE[a.tone];
   return <section aria-label={title} className="min-w-0 rounded-lg bg-card p-3 shadow-md sm:p-4">
     <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
-      <div className="min-w-0"><h3 className="flex items-center gap-2 text-base font-semibold"><Icon className="size-5 shrink-0" style={{ color }} aria-hidden />{title}</h3><p className="mt-0.5 text-sm font-semibold" style={{ color }}>{a.label}</p></div>
+      <div className="min-w-0"><h3 className="flex items-center gap-2 text-base font-semibold"><Icon className="size-5 shrink-0" style={{ color }} aria-hidden />{title}</h3><p className="mt-0.5 text-xs font-medium" style={{ color }}>{a.label}</p></div>
       <p className="text-right text-3xl font-bold leading-none tabular-nums">{value}<span className="ml-1 text-sm font-normal text-muted-foreground">{unit}</span></p>
     </div>
     <div className="mx-auto mt-1 max-w-md"><ClimateRegion color={color} field={field} markers={markers} selected={selected} onPick={onPick} />{field && <Legend scale={field.scale} labels={legend} unit={unit} />}</div>
@@ -37,17 +37,17 @@ function MapTile({ icon: Icon, title, a, value, unit, note, field, legend, marke
 }
 
 export type ClimateView = 'region' | 'station';
-/** Gemeinsamer Kopf beider Reiter: grosse Jahreswahl zum Blättern, darunter Überblick oder einzelne Station. */
+/** Gemeinsamer kompakter Kopf beider Reiter; die Karten stehen im Vordergrund. */
 export function ClimateHead({ years, year, view, onYear, onView }: { years: number[]; year: number | null; view: ClimateView; onYear: (year: number) => void; onView: (view: ClimateView) => void }) {
   const index = year === null ? -1 : years.indexOf(year), prev = years[index - 1], next = index >= 0 ? years[index + 1] : undefined;
-  const arrow = 'size-12 shrink-0 rounded-full bg-white/10 hover:bg-white/20 [&_svg]:size-7';
-  return <div className="mb-3 rounded-lg bg-card p-3 shadow-md sm:p-4">
-    {year !== null && <div role="group" aria-label="Jahr" className="flex items-center justify-center gap-4 sm:gap-6">
+  const arrow = 'size-9 shrink-0 rounded-full bg-white/10 hover:bg-white/20 [&_svg]:size-5';
+  return <div className="mb-3 rounded-lg bg-card px-3 py-2 shadow-md sm:px-4 sm:py-3">
+    {year !== null && <div role="group" aria-label="Jahr" className="flex items-center justify-center gap-3 sm:gap-4">
       <Button size="icon" variant="ghost" className={arrow} aria-label="Vorheriges Jahr" disabled={prev === undefined} onClick={() => { if (prev !== undefined) onYear(prev); }}><ChevronLeft /></Button>
-      <h2 className="min-w-28 text-center text-4xl font-bold leading-none tabular-nums sm:text-5xl" aria-live="polite" data-testid="climate-year">{year}</h2>
+      <h2 className="min-w-20 text-center text-2xl font-bold leading-none tabular-nums sm:text-3xl" aria-live="polite" data-testid="climate-year">{year}</h2>
       <Button size="icon" variant="ghost" className={arrow} aria-label="Nächstes Jahr" disabled={next === undefined} onClick={() => { if (next !== undefined) onYear(next); }}><ChevronRight /></Button>
     </div>}
-    <div role="group" aria-label="Ansicht" className="mt-3 flex justify-center gap-1">
+    <div role="group" aria-label="Ansicht" className="mt-2 flex justify-center gap-1">
       <Choice active={view === 'region'} onClick={() => onView('region')}><MapIcon className="size-4" />Überblick</Choice>
       <Choice active={view === 'station'} onClick={() => onView('station')}><MapPin className="size-4" />Stationen im Detail</Choice>
     </div>
@@ -60,7 +60,7 @@ export function ClimateOverview({ data, pending, failed, selected, onStation, on
   onStation: (id: string) => void; onRetry: () => void;
 }) {
   const region = data?.region ?? null, stations = data?.stations ?? [], norm = data?.norm ?? null;
-  const ref = norm ? `Güttingen ${norm.from}–${norm.to}` : 'dem Bezug';
+  const ref = norm ? `dem langjährigen Schnitt von Güttingen ${norm.from}–${norm.to}` : 'dem langjährigen Schnitt';
   const marker = (text: (s: StationBalance) => string, scale: ClimateScale, value: (s: StationBalance) => number | null): RegionMarker[] => stations.map(s => { const v = value(s); return { id: s.id, name: s.name, lat: s.lat, lon: s.lon, text: text(s), color: v === null ? TONE.neutral : classColor(scale, v) }; });
   const tempOf = (s: StationBalance) => s.tempDev, rainOf = (s: StationBalance) => s.rainRatio === null ? null : s.rainRatio * 100;
   // Stabile Referenz je Datenstand: die Karte rechnet ihr Farbfeld nur bei neuen Werten neu.
@@ -73,10 +73,10 @@ export function ClimateOverview({ data, pending, failed, selected, onStation, on
   }, [data?.stations]);
   const few = (n: number) => n < REGION_MIN_STATIONS ? `Nur ${num(n)} bewertbare ${n === 1 ? 'Station' : 'Stationen'}: Die Fläche bleibt ohne Einordnung.` : `Fläche: zwischen ${num(n)} Stationen rechnerisch verteilt.`;
   return <section aria-label="Der Oberthurgau im Überblick">
-    {region && <div className="rounded-lg bg-card p-3 shadow-md sm:p-4" aria-live="polite" data-testid="climate-head">
+    {region && <div className="rounded-lg bg-card px-3 py-2 shadow-md sm:px-4" aria-live="polite" data-testid="climate-head">
       <div className="flex flex-wrap gap-2" aria-label="Jahresbilanz der Region">
         {([[region.temperature, region.tempDev === null ? '' : ` · ${signed(region.tempDev, 1)} °C`], [region.rain, region.rainRatio === null ? '' : ` · ${num(region.rainRatio * 100)} %`]] as const).map(([a, extra], i) =>
-          <span key={i} className="rounded-full px-3 py-1.5 text-base font-bold sm:text-lg" style={{ color: TONE[a.tone], background: `${TONE[a.tone]}20` }}>{a.label === NONE ? `${i === 0 ? 'Temperatur' : 'Niederschlag'}: ohne Einordnung` : a.label}{extra}</span>)}
+          <span key={i} className="rounded-full px-2.5 py-1 text-xs font-semibold sm:text-sm" style={{ color: TONE[a.tone], background: `${TONE[a.tone]}20` }}>{a.label === NONE ? `${i === 0 ? 'Temperatur' : 'Niederschlag'}: ohne Einordnung` : a.label}{extra}</span>)}
       </div>
       <p className="mt-2 flex flex-wrap gap-1.5 text-xs">
         {data?.running && <span className="rounded-full bg-white/15 px-2 py-0.5 font-semibold">Bisheriger Jahresverlauf</span>}
@@ -91,7 +91,7 @@ export function ClimateOverview({ data, pending, failed, selected, onStation, on
       : <>
       <div className="mt-3 grid gap-3 md:grid-cols-2">
         <MapTile icon={Thermometer} title="Temperatur" a={region.temperature} value={region.tempDev === null ? '–' : signed(region.tempDev, 1)} unit="°C" note={`${few(region.tempStations)} Zahlen: Abweichung je Station in °C.`} field={fields.temp} legend={TEMP_LABELS} markers={marker(tempText, TEMP_SCALE, tempOf)} selected={selected} onPick={onStation} />
-        <MapTile icon={CloudRain} title="Niederschlag" a={region.rain} value={region.rainRatio === null ? '–' : num(region.rainRatio * 100)} unit="%" note={`${few(region.rainStations)} Zahlen: Anteil am Bezug je Station.`} field={fields.rain} legend={RAIN_LABELS} markers={marker(rainText, RAIN_SCALE, rainOf)} selected={selected} onPick={onStation} />
+        <MapTile icon={CloudRain} title="Niederschlag" a={region.rain} value={region.rainRatio === null ? '–' : num(region.rainRatio * 100)} unit="%" note={`${few(region.rainStations)} Zahlen: Anteil am langjährigen Schnitt je Station.`} field={fields.rain} legend={RAIN_LABELS} markers={marker(rainText, RAIN_SCALE, rainOf)} selected={selected} onPick={onStation} />
       </div>
       <section aria-label="Alle Stationen" className="mt-3 rounded-lg bg-card px-3 py-2 shadow-md sm:px-4">
         <div className="grid grid-cols-[minmax(0,1fr)_5.5rem_4.5rem_1rem] items-center gap-2 pb-1 text-[11px] text-muted-foreground"><h3 className="text-sm font-semibold text-card-foreground">Alle Stationen</h3><span className="text-right">Temperatur</span><span className="text-right">Niederschlag</span><span /></div>

@@ -38,7 +38,7 @@ function Metric({ label, value, compare, definition }: { label: string; value: s
     <span className="min-w-0 text-sm">{label}</span><div className="text-right tabular-nums"><p className="text-base font-semibold leading-tight">{value}</p>{compare && <p className="text-[11px] text-muted-foreground">{compare}</p>}</div><Definition label={label}>{definition}</Definition>
   </div>;
 }
-const versus = (v: ClimateValue, digits = 0, unit = '') => v.norm === null ? null : <>Bezug {num(v.norm, digits)}{unit} · {signed(v.value - Number(v.norm.toFixed(digits)), digits)}</>;
+const versus = (v: ClimateValue) => v.norm === null ? null : <>Langjähriger Schnitt: {num(v.norm)} Tage</>;
 
 function ClimateTile({ icon: Icon, title, label, color, value, unit, compare, children }: { icon: LucideIcon; title: string; label: string; color: string; value: string; unit: string; compare: ReactNode; children: ReactNode }) {
   return <section aria-label={title} className="min-w-0 rounded-lg bg-card p-3 shadow-md sm:p-4">
@@ -83,18 +83,18 @@ function Charts({ r, refName: ref }: { r: ClimateReport; refName: string | null 
   const cursor = { fill: 'rgba(255,255,255,0.08)' };
   const partial = r.running ? ' Der laufende Monat ist ein Zwischenstand.' : '';
   return <div className="mt-3 grid gap-3 lg:grid-cols-2">
-    {ref && <Chart title="Temperatur: Abweichung pro Monat" note={`Monatsmittel gegenüber ${ref}.${partial}`} label="Balkendiagramm der monatlichen Temperaturabweichung" legend={[{ name: 'wärmer als der Bezug', color: C.plus }, { name: 'kühler als der Bezug', color: C.minus }]}>
+    {ref && <Chart title="Temperatur: Abweichung pro Monat" note={`Monatsmittel gegenüber ${ref}.${partial}`} label="Balkendiagramm der monatlichen Temperaturabweichung" legend={[{ name: 'wärmer als der langjährige Schnitt', color: C.plus }, { name: 'kühler als der langjährige Schnitt', color: C.minus }]}>
       <ResponsiveContainer width="100%" height="100%"><BarChart data={months} margin={{ top: 8, right: 6, left: -14, bottom: 0 }}>
         <CartesianGrid stroke={GRID} vertical={false} /><XAxis dataKey="m" {...axis} interval={0} /><YAxis {...axis} width={48} tickFormatter={(v: number) => signed(v, 0)} />
-        <Tooltip isAnimationActive={false} cursor={cursor} content={(s: TipState<MonthPoint>) => { const p = s.payload?.[0]?.payload; return <Tip active={s.active} title={`${p?.name ?? ''} ${r.year}`} rows={p && p.dev !== null && p.tavg !== null && p.tavgNorm !== null ? [{ name: 'Abweichung', value: `${signed(p.dev, 1)} °C` }, { name: 'Monatsmittel', value: `${num(p.tavg, 1)} °C` }, { name: 'Bezug', value: `${num(p.tavgNorm, 1)} °C` }] : []} />; }} />
+        <Tooltip isAnimationActive={false} cursor={cursor} content={(s: TipState<MonthPoint>) => { const p = s.payload?.[0]?.payload; return <Tip active={s.active} title={`${p?.name ?? ''} ${r.year}`} rows={p && p.dev !== null && p.tavg !== null && p.tavgNorm !== null ? [{ name: 'Abweichung', value: `${signed(p.dev, 1)} °C` }, { name: 'Monatsmittel', value: `${num(p.tavg, 1)} °C` }, { name: 'Langjähriger Schnitt', value: `${num(p.tavgNorm, 1)} °C` }] : []} />; }} />
         <ReferenceLine y={0} stroke="rgba(255,255,255,0.6)" />
         <Bar dataKey="dev" radius={[3, 3, 3, 3]} isAnimationActive={false}>{months.map(p => <Cell key={p.m} fill={(p.dev ?? 0) >= 0 ? C.plus : C.minus} />)}</Bar>
       </BarChart></ResponsiveContainer>
     </Chart>}
-    <Chart title="Niederschlag pro Monat" note={ref ? `Monatssummen in mm, daneben ${ref}.${partial}` : 'Monatssummen in mm.'} label="Balkendiagramm der monatlichen Niederschlagssummen" legend={[{ name: `${r.year}`, color: C.rain }, ...(ref ? [{ name: 'Bezug', color: C.norm }] : [])]}>
+    <Chart title="Niederschlag pro Monat" note={ref ? `Monatssummen in mm, daneben ${ref}.${partial}` : 'Monatssummen in mm.'} label="Balkendiagramm der monatlichen Niederschlagssummen" legend={[{ name: `${r.year}`, color: C.rain }, ...(ref ? [{ name: 'Langjähriger Schnitt', color: C.norm }] : [])]}>
       <ResponsiveContainer width="100%" height="100%"><BarChart data={months} margin={{ top: 8, right: 6, left: -14, bottom: 0 }} barGap={1}>
         <CartesianGrid stroke={GRID} vertical={false} /><XAxis dataKey="m" {...axis} interval={0} /><YAxis {...axis} width={48} />
-        <Tooltip isAnimationActive={false} cursor={cursor} content={(s: TipState<MonthPoint>) => { const p = s.payload?.[0]?.payload; return <Tip active={s.active} title={`${p?.name ?? ''} ${r.year}`} rows={p && p.rain !== null ? [{ name: 'Gemessen', value: `${num(p.rain, 1)} mm`, color: C.rain }, ...(p.rainNorm !== null ? [{ name: 'Bezug', value: `${num(p.rainNorm, 1)} mm`, color: C.norm }] : [])] : []} />; }} />
+        <Tooltip isAnimationActive={false} cursor={cursor} content={(s: TipState<MonthPoint>) => { const p = s.payload?.[0]?.payload; return <Tip active={s.active} title={`${p?.name ?? ''} ${r.year}`} rows={p && p.rain !== null ? [{ name: 'Gemessen', value: `${num(p.rain, 1)} mm`, color: C.rain }, ...(p.rainNorm !== null ? [{ name: 'Langjähriger Schnitt', value: `${num(p.rainNorm, 1)} mm`, color: C.norm }] : [])] : []} />; }} />
         <Bar dataKey="rain" fill={C.rain} radius={[3, 3, 0, 0]} isAnimationActive={false} />
         {ref && <Bar dataKey="rainNorm" fill={C.norm} radius={[3, 3, 0, 0]} isAnimationActive={false} />}
       </BarChart></ResponsiveContainer>
@@ -107,10 +107,10 @@ function Charts({ r, refName: ref }: { r: ClimateReport; refName: string | null 
         <Bar dataKey="frostOnly" stackId="k" fill={C.frost} isAnimationActive={false} /><Bar dataKey="ice" stackId="k" fill={C.ice} isAnimationActive={false} />
       </BarChart></ResponsiveContainer>
     </Chart>
-    <Chart title="Niederschlag im Jahresverlauf" note={ref ? `Aufsummiert seit 1. Januar, gestrichelt ${ref}.` : 'Aufsummiert seit 1. Januar.'} label="Liniendiagramm der aufsummierten Niederschlagsmenge" legend={[{ name: `${r.year}`, color: C.rain }, ...(ref ? [{ name: 'Bezug', color: '#ffffff', dashed: true }] : [])]}>
+    <Chart title="Niederschlag im Jahresverlauf" note={ref ? `Aufsummiert seit 1. Januar, gestrichelt ${ref}.` : 'Aufsummiert seit 1. Januar.'} label="Liniendiagramm der aufsummierten Niederschlagsmenge" legend={[{ name: `${r.year}`, color: C.rain }, ...(ref ? [{ name: 'Langjähriger Schnitt', color: '#ffffff', dashed: true }] : [])]}>
       <ResponsiveContainer width="100%" height="100%"><LineChart data={r.cumulative} margin={{ top: 8, right: 6, left: -14, bottom: 0 }}>
         <CartesianGrid stroke={GRID} vertical={false} /><XAxis dataKey="day" {...axis} ticks={firsts} interval={0} tickFormatter={(d: string) => MONTHS[Number(d.slice(5, 7)) - 1]?.slice(0, 1) ?? ''} /><YAxis {...axis} width={48} tickFormatter={(v: number) => num(v)} />
-        <Tooltip isAnimationActive={false} content={(s: TipState<ClimateReport['cumulative'][number]>) => { const p = s.payload?.[0]?.payload; return <Tip active={s.active} title={p ? dateCH(p.day) : ''} rows={p ? [{ name: 'Gemessen', value: `${num(p.rain, 1)} mm`, color: C.rain }, ...(p.norm !== null ? [{ name: 'Bezug', value: `${num(p.norm, 1)} mm` }] : [])] : []} />; }} />
+        <Tooltip isAnimationActive={false} content={(s: TipState<ClimateReport['cumulative'][number]>) => { const p = s.payload?.[0]?.payload; return <Tip active={s.active} title={p ? dateCH(p.day) : ''} rows={p ? [{ name: 'Gemessen', value: `${num(p.rain, 1)} mm`, color: C.rain }, ...(p.norm !== null ? [{ name: 'Langjähriger Schnitt', value: `${num(p.norm, 1)} mm` }] : [])] : []} />; }} />
         {ref && <Line dataKey="norm" stroke="rgba(255,255,255,0.8)" strokeDasharray="5 4" strokeWidth={1.5} dot={false} isAnimationActive={false} />}
         <Line dataKey="rain" stroke={C.rain} strokeWidth={2.5} dot={false} isAnimationActive={false} />
       </LineChart></ResponsiveContainer>
@@ -135,9 +135,7 @@ export function ClimateMonitor({ data, stations, stationId, pending, failed, onS
   const list: { icon: IconType; color: string; label: string; e: { value: string; when: string } | null }[] = r && ex ? [
     { icon: ThermometerSun, color: C.hot, label: 'Höchste Temperatur', e: extreme(ex.tmax, 1, '°C') },
     { icon: ThermometerSnowflake, color: C.ice, label: 'Tiefste Temperatur', e: extreme(ex.tmin, 1, '°C') },
-    { icon: Thermometer, color: C.warm, label: 'Wärmstes Tagesmittel', e: extreme(ex.warmest, 1, '°C') },
-    { icon: Thermometer, color: C.frost, label: 'Kältestes Tagesmittel', e: extreme(ex.coldest, 1, '°C') },
-    { icon: CloudRain, color: C.rain, label: 'Niederschlagsreichster Tag', e: extreme(ex.wettest, 1, 'mm') },
+    { icon: CloudRain, color: C.rain, label: 'Nassester Tag', e: extreme(ex.wettest, 1, 'mm') },
     { icon: WindsockIcon, color: C.wind, label: 'Stärkste Windböe', e: extreme(ex.gust, 0, 'km/h') },
     { icon: CalendarRange, color: C.gold, label: 'Längste Trockenperiode', e: r.drySpell ? { value: plural(r.drySpell.days, 'Tag', 'Tage'), when: r.drySpell.days === 1 ? dateCH(r.drySpell.from) : `${dateCH(r.drySpell.from)} – ${dateCH(r.drySpell.to)}` } : null },
   ] : [];
@@ -169,11 +167,11 @@ export function ClimateMonitor({ data, stations, stationId, pending, failed, onS
       : r.tempDays === 0 && r.rainDays === 0 ? <p role="status" className="py-10 text-center text-sm text-muted-foreground">Für dieses Jahr liegen an dieser Station keine Tageswerte vor.</p>
       : c && <>
       <section aria-label="Die Extreme des Jahres" className="mt-4"><h3 className="mb-2 px-1 text-sm font-semibold">Die Extreme des Jahres</h3>
-        <ul className="grid grid-cols-2 gap-y-1 rounded-lg bg-card py-1 shadow-md sm:grid-cols-3 lg:grid-cols-4">{list.flatMap(item => item.e ? [<Extreme key={item.label} icon={item.icon} color={item.color} label={item.label} value={item.e.value} when={item.e.when} />] : [])}</ul>
+        <ul className="grid grid-cols-2 gap-y-1 rounded-lg bg-card py-1 shadow-md sm:grid-cols-3 lg:grid-cols-5">{list.flatMap(item => item.e ? [<Extreme key={item.label} icon={item.icon} color={item.color} label={item.label} value={item.e.value} when={item.e.when} />] : [])}</ul>
       </section>
 
       <div className="mt-3 grid gap-3 md:grid-cols-2">
-        <ClimateTile icon={Thermometer} title="Temperatur" label={r.running ? 'Mitteltemperatur bisher' : 'Jahresmitteltemperatur'} color={TONE[assessment?.temperature.tone ?? 'neutral']} value={t ? num(t.value, 1) : '–'} unit="°C" compare={t?.norm != null && dev !== null ? <>{signed(dev, 1)} °C · Bezug {num(t.norm, 1)} °C</> : 'Kein Bezugswert'}>
+        <ClimateTile icon={Thermometer} title="Temperatur" label={r.running ? 'Mitteltemperatur bisher' : 'Jahresmitteltemperatur'} color={TONE[assessment?.temperature.tone ?? 'neutral']} value={t ? num(t.value, 1) : '–'} unit="°C" compare={t?.norm != null && dev !== null ? <>{signed(dev, 1)} °C · Langjähriger Schnitt: {num(t.norm, 1)} °C</> : 'Kein langjähriger Schnitt verfügbar'}>
           <Metric label="Sommertage" value={num(c.summer.value)} compare={versus(c.summer)} definition="Tage mit einer Höchsttemperatur ab 25 °C; Hitzetage sind darin enthalten." />
           <Metric label="Hitzetage" value={num(c.hot.value)} compare={versus(c.hot)} definition="Tage mit einer Höchsttemperatur ab 30 °C." />
           <Metric label="Sehr heisse Tage" value={num(c.veryHot.value)} compare={versus(c.veryHot)} definition="Tage mit einer Höchsttemperatur ab 35 °C." />
@@ -181,23 +179,21 @@ export function ClimateMonitor({ data, stations, stationId, pending, failed, onS
           <Metric label="Frosttage" value={num(c.frost.value)} compare={versus(c.frost)} definition="Tage mit einer Tiefsttemperatur unter 0 °C; Eistage sind darin enthalten." />
           <Metric label="Eistage" value={num(c.ice.value)} compare={versus(c.ice)} definition="Tage mit Dauerfrost: Die Höchsttemperatur blieb unter 0 °C." />
         </ClimateTile>
-        <ClimateTile icon={CloudRain} title="Niederschlag" label={r.running ? 'Niederschlagssumme bisher' : 'Jahresniederschlag'} color={TONE[assessment?.rain.tone ?? 'neutral']} value={rain ? num(rain.value) : '–'} unit="mm" compare={rainPercent !== null && rain?.norm != null ? <>{num(rainPercent)} % des Bezugs · {num(rain.norm)} mm</> : 'Kein Bezugswert'}>
+        <ClimateTile icon={CloudRain} title="Niederschlag" label={r.running ? 'Niederschlagssumme bisher' : 'Jahresniederschlag'} color={TONE[assessment?.rain.tone ?? 'neutral']} value={rain ? num(rain.value) : '–'} unit="mm" compare={rainPercent !== null && rain?.norm != null ? <>{num(rainPercent)} % des langjährigen Schnitts · {num(rain.norm)} mm</> : 'Kein langjähriger Schnitt verfügbar'}>
           <Metric label="Niederschlagstage" value={r.rainDays ? num(c.rainDay.value) : '–'} compare={r.rainDays ? versus(c.rainDay) : null} definition="Tage mit mindestens 1 mm Niederschlag." />
           <Metric label="Trockentage" value={r.rainDays ? num(c.dryDay.value) : '–'} compare={r.rainDays ? versus(c.dryDay) : null} definition="Tage mit weniger als 1 mm Niederschlag. Tage ohne Messwert zählen nicht." />
-          <Metric label="Längste Trockenperiode" value={r.drySpell ? plural(r.drySpell.days, 'Tag', 'Tage') : '–'} definition="Längste Folge aufeinanderfolgender Tage mit weniger als 1 mm Niederschlag." />
-          {ex?.wettest && <Metric label="Nassester Tag" value={`${num(ex.wettest.value, 1)} mm`} compare={dateCH(ex.wettest.at)} definition="Höchste gemessene Tagesniederschlagssumme." />}
           <p className="mt-2 text-[11px] text-muted-foreground">{num(r.rainDays)} Tage mit Niederschlagsmessung</p>
         </ClimateTile>
       </div>
       {r.windDays > 0 && <section aria-label="Wind" className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-lg bg-card px-3 py-2.5 text-sm shadow-md">
         <h3 className="flex items-center gap-2 font-semibold"><WindsockIcon className="size-4" style={{ color: C.wind }} aria-hidden />Wind</h3>
         <p className="tabular-nums"><strong>{num(c.gust60.value)}</strong> Tage mit Böen ab 60 km/h</p><p className="tabular-nums"><strong>{num(c.gust75.value)}</strong> Sturmtage ab 75 km/h</p>
-        <span className="text-xs text-muted-foreground">{num(r.windDays)} Messtage · ohne Bezugswert</span>
+        <span className="text-xs text-muted-foreground">{num(r.windDays)} Messtage · ohne langjährigen Schnitt</span>
       </section>}
 
       <section aria-label="Jahresübersicht in Grafiken" className="mt-6"><h3 className="px-1 text-base font-semibold">Das Jahr in Grafiken</h3><Charts r={r} refName={ref} /></section>
 
-      <p className="mt-4 px-1 text-xs text-muted-foreground">Messwerte: Station {data?.station?.name ?? ''}, abgeschlossene Kalendertage (Europe/Zurich); fehlende Tage werden nicht als null gezählt.{norm && <> Bezug: Mittel {norm.from}–{norm.to} der Station {norm.station}, berechnet aus den offiziellen Tageswerten ({norm.source}), jeweils nur für die Tage mit eigenem Messwert. Es ist nicht der homogenisierte Normwert der MeteoSchweiz und gilt für den Standort Güttingen.</>}</p>
+      <p className="mt-4 px-1 text-xs text-muted-foreground">Messwerte: Station {data?.station?.name ?? ''}, abgeschlossene Kalendertage (Europe/Zurich); fehlende Tage werden nicht als null gezählt.{norm && <> Langjähriger Schnitt {norm.from}–{norm.to} der Station {norm.station}, berechnet aus den offiziellen Tageswerten ({norm.source}), jeweils nur für die Tage mit eigenem Messwert. Es ist nicht der homogenisierte Normwert der MeteoSchweiz und gilt für den Standort Güttingen.</>}</p>
     </>}
   </section>;
 }

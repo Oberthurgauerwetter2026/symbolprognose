@@ -1,3 +1,7 @@
+## Klimamonitor kompakter und verständlicher
+- [x] Jahreswahl und Status verkleinert; «Langjähriger Schnitt» statt «Bezug», Stationsdetails ohne doppelte Extreme und Niederschlagswerte; alle sechs Kenntage erhalten.
+- [x] 17 Klimatests grün, Build OK; echte Daten auf 1280/402 px: kompakte Übersicht, sechs Kenntage, einmalige Extreme, Vergleichstexte, Definition ab 35 °C, Reiter und Jahreswahl geprüft; keine Veröffentlichung.
+
 ## Bericht: Föhnbedingtes Wetter richtig übernehmen
 - [x] Wind-/Temperaturbegriffe präzisiert; gemischte Wettersätze bleiben bei Wetter, kein Textverlust.
 - [x] 31 Berichtstests grün; beide Übernahmewege und Neuladen in der Redaktion geprüft, ohne Speicherung oder Veröffentlichung.
