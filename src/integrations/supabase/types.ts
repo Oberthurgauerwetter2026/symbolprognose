@@ -574,6 +574,54 @@ export type Database = {
         }
         Relationships: []
       }
+      station_temperature_norms: {
+        Row: {
+          cell_e: number
+          cell_n: number
+          months: number[]
+          period_from: number
+          period_to: number
+          source: string
+          source_generated: string | null
+          station_id: string
+          updated_at: string
+          year: number
+        }
+        ComputedFields: never
+        Insert: {
+          cell_e: number
+          cell_n: number
+          months: number[]
+          period_from?: number
+          period_to?: number
+          source?: string
+          source_generated?: string | null
+          station_id: string
+          updated_at?: string
+          year: number
+        }
+        Update: {
+          cell_e?: number
+          cell_n?: number
+          months?: number[]
+          period_from?: number
+          period_to?: number
+          source?: string
+          source_generated?: string | null
+          station_id?: string
+          updated_at?: string
+          year?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "station_temperature_norms_station_id_fkey"
+            columns: ["station_id"]
+            isOneToOne: true
+            referencedRelation: "stations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       stations: {
         Row: {
           alt: number | null

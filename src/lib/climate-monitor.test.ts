@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { climateReport, climateSummary, normIndex, type ClimateDay, type ClimateNorm, type NormKey } from './climate-monitor';
+import { climateReport, climateSummary, normIndex, stationNorm, type ClimateDay, type ClimateNorm, type NormKey } from './climate-monitor';
 
 const day = (d: string, p: Partial<ClimateDay> = {}): ClimateDay => ({ day: d, tavg: null, tmin: null, tmax: null, rain: null, gust: null, tminAt: null, tmaxAt: null, gustAt: null, ...p });
 const flat = (v: number) => Array.from({ length: 365 }, () => v);
@@ -68,5 +68,35 @@ describe('Klimamonitor', () => {
     assert.equal(climateSummary(climateReport(rows, 2026, '2026-01-31', norm())), 'Das bisherige Jahr war deutlich überdurchschnittlich warm, mit wenigen Frosttagen. Es fiel weniger Niederschlag als üblich.');
     assert.equal(climateSummary(climateReport(rows, 2026, '2026-01-31', null)), null);
     assert.equal(climateSummary(climateReport(rows.slice(0, 10), 2026, '2026-01-31', norm())), null);
+  });
+
+  describe('standortbezogene Temperaturnorm', () => {
+    const months = [1, 2, 5, 9, 14, 17, 19, 18.5, 14, 10, 5, 2];
+    const ramp = (): ClimateNorm => ({ ...norm(), days: { ...norm().days, tavg: Array.from({ length: 365 }, (_, i) => i / 10) } });
+    const full = (year: number, tavg: number) => Array.from({ length: 365 }, (_, i) => { const d = new Date(Date.UTC(year, 0, 1 + i)).toISOString().slice(0, 10); return day(d, { tavg, tmax: tavg + 3, tmin: tavg - 3 }); });
+
+    it('rechnet Abweichung als Messung minus Monatsnorm des Standorts', () => {
+      const r = climateReport(full(2023, 12), 2023, '2024-06-01', stationNorm(ramp(), { months, year: 9.7 }));
+      months.forEach((m, i) => assert.ok(Math.abs((r.months[i]?.tavgNorm ?? NaN) - m) < 1e-9));
+      assert.ok(Math.abs((r.months[6]?.tavg ?? NaN) - (r.months[6]?.tavgNorm ?? NaN) - (12 - 19)) < 1e-9);
+    });
+    it('nimmt für ein lückenloses ganzes Jahr die offizielle Jahresnorm', () => {
+      assert.equal(climateReport(full(2023, 12), 2023, '2024-06-01', stationNorm(ramp(), { months, year: 9.7 })).meanTemp?.norm, 9.7);
+    });
+    it('vergleicht Teilmonate und lückenhafte Jahre nur über die gemessenen Tage', () => {
+      const n = stationNorm(ramp(), { months, year: 9.7 });
+      const r = climateReport(full(2023, 12).slice(0, 10), 2023, '2023-01-10', n);
+      assert.ok(Math.abs((r.meanTemp?.norm ?? NaN) - (1 - 1.5 + 0.45)) < 1e-9);
+      const gap = climateReport(full(2023, 12).slice(1), 2023, '2024-06-01', n);
+      assert.notEqual(gap.meanTemp?.norm, 9.7);
+    });
+    it('erfindet ohne Stationsnorm keinen Ersatzwert und lässt den Niederschlag unberührt', () => {
+      for (const t of [null, { months: months.slice(1), year: 9.7 }, { months, year: NaN }]) {
+        const r = climateReport(full(2023, 12).map(d => ({ ...d, rain: 1 })), 2023, '2024-06-01', stationNorm(ramp(), t));
+        assert.equal(r.meanTemp?.norm, null);
+        assert.equal(r.months[0]?.tavgNorm, null);
+        assert.equal(r.rainSum?.norm, 730);
+      }
+    });
   });
 });

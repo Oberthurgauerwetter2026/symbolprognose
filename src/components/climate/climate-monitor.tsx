@@ -89,7 +89,7 @@ function Chart({ title, note, legend, label, children }: { title: string; note?:
 }
 
 type MonthPoint = { m: string; name: string; dev: number | null; tavg: number | null; tavgNorm: number | null; rain: number | null; rainNorm: number | null; summerOnly: number; hot: number; frostOnly: number; ice: number };
-function Charts({ r, refName: ref }: { r: ClimateReport; refName: string | null }) {
+function Charts({ r, refName: ref, tempRef }: { r: ClimateReport; refName: string | null; tempRef: string | null }) {
   const months: MonthPoint[] = MONTHS.map((m, i) => {
     const x = r.months.find(mm => mm.month === i);
     return { m, name: MONTH_NAMES[i] ?? m, dev: x && x.tavg !== null && x.tavgNorm !== null ? Math.round((x.tavg - x.tavgNorm) * 10) / 10 : null, tavg: x?.tavg ?? null, tavgNorm: x?.tavgNorm ?? null,
@@ -100,7 +100,7 @@ function Charts({ r, refName: ref }: { r: ClimateReport; refName: string | null 
   const cursor = { fill: 'rgba(255,255,255,0.08)' };
   const partial = r.running ? ' Der laufende Monat ist ein Zwischenstand.' : '';
   return <div className="mt-3 grid gap-3 lg:grid-cols-2">
-    {ref && <Chart title="Temperatur: Abweichung pro Monat" note={`Monatsmittel gegenüber ${ref}.${partial}`} label="Balkendiagramm der monatlichen Temperaturabweichung" legend={[{ name: 'wärmer als der langjährige Schnitt', color: C.plus }, { name: 'kühler als der langjährige Schnitt', color: C.minus }]}>
+    {ref && <Chart title="Temperatur: Abweichung pro Monat" note={`Monatsmittel gegenüber ${tempRef ?? ref}.${partial}`} label="Balkendiagramm der monatlichen Temperaturabweichung" legend={[{ name: 'wärmer als der langjährige Schnitt', color: C.plus }, { name: 'kühler als der langjährige Schnitt', color: C.minus }]}>
       <ResponsiveContainer width="100%" height="100%"><BarChart data={months} margin={{ top: 8, right: 6, left: -14, bottom: 0 }}>
         <CartesianGrid stroke={GRID} vertical={false} /><XAxis dataKey="m" {...axis} interval={0} /><YAxis {...axis} width={48} tickFormatter={(v: number) => signed(v, 0)} />
         <Tooltip isAnimationActive={false} cursor={cursor} content={(s: TipState<MonthPoint>) => { const p = s.payload?.[0]?.payload; return <Tip active={s.active} title={`${p?.name ?? ''} ${r.year}`} rows={p && p.dev !== null && p.tavg !== null && p.tavgNorm !== null ? [{ name: 'Abweichung', value: `${signed(p.dev, 1)} °C` }, { name: 'Monatsmittel', value: `${num(p.tavg, 1)} °C` }, { name: 'Langjähriger Schnitt', value: `${num(p.tavgNorm, 1)} °C` }] : []} />; }} />
@@ -203,13 +203,13 @@ export function ClimateMonitor({ data, stations, stationId, pending, failed, onS
         </BarTile>
       </div>
 
-      <section aria-label="Jahresübersicht in Grafiken" className="mt-5"><h3 className="px-1 text-base font-semibold">Das Jahr in Grafiken</h3><Charts r={r} refName={ref} /></section>
+      <section aria-label="Jahresübersicht in Grafiken" className="mt-5"><h3 className="px-1 text-base font-semibold">Das Jahr in Grafiken</h3><Charts r={r} refName={ref} tempRef={norm?.localTemp ? `dem langjährigen Schnitt des Standorts ${norm.from}–${norm.to}` : null} /></section>
 
       <section aria-label="Die Extreme des Jahres" className="mt-5"><h3 className="mb-2 px-1 text-base font-semibold">Die Extreme des Jahres</h3>
         <ul className="grid grid-cols-2 gap-y-1 rounded-lg bg-card py-1 shadow-md sm:grid-cols-3 lg:grid-cols-5">{list.flatMap(item => item.e ? [<Extreme key={item.label} icon={item.icon} color={item.color} label={item.label} value={item.e.value} when={item.e.when} />] : [])}</ul>
       </section>
 
-      <p className="mt-4 px-1 text-xs text-muted-foreground">Messwerte: Station {data?.station?.name ?? ''}, abgeschlossene Kalendertage (Europe/Zurich); fehlende Tage werden nicht als null gezählt.{norm && <> Langjähriger Schnitt {norm.from}–{norm.to} der Station {norm.station}, berechnet aus den offiziellen Tageswerten ({norm.source}), jeweils nur für die Tage mit eigenem Messwert. Es ist nicht der homogenisierte Normwert der MeteoSchweiz und gilt für den Standort Güttingen.</>}</p>
+      <p className="mt-4 px-1 text-xs text-muted-foreground">Messwerte: Station {data?.station?.name ?? ''}, abgeschlossene Kalendertage (Europe/Zurich); fehlende Tage werden nicht als null gezählt.{norm?.localTemp && <> Klimareferenz: MeteoSchweiz, Normperiode 1991–2020, standortbezogene interpolierte Temperaturwerte im 1-km-Raster. Der Tagesverlauf innerhalb eines Monats folgt der Messreihe Güttingen und ist auf die Monatsnorm des Standorts verschoben.</>}{norm && <> Langjähriger Schnitt {norm.from}–{norm.to} für Niederschlag und Kenntage: Station {norm.station}, berechnet aus den offiziellen Tageswerten ({norm.source}), jeweils nur für die Tage mit eigenem Messwert; nicht der homogenisierte Normwert der MeteoSchweiz.</>}</p>
     </>}
   </section>;
 }
