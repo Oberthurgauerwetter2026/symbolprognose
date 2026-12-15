@@ -185,11 +185,6 @@ export function ClimateMonitor({ data, stations, stationId, pending, failed, onS
           <p className="mt-2 text-[11px] text-muted-foreground">{num(r.rainDays)} Tage mit Niederschlagsmessung</p>
         </ClimateTile>
       </div>
-      {r.windDays > 0 && <section aria-label="Wind" className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-lg bg-card px-3 py-2.5 text-sm shadow-md">
-        <h3 className="flex items-center gap-2 font-semibold"><WindsockIcon className="size-4" style={{ color: C.wind }} aria-hidden />Wind</h3>
-        <p className="tabular-nums"><strong>{num(c.gust60.value)}</strong> Tage mit Böen ab 60 km/h</p><p className="tabular-nums"><strong>{num(c.gust75.value)}</strong> Sturmtage ab 75 km/h</p>
-        <span className="text-xs text-muted-foreground">{num(r.windDays)} Messtage · ohne langjährigen Schnitt</span>
-      </section>}
 
       <section aria-label="Jahresübersicht in Grafiken" className="mt-6"><h3 className="px-1 text-base font-semibold">Das Jahr in Grafiken</h3><Charts r={r} refName={ref} /></section>
 
