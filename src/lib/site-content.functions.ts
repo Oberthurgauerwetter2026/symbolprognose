@@ -1,6 +1,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import { queryOptions } from '@tanstack/react-query';
 import { z } from 'zod';
+import { articleOrderSchema, articleOrderTerms } from './article-order';
 import { partnersSchema } from './partners';
 import { logoSettingsSchema } from './brand-logo';
 import { ANNOUNCEMENT_KEY, announcementSchema } from './announcement';
@@ -265,11 +266,29 @@ export const listArticlesAdmin = createServerFn({ method: 'POST' })
   .inputValidator((input: unknown) => adminOnly.extend({ kind: z.enum(ARTICLE_KINDS) }).parse(input))
   .handler(async ({ data }): Promise<Article[]> => {
     const sb = await admin(data.password);
-    const { ARTICLE_COLUMNS, toArticles } = await import('./site-content.server');
-    const base = sb.from('knowledge_articles').select(ARTICLE_COLUMNS).eq('kind', data.kind);
-    const { data: rows, error } = await (data.kind === 'news' ? base.order('published_at', { ascending: false }).limit(1000) : base.order('sort_order').order('title'));
+    const { ARTICLE_COLUMNS, toArticles, readArticleOrder } = await import('./site-content.server');
+    const mode = await readArticleOrder(data.kind);
+    let base = sb.from('knowledge_articles').select(ARTICLE_COLUMNS).eq('kind', data.kind);
+    for (const term of articleOrderTerms(mode)) base = base.order(term.field, { ascending: term.ascending });
+    const { data: rows, error } = await base.limit(1000);
     if (error) throw new Error('Die Artikel konnten nicht geladen werden.');
     return toArticles(rows ?? []);
+  });
+
+export const getArticleOrder = createServerFn({ method: 'GET' })
+  .inputValidator((input: unknown) => z.object({ kind: z.enum(ARTICLE_KINDS) }).parse(input))
+  .handler(async ({ data }) => {
+    const { readArticleOrder } = await import('./site-content.server');
+    return readArticleOrder(data.kind);
+  });
+
+export const saveArticleOrder = createServerFn({ method: 'POST' })
+  .inputValidator((input: unknown) => adminOnly.extend({ kind: z.enum(ARTICLE_KINDS), mode: articleOrderSchema, ids: z.array(z.string().uuid()).max(1000) }).parse(input))
+  .handler(async ({ data }) => {
+    const sb = await admin(data.password);
+    const { error } = await sb.rpc('save_article_order', { p_kind: data.kind, p_mode: data.mode, p_ids: data.ids });
+    if (error) throw new Error('Die Anordnung konnte nicht gespeichert werden. Bitte die Liste neu laden und erneut versuchen.');
+    return { ok: true };
   });
 
 export const saveArticle = createServerFn({ method: 'POST' })

@@ -1,3 +1,7 @@
+## News und Wissenswertes selbst anordnen
+- [x] Datumswahl und eigene Reihenfolge dauerhaft speichern; öffentliche Listen und Vorschauen übernehmen sie.
+- [x] 25 Tests und Build OK; echte Redaktion auf 1280/402 px: verschieben, abbrechen, Datumswahl und unveränderten News-Standard speichern/neuladen geprüft. Keine eigene produktive Reihenfolge überschrieben.
+
 ## Bericht: Neu verfassten Text korrekt verteilen
 - [x] Wetter, Temperatur und Wind auch innerhalb desselben Absatzes satzweise trennen; mehrdeutige Sätze bleiben unverändert bei Wetter.
 - [x] Fehler vorher nachgestellt; fünf Verteilungstests und 21 bestehende Berichtstests grün, Typprüfung und Build OK. «Folgetag übernehmen» mit gemischtem Text in der Redaktion geprüft, ohne Speicherung oder Veröffentlichung.

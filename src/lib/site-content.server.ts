@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { articleOrderTerms, storedArticleOrder } from './article-order';
 import type { Database } from '@/integrations/supabase/types';
 import { storedPartners } from './partners';
 import { storedLogoSettings } from './brand-logo';
@@ -72,15 +73,21 @@ export async function readGallery(): Promise<GalleryItem[]> {
   return data ?? [];
 }
 
-/** Wissenswertes in fester Reihenfolge, News mit dem neuesten Beitrag zuerst. */
+export async function readArticleOrder(kind: ArticleKind) {
+  return storedArticleOrder(await readContent(`article-order-${kind}`), kind);
+}
+
+/** Beide Rubriken folgen der von der Redaktion gespeicherten Sortierung. */
 export async function readArticleCards(kind: ArticleKind): Promise<ArticleCard[]> {
-  const base = publicClient().from('knowledge_articles').select('id,slug,title,summary,cover_url,published_at').eq('kind', kind);
-  const { data, error } = await (kind === 'news' ? base.order('published_at', { ascending: false }).limit(500) : base.order('sort_order').order('title'));
+  const mode = await readArticleOrder(kind);
+  let base = publicClient().from('knowledge_articles').select('id,slug,title,summary,cover_url,published_at').eq('kind', kind);
+  for (const term of articleOrderTerms(mode)) base = base.order(term.field, { ascending: term.ascending });
+  const { data, error } = await base.limit(500);
   if (error) throw new Error('Artikel momentan nicht verfügbar');
   return data ?? [];
 }
 
-export const ARTICLE_COLUMNS = 'id,slug,title,summary,body,cover_url,sort_order,published,updated_at,kind,published_at';
+export const ARTICLE_COLUMNS = 'id,slug,title,summary,body,cover_url,sort_order,published,updated_at,created_at,kind,published_at';
 const asArticle = <T extends { kind: string }>(row: T) => ({ ...row, kind: row.kind === 'news' ? 'news' as const : 'wissen' as const });
 export async function readArticle(slug: string, kind: ArticleKind): Promise<Article | null> {
   const { data, error } = await publicClient().from('knowledge_articles').select(ARTICLE_COLUMNS).eq('slug', slug).eq('kind', kind).maybeSingle();

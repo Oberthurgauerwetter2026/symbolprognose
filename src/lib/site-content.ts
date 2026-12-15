@@ -46,7 +46,7 @@ export const articleSchema = z.object({
   published_at: z.string().datetime({ offset: true }),
 });
 export type ArticleInput = z.infer<typeof articleSchema>;
-export interface Article extends ArticleInput { id: string; updated_at: string }
+export interface Article extends ArticleInput { id: string; updated_at: string; created_at: string | null }
 export type ArticleCard = Pick<Article, 'id' | 'slug' | 'title' | 'summary' | 'cover_url' | 'published_at'>;
 
 /** Adresse aus einem Titel: Umlaute ausgeschrieben, nur a–z, 0–9 und Bindestriche. */

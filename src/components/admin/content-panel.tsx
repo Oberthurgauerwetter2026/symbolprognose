@@ -1,4 +1,6 @@
 import { AdminLikeCount } from "@/components/admin/like-count";
+import { ARTICLE_ORDERS, ORDER_LABELS, moveArticle, type ArticleOrder } from '@/lib/article-order';
+import { getArticleOrder, saveArticleOrder } from '@/lib/site-content.functions';
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -236,6 +238,12 @@ function ArticlesEditor({ password, kind }: { password: string; kind: ArticleKin
   const queryClient = useQueryClient();
   const list = useServerFn(listArticlesAdmin);
   const { data, isPending, isError } = useQuery({ queryKey: ["admin", "articles", kind], queryFn: () => list({ data: { password, kind } }) });
+  const readOrder = useServerFn(getArticleOrder);
+  const { data: storedOrder } = useQuery({ queryKey: ['site', 'article-order', kind], queryFn: () => readOrder({ data: { kind } }) });
+  const [chosenOrder, setChosenOrder] = useState<ArticleOrder | null>(null);
+  const [arranged, setArranged] = useState<Article[] | null>(null);
+  const order = chosenOrder ?? storedOrder ?? (news ? 'published_desc' : 'manual');
+  const rows = arranged ?? data ?? [];
   const [draft, setDraft] = useState<Draft | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -245,6 +253,12 @@ function ArticlesEditor({ password, kind }: { password: string; kind: ArticleKin
   const remove = useServerFn(deleteArticle);
   const upload = useServerFn(uploadArticleImage);
   const refresh = () => Promise.all([queryClient.invalidateQueries({ queryKey: ["admin", "articles", kind] }), queryClient.invalidateQueries({ queryKey: ["site"] })]);
+  const saveOrder = useServerFn(saveArticleOrder);
+  const ordering = useMutation({
+    mutationFn: () => saveOrder({ data: { password, kind, mode: order, ids: rows.map(row => row.id) } }),
+    onSuccess: async () => { await refresh(); setChosenOrder(null); setArranged(null); setError(null); setSaved(true); },
+    onError: e => setError(message(e, 'Die Anordnung konnte nicht gespeichert werden.')),
+  });
   const edit = (patch: Partial<Draft>) => { setSaved(false); setDraft((d) => (d ? { ...d, ...patch } : d)); };
 
   const saving = useMutation({
@@ -273,16 +287,31 @@ function ArticlesEditor({ password, kind }: { password: string; kind: ArticleKin
     onError: (e) => setError(message(e, "Das Bild konnte nicht hochgeladen werden.")),
   });
 
-  if (!draft) return <Card title={news ? "News" : "Wissenswertes"} hint={news ? "Beitrag antippen zum Bearbeiten. Der neueste Beitrag steht auf der Wetterseite zuoberst; ausgeblendete sind dort nicht sichtbar." : "Artikel antippen zum Bearbeiten. Ausgeblendete Artikel sind auf der Wetterseite nicht sichtbar."}>
+  if (!draft) return <Card title={news ? "News" : "Wissenswertes"} hint="Beitrag antippen zum Bearbeiten. Die gespeicherte Anordnung gilt auch auf der Wetterseite; ausgeblendete Beiträge bleiben dort verborgen.">
+    <div className="flex flex-wrap items-end gap-3">
+      <div className="min-w-0 space-y-1"><Label htmlFor={`article-order-${kind}`}>Anordnung</Label>
+        <select id={`article-order-${kind}`} className="h-10 max-w-full rounded-md border border-input bg-background px-3 text-sm" value={order} disabled={isPending || !storedOrder || ordering.isPending} onChange={e => { setChosenOrder(e.target.value as ArticleOrder); setSaved(false); }}>
+          {ARTICLE_ORDERS.map(mode => <option key={mode} value={mode}>{ORDER_LABELS[mode]}</option>)}
+        </select>
+      </div>
+      <Button variant="outline" disabled={isPending || ordering.isPending || (chosenOrder === null && arranged === null)} onClick={() => ordering.mutate()}><Save />{ordering.isPending ? 'Speichert …' : 'Anordnung speichern'}</Button>
+      {(chosenOrder !== null || arranged !== null) && <Button variant="ghost" disabled={ordering.isPending} onClick={() => { setChosenOrder(null); setArranged(null); setError(null); }}>Abbrechen</Button>}
+    </div>
+    {order === 'manual' && <p className="text-xs text-muted-foreground">Mit den Pfeilen verschieben, danach «Anordnung speichern».</p>}
     {isError && <p className="text-sm text-destructive">Die Artikel konnten nicht geladen werden.</p>}
     {isPending && <p className="text-sm text-muted-foreground">Wird geladen …</p>}
-    <ul className="divide-y divide-border rounded-md border border-border">{data?.map((article) => <li key={article.id}>
+    <ul className="divide-y divide-border rounded-md border border-border">{rows.map((article, index) => <li key={article.id} className="flex items-center">
       <button type="button" className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-3 py-2.5 text-left hover:bg-muted" onClick={() => { setError(null); setSaved(false); setPreview(false); setDraft(toDraft(article)); }}>
-        <span className="min-w-0"><span className="block truncate font-medium">{article.title}</span><span className="block truncate text-xs text-muted-foreground">{news ? `${new Date(article.published_at).toLocaleDateString("de-CH", { dateStyle: "medium", timeZone: "Europe/Zurich" })}${article.summary ? " · " : ""}` : ""}{article.summary}</span></span>
+        <span className="min-w-0"><span className="block truncate font-medium">{article.title}</span><span className="block truncate text-xs text-muted-foreground">{new Date(order.startsWith('created') ? article.created_at ?? article.published_at : article.published_at).toLocaleDateString("de-CH", { dateStyle: "medium", timeZone: "Europe/Zurich" })}{article.summary ? ' · ' : ''}{article.summary}</span></span>
         <span className="flex items-center gap-2">{!article.published && <span className="rounded bg-muted px-2 py-0.5 text-xs text-muted-foreground">ausgeblendet</span>}<AdminLikeCount type="article" id={article.id} /></span>
       </button>
+      {order === 'manual' && <span className="flex shrink-0 pr-2">
+        <Button size="icon" variant="ghost" aria-label={`${article.title} nach oben`} disabled={index === 0 || ordering.isPending} onClick={() => { setArranged(moveArticle(rows, article.id, -1)); setSaved(false); }}><ArrowUp /></Button>
+        <Button size="icon" variant="ghost" aria-label={`${article.title} nach unten`} disabled={index === rows.length - 1 || ordering.isPending} onClick={() => { setArranged(moveArticle(rows, article.id, 1)); setSaved(false); }}><ArrowDown /></Button>
+      </span>}
     </li>)}</ul>
-    <Button onClick={() => { setError(null); setSaved(false); setPreview(false); setDraft({ id: null, slug: "", title: "", summary: "", body: "", cover_url: null, sort_order: String(news ? 0 : (data?.length ?? 0) + 1), published: true, day: zurichDay(new Date().toISOString()) }); }}><Plus />{news ? "Neuer Beitrag" : "Neuer Artikel"}</Button>
+    <Button onClick={() => { setError(null); setSaved(false); setPreview(false); setDraft({ id: null, slug: "", title: "", summary: "", body: "", cover_url: null, sort_order: String(Math.min(9999, Math.max(0, ...(data ?? []).map(row => row.sort_order)) + 1)), published: true, day: zurichDay(new Date().toISOString()) }); }}><Plus />{news ? "Neuer Beitrag" : "Neuer Artikel"}</Button>
+    <Status error={error} saved={saved} />
   </Card>;
 
   return <Card title={news ? (draft.id ? "Beitrag bearbeiten" : "Neuer Beitrag") : draft.id ? "Artikel bearbeiten" : "Neuer Artikel"} hint="Leerzeile = neuer Absatz · «## Titel» = Zwischentitel · «- Punkt» = Aufzählung · **fett** · [Text](/wissenswertes/nebel) = Link">
@@ -290,9 +319,9 @@ function ArticlesEditor({ password, kind }: { password: string; kind: ArticleKin
       <div className="space-y-1 sm:col-span-2"><Label htmlFor="artikel-titel">Titel</Label><Input id="artikel-titel" value={draft.title} maxLength={120} onChange={(e) => edit({ title: e.target.value })} /></div>
       <div className="space-y-1 sm:col-span-2"><Label htmlFor="artikel-kurz">Kurzbeschrieb (für die Übersicht)</Label><Input id="artikel-kurz" value={draft.summary} maxLength={240} onChange={(e) => edit({ summary: e.target.value })} /></div>
       <div className="space-y-1"><Label htmlFor="artikel-adresse">Adresse</Label><Input id="artikel-adresse" value={draft.slug} placeholder={slugify(draft.title) || "wird aus dem Titel gebildet"} onChange={(e) => edit({ slug: e.target.value.trim().toLowerCase() })} /></div>
-      {news
-        ? <div className="space-y-1"><Label htmlFor="artikel-datum">Datum</Label><Input id="artikel-datum" type="date" value={draft.day} onChange={(e) => edit({ day: e.target.value })} /></div>
-        : <div className="space-y-1"><Label htmlFor="artikel-reihenfolge">Reihenfolge</Label><Input id="artikel-reihenfolge" inputMode="numeric" value={draft.sort_order} onChange={(e) => edit({ sort_order: e.target.value })} /></div>}
+      <div className="space-y-1"><Label htmlFor="artikel-datum">Beitragsdatum</Label><Input id="artikel-datum" type="date" value={draft.day} onChange={(e) => edit({ day: e.target.value })} /></div>
+      <div className="space-y-1"><Label htmlFor="artikel-reihenfolge">Reihenfolge</Label><Input id="artikel-reihenfolge" inputMode="numeric" value={draft.sort_order} onChange={(e) => edit({ sort_order: e.target.value })} /></div>
+      {draft.id && <p className="self-end text-xs text-muted-foreground">Hinzugefügt am: {new Date(data?.find(row => row.id === draft.id)?.created_at ?? dayToIso(draft.day)).toLocaleDateString('de-CH', { timeZone: 'Europe/Zurich' })}</p>}
     </div>
     <div className="grid grid-cols-[7rem_minmax(0,1fr)] items-center gap-3">
       <div className="aspect-[16/10] overflow-hidden rounded bg-muted">{draft.cover_url && <img src={draft.cover_url} alt="" className="size-full object-cover" />}</div>

@@ -213,6 +213,7 @@ export type Database = {
         Row: {
           body: string
           cover_url: string | null
+          created_at: string | null
           id: string
           kind: string
           published: boolean
@@ -227,6 +228,7 @@ export type Database = {
         Insert: {
           body?: string
           cover_url?: string | null
+          created_at?: string | null
           id?: string
           kind?: string
           published?: boolean
@@ -240,6 +242,7 @@ export type Database = {
         Update: {
           body?: string
           cover_url?: string | null
+          created_at?: string | null
           id?: string
           kind?: string
           published?: boolean
@@ -946,6 +949,10 @@ export type Database = {
       }
       refresh_station_current: {
         Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      save_article_order: {
+        Args: { p_ids: string[]; p_kind: string; p_mode: string }
         Returns: undefined
       }
       station_mirror_cursors: {
