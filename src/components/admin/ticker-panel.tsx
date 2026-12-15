@@ -7,7 +7,8 @@ import { deletePhotoSubmission, listPhotoSubmissions, markPhotoSubmissionsSeen }
 import { creditLine } from "@/lib/photo-submit";
 import { shrinkImage } from "@/lib/image-shrink";
 import { createTickerPost, deleteTickerPost, updateTickerPost } from "@/lib/ticker.functions";
-import { MAX_BODY, TICKER_PRODUCTS, productById, productGroups, productUrl, visiblePosts } from "@/lib/ticker";
+import { articleCardsQuery, newsCardsQuery } from "@/lib/site-content.functions";
+import { MAX_BODY, TICKER_PRODUCTS, articleLink, articleRef, productById, productGroups, productUrl, visiblePosts } from "@/lib/ticker";
 import { ProductPreview, TickerTilePreview } from "@/components/ticker/ticker-view";
 import { tickerQuery } from "@/lib/ticker-query";
 import { PhotoPushOptIn } from "@/components/ticker/photo-push-opt-in";
@@ -27,6 +28,16 @@ export function TickerPanel({ password, active = true }: { password: string; act
   const toggle = (id: string) => setPicked((l) => l.includes(id) ? l.filter((x) => x !== id) : [...l, id]);
   const [value, setValue] = useState("");
   const [link, setLink] = useState("");
+  // Beitrag aus News oder Wissenswertes: steckt im Link der Meldung, Titel und Titelbild kommen vom Beitrag selbst.
+  const cards = { news: useQuery(newsCardsQuery()).data ?? [], wissen: useQuery(articleCardsQuery()).data ?? [] };
+  const linked = articleRef(link);
+  const linkedCard = linked ? cards[linked.kind].find((card) => card.slug === linked.slug) : undefined;
+  const pickArticle = (kind: "news" | "wissen", slug: string) => {
+    if (!slug) { if (linked?.kind === kind) setLink(""); return; }
+    const card = cards[kind].find((item) => item.slug === slug);
+    setLink(articleLink(kind, slug));
+    if (card && !title.trim()) setTitle(card.title.slice(0, 120));
+  };
   const [image, setImage] = useState<{ b64?: string; sub?: string; file?: File; video?: boolean; url: string } | null>(null);
   const subs = useQuery({ queryKey: ["photo-subs"], queryFn: () => listPhotoSubmissions({ data: { password } }), refetchInterval: 60_000 });
   // Sobald die Einsendungen offen vor Augen liegen, gelten sie als gesehen: die Zahl am Reiter verschwindet, «Neu» bleibt bis zum nächsten Laden stehen.
@@ -117,6 +128,25 @@ export function TickerPanel({ password, active = true }: { password: string; act
               <ProductPreview product={p} />
               <a href={productUrl(p)} target="_blank" rel="noopener" className="mt-1 inline-block text-sm text-accent">Karte «{p.label}» gross öffnen ↗</a>
             </div>); })}
+        </div>
+        <div>
+          <div className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">Beitrag anhängen</div>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {(["news", "wissen"] as const).map((kind) => (
+              <select key={kind} aria-label={kind === "news" ? "News-Beitrag anhängen" : "Wissenswertes anhängen"} value={linked?.kind === kind ? linked.slug : ""} onChange={(e) => pickArticle(kind, e.target.value)}
+                className="w-full min-w-0 rounded-lg border border-border bg-background px-3 py-2 text-sm">
+                <option value="">{kind === "news" ? "News wählen …" : "Wissenswertes wählen …"}</option>
+                {cards[kind].map((card) => <option key={card.slug} value={card.slug}>{card.title}</option>)}
+              </select>
+            ))}
+          </div>
+          {linked && (
+            <div className="mt-2 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-lg border border-border p-2 text-sm">
+              {linkedCard?.cover_url ? <img src={linkedCard.cover_url} alt="" className="h-12 w-20 rounded object-cover" /> : <span className="h-12 w-20 rounded bg-muted" />}
+              <span className="min-w-0"><span className="block text-xs text-muted-foreground">{linked.kind === "news" ? "News" : "Wissenswertes"}</span><span className="block truncate font-medium">{linkedCard?.title ?? "Beitrag nicht (mehr) veröffentlicht"}</span></span>
+              <button type="button" onClick={() => setLink("")} className="text-muted-foreground">Entfernen</button>
+            </div>
+          )}
         </div>
         <input value={link} onChange={(e) => setLink(e.target.value)} type="url" inputMode="url" placeholder="Link (optional), z. B. zu einem Foto oder Bericht" className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm" />
         <div className="flex items-center gap-3">

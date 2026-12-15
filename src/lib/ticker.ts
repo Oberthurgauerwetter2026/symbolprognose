@@ -47,6 +47,23 @@ export function cleanLink(raw: string | null | undefined): string | null {
   if (!t) return null;
   try { const u = new URL(/^https?:\/\//i.test(t) ? t : "https://" + t); return u.protocol.startsWith("http") ? u.toString() : null; } catch { return null; }
 }
+/** Eigene Adressen, unter denen ein Beitrag verlinkt sein kann. */
+const OWN_HOSTS = ["oberthurgauerwetter.ch", "www.oberthurgauerwetter.ch", "oberthurgauer-wetter.lovable.app"];
+export type TickerArticleKind = "news" | "wissen";
+export interface TickerArticle { kind: TickerArticleKind; slug: string; title: string; cover: string | null }
+/** Adresse eines Beitrags aus News oder Wissenswertes auf der Hauptadresse. */
+export const articleLink = (kind: TickerArticleKind, slug: string) => `https://oberthurgauerwetter.ch/${kind === "news" ? "news" : "wissenswertes"}/${slug}`;
+/** Erkennt im Link einer Meldung einen eigenen Beitrag; fremde Adressen und andere Seiten ergeben null. */
+export function articleRef(link: string | null | undefined): { kind: TickerArticleKind; slug: string } | null {
+  if (!link) return null;
+  try {
+    const url = new URL(link);
+    if (!OWN_HOSTS.includes(url.hostname)) return null;
+    const found = url.pathname.match(/^\/(news|wissenswertes)\/([a-z0-9-]{1,80})\/?$/);
+    const slug = found?.[2];
+    return slug ? { kind: found?.[1] === "news" ? "news" : "wissen", slug } : null;
+  } catch { return null; }
+}
 /** Live-Vorschau: Bild-URL oder einbettbare Seite. */
 export const productPreview = (p: TickerProduct) =>
   p.image ? { kind: "image" as const, src: p.image } : p.embed ? { kind: "frame" as const, src: p.embed } : null;

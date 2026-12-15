@@ -79,7 +79,7 @@ export async function notifyInboxEntry(kind: "contact" | "guestbook", entry: { i
 }
 
 /** Same editor devices; the caller swallows failures because the like is already saved. */
-export async function notifyLike(kind: "gallery" | "ticker", entry: { id: string; text: string; count: number }): Promise<number> {
+export async function notifyLike(kind: "gallery" | "ticker" | "article", entry: { id: string; text: string; count: number }): Promise<number> {
   const { likePushPayload } = await import("@/lib/photo-push");
   return notifyAdminDevices(likePushPayload(kind, entry));
 }

@@ -47,7 +47,7 @@ export const articleSchema = z.object({
 });
 export type ArticleInput = z.infer<typeof articleSchema>;
 export interface Article extends ArticleInput { id: string; updated_at: string }
-export type ArticleCard = Pick<Article, 'slug' | 'title' | 'summary' | 'cover_url' | 'published_at'>;
+export type ArticleCard = Pick<Article, 'id' | 'slug' | 'title' | 'summary' | 'cover_url' | 'published_at'>;
 
 /** Adresse aus einem Titel: Umlaute ausgeschrieben, nur a–z, 0–9 und Bindestriche. */
 export function slugify(title: string): string {

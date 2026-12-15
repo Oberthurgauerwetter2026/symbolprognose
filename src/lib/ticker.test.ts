@@ -2,6 +2,21 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { visiblePosts } from "./ticker";
 import { widgetSplit, WIDGET_VISIBLE } from "./ticker";
+import { articleLink, articleRef } from "./ticker";
+describe("articleRef", () => {
+  it("erkennt verknüpfte News und Wissenswertes auf den eigenen Adressen", () => {
+    assert.deepEqual(articleRef(articleLink("news", "aufholjagd")), { kind: "news", slug: "aufholjagd" });
+    assert.deepEqual(articleRef(articleLink("wissen", "bise")), { kind: "wissen", slug: "bise" });
+    assert.deepEqual(articleRef("https://www.oberthurgauerwetter.ch/wissenswertes/foehn/"), { kind: "wissen", slug: "foehn" });
+  });
+  it("fremde Adressen, Übersichten und andere Seiten sind kein Beitrag", () => {
+    assert.equal(articleRef("https://example.com/news/aufholjagd"), null);
+    assert.equal(articleRef("https://oberthurgauerwetter.ch/news"), null);
+    assert.equal(articleRef("https://oberthurgauerwetter.ch/karten/radar"), null);
+    assert.equal(articleRef(""), null);
+    assert.equal(articleRef(null), null);
+  });
+});
 const now = Date.parse("2026-11-13T20:00:00Z");
 const at = (h: number) => ({ created_at: new Date(now - h * 3600_000).toISOString() });
 describe("widgetSplit", () => {

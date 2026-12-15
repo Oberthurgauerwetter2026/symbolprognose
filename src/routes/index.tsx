@@ -11,7 +11,7 @@ import { DashboardLayout } from '@/components/dashboard-layout';
 import { PartnersFooter } from '@/components/site/partners-footer';
 import { AnnouncementPopup } from '@/components/site/announcement-popup';
 import { WebcamTile } from '@/components/webcam-tile';
-import { homeLayoutQuery, partnersQuery, whiteChristmasQuery } from '@/lib/site-content.functions';
+import { articleCardsQuery, homeLayoutQuery, newsCardsQuery, partnersQuery, whiteChristmasQuery } from '@/lib/site-content.functions';
 import { WhiteChristmasTile } from '@/components/site/white-christmas-tile';
 import { isNewTile, normalizeLayout, tileSpan, type LayoutMode, type Tile, type TileId } from '@/lib/tile-layout';
 import { useUnseenWarningCount } from '@/hooks/use-unseen-warnings';
@@ -328,10 +328,16 @@ function WeatherOverview() {
   const partners = useQuery({ ...partnersQuery(), ...(loaded.partners ? { initialData: loaded.partners } : {}) });
   const christmas = useQuery({ ...whiteChristmasQuery(), ...(loaded.christmas ? { initialData: loaded.christmas } : {}) }).data;
   const ticker = useQuery({ ...tickerQuery(), ...(loaded.ticker ? { initialData: loaded.ticker } : {}) });
+  // Kachelbild für News und Wissenswertes: Titelbild des neuesten bzw. ersten Beitrags; bis es da ist, das Rubrik-Symbol.
+  const newsCover = useQuery(newsCardsQuery()).data?.find(card => card.cover_url)?.cover_url ?? null;
+  const knowledgeCover = useQuery(articleCardsQuery()).data?.find(card => card.cover_url)?.cover_url ?? null;
   const tile = (path: string, extra = '') => `weather-product group relative${extra}${morph === path ? ' morph-card' : ''}`;
   const newBadge = <span className="tile-new">Neu</span>;
   const titleBase = (text: string, hint: string, mark?: ReactNode) => <>{mark === newBadge && <span className="tile-new absolute right-3 top-3 z-[1]">Neu</span>}<div className="p-3 sm:p-4"><h2 className="flex items-center justify-between gap-1 font-semibold"><span className="min-w-0 break-words">{text}</span>{mark !== newBadge && mark}</h2><p className="mt-1 text-xs text-muted-foreground">{hint}</p></div></>;
   const image = (preview: ReactNode) => <div className="weather-product-image">{preview}</div>;
+  const cover = (src: string | null, icon: ReactNode) => image(src
+    ? <img src={src} alt="" width={640} height={400} loading="lazy" decoding="async" className="absolute inset-0" />
+    : <div className="grid h-full place-items-center bg-(--overview-station) text-accent [&>svg]:size-10">{icon}</div>);
   const radarTile = (extra = '', mark?: ReactNode) => <Link to="/karten/radar" viewTransition onClick={() => openCard('/karten/radar')} className={tile('/karten/radar', extra)} aria-label="Radar und Nowcast öffnen">
     {image(<RadarPreview />)}
     {titleBase('Radar', 'Messung & Nowcast', mark)}
@@ -377,10 +383,10 @@ function WeatherOverview() {
       case 'bericht': return <div className={`relative min-w-0 [&>a]:h-full${cols}`}>{fresh && <span className="tile-new absolute right-3 top-3 z-[1]">Neu</span>}<WeatherReportTile {...report} morph={morph === '/wetterbericht'} onOpen={() => openCard('/wetterbericht')} /></div>;
       case 'webcams': return <WebcamTile className={tile('/webcams', x)} onOpen={() => openCard('/webcams')} renderTitle={hint => title('Webcams', hint)} />;
       case 'galerie': return <Link to="/galerie" viewTransition onClick={() => openCard('/galerie')} className={tile('/galerie', x)}>{image(<img src={galleryPhoto.url} alt="Quallenwolken über unserer Region" width={640} height={440} loading="lazy" decoding="async" className="absolute inset-0" />)}{title('Galerie', 'Wetter in Bildern')}</Link>;
-      case 'wissenswertes': return <Link to="/wissenswertes" viewTransition onClick={() => openCard('/wissenswertes')} className={tile('/wissenswertes', cols)}>{plain(<BookOpen />, 'Wissenswertes', 'Wetter einfach erklärt')}</Link>;
+      case 'wissenswertes': return <Link to="/wissenswertes" viewTransition onClick={() => openCard('/wissenswertes')} className={tile('/wissenswertes', x)}>{cover(knowledgeCover, <BookOpen aria-hidden />)}{title('Wissenswertes', 'Wetter einfach erklärt')}</Link>;
       case 'unterstuetzen': return <Link to="/unterstuetzen" viewTransition onClick={() => openCard('/unterstuetzen')} className={tile('/unterstuetzen', cols)}>{plain(<Heart />, 'Unterstützen', 'TWINT oder Überweisung')}</Link>;
       case 'foto': return <Link to="/foto-einsenden" className={tile('/foto-einsenden', cols)}>{plain(<Camera />, 'Foto / Video einsenden', 'Dein Wetterbild für den Ticker')}</Link>;
-      case 'news': return <Link to="/news" viewTransition onClick={() => openCard('/news')} className={tile('/news', cols)}>{plain(<Newspaper />, 'News', 'Neues von Oberthurgauer Wetter')}</Link>;
+      case 'news': return <Link to="/news" viewTransition onClick={() => openCard('/news')} className={tile('/news', x)}>{cover(newsCover, <Newspaper aria-hidden />)}{title('News', 'Neues von Oberthurgauer Wetter')}</Link>;
       case 'gaestebuch': return <Link to="/gaestebuch" viewTransition onClick={() => openCard('/gaestebuch')} className={tile('/gaestebuch', cols)}>{plain(<MessageSquareText />, 'Gästebuch', 'Grüsse und Rückmeldungen')}</Link>;
       case 'kontakt': return <Link to="/kontakt" viewTransition onClick={() => openCard('/kontakt')} className={tile('/kontakt', cols)}>{plain(<Mail />, 'Kontakt', 'Nachricht an die Wetterredaktion')}</Link>;
     }

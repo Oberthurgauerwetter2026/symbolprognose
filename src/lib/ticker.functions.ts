@@ -1,10 +1,12 @@
 import { createServerFn } from "@tanstack/react-start";
-import { MAX_BODY, cleanLink, productIds } from "./ticker";
+import { MAX_BODY, articleRef, cleanLink, productIds, type TickerArticle } from "./ticker";
 import { isVideoPath, validVideoPath } from "./ticker-media";
 
 export interface TickerPost {
   id: string; created_at: string; body: string;
   product: string | null; product_value: string | null; image: string | null; link: string | null; video?: boolean;
+  /** Verknüpfter Beitrag aus News oder Wissenswertes, sofern der Link auf einen veröffentlichten zeigt. */
+  article?: TickerArticle;
 }
 
 export const listTickerPosts = createServerFn({ method: "GET" }).handler(async (): Promise<TickerPost[]> => {
@@ -21,7 +23,19 @@ export const listTickerPosts = createServerFn({ method: "GET" }).handler(async (
     const { data: s } = await sb.storage.from("ticker").createSignedUrls(paths, 7 * 86400);
     for (const x of s ?? []) if (x.signedUrl && x.path) signed.set(x.path, x.signedUrl);
   }
+  // Verknüpfte Beiträge: Titel und Titelbild für die Vorschau; ein Lesefehler lässt nur die Vorschau weg.
+  const articles = new Map<string, TickerArticle>();
+  const slugs = [...new Set(rows.flatMap((r) => { const ref = articleRef(r.link_url); return ref ? [ref.slug] : []; }))];
+  if (slugs.length) {
+    const { data: found } = await sb.from("knowledge_articles").select("slug,kind,title,cover_url").eq("published", true).in("slug", slugs);
+    for (const a of (found ?? []) as any[]) {
+      const kind = a.kind === "news" ? "news" as const : "wissen" as const;
+      articles.set(`${kind}/${a.slug}`, { kind, slug: a.slug, title: a.title, cover: a.cover_url ?? null });
+    }
+  }
+  const linked = (link: string | null) => { const ref = articleRef(link); return ref ? articles.get(`${ref.kind}/${ref.slug}`) : undefined; };
   return rows.map((r) => ({
+    ...(linked(r.link_url) ? { article: linked(r.link_url)! } : {}),
     id: r.id, created_at: r.created_at, body: r.body, product: r.product,
     product_value: r.product_value, image: r.image_url ? signed.get(r.image_url) ?? null : null, link: r.link_url ?? null, video: isVideoPath(r.image_url),
   }));

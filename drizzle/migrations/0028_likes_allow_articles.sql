@@ -1,0 +1,2 @@
+ALTER TABLE public.likes DROP CONSTRAINT likes_target_type_check;
+ALTER TABLE public.likes ADD CONSTRAINT likes_target_type_check CHECK (target_type = ANY (ARRAY['gallery'::text, 'ticker'::text, 'article'::text]));

@@ -1,6 +1,6 @@
-/** Likes der Besucher auf Galerie-Einträge und Ticker-Meldungen. Rein und getestet. */
+/** Likes der Besucher auf Galerie-Einträge, Ticker-Meldungen und Beiträge (News, Wissenswertes). Rein und getestet. */
 
-export const LIKE_TYPES = ['gallery', 'ticker'] as const;
+export const LIKE_TYPES = ['gallery', 'ticker', 'article'] as const;
 export type LikeType = (typeof LIKE_TYPES)[number];
 /** Höchstzahl neuer Likes aller Besucher pro Minute; darüber wird abgelehnt (Schutz vor Automaten). */
 export const LIKE_BURST = 120;

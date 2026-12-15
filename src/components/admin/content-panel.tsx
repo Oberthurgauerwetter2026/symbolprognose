@@ -279,7 +279,7 @@ function ArticlesEditor({ password, kind }: { password: string; kind: ArticleKin
     <ul className="divide-y divide-border rounded-md border border-border">{data?.map((article) => <li key={article.id}>
       <button type="button" className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-3 py-2.5 text-left hover:bg-muted" onClick={() => { setError(null); setSaved(false); setPreview(false); setDraft(toDraft(article)); }}>
         <span className="min-w-0"><span className="block truncate font-medium">{article.title}</span><span className="block truncate text-xs text-muted-foreground">{news ? `${new Date(article.published_at).toLocaleDateString("de-CH", { dateStyle: "medium", timeZone: "Europe/Zurich" })}${article.summary ? " · " : ""}` : ""}{article.summary}</span></span>
-        {!article.published && <span className="rounded bg-muted px-2 py-0.5 text-xs text-muted-foreground">ausgeblendet</span>}
+        <span className="flex items-center gap-2">{!article.published && <span className="rounded bg-muted px-2 py-0.5 text-xs text-muted-foreground">ausgeblendet</span>}<AdminLikeCount type="article" id={article.id} /></span>
       </button>
     </li>)}</ul>
     <Button onClick={() => { setError(null); setSaved(false); setPreview(false); setDraft({ id: null, slug: "", title: "", summary: "", body: "", cover_url: null, sort_order: String(news ? 0 : (data?.length ?? 0) + 1), published: true, day: zurichDay(new Date().toISOString()) }); }}><Plus />{news ? "Neuer Beitrag" : "Neuer Artikel"}</Button>

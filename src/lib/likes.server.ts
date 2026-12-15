@@ -30,7 +30,9 @@ export async function writeLike(type: LikeType, id: string, visitor: string, on:
   const [target, recent] = await Promise.all([
     type === 'ticker'
       ? sb.from('ticker_posts').select('id,body').eq('id', id).maybeSingle()
-      : sb.from('gallery_items').select('id,caption').eq('id', id).maybeSingle(),
+      : type === 'article'
+        ? sb.from('knowledge_articles').select('id,title').eq('id', id).eq('published', true).maybeSingle()
+        : sb.from('gallery_items').select('id,caption').eq('id', id).maybeSingle(),
     sb.from('likes').select('id', { count: 'exact', head: true }).gt('created_at', new Date(Date.now() - 60_000).toISOString()),
   ]);
   if (target.error || !target.data) throw new Error('Eintrag nicht gefunden');
@@ -40,10 +42,10 @@ export async function writeLike(type: LikeType, id: string, visitor: string, on:
   // Nur ein wirklich neues Like meldet sich in der Redaktion; das Like selbst ist schon gespeichert.
   if (!added?.length) return;
   try {
-    const row = target.data as { body?: string; caption?: string };
+    const row = target.data as { body?: string; caption?: string; title?: string };
     const { count } = await sb.from('likes').select('id', { count: 'exact', head: true }).eq('target_type', type).eq('target_id', id);
     const { notifyLike } = await import('./push.server');
-    await notifyLike(type, { id, text: row.body ?? row.caption ?? '', count: count ?? 1 });
+    await notifyLike(type, { id, text: row.body ?? row.caption ?? row.title ?? '', count: count ?? 1 });
   } catch (cause) {
     console.error('Like-Mitteilung fehlgeschlagen', cause);
   }

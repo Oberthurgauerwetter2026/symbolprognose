@@ -52,6 +52,10 @@ test("likes report the liked entry with its total and replace each other per ent
   assert.equal(photo.body, "8 Likes");
   assert.equal(photo.url, "/admin?tab=inhalte");
   assert.notEqual(ticker.tag, photo.tag);
+  const post = likePushPayload("article", { id: "a", text: "Was ist der Jetstream?", count: 3 });
+  assert.equal(post.title, "❤️ Neuer Like für einen Beitrag");
+  assert.equal(post.body, "3 Likes · Was ist der Jetstream?");
+  assert.equal(post.url, "/admin?tab=inhalte");
   assert.equal(likePushPayload("ticker", { id: "a", text: "x", count: 2 }).tag, ticker.tag);
   assert.ok(likePushPayload("ticker", { id: "a", text: "x".repeat(400), count: 2 }).body.length <= 200);
 });

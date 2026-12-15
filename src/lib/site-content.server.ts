@@ -74,7 +74,7 @@ export async function readGallery(): Promise<GalleryItem[]> {
 
 /** Wissenswertes in fester Reihenfolge, News mit dem neuesten Beitrag zuerst. */
 export async function readArticleCards(kind: ArticleKind): Promise<ArticleCard[]> {
-  const base = publicClient().from('knowledge_articles').select('slug,title,summary,cover_url,published_at').eq('kind', kind);
+  const base = publicClient().from('knowledge_articles').select('id,slug,title,summary,cover_url,published_at').eq('kind', kind);
   const { data, error } = await (kind === 'news' ? base.order('published_at', { ascending: false }).limit(500) : base.order('sort_order').order('title'));
   if (error) throw new Error('Artikel momentan nicht verfügbar');
   return data ?? [];
