@@ -54,3 +54,5 @@
 
 - Article ordering uses tested article-order.ts terms and site_content article-order-<kind> in both admin/public lists and home covers; save_article_order atomically checks the complete kind-scoped ID set before assigning manual positions and saving the mode, called only after the existing editorial password check. created_at is immutable creation time (legacy backfill from published_at), because editing must not reorder added-date lists.
 - The oberthurgau.ch sidebar uses region-embed.ts with four fixed places and a separate forecast query key, so adding Arbon cannot change the app's region batch; radar-playback.ts's tested measurementLoopFrames selects only measured frames within two hours of the latest measurement, because missing measurements must never turn into a model or dry-weather loop.
+
+- Report field classification stays in the pure tested report-editor-text.ts for both copy paths and reloads; match whole wind/temperature terms and leave mixed weather sentences in weather, because incidental words such as «föhnbedingt» must not move a weather statement into Wind.

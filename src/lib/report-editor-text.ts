@@ -3,8 +3,11 @@ export type ReportTextParts = { weather: string; temperature: string; wind: stri
 const sentenceSegmenter = new Intl.Segmenter('de', { granularity: 'sentence' });
 
 function partOf(sentence: string): keyof ReportTextParts {
-  const wind = /wind|bise|föhn|böen/i.test(sentence);
-  const temperature = /tiefstwert|höchstwert|temperatur|grad/i.test(sentence);
+  // Whole weather terms: «föhnbedingt» is not a wind observation, «gerade» not degrees.
+  const wind = /(?<!\p{L})(?:[\p{L}]*wind(?:e|es|s)?|bise|föhn(?:s)?|böen)(?!\p{L})/iu.test(sentence);
+  const temperature = /(?<!\p{L})(?:tiefstwerte?|höchstwerte?|temperatur(?:en)?|grad)(?!\p{L})/iu.test(sentence);
+  const weather = /trocken|regen|schnee|schauer|bewölkt|wolken|nebel|sonnig|sonnenschein|aufhellung|niederschlag|gewitter/i.test(sentence);
+  if (weather && (wind || temperature)) return 'weather';
   return wind && !temperature ? 'wind' : temperature && !wind ? 'temperature' : 'weather';
 }
 

@@ -1,3 +1,7 @@
+## Bericht: Föhnbedingtes Wetter richtig übernehmen
+- [x] Wind-/Temperaturbegriffe präzisiert; gemischte Wettersätze bleiben bei Wetter, kein Textverlust.
+- [x] 31 Berichtstests grün; beide Übernahmewege und Neuladen in der Redaktion geprüft, ohne Speicherung oder Veröffentlichung.
+
 ## Wetter-Einbettungen für oberthurgau.ch
 - [x] Schmaler Radarloop mit echten Messungen der letzten zwei Stunden, Pause und reduzierter Bewegung; Regionskarte mit vier Orten und Drei-Tage-Prognose für Amriswil.
 - [x] Alte Pfade weitergeleitet; 56 Radar-/Wiedergabetests und zwei Redirect-Tests grün. Beide Ansichten auf 180/360 px inklusive Datenfehlern, alter Adressen, reduzierter Bewegung und unveränderter Post-/Radar-Vorschau geprüft; Build OK. Zwei PNG-Vorschauen erstellt; noch nicht veröffentlicht.
