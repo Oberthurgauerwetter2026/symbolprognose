@@ -10,7 +10,7 @@ import { airTime, ChartPlain, DECKS, HODOGRAPH_BANDS, Hodograph, LevelTable, Ske
 import { WindLevels } from './wind-levels';
 
 type Fact = [string, string];
-type TileId = 'column' | 'wind' | 'moist' | 'temp' | 'skewt' | 'hodo';
+export type TileId = 'column' | 'wind' | 'moist' | 'temp' | 'skewt' | 'hodo';
 const text = (n: number | null | undefined, unit: string, digits = 1) => n == null ? '–' : `${n.toFixed(digits)} ${unit}`;
 const short = (n: number | null | undefined, digits = 0) => n == null ? '–' : n.toFixed(digits);
 function Facts({ items }: { items: Fact[] }) {
@@ -58,8 +58,9 @@ function Tile({ id, title, note, span, open, onToggle, alt, side, legend, childr
   </section>;
 }
 
-export default function AtmospherePanel() {
-  const [place, setPlace] = useState<string>('guettingen'), [index, setIndex] = useState(0), [now, setNow] = useState(() => Date.now()), [open, setOpen] = useState<TileId | null>(null), [alt, setAlt] = useState(false), [playing, setPlaying] = useState(false), [pace, setPace] = useState(500);
+/** `start` opens one product enlarged from the beginning (embed view); it can still be closed back to the overview. */
+export default function AtmospherePanel({ start }: { start?: TileId }) {
+  const [place, setPlace] = useState<string>('guettingen'), [index, setIndex] = useState(0), [now, setNow] = useState(() => Date.now()), [open, setOpen] = useState<TileId | null>(start ?? null), [alt, setAlt] = useState(false), [playing, setPlaying] = useState(false), [pace, setPace] = useState(500);
   const selected = AIR_PLACES.find(p => p.id === place) ?? AIR_PLACES[0];
   const q = useQuery({ queryKey: ['admin', 'atmosphere', place], queryFn: () => loadAtmosphere(selected), staleTime: 30 * 60000, retry: false });
   useEffect(() => { const update = () => setNow(Date.now()); const id = setInterval(update, 60000); document.addEventListener('visibilitychange', update); return () => { clearInterval(id); document.removeEventListener('visibilitychange', update); }; }, []);

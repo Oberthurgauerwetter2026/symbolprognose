@@ -37,6 +37,7 @@ import { Route as AdminSoundingRouteImport } from './routes/admin_.sounding'
 import { Route as EmbedSplatRouteImport } from './routes/embed.$'
 import { Route as EmbedRanglistenRouteImport } from './routes/embed.ranglisten'
 import { Route as EmbedRegionRouteImport } from './routes/embed.region'
+import { Route as EmbedSoundingRouteImport } from './routes/embed.sounding'
 import { Route as InternIconsRouteImport } from './routes/intern.icons'
 import { Route as KartenBodendruckRouteImport } from './routes/karten.bodendruck'
 import { Route as KartenLokalRouteImport } from './routes/karten.lokal'
@@ -219,6 +220,11 @@ const EmbedRanglistenRoute = EmbedRanglistenRouteImport.update({
 const EmbedRegionRoute = EmbedRegionRouteImport.update({
   id: '/embed/region',
   path: '/embed/region',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EmbedSoundingRoute = EmbedSoundingRouteImport.update({
+  id: '/embed/sounding',
+  path: '/embed/sounding',
   getParentRoute: () => rootRouteImport,
 } as any)
 const InternIconsRoute = InternIconsRouteImport.update({
@@ -479,6 +485,7 @@ export interface FileRoutesByFullPath {
   '/embed/$': typeof EmbedSplatRoute
   '/embed/ranglisten': typeof EmbedRanglistenRoute
   '/embed/region': typeof EmbedRegionRoute
+  '/embed/sounding': typeof EmbedSoundingRoute
   '/intern/icons': typeof InternIconsRoute
   '/karten/bodendruck': typeof KartenBodendruckRoute
   '/karten/lokal': typeof KartenLokalRoute
@@ -552,6 +559,7 @@ export interface FileRoutesByTo {
   '/embed/$': typeof EmbedSplatRoute
   '/embed/ranglisten': typeof EmbedRanglistenRoute
   '/embed/region': typeof EmbedRegionRoute
+  '/embed/sounding': typeof EmbedSoundingRoute
   '/intern/icons': typeof InternIconsRoute
   '/karten/bodendruck': typeof KartenBodendruckRoute
   '/karten/lokal': typeof KartenLokalRoute
@@ -626,6 +634,7 @@ export interface FileRoutesById {
   '/embed/$': typeof EmbedSplatRoute
   '/embed/ranglisten': typeof EmbedRanglistenRoute
   '/embed/region': typeof EmbedRegionRoute
+  '/embed/sounding': typeof EmbedSoundingRoute
   '/intern/icons': typeof InternIconsRoute
   '/karten/bodendruck': typeof KartenBodendruckRoute
   '/karten/lokal': typeof KartenLokalRoute
@@ -701,6 +710,7 @@ export interface FileRouteTypes {
     | '/embed/$'
     | '/embed/ranglisten'
     | '/embed/region'
+    | '/embed/sounding'
     | '/intern/icons'
     | '/karten/bodendruck'
     | '/karten/lokal'
@@ -774,6 +784,7 @@ export interface FileRouteTypes {
     | '/embed/$'
     | '/embed/ranglisten'
     | '/embed/region'
+    | '/embed/sounding'
     | '/intern/icons'
     | '/karten/bodendruck'
     | '/karten/lokal'
@@ -847,6 +858,7 @@ export interface FileRouteTypes {
     | '/embed/$'
     | '/embed/ranglisten'
     | '/embed/region'
+    | '/embed/sounding'
     | '/intern/icons'
     | '/karten/bodendruck'
     | '/karten/lokal'
@@ -921,6 +933,7 @@ export interface RootRouteChildren {
   EmbedSplatRoute: typeof EmbedSplatRoute
   EmbedRanglistenRoute: typeof EmbedRanglistenRoute
   EmbedRegionRoute: typeof EmbedRegionRoute
+  EmbedSoundingRoute: typeof EmbedSoundingRoute
   InternIconsRoute: typeof InternIconsRoute
   KartenBodendruckRoute: typeof KartenBodendruckRoute
   KartenLokalRoute: typeof KartenLokalRoute
@@ -1162,6 +1175,13 @@ declare module '@tanstack/react-router' {
       path: '/embed/region'
       fullPath: '/embed/region'
       preLoaderRoute: typeof EmbedRegionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/embed/sounding': {
+      id: '/embed/sounding'
+      path: '/embed/sounding'
+      fullPath: '/embed/sounding'
+      preLoaderRoute: typeof EmbedSoundingRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/intern/icons': {
@@ -1497,6 +1517,7 @@ const rootRouteChildren: RootRouteChildren = {
   EmbedSplatRoute: EmbedSplatRoute,
   EmbedRanglistenRoute: EmbedRanglistenRoute,
   EmbedRegionRoute: EmbedRegionRoute,
+  EmbedSoundingRoute: EmbedSoundingRoute,
   InternIconsRoute: InternIconsRoute,
   KartenBodendruckRoute: KartenBodendruckRoute,
   KartenLokalRoute: KartenLokalRoute,
