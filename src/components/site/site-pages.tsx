@@ -186,9 +186,21 @@ export function ArticleView({ article }: { article: Article }) {
         <div className="mt-4 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3"><p className="min-w-0 text-xs text-muted-foreground">Bruno Rutishauser · Oberthurgauer Wetter</p><EntryActions id={article.id} path={`/wissenswertes/${article.slug}`} title={article.title} /></div>
         <LikesError />
       </header>
+      <ArticleCover article={article} />
       <ContentBody body={article.body} />
     </article>
   </SitePage></LikesProvider>;
+}
+
+function ArticleCover({ article }: { article: Article }) {
+  return article.cover_url ? <img
+    src={article.cover_url}
+    alt={`Titelbild: ${article.title}`}
+    width={640}
+    height={400}
+    fetchPriority="high"
+    className="mb-8 aspect-[16/10] w-full rounded-md bg-muted object-contain"
+  /> : null;
 }
 
 /* ---------- News ---------- */
@@ -229,6 +241,7 @@ export function NewsPostView({ post }: { post: Article }) {
         <div className="mt-4 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3"><p className="min-w-0 text-xs text-muted-foreground"><time dateTime={post.published_at}>{longDate(post.published_at)}</time> · Bruno Rutishauser</p><EntryActions id={post.id} path={`/news/${post.slug}`} title={post.title} /></div>
         <LikesError />
       </header>
+      <ArticleCover article={post} />
       <ContentBody body={post.body} />
     </article>
   </SitePage></LikesProvider>;
