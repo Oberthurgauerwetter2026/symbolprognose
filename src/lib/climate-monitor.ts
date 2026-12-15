@@ -7,8 +7,8 @@ export interface ClimateDay { day: string; tavg: number | null; tmin: number | n
 export type NormKey = 'tavg' | 'rain' | 'summer' | 'hot' | 'veryHot' | 'tropical' | 'frost' | 'ice' | 'rainDay';
 /** Mittel je Kalendertag (365 Werte, ohne 29. Februar) über die Bezugsperiode. */
 export interface ClimateNorm { station: string; source: string; from: number; to: number; days: Record<NormKey, number[]>; /** Offizielle Jahresnorm der Temperatur; gilt nur für ein lückenloses ganzes Jahr. */ yearTavg?: number }
-/** Standortbezogene Temperaturnorm: zwölf Monatsmittel und das Jahresmittel in °C. */
-export interface TempNorm { months: number[]; year: number }
+/** Standortbezogene Norm: zwölf Monatsmittel und das Jahresmittel der Temperatur in °C, dazu zwölf Monatssummen des Niederschlags in mm (null = keine). */
+export interface TempNorm { months: number[]; year: number; rainMonths?: number[] | null }
 export type CountKey = 'summer' | 'hot' | 'veryHot' | 'tropical' | 'frost' | 'ice' | 'rainDay' | 'dryDay' | 'gust60' | 'gust75';
 export const COUNT_KEYS: readonly CountKey[] = ['summer', 'hot', 'veryHot', 'tropical', 'frost', 'ice', 'rainDay', 'dryDay', 'gust60', 'gust75'];
 export interface ClimateValue { value: number; norm: number | null }
@@ -38,19 +38,21 @@ const MONTH_DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 /**
  * Bezugswerte einer Station: Der Tagesverlauf der Temperatur wird je Monat so verschoben, dass sein
  * Monatsmittel genau der standortbezogenen Monatsnorm entspricht; Teilmonate bleiben so vergleichbar.
- * Ohne gültige Stationsnorm gibt es keine Temperaturnorm (nie ein Ersatzwert). Übrige Grössen bleiben.
+ * Der Tagesverlauf des Niederschlags wird je Monat so gestreckt, dass seine Monatssumme genau der
+ * standortbezogenen Monatsnorm entspricht; das Jahr ist die Summe der zwölf Monate.
+ * Ohne gültige Stationsnorm gibt es für die jeweilige Grösse keine Norm (nie ein Ersatzwert). Kenntage bleiben.
  */
 export function stationNorm(base: ClimateNorm, temp: TempNorm | null): ClimateNorm {
   const { yearTavg: _drop, ...rest } = base;
+  const parts = (key: 'tavg' | 'rain') => MONTH_DAYS.map((len, m) => base.days[key].slice(MONTH_START[m] ?? 0, (MONTH_START[m] ?? 0) + len));
+  const total = (a: number[]) => a.reduce((x, y) => x + y, 0);
   const valid = temp !== null && temp.months.length === 12 && temp.months.every(Number.isFinite) && Number.isFinite(temp.year) && base.days.tavg.length === 365;
-  if (!valid) return { ...rest, days: { ...base.days, tavg: [] } };
-  const tavg: number[] = [];
-  MONTH_DAYS.forEach((len, m) => {
-    const part = base.days.tavg.slice(MONTH_START[m] ?? 0, (MONTH_START[m] ?? 0) + len);
-    const shift = (temp.months[m] ?? 0) - part.reduce((a, b) => a + b, 0) / len;
-    for (const v of part) tavg.push(v + shift);
-  });
-  return { ...rest, days: { ...base.days, tavg }, yearTavg: temp.year };
+  const tavg = valid ? parts('tavg').flatMap((part, m) => { const shift = (temp.months[m] ?? 0) - total(part) / part.length; return part.map(v => v + shift); }) : [];
+  const rm = temp?.rainMonths ?? null, rainParts = base.days.rain.length === 365 ? parts('rain') : null;
+  const rainValid = rm !== null && rainParts !== null && rm.length === 12 && rm.every(v => Number.isFinite(v) && v >= 0) && rainParts.every(part => total(part) > 0);
+  const rain = rainValid ? rainParts.flatMap((part, m) => { const factor = (rm[m] ?? 0) / total(part); return part.map(v => v * factor); }) : [];
+  const days = { ...base.days, tavg, rain };
+  return valid ? { ...rest, days, yearTavg: temp.year } : { ...rest, days };
 }
 const dayNumber = (day: string) => Math.round(Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10))) / 86_400_000);
 
@@ -67,7 +69,7 @@ export function climateReport(rows: ClimateDay[], year: number, lastDay: string,
   const sum: Record<CountKey, number> = { summer: 0, hot: 0, veryHot: 0, tropical: 0, frost: 0, ice: 0, rainDay: 0, dryDay: 0, gust60: 0, gust75: 0 };
   const ref: Record<NormKey, number> = { tavg: 0, rain: 0, summer: 0, hot: 0, veryHot: 0, tropical: 0, frost: 0, ice: 0, rainDay: 0 };
   const add = (key: NormKey, day: string) => { ref[key] += n(key, day) ?? 0; };
-  let tavgSum = 0, tavgDays = 0, tavgRefDays = 0, rainTotal = 0, rainDays = 0, rainRefDays = 0, tempDays = 0, windDays = 0;
+  let tavgSum = 0, tavgDays = 0, tavgRefDays = 0, rainTotal = 0, rainDays = 0, rainRefDays = 0, wetRefDays = 0, tempDays = 0, windDays = 0;
   const ex: ClimateReport['extremes'] = { tmax: null, tmin: null, warmest: null, coldest: null, wettest: null, gust: null };
   const top = (key: keyof ClimateReport['extremes'], value: number, at: string, lower = false) => { const p = ex[key]; if (!p || (lower ? value < p.value : value > p.value)) ex[key] = { value, at }; };
   const months: ClimateMonth[] = Array.from({ length: 12 }, (_, month) => ({ month, days: 0, tavg: null, tavgNorm: null, rain: null, rainNorm: null, summer: 0, hot: 0, frost: 0, ice: 0 }));
@@ -96,7 +98,7 @@ export function climateReport(rows: ClimateDay[], year: number, lastDay: string,
     if (ok(r.rain) && r.rain >= 0) {
       rainTotal += r.rain; rainDays++; a.r += r.rain; a.rd++;
       const v = n('rain', r.day); if (v !== null) { ref.rain += v; rainRefDays++; a.rn += v; a.rnd++; cumNorm += v; }
-      add('rainDay', r.day);
+      const w = n('rainDay', r.day); if (w !== null) { ref.rainDay += w; wetRefDays++; }
       if (r.rain >= 1) { sum.rainDay++; run = null; } else {
         sum.dryDay++;
         run = run && prev !== '' && dayNumber(r.day) - dayNumber(prev) === 1 ? { days: run.days + 1, from: run.from, to: r.day } : { days: 1, from: r.day, to: r.day };
@@ -114,7 +116,7 @@ export function climateReport(rows: ClimateDay[], year: number, lastDay: string,
     if (a.rd) m.rain = a.r; if (a.rnd) m.rainNorm = a.rn;
   });
   const has = norm !== null;
-  const value = (key: CountKey): ClimateValue => ({ value: sum[key], norm: !has ? null : key === 'dryDay' ? rainRefDays - ref.rainDay : key === 'gust60' || key === 'gust75' ? null : ref[key] });
+  const value = (key: CountKey): ClimateValue => ({ value: sum[key], norm: !has ? null : key === 'dryDay' ? wetRefDays - ref.rainDay : key === 'gust60' || key === 'gust75' ? null : ref[key] });
   const counts = Object.fromEntries(COUNT_KEYS.map(key => [key, value(key)])) as Record<CountKey, ClimateValue>;
   return {
     year, running, through: days.at(-1)?.day ?? null, expectedDays, tempDays, rainDays, windDays,

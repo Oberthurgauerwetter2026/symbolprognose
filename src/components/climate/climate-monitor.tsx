@@ -141,7 +141,7 @@ export function ClimateMonitor({ data, stations, stationId, pending, failed, onS
   onStation: (id: string) => void; onRetry: () => void;
 }) {
   const r = stationId ? data?.report ?? null : null, norm = data?.norm ?? null;
-  const ref = norm ? `Güttingen ${norm.from}–${norm.to}` : null;
+  const ref = !norm ? null : norm.localRain ? `der langjährige Schnitt des Standorts ${norm.from}–${norm.to}` : `Güttingen ${norm.from}–${norm.to}`;
   const t = r?.meanTemp ?? null, dev = t && t.norm !== null ? t.value - t.norm : null;
   const ex = r?.extremes;
   const assessment = r ? climateAssessment(r) : null;
@@ -209,7 +209,7 @@ export function ClimateMonitor({ data, stations, stationId, pending, failed, onS
         <ul className="grid grid-cols-2 gap-y-1 rounded-lg bg-card py-1 shadow-md sm:grid-cols-3 lg:grid-cols-5">{list.flatMap(item => item.e ? [<Extreme key={item.label} icon={item.icon} color={item.color} label={item.label} value={item.e.value} when={item.e.when} />] : [])}</ul>
       </section>
 
-      <p className="mt-4 px-1 text-xs text-muted-foreground">Messwerte: Station {data?.station?.name ?? ''}, abgeschlossene Kalendertage (Europe/Zurich); fehlende Tage werden nicht als null gezählt.{norm?.localTemp && <> Klimareferenz: MeteoSchweiz, Normperiode 1991–2020, standortbezogene interpolierte Temperaturwerte im 1-km-Raster. Der Tagesverlauf innerhalb eines Monats folgt der Messreihe Güttingen und ist auf die Monatsnorm des Standorts verschoben.</>}{norm && <> Langjähriger Schnitt {norm.from}–{norm.to} für Niederschlag und Kenntage: Station {norm.station}, berechnet aus den offiziellen Tageswerten ({norm.source}), jeweils nur für die Tage mit eigenem Messwert; nicht der homogenisierte Normwert der MeteoSchweiz.</>}</p>
+      <p className="mt-4 px-1 text-xs text-muted-foreground">Messwerte: Station {data?.station?.name ?? ''}, abgeschlossene Kalendertage (Europe/Zurich); fehlende Tage werden nicht als null gezählt.{norm?.localTemp && <> Klimareferenz: MeteoSchweiz, Normperiode 1991–2020, standortbezogene interpolierte Temperaturwerte im 1-km-Raster. Der Tagesverlauf innerhalb eines Monats folgt der Messreihe Güttingen und ist auf die Monatsnorm des Standorts verschoben.</>}{norm?.localRain && <> Niederschlag: standortbezogene Monatswerte aus demselben Raster, innerhalb des Monats nach der Messreihe Güttingen verteilt.</>}{norm && <> Langjähriger Schnitt {norm.from}–{norm.to} für {norm.localRain ? 'die Kenntage' : 'Niederschlag und Kenntage'}: Station {norm.station}, berechnet aus den offiziellen Tageswerten ({norm.source}), jeweils nur für die Tage mit eigenem Messwert; nicht der homogenisierte Normwert der MeteoSchweiz.</>}</p>
     </>}
   </section>;
 }

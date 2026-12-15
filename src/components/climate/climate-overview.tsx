@@ -85,7 +85,7 @@ export function ClimateOverview({ data, pending, failed, selected, onStation, on
   onStation: (id: string) => void; onRetry: () => void;
 }) {
   const region = data?.region ?? null, stations = data?.stations ?? [], norm = data?.norm ?? null;
-  const ref = !norm ? 'dem langjährigen Schnitt' : norm.localTemp ? `dem langjährigen Schnitt ${norm.from}–${norm.to} (Temperatur je Standort, Niederschlag Güttingen)` : `dem langjährigen Schnitt von Güttingen ${norm.from}–${norm.to}`;
+  const ref = !norm ? 'dem langjährigen Schnitt' : norm.localTemp && norm.localRain ? `dem langjährigen Schnitt ${norm.from}–${norm.to} des jeweiligen Standorts` : norm.localTemp ? `dem langjährigen Schnitt ${norm.from}–${norm.to} (Temperatur je Standort, Niederschlag Güttingen)` : `dem langjährigen Schnitt von Güttingen ${norm.from}–${norm.to}`;
   const marker = (text: (s: StationBalance) => string, scale: ClimateScale, value: (s: StationBalance) => number | null): RegionMarker[] => stations.map(s => { const v = value(s); return { id: s.id, name: s.name, lat: s.lat, lon: s.lon, text: text(s), color: v === null ? TONE.neutral : classColor(scale, v) }; });
   const tempOf = (s: StationBalance) => s.tempDev, rainOf = (s: StationBalance) => s.rainRatio === null ? null : s.rainRatio * 100;
   // Stabile Referenz je Datenstand: die Karte rechnet ihr Farbfeld nur bei neuen Werten neu.
@@ -129,7 +129,7 @@ export function ClimateOverview({ data, pending, failed, selected, onStation, on
             <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
           </button></li>)}</ul>
       </section>
-      <p className="mt-2 px-1 text-[11px] text-muted-foreground">Vergleich mit {ref}. Die Farbfläche verteilt die Werte der Stationen rechnerisch über die Region und ist keine flächendeckende Messung; die grosse Zahl ist die mittlere Station (Median). Ein Strich bedeutet zu wenige Messtage, eine graue Fläche zu wenige Stationen.{norm?.localTemp && ' Klimareferenz: MeteoSchweiz, Normperiode 1991–2020, standortbezogene interpolierte Temperaturwerte im 1-km-Raster.'}</p>
+      <p className="mt-2 px-1 text-[11px] text-muted-foreground">Vergleich mit {ref}. Die Farbfläche verteilt die Werte der Stationen rechnerisch über die Region und ist keine flächendeckende Messung; die grosse Zahl ist die mittlere Station (Median). Ein Strich bedeutet zu wenige Messtage, eine graue Fläche zu wenige Stationen.{norm?.localTemp && ' Klimareferenz: MeteoSchweiz, Normperiode 1991–2020, standortbezogene interpolierte Temperaturwerte im 1-km-Raster.'}{norm?.localRain && ' Niederschlag: standortbezogene Werte aus demselben Raster.'}</p>
     </>}
   </section>;
 }

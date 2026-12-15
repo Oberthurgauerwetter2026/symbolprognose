@@ -90,12 +90,35 @@ describe('Klimamonitor', () => {
       const gap = climateReport(full(2023, 12).slice(1), 2023, '2024-06-01', n);
       assert.notEqual(gap.meanTemp?.norm, 9.7);
     });
-    it('erfindet ohne Stationsnorm keinen Ersatzwert und lässt den Niederschlag unberührt', () => {
+    it('erfindet ohne Stationsnorm keinen Ersatzwert', () => {
       for (const t of [null, { months: months.slice(1), year: 9.7 }, { months, year: NaN }]) {
         const r = climateReport(full(2023, 12).map(d => ({ ...d, rain: 1 })), 2023, '2024-06-01', stationNorm(ramp(), t));
         assert.equal(r.meanTemp?.norm, null);
         assert.equal(r.months[0]?.tavgNorm, null);
-        assert.equal(r.rainSum?.norm, 730);
+        assert.equal(r.rainSum?.norm, null);
+      }
+    });
+    it('vergleicht den Niederschlag mit der Monatsnorm des Standorts, Teilmonate anteilig', () => {
+      const rainMonths = [60, 56, 62, 60, 93, 90, 124, 124, 90, 62, 60, 62];
+      const wet = full(2023, 12).map(d => ({ ...d, rain: 1 }));
+      const n = stationNorm(ramp(), { months, year: 9.7, rainMonths });
+      const r = climateReport(wet, 2023, '2024-06-01', n);
+      rainMonths.forEach((m, i) => assert.ok(Math.abs((r.months[i]?.rainNorm ?? NaN) - m) < 1e-9));
+      assert.ok(Math.abs((r.rainSum?.norm ?? NaN) - 943) < 1e-9);
+      assert.ok(Math.abs((r.cumulative.at(-1)?.norm ?? NaN) - 943) < 0.11);
+      const part = climateReport(wet.slice(0, 10), 2023, '2023-01-10', n);
+      assert.ok(Math.abs((part.rainSum?.norm ?? NaN) - 60 * 10 / 31) < 1e-9);
+    });
+    it('lässt Regentage bei Güttingen und erfindet ohne Niederschlagsnorm keinen Ersatzwert', () => {
+      const wet = full(2023, 12).map(d => ({ ...d, rain: 1 }));
+      const base = climateReport(wet, 2023, '2024-06-01', ramp());
+      for (const rainMonths of [null, [1, 2, 3], [60, 56, 62, 60, 93, 90, 124, 124, 90, 62, 60, -1]]) {
+        const r = climateReport(wet, 2023, '2024-06-01', stationNorm(ramp(), { months, year: 9.7, rainMonths }));
+        assert.equal(r.rainSum?.norm, null);
+        assert.equal(r.months[0]?.rainNorm, null);
+        assert.equal(r.counts.rainDay.norm, base.counts.rainDay.norm);
+        assert.equal(r.counts.dryDay.norm, base.counts.dryDay.norm);
+        assert.equal(r.meanTemp?.norm, 9.7);
       }
     });
   });

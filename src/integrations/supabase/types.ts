@@ -581,6 +581,8 @@ export type Database = {
           months: number[]
           period_from: number
           period_to: number
+          rain_months: number[] | null
+          rain_year: number | null
           source: string
           source_generated: string | null
           station_id: string
@@ -594,6 +596,8 @@ export type Database = {
           months: number[]
           period_from?: number
           period_to?: number
+          rain_months?: number[] | null
+          rain_year?: number | null
           source?: string
           source_generated?: string | null
           station_id: string
@@ -606,6 +610,8 @@ export type Database = {
           months?: number[]
           period_from?: number
           period_to?: number
+          rain_months?: number[] | null
+          rain_year?: number | null
           source?: string
           source_generated?: string | null
           station_id?: string

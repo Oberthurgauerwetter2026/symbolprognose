@@ -1,6 +1,6 @@
-"""Standortbezogene Temperaturnorm 1991-2020 je Wetterstation aus dem offiziellen 1-km-Raster
-der MeteoSchweiz (Open Data, ogd-climate-normals-grid): TnormM9120 (zwoelf Monatsmittel) und
-TnormY9120 (Jahresmittel), Raster in LV95, Einheit Grad Celsius.
+"""Standortbezogene Temperatur- und Niederschlagsnorm 1991-2020 je Wetterstation aus dem offiziellen
+1-km-Raster der MeteoSchweiz (Open Data, ogd-climate-normals-grid): TnormM9120/TnormY9120 (Monats- und
+Jahresmittel, Grad Celsius) und RnormM9120/RnormY9120 (Monats- und Jahressummen, Millimeter), Raster in LV95.
 
 Je Station wird die Rasterzelle genommen, in der sie liegt (WGS84 -> LV95 nach swisstopo,
 Naeherungsformeln, ~1 m). Zur Kontrolle muss die Zelle mit der uebereinstimmen, die die im
@@ -15,6 +15,8 @@ import sys, urllib.request, tempfile, os
 BASE = "https://data.geo.admin.ch/ch.meteoschweiz.ogd-climate-normals-grid/ch/"
 MONTHLY = "ogd-climate-normals-grid.tnormm9120_ch01r.swiss.lv95_19910101000000_19911201000000.nc"
 YEARLY = "ogd-climate-normals-grid.tnormy9120_ch01r.swiss.lv95_19910101000000_19910101000000.nc"
+RAIN_MONTHLY = "ogd-climate-normals-grid.rnormm9120_ch01r.swiss.lv95_19910101000000_19911201000000.nc"
+RAIN_YEARLY = "ogd-climate-normals-grid.rnormy9120_ch01r.swiss.lv95_19910101000000_19910101000000.nc"
 # Kennung, Name, Breite, Laenge: dieselben wie in own-stations.server.ts und station-extremes.ts.
 STATIONS = [
     ("69a6f29c-6603-43fe-90a7-c92796183531", "Amriswil", 47.5531, 9.3204),
@@ -41,12 +43,16 @@ def main():
     import netCDF4, numpy as np
     tmp = tempfile.mkdtemp()
     paths = []
-    for name in (MONTHLY, YEARLY):
+    for name in (MONTHLY, YEARLY, RAIN_MONTHLY, RAIN_YEARLY):
         path = os.path.join(tmp, name)
         urllib.request.urlretrieve(BASE + name, path)
         paths.append(path)
     m, y = netCDF4.Dataset(paths[0]), netCDF4.Dataset(paths[1])
-    tm, ty = m["TnormM9120"], y["TnormY9120"]
+    rm_, ry_ = netCDF4.Dataset(paths[2]), netCDF4.Dataset(paths[3])
+    tm, ty, rm, ry = m["TnormM9120"], y["TnormY9120"], rm_["RnormM9120"], ry_["RnormY9120"]
+    if rm.units != "millimeter" or ry.units != "millimeter": sys.exit("Unerwartete Einheiten im Niederschlagsraster")
+    for d in (y, rm_, ry_):
+        if not (np.array_equal(d["E"][:].data, m["E"][:].data) and np.array_equal(d["N"][:].data, m["N"][:].data)): sys.exit("Raster nicht deckungsgleich")
     if tm.units != "degree" or ty.units != "degree" or m["E"].units != "meters":
         sys.exit("Unerwartete Einheiten im Datensatz")
     E, N, lon, lat = m["E"][:].data, m["N"][:].data, m["lon"][:].data, m["lat"][:].data
@@ -60,11 +66,14 @@ def main():
         if (int(check[0]), int(check[1])) != (i_n, ie): sys.exit(f"{name}: Zellenzuordnung nicht eindeutig")
         months, year = tm[:, i_n, ie], ty[0, i_n, ie]
         if np.ma.is_masked(months) or np.ma.is_masked(year): sys.exit(f"{name}: Rasterzelle ohne Wert")
+        rmonths, ryear = rm[:, i_n, ie], ry[0, i_n, ie]
+        if np.ma.is_masked(rmonths) or np.ma.is_masked(ryear) or float(np.min(rmonths)) < 0: sys.exit(f"{name}: Rasterzelle ohne Niederschlagswert")
         vals = ",".join(f"{float(v):.4f}" for v in months)
-        rows.append((f"  ('{sid}', ARRAY[{vals}]::double precision[], {float(year):.4f}, {int(E[ie])}, {int(N[i_n])}, '{generated}')", name))
-    print("INSERT INTO public.station_temperature_norms (station_id, months, year, cell_e, cell_n, source_generated) VALUES")
+        rvals = ",".join(f"{float(v):.2f}" for v in rmonths)
+        rows.append((f"  ('{sid}', ARRAY[{vals}]::double precision[], {float(year):.4f}, ARRAY[{rvals}]::double precision[], {float(ryear):.2f}, {int(E[ie])}, {int(N[i_n])}, '{generated}')", name))
+    print("INSERT INTO public.station_temperature_norms (station_id, months, year, rain_months, rain_year, cell_e, cell_n, source_generated) VALUES")
     for i, (sql, name) in enumerate(rows): print(f"{sql}{',' if i < len(rows) - 1 else ''} -- {name}")
-    print("ON CONFLICT (station_id) DO UPDATE SET months = EXCLUDED.months, year = EXCLUDED.year, cell_e = EXCLUDED.cell_e, cell_n = EXCLUDED.cell_n, source_generated = EXCLUDED.source_generated, updated_at = now();")
+    print("ON CONFLICT (station_id) DO UPDATE SET months = EXCLUDED.months, year = EXCLUDED.year, rain_months = EXCLUDED.rain_months, rain_year = EXCLUDED.rain_year, cell_e = EXCLUDED.cell_e, cell_n = EXCLUDED.cell_n, source_generated = EXCLUDED.source_generated, updated_at = now();")
 
 
 if __name__ == "__main__":

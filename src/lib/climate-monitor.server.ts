@@ -4,18 +4,18 @@ import { regionBalance, stationBalance, type RegionBalance, type StationBalance 
 import { zurichDay } from './station-extremes';
 import normData from '@/data/climate-norm-guettingen.json';
 
-export interface ClimateData { failed: boolean; station: { id: string; name: string } | null; stations: { id: string; name: string }[]; years: number[]; report: ClimateReport | null; norm: { station: string; source: string; from: number; to: number; /** Temperatur mit der standortbezogenen Rasternorm verglichen. */ localTemp: boolean } | null }
+export interface ClimateData { failed: boolean; station: { id: string; name: string } | null; stations: { id: string; name: string }[]; years: number[]; report: ClimateReport | null; norm: { station: string; source: string; from: number; to: number; /** Temperatur mit der standortbezogenen Rasternorm verglichen. */ localTemp: boolean; /** Niederschlag mit der standortbezogenen Rasternorm verglichen. */ localRain: boolean } | null }
 const NORM: ClimateNorm = normData;
 const DEFAULT_STATION = 'Amriswil';
 
 export interface ClimateRegionData { failed: boolean; year: number | null; years: number[]; running: boolean; through: string | null; stations: StationBalance[]; region: RegionBalance | null; norm: ClimateData['norm'] }
 type Admin = (typeof import('@/integrations/supabase/client.server'))['supabaseAdmin'];
-const normInfo = (localTemp = false) => ({ station: NORM.station, source: NORM.source, from: NORM.from, to: NORM.to, localTemp });
-/** Standortbezogene Temperaturnormen (MeteoSchweiz-Raster) je Station; fehlt eine Zeile, bleibt die Temperatur ohne Einordnung. */
+const normInfo = (localTemp = false, localRain = false) => ({ station: NORM.station, source: NORM.source, from: NORM.from, to: NORM.to, localTemp, localRain });
+/** Standortbezogene Temperatur- und Niederschlagsnormen (MeteoSchweiz-Raster) je Station; fehlt ein Wert, bleibt die Grösse ohne Einordnung. */
 async function tempNorms(sb: Admin, ids: string[]): Promise<Map<string, TempNorm>> {
-  const { data, error } = await sb.from('station_temperature_norms').select('station_id,months,year').in('station_id', ids);
+  const { data, error } = await sb.from('station_temperature_norms').select('station_id,months,year,rain_months').in('station_id', ids);
   if (error) throw new Error(error.message);
-  return new Map((data ?? []).map(r => [r.station_id, { months: r.months, year: r.year }]));
+  return new Map((data ?? []).map(r => [r.station_id, { months: r.months, year: r.year, rainMonths: r.rain_months }]));
 }
 /** Letzter abgeschlossener Zürcher Kalendertag; der laufende Tag bleibt draussen. */
 const lastCompleteDay = () => zurichDay(Date.parse(`${zurichDay(Date.now())}T12:00:00Z`) - 86_400_000);
@@ -57,7 +57,7 @@ export async function loadClimate(stationId: string | undefined, year: number | 
     const { from, to } = yearSpan(picked, lastDay);
     const [rows, temps] = await Promise.all([stationDays(sb, station.id, from, to), tempNorms(sb, [station.id])]);
     const own = temps.get(station.id) ?? null;
-    return { failed: false, stations, station: { id: station.id, name: station.name }, years, report: climateReport(rows, picked, lastDay, stationNorm(NORM, own)), norm: normInfo(own !== null) };
+    return { failed: false, stations, station: { id: station.id, name: station.name }, years, report: climateReport(rows, picked, lastDay, stationNorm(NORM, own)), norm: normInfo(own !== null, (own?.rainMonths ?? null) !== null) };
   } catch (error) {
     console.warn('[climate-monitor]', error instanceof Error ? error.message : error);
     return empty;
@@ -83,7 +83,7 @@ export async function loadClimateRegion(year: number | undefined): Promise<Clima
     const withData = reports.filter(x => x.r.tempDays > 0 || x.r.rainDays > 0);
     const stations = withData.map(x => stationBalance(x.s, x.r));
     const through = withData.reduce<string | null>((max, x) => x.r.through && (!max || x.r.through > max) ? x.r.through : max, null);
-    return { failed: false, year: picked, years, running: reports[0]?.r.running ?? false, through, stations, region: regionBalance(stations), norm: normInfo(temps.size > 0) };
+    return { failed: false, year: picked, years, running: reports[0]?.r.running ?? false, through, stations, region: regionBalance(stations), norm: normInfo(temps.size > 0, [...temps.values()].some(t => (t.rainMonths ?? null) !== null)) };
   } catch (error) {
     console.warn('[climate-region]', error instanceof Error ? error.message : error);
     return empty;
