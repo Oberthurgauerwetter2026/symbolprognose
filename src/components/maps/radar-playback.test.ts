@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import { strict as assert } from "node:assert";
-import { advancePlayback, buildTimelineSteps, nextModelHour, playbackDuration, playbackSample, advanceFluid, createPlayhead, fluidSegment, fluidStepDuration, FLUID_SPEEDS, originalStepMs, parseForecastAnimation, fluidPace, fluidPaced, HOLD_HOUR_MS, holdApplies, holdShownMs, holdWeight, parseHoldTransition, NATURAL_HOLD, naturalShownMs, naturalWeight, parseSequenceStep, sequenceShownMs, sequenceWeight, SEQUENCE_STEPS, FORECAST_ANIMATION_OPTIONS, advectQuarterMs, FLUID_QUARTER_MS, hybridHourMs, hybridNowcastMs, hybridShownMs, hybridWeight, parseHybridQuarter, HYBRID_QUARTER_DEFAULT } from "./radar-playback";
+import { advancePlayback, buildTimelineSteps, nextModelHour, playbackDuration, playbackSample, advanceFluid, createPlayhead, fluidSegment, fluidStepDuration, FLUID_SPEEDS, originalStepMs, parseForecastAnimation, fluidPace, fluidPaced, HOLD_HOUR_MS, holdApplies, holdShownMs, holdWeight, parseHoldTransition, NATURAL_HOLD, naturalShownMs, naturalWeight, parseSequenceStep, sequenceShownMs, sequenceWeight, SEQUENCE_STEPS, FORECAST_ANIMATION_OPTIONS, advectQuarterMs, FLUID_QUARTER_MS, hybridHourMs, hybridNowcastMs, hybridShownMs, hybridWeight, parseHybridQuarter, HYBRID_QUARTER_DEFAULT, measurementLoopFrames } from "./radar-playback";
 
 describe("radar playback at the default 2× speed", () => {
   const times = [0, 300_000, 1_200_000, 4_800_000];
@@ -26,6 +26,26 @@ describe("radar playback at the default 2× speed", () => {
   });
   test("a single image stays still", () => {
     assert.deepEqual(advancePlayback({ index: 0, elapsed: 0 }, 5000, 1, 0, 2), { index: 0, elapsed: 0 });
+  });
+});
+
+describe("Messungsloop für die schmale Radareinbettung", () => {
+  test("enthält nur echte Radarmessungen innerhalb von zwei Stunden vor dem neuesten Bild", () => {
+    const frames = [
+      { t: "2026-12-15T13:55:00Z", source: "radar" },
+      { t: "2026-12-15T14:00:00Z", source: "radar" },
+      { t: "2026-12-15T15:55:00Z", source: "radar" },
+      { t: "2026-12-15T16:00:00Z", source: "radar" },
+      { t: "2026-12-15T16:05:00Z", source: "nowcast" },
+      { t: "2026-12-15T17:00:00Z", source: "icon-d2" },
+    ];
+    assert.deepEqual(
+      measurementLoopFrames(frames).map((frame) => frame.t),
+      ["2026-12-15T14:00:00Z", "2026-12-15T15:55:00Z", "2026-12-15T16:00:00Z"],
+    );
+  });
+  test("ohne Messung bleibt die Auswahl leer statt ein Modellbild zu erfinden", () => {
+    assert.deepEqual(measurementLoopFrames([{ t: "2026-12-15T17:00:00Z", source: "icon-d2" }]), []);
   });
 });
 

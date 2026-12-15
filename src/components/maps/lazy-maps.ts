@@ -11,6 +11,7 @@
 import { lazy } from "react";
 
 const importRadarMap = () => import("@/components/maps/radar-map");
+const importSidebarRegionMap = () => import("@/components/maps/sidebar-region-map");
 const importSatelliteMap = () => import("@/components/maps/satellite-map");
 const importPrecipAccumMap = () => import("@/components/maps/precip-accum-map");
 const importRegionMap = () => import("@/components/region-map");
@@ -19,6 +20,10 @@ const importWarnMap = () => import("@/components/maps/warn-map");
 
 export const LazyRadarMap = lazy(() =>
   importRadarMap().then((m) => ({ default: m.RadarMap })),
+);
+
+export const LazySidebarRegionMap = lazy(() =>
+  importSidebarRegionMap().then((m) => ({ default: m.SidebarRegionMap })),
 );
 
 export const LazySatelliteMap = lazy(() =>
@@ -42,6 +47,7 @@ export const LazyWarnMap = lazy(() =>
 );
 
 export const preloadRadarMap = () => void importRadarMap();
+export const preloadSidebarRegionMap = () => void importSidebarRegionMap();
 export const preloadSatelliteMap = () => void importSatelliteMap();
 export const preloadPrecipAccumMap = () => void importPrecipAccumMap();
 export const preloadRegionMap = () => void importRegionMap();

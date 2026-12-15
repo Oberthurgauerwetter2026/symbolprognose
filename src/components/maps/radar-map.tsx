@@ -43,7 +43,7 @@ import {
   FLUID_HOUR_MS, HOLD_HOUR_MS, HOLD_TRANSITIONS, HOLD_TRANSITION_DEFAULT, HOLD_TRANSITION_KEY, holdShownMs, parseHoldTransition, naturalShownMs,
   SEQUENCE_STEPS, SEQUENCE_STEP_DEFAULT, SEQUENCE_STEP_KEY, parseSequenceStep, sequenceShownMs,
   advectQuarterMs, FLUID_QUARTER_MS,
-  HYBRID_QUARTERS, HYBRID_QUARTER_DEFAULT, HYBRID_QUARTER_KEY, hybridHourMs, hybridNowcastMs, hybridShownMs, parseHybridQuarter,
+  HYBRID_QUARTERS, HYBRID_QUARTER_DEFAULT, HYBRID_QUARTER_KEY, hybridHourMs, hybridNowcastMs, hybridShownMs, parseHybridQuarter, measurementLoopFrames,
 } from "./radar-playback";
 import { RadarFluidLayer, fluidRenderingSupported, type FluidGate, type FluidStats, type FluidStep } from "./radar-fluid-layer";
 import { FluidStatsLine } from "./fluid-stats-line";
@@ -67,6 +67,16 @@ const FRAME_MASKS = new WeakMap<HTMLCanvasElement, PrecipMask>();
 
 
 const BRAND = "#2561a1";
+
+/** Externe Seiten dürfen den Speicher sperren; Einstellungen sind dann einfach nicht persistent. */
+function readRadarPreference(key: string): string | null {
+  if (typeof window === "undefined") return null;
+  try { return window.localStorage.getItem(key); } catch { return null; }
+}
+function writeRadarPreference(key: string, value: string): void {
+  try { window.localStorage.setItem(key, value); } catch { /* eingebettete Seite ohne Speicherzugriff */ }
+}
+
 const MEASUREMENT_COLOR = "#1f7a3a";
 const FORECAST_COLOR = BRAND;
 const FILMSTRIP_MEASUREMENT_COLOR = "#9ca3af";
@@ -2049,8 +2059,11 @@ function RadarMapInner({
   initialFrames,
   liveLocation = false,
   animatedPrecip = false,
+  measurementLoop = false,
 }: {
   bare?: boolean;
+  /** Externe Seitenleiste: nur echte Messungen der letzten zwei Stunden als Loop. */
+  measurementLoop?: boolean;
   /** App-Radar: bewegte Flocken und Tropfen statt der festen Zeichen; Vorschau-Ansichten bleiben unverändert. */
   animatedPrecip?: boolean;
   /** App-Radar: Gerätestandort als Punkt samt Standortknopf; Vorschau-Ansichten bleiben ohne. */
@@ -2089,10 +2102,11 @@ function RadarMapInner({
   // Client-Cap auf +48 h für ältere Cache-Antworten.
   const frames = useMemo(() => {
     const all = data?.frames ?? [];
+    const selected = measurementLoop ? measurementLoopFrames(all) : all;
     // App-Radar: so weit, wie der geprüfte Datensatz reicht (der Server
     // schneidet beim letzten gültigen Modellschritt ab). Einbettungen: 48 h.
     const cutoff = animatedPrecip ? Infinity : Date.now() + 48 * 3600 * 1000;
-    const kept = all.filter((f) => {
+    const kept = selected.filter((f) => {
       if (Date.parse(f.t) > cutoff) return false;
       // DAUERHAFTE VORGABE: Prognoseframes ohne PNG kommen nicht in die
       // Timeline. Sie würden aus dem groben Sparse-Grid als Rechteckblöcke
@@ -2116,11 +2130,14 @@ function RadarMapInner({
     }
     if (kept.some((f) => f.source === "icon-d2")) return kept;
     return advectFrames && advectFrames.length > 0 ? mergeAdvectFrames(kept, advectFrames) : kept;
-  }, [data, snapshot, animatedPrecip, advectFrames, animMode, d2Data]);
+  }, [data, snapshot, animatedPrecip, advectFrames, animMode, d2Data, measurementLoop]);
 
   const nowIdx = useNowFrameIndex(frames);
   const [idx, setIdx] = useState<number | null>(null);
   const [playing, setPlaying] = useState(false);
+  useEffect(() => {
+    if (measurementLoop) setPlaying(!window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  }, [measurementLoop]);
   // App-Radar: fliessende Wiedergabe über die Grafikkarte; ohne sie bleibt die bisherige Darstellung.
   const [fluid, setFluid] = useState(() => animatedPrecip && !snapshot && fluidRenderingSupported());
   const playhead = useMemo(() => createPlayhead(), []);
@@ -2150,19 +2167,19 @@ function RadarMapInner({
   quarterMsRef.current = hybridOn ? hybridQuarter : advectOn ? advectQuarterMs(sequenceStep) : FLUID_QUARTER_MS;
   useEffect(() => {
     if (!animatedPrecip) return;
-    setAnimMode(parseForecastAnimation(window.localStorage.getItem(FORECAST_ANIMATION_KEY)));
-    setHoldTransition(parseHoldTransition(window.localStorage.getItem(HOLD_TRANSITION_KEY)));
-    setSequenceStep(parseSequenceStep(window.localStorage.getItem(SEQUENCE_STEP_KEY)));
-    setHybridQuarter(parseHybridQuarter(window.localStorage.getItem(HYBRID_QUARTER_KEY)));
+    setAnimMode(parseForecastAnimation(readRadarPreference(FORECAST_ANIMATION_KEY)));
+    setHoldTransition(parseHoldTransition(readRadarPreference(HOLD_TRANSITION_KEY)));
+    setSequenceStep(parseSequenceStep(readRadarPreference(SEQUENCE_STEP_KEY)));
+    setHybridQuarter(parseHybridQuarter(readRadarPreference(HYBRID_QUARTER_KEY)));
   }, [animatedPrecip]);
   const displayScale = useContext(RadarPaletteContext);
-  const [speed, setSpeed] = useState(fluid ? 1 : 2);
+  const [speed, setSpeed] = useState(measurementLoop || fluid ? 1 : 2);
   const [showHail, setShowHail] = useState(true);
   const [legendOpen, setLegendOpen] = useState(false);
   const [legendHeight, setLegendHeight] = useState(0);
   const [lightningPref, setLightningPref] = useState<boolean>(() => {
     if (typeof window === "undefined") return true;
-    return window.localStorage.getItem("radar.lightning") !== "0";
+    return readRadarPreference("radar.lightning") !== "0";
   });
   // Blitze sind global deaktiviert; die Einstellung bleibt gespeichert.
   const showLightning = LIGHTNING_ENABLED && lightningPref;
@@ -2194,19 +2211,19 @@ function RadarMapInner({
     else if (live.denied) { centerPending.current = false; toast.error("Standort nicht freigegeben. Bitte in den Geräteeinstellungen erlauben."); }
   }, [live.fix, live.denied, mapInst]);
   useEffect(() => {
-    const v = window.localStorage.getItem("radar.flakes") !== "0";
+    const v = readRadarPreference("radar.flakes") !== "0";
     FLAKES_ON = v;
     setFlakesOn(v);
   }, []);
   const toggleFlakes = () => {
     const v = !flakesOn;
     FLAKES_ON = v;
-    window.localStorage.setItem("radar.flakes", v ? "1" : "0");
+    writeRadarPreference("radar.flakes", v ? "1" : "0");
     setFlakesOn(v);
   };
   useEffect(() => {
     if (typeof window === "undefined") return;
-    window.localStorage.setItem("radar.lightning", lightningPref ? "1" : "0");
+    writeRadarPreference("radar.lightning", lightningPref ? "1" : "0");
   }, [lightningPref]);
   const { data: lightningData } = useQuery({
     queryKey: ["lightning"],
@@ -2432,7 +2449,7 @@ function RadarMapInner({
   }, [fluid, playing, speed, timelineSteps, frames]);
 
   const chooseAnimMode = (mode: ForecastAnimationMode) => {
-    window.localStorage.setItem(FORECAST_ANIMATION_KEY, mode);
+    writeRadarPreference(FORECAST_ANIMATION_KEY, mode);
     originalRef.current = mode === "original";
     setAnimMode(mode);
     // Beim Wechsel auf «Original» sofort auf einen echten Zeitschritt stellen.
@@ -2522,7 +2539,7 @@ function RadarMapInner({
   useEffect(() => {
     if (!data) return;
     const imgs: HTMLImageElement[] = [];
-    for (const f of data.frames) {
+    for (const f of measurementLoop ? frames : data.frames) {
       if (f.precipUrl) {
         const i = new Image();
         i.decoding = "async";
@@ -2539,7 +2556,7 @@ function RadarMapInner({
     return () => {
       for (const i of imgs) i.src = "";
     };
-  }, [data]);
+  }, [data, frames, measurementLoop]);
 
   
 
@@ -2569,15 +2586,20 @@ function RadarMapInner({
         )}
       >
         <MapContainer
-          center={[47.575, 9.35]}
-          zoom={9}
+          center={measurementLoop ? [47.54, 9.32] : [47.575, 9.35]}
+          zoom={measurementLoop ? 11 : 9}
           zoomSnap={0.5}
           zoomDelta={0.5}
           maxBounds={maxBoundsExt}
           maxBoundsViscosity={1.0}
-          minZoom={9}
+          minZoom={measurementLoop ? 10 : 9}
           maxZoom={15}
-          scrollWheelZoom
+          scrollWheelZoom={!measurementLoop}
+          dragging={!measurementLoop}
+          touchZoom={!measurementLoop}
+          doubleClickZoom={!measurementLoop}
+          boxZoom={!measurementLoop}
+          keyboard={!measurementLoop}
           zoomControl={false}
           attributionControl={false}
           style={{ height: "100%", width: "100%", background: "#ebefeb" }}
@@ -2712,7 +2734,7 @@ function RadarMapInner({
                   )}
                   {gridFrame && (
                     <PrecipOverlay
-                      key={flakesOn ? "f1" : "f0"}
+                      key={flakesOn ? "grid-f1" : "grid-f0"}
                       payload={data}
                       frame={gridFrame}
                       nextFrame={showGrid ? overlayNext : null}
@@ -2723,7 +2745,7 @@ function RadarMapInner({
                   )}
                   {showPng && (
                     <CrossfadePrecipOverlay
-                      key={flakesOn ? "f1" : "f0"}
+                      key={flakesOn ? "png-f1" : "png-f0"}
                       url={overlayFrame.precipUrl as string}
                       nextUrl={overlayNext?.precipUrl ?? null}
                       blend={fadeW}
@@ -2765,19 +2787,42 @@ function RadarMapInner({
 
 
 
-          <CityMarkers />
+          {!measurementLoop && <CityMarkers />}
           {liveLocation && <LiveLocationLayer fix={live.fix} pulse={live.moves + locationTaps} />}
           <MapGrabber onMap={setMapInst} />
 
         </MapContainer>
 
-
-
-
-
+        {measurementLoop && (
+          <>
+            <a
+              href="/karten/radar"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="absolute inset-0 z-[400]"
+              aria-label="Grosses Niederschlagsradar in neuem Tab öffnen"
+            />
+            <div className="pointer-events-none absolute left-2 top-2 z-[410] rounded-full bg-black/55 px-2 py-1 text-[9px] font-semibold text-white backdrop-blur-sm">
+              {currentFrame ? `Messung ${new Intl.DateTimeFormat("de-CH", { timeZone: "Europe/Zurich", hour: "2-digit", minute: "2-digit" }).format(new Date(currentFrame.t))}` : "Radar"}
+            </div>
+            <button
+              type="button"
+              onClick={() => setPlaying((value) => !value)}
+              className="absolute bottom-3 left-3 z-[410] flex h-10 w-10 items-center justify-center rounded-full border border-white/70 bg-[#2561a1] text-white shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2"
+              aria-label={playing ? "Radarloop pausieren" : "Radarloop abspielen"}
+            >
+              {playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4 translate-x-px" />}
+            </button>
+            {(isLoading || error || (data && frames.length === 0)) && (
+              <p role="status" className="pointer-events-none absolute inset-x-3 top-1/2 z-[410] -translate-y-1/2 rounded-lg bg-white/90 px-2 py-2 text-center text-[10px] font-semibold text-neutral-700 shadow-md">
+                {isLoading ? "Radar wird geladen …" : "Radardaten derzeit nicht verfügbar."}
+              </p>
+            )}
+          </>
+        )}
 
         {/* Steuerungs-Dock rechts oben: Zoom, Partikel, Legende */}
-        <div className={DOCK_CLASS}>
+        {!measurementLoop && <div className={DOCK_CLASS}>
           <button type="button" aria-label="Hineinzoomen" title="Hineinzoomen" onClick={() => mapInst?.zoomIn()} className={dockBtn(false)}>
             <Plus className="h-4 w-4" />
           </button>
@@ -2816,7 +2861,7 @@ function RadarMapInner({
           >
             <Info className="h-4 w-4" />
           </button>
-        </div>
+        </div>}
 
         {liveLocation && (
           <button
@@ -2848,7 +2893,7 @@ function RadarMapInner({
       </div>
 
       {/* Steuerung — bare: schwebendes Overlay; sonst Panel unterhalb der Karte */}
-      {!snapshot && (
+      {!snapshot && !measurementLoop && (
       <div
         className={cn(
           bare
@@ -3117,7 +3162,7 @@ function RadarMapInner({
                                           role="radio"
                                           aria-checked={active}
                                           onClick={() => {
-                                            window.localStorage.setItem(HYBRID_QUARTER_KEY, String(ms));
+                                            writeRadarPreference(HYBRID_QUARTER_KEY, String(ms));
                                             setHybridQuarter(ms);
                                           }}
                                           className={cn(
@@ -3148,7 +3193,7 @@ function RadarMapInner({
                                         role="radio"
                                         aria-checked={active}
                                         onClick={() => {
-                                          window.localStorage.setItem(SEQUENCE_STEP_KEY, String(ms));
+                                          writeRadarPreference(SEQUENCE_STEP_KEY, String(ms));
                                           setSequenceStep(ms);
                                         }}
                                         className={cn(
@@ -3177,7 +3222,7 @@ function RadarMapInner({
                                         role="radio"
                                         aria-checked={active}
                                         onClick={() => {
-                                          window.localStorage.setItem(HOLD_TRANSITION_KEY, String(ms));
+                                          writeRadarPreference(HOLD_TRANSITION_KEY, String(ms));
                                           setHoldTransition(ms);
                                         }}
                                         className={cn(
@@ -3252,7 +3297,7 @@ function RadarMapInner({
 
       {/* Footnote unter der Karte */}
       {data && (
-        <SourceFooter minimal data={nativeForecast ? "MeteoSchweiz, DWD" : frames.some((f) => f.source === "icon-d2") ? "MeteoSchweiz, DWD, Open-Meteo" : "MeteoSchweiz, Open-Meteo"} map className="px-3 sm:px-0">
+        <SourceFooter minimal data={measurementLoop ? "MeteoSchweiz" : nativeForecast ? "MeteoSchweiz, DWD" : frames.some((f) => f.source === "icon-d2") ? "MeteoSchweiz, DWD, Open-Meteo" : "MeteoSchweiz, Open-Meteo"} map className={measurementLoop ? "shrink-0 px-1 text-[7px]" : "px-3 sm:px-0"}>
           {LIGHTNING_ENABLED && (
             <>
               {" · "}

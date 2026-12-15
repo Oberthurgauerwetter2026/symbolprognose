@@ -20,6 +20,7 @@ import { Route as ImpressumRouteImport } from './routes/impressum'
 import { Route as KarteRouteImport } from './routes/karte'
 import { Route as KlimamonitorRouteImport } from './routes/klimamonitor'
 import { Route as KontaktRouteImport } from './routes/kontakt'
+import { Route as Radar_oberthurgauRouteImport } from './routes/radar_oberthurgau'
 import { Route as SchneefallgrenzeRouteImport } from './routes/schneefallgrenze'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TagesprognosePostObtRouteImport } from './routes/tagesprognose-post-obt'
@@ -34,7 +35,10 @@ import { Route as AdminBerichtRouteImport } from './routes/admin_.bericht'
 import { Route as AdminFrontenRouteImport } from './routes/admin_.fronten'
 import { Route as AdminRanglistenRouteImport } from './routes/admin_.ranglisten'
 import { Route as AdminSoundingRouteImport } from './routes/admin_.sounding'
+import { Route as AussichtenFrames2IndexRouteImport } from './routes/aussichten-frames2.index'
 import { Route as EmbedSplatRouteImport } from './routes/embed.$'
+import { Route as EmbedAussichtenRouteImport } from './routes/embed.aussichten'
+import { Route as EmbedRadarRouteImport } from './routes/embed.radar'
 import { Route as EmbedRanglistenRouteImport } from './routes/embed.ranglisten'
 import { Route as EmbedRegionRouteImport } from './routes/embed.region'
 import { Route as EmbedSoundingRouteImport } from './routes/embed.sounding'
@@ -51,6 +55,7 @@ import { Route as KartenWarnungenRouteImport } from './routes/karten.warnungen'
 import { Route as KartenWindRouteImport } from './routes/karten.wind'
 import { Route as NewsIndexRouteImport } from './routes/news.index'
 import { Route as NewsSlugRouteImport } from './routes/news.$slug'
+import { Route as Radar_oberthurgauIndexDothtmlRouteImport } from './routes/radar_oberthurgau.index[.]html'
 import { Route as VorschauLokalprognoseRouteImport } from './routes/vorschau.lokalprognose'
 import { Route as VorschauNiederschlagRouteImport } from './routes/vorschau.niederschlag'
 import { Route as VorschauRadarRouteImport } from './routes/vorschau.radar'
@@ -137,6 +142,11 @@ const KontaktRoute = KontaktRouteImport.update({
   path: '/kontakt',
   getParentRoute: () => rootRouteImport,
 } as any)
+const Radar_oberthurgauRoute = Radar_oberthurgauRouteImport.update({
+  id: '/radar_oberthurgau',
+  path: '/radar_oberthurgau',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SchneefallgrenzeRoute = SchneefallgrenzeRouteImport.update({
   id: '/schneefallgrenze',
   path: '/schneefallgrenze',
@@ -207,9 +217,24 @@ const AdminSoundingRoute = AdminSoundingRouteImport.update({
   path: '/admin/sounding',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AussichtenFrames2IndexRoute = AussichtenFrames2IndexRouteImport.update({
+  id: '/aussichten-frames2/',
+  path: '/aussichten-frames2/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const EmbedSplatRoute = EmbedSplatRouteImport.update({
   id: '/embed/$',
   path: '/embed/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EmbedAussichtenRoute = EmbedAussichtenRouteImport.update({
+  id: '/embed/aussichten',
+  path: '/embed/aussichten',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EmbedRadarRoute = EmbedRadarRouteImport.update({
+  id: '/embed/radar',
+  path: '/embed/radar',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EmbedRanglistenRoute = EmbedRanglistenRouteImport.update({
@@ -292,6 +317,12 @@ const NewsSlugRoute = NewsSlugRouteImport.update({
   path: '/news/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const Radar_oberthurgauIndexDothtmlRoute =
+  Radar_oberthurgauIndexDothtmlRouteImport.update({
+    id: '/index.html',
+    path: '/index.html',
+    getParentRoute: () => Radar_oberthurgauRoute,
+  } as any)
 const VorschauLokalprognoseRoute = VorschauLokalprognoseRouteImport.update({
   id: '/vorschau/lokalprognose',
   path: '/vorschau/lokalprognose',
@@ -468,6 +499,7 @@ export interface FileRoutesByFullPath {
   '/karte': typeof KarteRoute
   '/klimamonitor': typeof KlimamonitorRoute
   '/kontakt': typeof KontaktRoute
+  '/radar_oberthurgau': typeof Radar_oberthurgauRouteWithChildren
   '/schneefallgrenze': typeof SchneefallgrenzeRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/tagesprognose-post-obt': typeof TagesprognosePostObtRoute
@@ -483,6 +515,8 @@ export interface FileRoutesByFullPath {
   '/admin/ranglisten': typeof AdminRanglistenRoute
   '/admin/sounding': typeof AdminSoundingRoute
   '/embed/$': typeof EmbedSplatRoute
+  '/embed/aussichten': typeof EmbedAussichtenRoute
+  '/embed/radar': typeof EmbedRadarRoute
   '/embed/ranglisten': typeof EmbedRanglistenRoute
   '/embed/region': typeof EmbedRegionRoute
   '/embed/sounding': typeof EmbedSoundingRoute
@@ -498,6 +532,7 @@ export interface FileRoutesByFullPath {
   '/karten/warnungen': typeof KartenWarnungenRoute
   '/karten/wind': typeof KartenWindRoute
   '/news/$slug': typeof NewsSlugRoute
+  '/radar_oberthurgau/index.html': typeof Radar_oberthurgauIndexDothtmlRoute
   '/vorschau/lokalprognose': typeof VorschauLokalprognoseRoute
   '/vorschau/niederschlag': typeof VorschauNiederschlagRoute
   '/vorschau/radar': typeof VorschauRadarRoute
@@ -506,6 +541,7 @@ export interface FileRoutesByFullPath {
   '/vorschau/warnungen': typeof VorschauWarnungenRoute
   '/vorschau/wind': typeof VorschauWindRoute
   '/wissenswertes/$slug': typeof WissenswertesSlugRoute
+  '/aussichten-frames2/': typeof AussichtenFrames2IndexRoute
   '/news/': typeof NewsIndexRoute
   '/wissenswertes/': typeof WissenswertesIndexRoute
   '/api/public/admin-manifest': typeof ApiPublicAdminManifestRoute
@@ -542,6 +578,7 @@ export interface FileRoutesByTo {
   '/karte': typeof KarteRoute
   '/klimamonitor': typeof KlimamonitorRoute
   '/kontakt': typeof KontaktRoute
+  '/radar_oberthurgau': typeof Radar_oberthurgauRouteWithChildren
   '/schneefallgrenze': typeof SchneefallgrenzeRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/tagesprognose-post-obt': typeof TagesprognosePostObtRoute
@@ -557,6 +594,8 @@ export interface FileRoutesByTo {
   '/admin/ranglisten': typeof AdminRanglistenRoute
   '/admin/sounding': typeof AdminSoundingRoute
   '/embed/$': typeof EmbedSplatRoute
+  '/embed/aussichten': typeof EmbedAussichtenRoute
+  '/embed/radar': typeof EmbedRadarRoute
   '/embed/ranglisten': typeof EmbedRanglistenRoute
   '/embed/region': typeof EmbedRegionRoute
   '/embed/sounding': typeof EmbedSoundingRoute
@@ -572,6 +611,7 @@ export interface FileRoutesByTo {
   '/karten/warnungen': typeof KartenWarnungenRoute
   '/karten/wind': typeof KartenWindRoute
   '/news/$slug': typeof NewsSlugRoute
+  '/radar_oberthurgau/index.html': typeof Radar_oberthurgauIndexDothtmlRoute
   '/vorschau/lokalprognose': typeof VorschauLokalprognoseRoute
   '/vorschau/niederschlag': typeof VorschauNiederschlagRoute
   '/vorschau/radar': typeof VorschauRadarRoute
@@ -580,6 +620,7 @@ export interface FileRoutesByTo {
   '/vorschau/warnungen': typeof VorschauWarnungenRoute
   '/vorschau/wind': typeof VorschauWindRoute
   '/wissenswertes/$slug': typeof WissenswertesSlugRoute
+  '/aussichten-frames2': typeof AussichtenFrames2IndexRoute
   '/news': typeof NewsIndexRoute
   '/wissenswertes': typeof WissenswertesIndexRoute
   '/api/public/admin-manifest': typeof ApiPublicAdminManifestRoute
@@ -617,6 +658,7 @@ export interface FileRoutesById {
   '/karte': typeof KarteRoute
   '/klimamonitor': typeof KlimamonitorRoute
   '/kontakt': typeof KontaktRoute
+  '/radar_oberthurgau': typeof Radar_oberthurgauRouteWithChildren
   '/schneefallgrenze': typeof SchneefallgrenzeRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/tagesprognose-post-obt': typeof TagesprognosePostObtRoute
@@ -632,6 +674,8 @@ export interface FileRoutesById {
   '/admin_/ranglisten': typeof AdminRanglistenRoute
   '/admin_/sounding': typeof AdminSoundingRoute
   '/embed/$': typeof EmbedSplatRoute
+  '/embed/aussichten': typeof EmbedAussichtenRoute
+  '/embed/radar': typeof EmbedRadarRoute
   '/embed/ranglisten': typeof EmbedRanglistenRoute
   '/embed/region': typeof EmbedRegionRoute
   '/embed/sounding': typeof EmbedSoundingRoute
@@ -647,6 +691,7 @@ export interface FileRoutesById {
   '/karten/warnungen': typeof KartenWarnungenRoute
   '/karten/wind': typeof KartenWindRoute
   '/news/$slug': typeof NewsSlugRoute
+  '/radar_oberthurgau/index.html': typeof Radar_oberthurgauIndexDothtmlRoute
   '/vorschau/lokalprognose': typeof VorschauLokalprognoseRoute
   '/vorschau/niederschlag': typeof VorschauNiederschlagRoute
   '/vorschau/radar': typeof VorschauRadarRoute
@@ -655,6 +700,7 @@ export interface FileRoutesById {
   '/vorschau/warnungen': typeof VorschauWarnungenRoute
   '/vorschau/wind': typeof VorschauWindRoute
   '/wissenswertes/$slug': typeof WissenswertesSlugRoute
+  '/aussichten-frames2/': typeof AussichtenFrames2IndexRoute
   '/news/': typeof NewsIndexRoute
   '/wissenswertes/': typeof WissenswertesIndexRoute
   '/api/public/admin-manifest': typeof ApiPublicAdminManifestRoute
@@ -693,6 +739,7 @@ export interface FileRouteTypes {
     | '/karte'
     | '/klimamonitor'
     | '/kontakt'
+    | '/radar_oberthurgau'
     | '/schneefallgrenze'
     | '/sitemap.xml'
     | '/tagesprognose-post-obt'
@@ -708,6 +755,8 @@ export interface FileRouteTypes {
     | '/admin/ranglisten'
     | '/admin/sounding'
     | '/embed/$'
+    | '/embed/aussichten'
+    | '/embed/radar'
     | '/embed/ranglisten'
     | '/embed/region'
     | '/embed/sounding'
@@ -723,6 +772,7 @@ export interface FileRouteTypes {
     | '/karten/warnungen'
     | '/karten/wind'
     | '/news/$slug'
+    | '/radar_oberthurgau/index.html'
     | '/vorschau/lokalprognose'
     | '/vorschau/niederschlag'
     | '/vorschau/radar'
@@ -731,6 +781,7 @@ export interface FileRouteTypes {
     | '/vorschau/warnungen'
     | '/vorschau/wind'
     | '/wissenswertes/$slug'
+    | '/aussichten-frames2/'
     | '/news/'
     | '/wissenswertes/'
     | '/api/public/admin-manifest'
@@ -767,6 +818,7 @@ export interface FileRouteTypes {
     | '/karte'
     | '/klimamonitor'
     | '/kontakt'
+    | '/radar_oberthurgau'
     | '/schneefallgrenze'
     | '/sitemap.xml'
     | '/tagesprognose-post-obt'
@@ -782,6 +834,8 @@ export interface FileRouteTypes {
     | '/admin/ranglisten'
     | '/admin/sounding'
     | '/embed/$'
+    | '/embed/aussichten'
+    | '/embed/radar'
     | '/embed/ranglisten'
     | '/embed/region'
     | '/embed/sounding'
@@ -797,6 +851,7 @@ export interface FileRouteTypes {
     | '/karten/warnungen'
     | '/karten/wind'
     | '/news/$slug'
+    | '/radar_oberthurgau/index.html'
     | '/vorschau/lokalprognose'
     | '/vorschau/niederschlag'
     | '/vorschau/radar'
@@ -805,6 +860,7 @@ export interface FileRouteTypes {
     | '/vorschau/warnungen'
     | '/vorschau/wind'
     | '/wissenswertes/$slug'
+    | '/aussichten-frames2'
     | '/news'
     | '/wissenswertes'
     | '/api/public/admin-manifest'
@@ -841,6 +897,7 @@ export interface FileRouteTypes {
     | '/karte'
     | '/klimamonitor'
     | '/kontakt'
+    | '/radar_oberthurgau'
     | '/schneefallgrenze'
     | '/sitemap.xml'
     | '/tagesprognose-post-obt'
@@ -856,6 +913,8 @@ export interface FileRouteTypes {
     | '/admin_/ranglisten'
     | '/admin_/sounding'
     | '/embed/$'
+    | '/embed/aussichten'
+    | '/embed/radar'
     | '/embed/ranglisten'
     | '/embed/region'
     | '/embed/sounding'
@@ -871,6 +930,7 @@ export interface FileRouteTypes {
     | '/karten/warnungen'
     | '/karten/wind'
     | '/news/$slug'
+    | '/radar_oberthurgau/index.html'
     | '/vorschau/lokalprognose'
     | '/vorschau/niederschlag'
     | '/vorschau/radar'
@@ -879,6 +939,7 @@ export interface FileRouteTypes {
     | '/vorschau/warnungen'
     | '/vorschau/wind'
     | '/wissenswertes/$slug'
+    | '/aussichten-frames2/'
     | '/news/'
     | '/wissenswertes/'
     | '/api/public/admin-manifest'
@@ -916,6 +977,7 @@ export interface RootRouteChildren {
   KarteRoute: typeof KarteRoute
   KlimamonitorRoute: typeof KlimamonitorRoute
   KontaktRoute: typeof KontaktRoute
+  Radar_oberthurgauRoute: typeof Radar_oberthurgauRouteWithChildren
   SchneefallgrenzeRoute: typeof SchneefallgrenzeRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TagesprognosePostObtRoute: typeof TagesprognosePostObtRoute
@@ -931,6 +993,8 @@ export interface RootRouteChildren {
   AdminRanglistenRoute: typeof AdminRanglistenRoute
   AdminSoundingRoute: typeof AdminSoundingRoute
   EmbedSplatRoute: typeof EmbedSplatRoute
+  EmbedAussichtenRoute: typeof EmbedAussichtenRoute
+  EmbedRadarRoute: typeof EmbedRadarRoute
   EmbedRanglistenRoute: typeof EmbedRanglistenRoute
   EmbedRegionRoute: typeof EmbedRegionRoute
   EmbedSoundingRoute: typeof EmbedSoundingRoute
@@ -954,6 +1018,7 @@ export interface RootRouteChildren {
   VorschauWarnungenRoute: typeof VorschauWarnungenRoute
   VorschauWindRoute: typeof VorschauWindRoute
   WissenswertesSlugRoute: typeof WissenswertesSlugRoute
+  AussichtenFrames2IndexRoute: typeof AussichtenFrames2IndexRoute
   NewsIndexRoute: typeof NewsIndexRoute
   WissenswertesIndexRoute: typeof WissenswertesIndexRoute
   ApiPublicAdminManifestRoute: typeof ApiPublicAdminManifestRoute
@@ -1058,6 +1123,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof KontaktRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/radar_oberthurgau': {
+      id: '/radar_oberthurgau'
+      path: '/radar_oberthurgau'
+      fullPath: '/radar_oberthurgau'
+      preLoaderRoute: typeof Radar_oberthurgauRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/schneefallgrenze': {
       id: '/schneefallgrenze'
       path: '/schneefallgrenze'
@@ -1156,11 +1228,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminSoundingRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/aussichten-frames2/': {
+      id: '/aussichten-frames2/'
+      path: '/aussichten-frames2'
+      fullPath: '/aussichten-frames2/'
+      preLoaderRoute: typeof AussichtenFrames2IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/embed/$': {
       id: '/embed/$'
       path: '/embed/$'
       fullPath: '/embed/$'
       preLoaderRoute: typeof EmbedSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/embed/aussichten': {
+      id: '/embed/aussichten'
+      path: '/embed/aussichten'
+      fullPath: '/embed/aussichten'
+      preLoaderRoute: typeof EmbedAussichtenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/embed/radar': {
+      id: '/embed/radar'
+      path: '/embed/radar'
+      fullPath: '/embed/radar'
+      preLoaderRoute: typeof EmbedRadarRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/embed/ranglisten': {
@@ -1274,6 +1367,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/news/$slug'
       preLoaderRoute: typeof NewsSlugRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/radar_oberthurgau/index.html': {
+      id: '/radar_oberthurgau/index.html'
+      path: '/index.html'
+      fullPath: '/radar_oberthurgau/index.html'
+      preLoaderRoute: typeof Radar_oberthurgauIndexDothtmlRouteImport
+      parentRoute: typeof Radar_oberthurgauRoute
     }
     '/vorschau/lokalprognose': {
       id: '/vorschau/lokalprognose'
@@ -1488,6 +1588,17 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface Radar_oberthurgauRouteChildren {
+  Radar_oberthurgauIndexDothtmlRoute: typeof Radar_oberthurgauIndexDothtmlRoute
+}
+
+const Radar_oberthurgauRouteChildren: Radar_oberthurgauRouteChildren = {
+  Radar_oberthurgauIndexDothtmlRoute: Radar_oberthurgauIndexDothtmlRoute,
+}
+
+const Radar_oberthurgauRouteWithChildren =
+  Radar_oberthurgauRoute._addFileChildren(Radar_oberthurgauRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminRoute: AdminRoute,
@@ -1500,6 +1611,7 @@ const rootRouteChildren: RootRouteChildren = {
   KarteRoute: KarteRoute,
   KlimamonitorRoute: KlimamonitorRoute,
   KontaktRoute: KontaktRoute,
+  Radar_oberthurgauRoute: Radar_oberthurgauRouteWithChildren,
   SchneefallgrenzeRoute: SchneefallgrenzeRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   TagesprognosePostObtRoute: TagesprognosePostObtRoute,
@@ -1515,6 +1627,8 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRanglistenRoute: AdminRanglistenRoute,
   AdminSoundingRoute: AdminSoundingRoute,
   EmbedSplatRoute: EmbedSplatRoute,
+  EmbedAussichtenRoute: EmbedAussichtenRoute,
+  EmbedRadarRoute: EmbedRadarRoute,
   EmbedRanglistenRoute: EmbedRanglistenRoute,
   EmbedRegionRoute: EmbedRegionRoute,
   EmbedSoundingRoute: EmbedSoundingRoute,
@@ -1538,6 +1652,7 @@ const rootRouteChildren: RootRouteChildren = {
   VorschauWarnungenRoute: VorschauWarnungenRoute,
   VorschauWindRoute: VorschauWindRoute,
   WissenswertesSlugRoute: WissenswertesSlugRoute,
+  AussichtenFrames2IndexRoute: AussichtenFrames2IndexRoute,
   NewsIndexRoute: NewsIndexRoute,
   WissenswertesIndexRoute: WissenswertesIndexRoute,
   ApiPublicAdminManifestRoute: ApiPublicAdminManifestRoute,

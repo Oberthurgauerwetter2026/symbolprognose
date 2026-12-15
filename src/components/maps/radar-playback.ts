@@ -36,6 +36,24 @@ export function playbackSample(position: PlaybackPosition, times: number[], nowI
 
 export type TimelineFrame = { t: string; source?: string; computed?: boolean };
 
+export const MEASUREMENT_LOOP_WINDOW_MS = 2 * 60 * 60 * 1000;
+
+/** Nur echte Messungen der letzten zwei Stunden für den kleinen externen Radarloop. */
+export function measurementLoopFrames<T extends TimelineFrame>(
+  frames: readonly T[],
+  windowMs = MEASUREMENT_LOOP_WINDOW_MS,
+): T[] {
+  const measured = frames.filter((frame) =>
+    (frame.source ?? "radar") === "radar" && Number.isFinite(Date.parse(frame.t)),
+  );
+  const latest = measured.reduce((latestMs, frame) => Math.max(latestMs, Date.parse(frame.t)), -Infinity);
+  if (!Number.isFinite(latest)) return [];
+  return measured.filter((frame) => {
+    const ms = Date.parse(frame.t);
+    return ms <= latest && latest - ms <= windowMs;
+  });
+}
+
 /** Modellübergabe und enger Filmstrip-Massstab beginnen am nächsten :00. */
 export function nextModelHour(nowMs: number): number {
   const hour = 3_600_000;

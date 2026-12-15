@@ -11,10 +11,13 @@ export function EmbedShell({
   children,
   fillViewport = false,
   flush = false,
+  smallViewport = false,
 }: {
   children: ReactNode;
   fillViewport?: boolean;
   flush?: boolean;
+  /** Kleine externe Fenster (z. B. 300 px hoch) ohne die interne Mindesthöhe. */
+  smallViewport?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [mapOnly, setMapOnly] = useState(false);
@@ -148,7 +151,7 @@ export function EmbedShell({
     return (
       <div
         ref={ref}
-        className="@container flex h-[100svh] min-h-[360px] w-full flex-col overflow-hidden supports-[height:100dvh]:h-[100dvh]"
+        className={`@container flex h-[100svh] ${smallViewport ? "min-h-0" : "min-h-[360px]"} w-full flex-col overflow-hidden supports-[height:100dvh]:h-[100dvh]`}
       >
         {children}
       </div>
