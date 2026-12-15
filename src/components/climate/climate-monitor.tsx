@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react';
 import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { CalendarRange, CloudRain, Info, MapPin, Thermometer, ThermometerSnowflake, ThermometerSun, type LucideIcon } from 'lucide-react';
+import { CalendarRange, CloudRain, MapPin, Thermometer, ThermometerSnowflake, ThermometerSun, type LucideIcon } from 'lucide-react';
 import { WindsockIcon } from '@/components/warnings/hazard-icons';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { climateSummary, type ClimateExtreme, type ClimateReport, type ClimateValue } from '@/lib/climate-monitor';
+import { type ClimateExtreme, type ClimateReport, type ClimateValue } from '@/lib/climate-monitor';
 import { climateAssessment, type ClimateTone } from '@/lib/climate-appearance';
 import type { ClimateData } from '@/lib/climate-monitor.server';
 
@@ -25,29 +25,46 @@ export const dateCH = (at: string) => at.length === 10 ? `${at.slice(8, 10)}.${a
   : new Intl.DateTimeFormat('de-CH', { timeZone: 'Europe/Zurich', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(at));
 const plural = (n: number, one: string, many: string) => `${num(n)} ${n === 1 ? one : many}`;
 
-function Definition({ label, children }: { label: string; children: ReactNode }) {
-  return <Popover><PopoverTrigger asChild><Button variant="ghost" size="icon" className="-mr-1.5 -mt-1.5 size-8 shrink-0 text-muted-foreground" aria-label={`Definition: ${label}`}><Info className="size-4" /></Button></PopoverTrigger>
-    <PopoverContent align="end" className="weather-detail w-64 border-border bg-card p-3 text-sm text-card-foreground"><p className="font-semibold">{label}</p><p className="mt-1 text-muted-foreground">{children}</p></PopoverContent></Popover>;
-}
-
 export const TONE: Record<ClimateTone, string> = { warm: C.plus, cold: C.minus, wet: C.rain, dry: C.gold, neutral: '#aac1d5' };
 
-/** Compact station-table row; all definitions and reference values stay available. */
-function Metric({ label, value, compare, definition }: { label: string; value: string; compare?: ReactNode; definition: string }) {
-  return <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 border-t border-white/10 py-1.5">
-    <span className="min-w-0 text-sm">{label}</span><div className="text-right tabular-nums"><p className="text-base font-semibold leading-tight">{value}</p>{compare && <p className="text-[11px] text-muted-foreground">{compare}</p>}</div><Definition label={label}>{definition}</Definition>
+const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+/** Pegel des Jahres: Mitte = langjähriger Schnitt, der Zeiger zeigt, wie weit das Jahr davon abweicht. */
+function Gauge({ icon: Icon, title, label, color, value, sub, share, gradient, ends, testId }: { icon: LucideIcon; title: string; label: string; color: string; value: string; sub: string; share: number | null; gradient: string; ends: [string, string]; testId: string }) {
+  return <section aria-label={title} className="min-w-0" data-testid={testId}>
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
+      <div className="min-w-0"><h3 className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"><Icon className="size-4 shrink-0" style={{ color }} aria-hidden />{title}</h3><p className="mt-0.5 text-lg font-bold leading-tight sm:text-xl" style={{ color }}>{label}</p></div>
+      <p className="text-3xl font-bold leading-none tabular-nums sm:text-4xl" style={{ color }}>{value}</p>
+    </div>
+    <div className="relative mt-3 h-3 rounded-full" style={{ background: gradient }} aria-hidden>
+      <span className="absolute -inset-y-1 left-1/2 w-0.5 -translate-x-1/2 rounded-full bg-white" />
+      {share !== null && <span className="absolute top-1/2 size-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-white shadow-md" style={{ left: `${share * 100}%`, background: color }} />}
+    </div>
+    <div className="mt-1.5 grid grid-cols-3 text-[10px] text-muted-foreground" aria-hidden><span>{ends[0]}</span><span className="text-center">Schnitt</span><span className="text-right">{ends[1]}</span></div>
+    <p className="mt-1 text-xs tabular-nums text-muted-foreground">{sub}</p>
+  </section>;
+}
+
+/** Kenntag als Balken: farbig das Jahr, der weisse Strich der langjährige Schnitt; die Definition öffnet ein Tipp auf den Namen. */
+function DayBar({ label, v, color, definition, known = true }: { label: string; v: ClimateValue; color: string; definition: string; known?: boolean }) {
+  const max = Math.max(v.value, v.norm ?? 0, 1) * 1.1;
+  return <div className="border-t border-white/10 py-2" data-testid="climate-daybar">
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-2">
+      <Popover><PopoverTrigger asChild><button type="button" aria-label={`${label}: Definition`} className="min-w-0 truncate rounded-sm py-1 text-left text-sm underline decoration-white/35 decoration-dotted underline-offset-4 outline-hidden focus-visible:ring-2 focus-visible:ring-white/70">{label}</button></PopoverTrigger>
+        <PopoverContent align="start" className="weather-detail w-64 border-border bg-card p-3 text-sm text-card-foreground"><p className="font-semibold">{label}</p><p className="mt-1 text-muted-foreground">{definition}</p></PopoverContent></Popover>
+      <p className="tabular-nums"><span className="text-lg font-bold leading-none" style={{ color }}>{known ? num(v.value) : '–'}</span>{known && v.norm !== null && <span className="ml-1.5 text-[11px] text-muted-foreground">Schnitt {num(v.norm)}</span>}</p>
+    </div>
+    <div className="relative mt-1 h-2.5 rounded-full bg-white/10" aria-hidden>
+      {known && <span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${v.value / max * 100}%`, background: color }} />}
+      {known && v.norm !== null && <span className="absolute -inset-y-1 w-0.5 -translate-x-1/2 rounded-full bg-white" style={{ left: `${v.norm / max * 100}%` }} />}
+    </div>
   </div>;
 }
-const versus = (v: ClimateValue) => v.norm === null ? null : <>Langjähriger Schnitt: {num(v.norm)} Tage</>;
 
-function ClimateTile({ icon: Icon, title, label, color, value, unit, compare, children }: { icon: LucideIcon; title: string; label: string; color: string; value: string; unit: string; compare: ReactNode; children: ReactNode }) {
-  return <section aria-label={title} className="min-w-0 rounded-lg bg-card p-3 shadow-md sm:p-4">
-    <h3 className="flex items-center gap-2 text-base font-semibold"><Icon className="size-5" style={{ color }} aria-hidden />{title}</h3>
-    <div className="mt-1 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
-      <div className="min-w-0"><p className="text-xs text-muted-foreground">{label}</p><div className="mt-1 text-xs tabular-nums" style={{ color }}>{compare}</div></div>
-      <p className="text-3xl font-bold leading-none tabular-nums">{value}<span className="ml-1 text-sm font-normal text-muted-foreground">{unit}</span></p>
-    </div>
-    <div className="mt-1">{children}</div>
+function BarTile({ icon: Icon, title, color, children }: { icon: LucideIcon; title: string; color: string; children: ReactNode }) {
+  return <section aria-label={title} className="min-w-0 rounded-lg bg-card px-3 pt-3 pb-1 shadow-md sm:px-4 sm:pt-4">
+    <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1"><h3 className="flex items-center gap-2 text-base font-semibold"><Icon className="size-5" style={{ color }} aria-hidden />{title}</h3>
+      <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground" aria-hidden><span className="h-3 w-0.5 rounded-full bg-white" />langjähriger Schnitt</p></div>
+    {children}
   </section>;
 }
 
@@ -125,7 +142,6 @@ export function ClimateMonitor({ data, stations, stationId, pending, failed, onS
 }) {
   const r = stationId ? data?.report ?? null : null, norm = data?.norm ?? null;
   const ref = norm ? `Güttingen ${norm.from}–${norm.to}` : null;
-  const summary = r ? climateSummary(r) : null;
   const t = r?.meanTemp ?? null, dev = t && t.norm !== null ? t.value - t.norm : null;
   const ex = r?.extremes;
   const assessment = r ? climateAssessment(r) : null;
@@ -154,10 +170,16 @@ export function ClimateMonitor({ data, stations, stationId, pending, failed, onS
           {!r.complete && r.tempDays > 0 && <span className="rounded-full bg-white/15 px-2 py-0.5">Unvollständig: {num(r.tempDays)} von {num(r.expectedDays)} Tagen mit Werten</span>}
           {r.through && <span className="rounded-full bg-white/10 px-2 py-0.5 font-normal text-muted-foreground">Messwerte bis und mit {dateCH(r.through)}</span>}
         </p>
-        {assessment && <div className="mt-3 flex flex-wrap gap-2" aria-label="Jahresbilanz">
-          {[assessment.temperature, assessment.rain].map((a, i) => <span key={i} className="rounded-full px-2.5 py-1 text-sm font-semibold" style={{ color: TONE[a.tone], background: `${TONE[a.tone]}20` }}>{a.label}{i === 0 && dev !== null && a.label !== 'Ohne Einordnung' ? ` · ${signed(dev, 1)} °C` : i === 1 && rainPercent !== null && a.label !== 'Ohne Einordnung' ? ` · ${num(rainPercent)} %` : ''}</span>)}
+        {assessment && (t || rain) && <div className="mt-4 grid gap-x-8 gap-y-5 md:grid-cols-2" aria-label="Jahresbilanz">
+          <Gauge testId="climate-gauge-temp" icon={Thermometer} title={r.running ? 'Temperatur bisher' : 'Temperatur'} label={assessment.temperature.label} color={TONE[assessment.temperature.tone]}
+            value={dev !== null ? `${signed(dev, 1)} °C` : t ? `${num(t.value, 1)} °C` : '–'} share={dev !== null ? clamp01((dev + 3) / 6) : null}
+            sub={t ? `Mittel ${num(t.value, 1)} °C${t.norm !== null ? ` · Schnitt ${num(t.norm, 1)} °C` : ''}` : 'Keine Temperaturwerte'}
+            gradient="linear-gradient(90deg, #4f9dff, #dfe9f2 50%, #ff6f61)" ends={['kühler', 'wärmer']} />
+          <Gauge testId="climate-gauge-rain" icon={CloudRain} title={r.running ? 'Niederschlag bisher' : 'Niederschlag'} label={assessment.rain.label} color={TONE[assessment.rain.tone]}
+            value={rainPercent !== null ? `${num(rainPercent)} %` : rain ? `${num(rain.value)} mm` : '–'} share={rainPercent !== null ? clamp01((rainPercent - 50) / 100) : null}
+            sub={rain ? `${num(rain.value)} mm${rain.norm !== null ? ` · Schnitt ${num(rain.norm)} mm` : ''}` : 'Keine Niederschlagswerte'}
+            gradient="linear-gradient(90deg, #c9973f, #e8eef2 50%, #38c6d9)" ends={['trockener', 'nasser']} />
         </div>}
-        {summary && <p className="mt-2 text-sm text-muted-foreground">{summary}</p>}
       </div>}
     </div>
 
@@ -166,27 +188,26 @@ export function ClimateMonitor({ data, stations, stationId, pending, failed, onS
       : failed || !r ? <div role="status" className="py-10 text-center text-sm text-muted-foreground">Die Messreihe ist momentan nicht erreichbar.<Button variant="ghost" className="ml-2" onClick={onRetry}>Erneut laden</Button></div>
       : r.tempDays === 0 && r.rainDays === 0 ? <p role="status" className="py-10 text-center text-sm text-muted-foreground">Für dieses Jahr liegen an dieser Station keine Tageswerte vor.</p>
       : c && <>
-      <section aria-label="Die Extreme des Jahres" className="mt-4"><h3 className="mb-2 px-1 text-sm font-semibold">Die Extreme des Jahres</h3>
-        <ul className="grid grid-cols-2 gap-y-1 rounded-lg bg-card py-1 shadow-md sm:grid-cols-3 lg:grid-cols-5">{list.flatMap(item => item.e ? [<Extreme key={item.label} icon={item.icon} color={item.color} label={item.label} value={item.e.value} when={item.e.when} />] : [])}</ul>
-      </section>
-
       <div className="mt-3 grid gap-3 md:grid-cols-2">
-        <ClimateTile icon={Thermometer} title="Temperatur" label={r.running ? 'Mitteltemperatur bisher' : 'Jahresmitteltemperatur'} color={TONE[assessment?.temperature.tone ?? 'neutral']} value={t ? num(t.value, 1) : '–'} unit="°C" compare={t?.norm != null && dev !== null ? <>{signed(dev, 1)} °C · Langjähriger Schnitt: {num(t.norm, 1)} °C</> : 'Kein langjähriger Schnitt verfügbar'}>
-          <Metric label="Sommertage" value={num(c.summer.value)} compare={versus(c.summer)} definition="Tage mit einer Höchsttemperatur ab 25 °C; Hitzetage sind darin enthalten." />
-          <Metric label="Hitzetage" value={num(c.hot.value)} compare={versus(c.hot)} definition="Tage mit einer Höchsttemperatur ab 30 °C." />
-          <Metric label="Sehr heisse Tage" value={num(c.veryHot.value)} compare={versus(c.veryHot)} definition="Tage mit einer Höchsttemperatur ab 35 °C." />
-          <Metric label="Tropennächte" value={num(c.tropical.value)} compare={versus(c.tropical)} definition="Tage, an denen die Temperatur nie unter 20 °C fiel; aus dem Tiefstwert des Kalendertages abgeleitet." />
-          <Metric label="Frosttage" value={num(c.frost.value)} compare={versus(c.frost)} definition="Tage mit einer Tiefsttemperatur unter 0 °C; Eistage sind darin enthalten." />
-          <Metric label="Eistage" value={num(c.ice.value)} compare={versus(c.ice)} definition="Tage mit Dauerfrost: Die Höchsttemperatur blieb unter 0 °C." />
-        </ClimateTile>
-        <ClimateTile icon={CloudRain} title="Niederschlag" label={r.running ? 'Niederschlagssumme bisher' : 'Jahresniederschlag'} color={TONE[assessment?.rain.tone ?? 'neutral']} value={rain ? num(rain.value) : '–'} unit="mm" compare={rainPercent !== null && rain?.norm != null ? <>{num(rainPercent)} % des langjährigen Schnitts · {num(rain.norm)} mm</> : 'Kein langjähriger Schnitt verfügbar'}>
-          <Metric label="Niederschlagstage" value={r.rainDays ? num(c.rainDay.value) : '–'} compare={r.rainDays ? versus(c.rainDay) : null} definition="Tage mit mindestens 1 mm Niederschlag." />
-          <Metric label="Trockentage" value={r.rainDays ? num(c.dryDay.value) : '–'} compare={r.rainDays ? versus(c.dryDay) : null} definition="Tage mit weniger als 1 mm Niederschlag. Tage ohne Messwert zählen nicht." />
-          <p className="mt-2 text-[11px] text-muted-foreground">{num(r.rainDays)} Tage mit Niederschlagsmessung</p>
-        </ClimateTile>
+        <BarTile icon={Thermometer} title="Warme und kalte Tage" color={TONE[assessment?.temperature.tone ?? 'neutral']}>
+          <DayBar label="Sommertage" v={c.summer} color={C.warm} definition="Tage mit einer Höchsttemperatur ab 25 °C; Hitzetage sind darin enthalten." />
+          <DayBar label="Hitzetage" v={c.hot} color={C.hot} definition="Tage mit einer Höchsttemperatur ab 30 °C." />
+          <DayBar label="Sehr heisse Tage" v={c.veryHot} color="#ff4d6d" definition="Tage mit einer Höchsttemperatur ab 35 °C." />
+          <DayBar label="Tropennächte" v={c.tropical} color={C.gold} definition="Tage, an denen die Temperatur nie unter 20 °C fiel; aus dem Tiefstwert des Kalendertages abgeleitet." />
+          <DayBar label="Frosttage" v={c.frost} color={C.frost} definition="Tage mit einer Tiefsttemperatur unter 0 °C; Eistage sind darin enthalten." />
+          <DayBar label="Eistage" v={c.ice} color={C.ice} definition="Tage mit Dauerfrost: Die Höchsttemperatur blieb unter 0 °C." />
+        </BarTile>
+        <BarTile icon={CloudRain} title="Nasse und trockene Tage" color={TONE[assessment?.rain.tone ?? 'neutral']}>
+          <DayBar label="Niederschlagstage" v={c.rainDay} known={r.rainDays > 0} color={C.rain} definition="Tage mit mindestens 1 mm Niederschlag." />
+          <DayBar label="Trockentage" v={c.dryDay} known={r.rainDays > 0} color={C.gold} definition="Tage mit weniger als 1 mm Niederschlag. Tage ohne Messwert zählen nicht." />
+        </BarTile>
       </div>
 
-      <section aria-label="Jahresübersicht in Grafiken" className="mt-6"><h3 className="px-1 text-base font-semibold">Das Jahr in Grafiken</h3><Charts r={r} refName={ref} /></section>
+      <section aria-label="Jahresübersicht in Grafiken" className="mt-5"><h3 className="px-1 text-base font-semibold">Das Jahr in Grafiken</h3><Charts r={r} refName={ref} /></section>
+
+      <section aria-label="Die Extreme des Jahres" className="mt-5"><h3 className="mb-2 px-1 text-base font-semibold">Die Extreme des Jahres</h3>
+        <ul className="grid grid-cols-2 gap-y-1 rounded-lg bg-card py-1 shadow-md sm:grid-cols-3 lg:grid-cols-5">{list.flatMap(item => item.e ? [<Extreme key={item.label} icon={item.icon} color={item.color} label={item.label} value={item.e.value} when={item.e.when} />] : [])}</ul>
+      </section>
 
       <p className="mt-4 px-1 text-xs text-muted-foreground">Messwerte: Station {data?.station?.name ?? ''}, abgeschlossene Kalendertage (Europe/Zurich); fehlende Tage werden nicht als null gezählt.{norm && <> Langjähriger Schnitt {norm.from}–{norm.to} der Station {norm.station}, berechnet aus den offiziellen Tageswerten ({norm.source}), jeweils nur für die Tage mit eigenem Messwert. Es ist nicht der homogenisierte Normwert der MeteoSchweiz und gilt für den Standort Güttingen.</>}</p>
     </>}

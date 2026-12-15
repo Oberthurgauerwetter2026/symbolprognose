@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { ChevronLeft, ChevronRight, CloudRain, Map as MapIcon, MapPin, Thermometer, type LucideIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Choice } from '@/components/stations/controls';
@@ -41,10 +41,35 @@ export type ClimateView = 'region' | 'station';
 export function ClimateHead({ years, year, view, onYear, onView }: { years: number[]; year: number | null; view: ClimateView; onYear: (year: number) => void; onView: (view: ClimateView) => void }) {
   const index = year === null ? -1 : years.indexOf(year), prev = years[index - 1], next = index >= 0 ? years[index + 1] : undefined;
   const arrow = 'size-9 shrink-0 rounded-full bg-white/10 hover:bg-white/20 [&_svg]:size-5';
+  // Filmstreifen: alle Jahre nebeneinander, das gewählte rastet in der Mitte ein; Wischen wählt das Jahr in der Mitte.
+  const strip = useRef<HTMLDivElement>(null), settle = useRef<number | undefined>(undefined), mounted = useRef(false);
+  const middle = (el: HTMLElement) => el.offsetLeft + el.offsetWidth / 2;
+  const center = (y: number, smooth: boolean) => {
+    const box = strip.current, el = box?.querySelector<HTMLElement>(`[data-year="${y}"]`);
+    if (!box || !el) return;
+    box.scrollTo({ left: middle(el) - box.clientWidth / 2, behavior: smooth && !window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto' });
+  };
+  useEffect(() => { if (year === null || years.length === 0) return; center(year, mounted.current); mounted.current = true; }, [year, years.length]);
+  useEffect(() => () => window.clearTimeout(settle.current), []);
+  const onScroll = () => {
+    window.clearTimeout(settle.current);
+    settle.current = window.setTimeout(() => {
+      const box = strip.current; if (!box) return;
+      const mid = box.scrollLeft + box.clientWidth / 2;
+      let best: HTMLElement | null = null, dist = Infinity;
+      box.querySelectorAll<HTMLElement>('[data-year]').forEach(el => { const d = Math.abs(middle(el) - mid); if (d < dist) { dist = d; best = el; } });
+      const y = Number((best as HTMLElement | null)?.dataset['year']);
+      if (Number.isInteger(y) && y !== year) onYear(y);
+    }, 180);
+  };
   return <div className="mb-3 rounded-lg bg-card px-3 py-2 shadow-md sm:px-4 sm:py-3">
-    {year !== null && <div role="group" aria-label="Jahr" className="flex items-center justify-center gap-3 sm:gap-4">
+    {year !== null && <div role="group" aria-label="Jahr" className="mx-auto grid max-w-xl grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2">
       <Button size="icon" variant="ghost" className={arrow} aria-label="Vorheriges Jahr" disabled={prev === undefined} onClick={() => { if (prev !== undefined) onYear(prev); }}><ChevronLeft /></Button>
-      <h2 className="min-w-20 text-center text-2xl font-bold leading-none tabular-nums sm:text-3xl" aria-live="polite" data-testid="climate-year">{year}</h2>
+      <div ref={strip} onScroll={onScroll} data-testid="climate-years" className="relative flex snap-x snap-mandatory items-center overflow-x-auto overscroll-x-contain px-[calc(50%-2rem)] [scrollbar-width:none] [mask-image:linear-gradient(90deg,transparent,black_28%,black_72%,transparent)]">
+        {years.map(y => <button key={y} type="button" data-year={y} aria-current={y === year ? 'true' : undefined} aria-label={`Jahr ${y}`} {...(y === year ? { 'data-testid': 'climate-year' } : {})}
+          onClick={() => { center(y, true); if (y !== year) onYear(y); }}
+          className="h-11 w-16 shrink-0 snap-center rounded-md text-center text-base font-medium leading-none tabular-nums text-muted-foreground outline-hidden transition-[font-size,color] focus-visible:ring-2 focus-visible:ring-white/70 aria-[current=true]:text-2xl aria-[current=true]:font-bold aria-[current=true]:text-card-foreground">{y}</button>)}
+      </div>
       <Button size="icon" variant="ghost" className={arrow} aria-label="Nächstes Jahr" disabled={next === undefined} onClick={() => { if (next !== undefined) onYear(next); }}><ChevronRight /></Button>
     </div>}
     <div role="group" aria-label="Ansicht" className="mt-2 flex justify-center gap-1">
