@@ -83,15 +83,15 @@ export default function AtmospherePanel({ start }: { start?: TileId }) {
       setPlaying(false);
       setIndex(next);
     };
-    window.addEventListener('keydown', key);
-    return () => window.removeEventListener('keydown', key);
+    window.addEventListener('keydown', key, true);
+    return () => window.removeEventListener('keydown', key, true);
   }, [at, count]);
   const l850 = picked?.levels.find(l => l.p === 850), tw850 = l850 ? thetaW(l850.t, l850.rh, 850) : null, s = picked?.surface, sb = a?.surfaceParcel, ml = a?.mixed;
   const speed = (ms: number | null | undefined) => ms == null ? '–' : `${ms.toFixed(1)} m/s (${Math.round(ms * 1.944)} kn)`;
   const tile = (id: TileId) => ({ id, open: open === id, onToggle: () => { setAlt(false); setOpen(open === id ? null : id); } });
   const shown = (id: TileId) => open === null || open === id;
   const swap = (label: string) => ({ label: alt ? 'Diagramm' : label, on: alt, toggle: () => setAlt(v => !v) });
-  return <div className="flex min-h-0 flex-col gap-2 lg:h-full">
+  return <div tabIndex={-1} onPointerDownCapture={e => e.currentTarget.focus({ preventScroll: true })} className="flex min-h-0 flex-col gap-2 lg:h-full">
     <div className="flex flex-wrap items-center gap-2">
       <select aria-label="Standort" className="h-8 rounded-md border border-input bg-background px-2 text-sm text-foreground" value={place} onChange={e => { setPlace(e.target.value); setIndex(0); }}>{AIR_PLACES.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
       <Button size="sm" variant="outline" onClick={() => { setNow(Date.now()); setIndex(0); }}>Jetzt</Button>
