@@ -133,6 +133,12 @@ export const humidityRgb = (rh: number) => ramp(HUMIDITY_STOPS, rh);
 const COMPASS = ['N','NO','O','SO','S','SW','W','NW'];
 export const compass = (deg: number) => COMPASS[Math.round((((deg%360)+360)%360)/45)%8]!;
 
+/** Left/right arrows move the shared model cursor by one hour, wrapping like the time-bar buttons. */
+export function airArrowStep(key: string, index: number, count: number): number | null {
+  if (count < 1 || (key !== 'ArrowLeft' && key !== 'ArrowRight')) return null;
+  return (index + (key === 'ArrowLeft' ? -1 : 1) + count) % count;
+}
+
 /** Nearby valid measurements, never a reconstructed radiosonde profile. */
 export function airObservations(stations: LayerStation[], place: {lat:number;lon:number}, now:number) {
  return stations.filter(s=>s.temperature!=null && Number.isFinite(s.temperature) && dewpoint(s.temperature,s.humidity)!==null && s.t<=now && now-s.t<=45*60000)

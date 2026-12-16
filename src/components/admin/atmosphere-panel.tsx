@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { List, Maximize2, Minimize2, Pause, Play, RefreshCw, SkipBack, SkipForward } from 'lucide-react';
-import { AIR_PLACES, HUMIDITY_STOPS, SPEED_STOPS, airObservations, compass, dewpoint, airFromNow, humidityRgb, loadAtmosphere, okta, speedRgb, thetaE, thetaW, zeroHeights, type AirHour } from '@/lib/atmosphere';
+import { AIR_PLACES, HUMIDITY_STOPS, SPEED_STOPS, airArrowStep, airObservations, compass, dewpoint, airFromNow, humidityRgb, loadAtmosphere, okta, speedRgb, thetaE, thetaW, zeroHeights, type AirHour } from '@/lib/atmosphere';
 import { airProfile, bulkShear, heightAtPressure, helicity, liftParcel, mixedParcel, precipitableWater, stormMotion, surfaceParcel } from '@/lib/convection';
 import { getLayerStations, getSunStations } from '@/lib/current-conditions.functions';
 import { tempRgb } from '@/lib/snowcast-view';
@@ -72,6 +72,20 @@ export default function AtmospherePanel({ start }: { start?: TileId }) {
   const count = hours.length;
   useEffect(() => { if (!playing || count < 2) return; const id = setInterval(() => setIndex(i => (Math.min(i, count - 1) + 1) % count), pace); return () => clearInterval(id); }, [playing, pace, count]);
   const step = (by: number) => { setPlaying(false); setIndex((at + by + count) % count); };
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      const target = e.target;
+      if (target instanceof HTMLElement && (target.isContentEditable || target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) return;
+      const next = airArrowStep(e.key, at, count);
+      if (next === null) return;
+      e.preventDefault();
+      setPlaying(false);
+      setIndex(next);
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [at, count]);
   const l850 = picked?.levels.find(l => l.p === 850), tw850 = l850 ? thetaW(l850.t, l850.rh, 850) : null, s = picked?.surface, sb = a?.surfaceParcel, ml = a?.mixed;
   const speed = (ms: number | null | undefined) => ms == null ? '–' : `${ms.toFixed(1)} m/s (${Math.round(ms * 1.944)} kn)`;
   const tile = (id: TileId) => ({ id, open: open === id, onToggle: () => { setAlt(false); setOpen(open === id ? null : id); } });
@@ -127,7 +141,7 @@ export default function AtmospherePanel({ start }: { start?: TileId }) {
           <Hodograph profile={a.profile} storm={a.storm} />
         </Tile> : null}
       </div>
-      <section aria-label="Zeitsteuerung" data-testid="air-timebar" className="sticky bottom-2 z-20 shrink-0 rounded-lg border border-border bg-card/95 px-3 py-2 shadow-lg backdrop-blur lg:static">
+      <section aria-label="Zeitsteuerung" aria-keyshortcuts="ArrowLeft ArrowRight" data-testid="air-timebar" className="sticky bottom-2 z-20 shrink-0 rounded-lg border border-border bg-card/95 px-3 py-2 shadow-lg backdrop-blur lg:static">
         <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
           <div className="flex items-center gap-1">
             <Button size="icon" variant="ghost" aria-label="Eine Stunde zurück" onClick={() => step(-1)}><SkipBack className="size-4" /></Button>
