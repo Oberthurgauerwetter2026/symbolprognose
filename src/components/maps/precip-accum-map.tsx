@@ -3,6 +3,7 @@ import { SourceFooter } from "@/components/source-footer";
 import { ForeignReliefLayers } from "./foreign-relief-layers";
 import { RadarPageGradient } from "./radar-page-gradient";
 import { DockZoomControl } from "./map-dock";
+import { keyboardInput } from "@/lib/keyboard-nav";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { FeatureCollection } from "geojson";
 import { MapContainer, TileLayer, GeoJSON, ImageOverlay, Marker, Tooltip, useMapEvents, useMap } from "react-leaflet";
@@ -159,7 +160,21 @@ function HoverProbe({ values, gridLat, gridLon, onHover }: { values: number[]; g
     if (v == null || !Number.isFinite(v)) return onHover(null);
     onHover({ x: e.containerPoint.x, y: e.containerPoint.y, v });
   };
-  useMapEvents({ mousemove: update, click: update, mouseout: () => onHover(null), dragstart: () => onHover(null) });
+  const map = useMapEvents({ mousemove: update, click: update, mouseout: () => onHover(null), dragstart: () => onHover(null) });
+  // Tastatur: ist die Karte per Tab fokussiert, zeigt die Anzeige den Wert in der Kartenmitte und folgt den Pfeiltasten.
+  useEffect(() => {
+    const el = map.getContainer();
+    const probe = () => {
+      if (document.activeElement !== el || !keyboardInput()) return;
+      const c = map.getCenter(), size = map.getSize(), v = valueAt(values, gridLat, gridLon, c.lat, c.lng);
+      onHover(v == null || !Number.isFinite(v) ? null : { x: size.x / 2, y: size.y / 2, v });
+    };
+    const off = () => onHover(null);
+    el.addEventListener("focus", probe);
+    el.addEventListener("blur", off);
+    map.on("move", probe);
+    return () => { el.removeEventListener("focus", probe); el.removeEventListener("blur", off); map.off("move", probe); };
+  }, [map, values, gridLat, gridLon, onHover]);
   return null;
 }
 

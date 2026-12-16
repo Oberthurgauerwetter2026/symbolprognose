@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { keyboardInput } from "@/lib/keyboard-nav";
+import { useEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent } from "react";
 import { GeoJSON, MapContainer, Marker, TileLayer, useMap } from "react-leaflet";
 import type { FeatureCollection } from "geojson";
 import lake from "@/data/lake.json";
@@ -105,8 +106,23 @@ export function ExtremesMap({ stations, stat, generousPadding = false, regionSty
     const point = map.latLngToContainerPoint(marker.getLatLng());
     setHover({ id: s.id, x: point.x, y: point.y, w: map.getSize().x });
   };
+  // Tastatur (nur Live-Karte): Stationen sind per Tab erreichbar, der Fokus zeigt das Infofenster, Esc schliesst es.
+  const markers = useRef(new Map<string, L.Marker>());
+  useEffect(() => {
+    if (!regionStyle) return;
+    for (const s of stations) markers.current.get(s.id)?.getElement()?.setAttribute("aria-label", `${s.name}: Messwerte anzeigen`);
+  });
+  const focusStation = (target: EventTarget) => {
+    const el = target instanceof Element ? target.closest(".leaflet-marker-icon") : null;
+    if (!el || !keyboardInput()) return;
+    for (const s of stations) { const m = markers.current.get(s.id); if (m?.getElement() === el) return show(s, m); }
+  };
   return (
-    <div className="relative h-full w-full">
+    <div className="relative h-full w-full" {...(regionStyle ? {
+      onFocus: (e: FocusEvent) => focusStation(e.target),
+      onBlur: (e: FocusEvent) => { if (e.target instanceof Element && e.target.closest(".leaflet-marker-icon")) setHover(null); },
+      onKeyDown: (e: KeyboardEvent) => { if (e.key === "Escape") setHover(null); },
+    } : {})}>
     <MapContainer bounds={BOUNDS} zoomSnap={0} zoomControl={false} attributionControl={false} scrollWheelZoom={false} dragging={false} doubleClickZoom={false}
       className="h-full w-full" style={{ background: regionStyle ? "#ebefeb" : "#eef2f5" }}>
       <Fit generousPadding={generousPadding} />
@@ -119,8 +135,9 @@ export function ExtremesMap({ stations, stat, generousPadding = false, regionSty
         const value = s[stat];
         const markerIcon = icons.get(s.id);
         if (typeof value !== "number" || !Number.isFinite(value) || !markerIcon) return null;
-        return <Marker key={s.id} {...(regionStyle ? {} : { title: s.name })} alt={s.name} position={[s.lat, s.lon]} icon={markerIcon} zIndexOffset={1000} interactive={regionStyle} keyboard={false}
-          {...(regionStyle ? { eventHandlers: { mouseover: (e: L.LeafletMouseEvent) => show(s, e.target as L.Marker), mouseout: () => setHover(null), click: (e: L.LeafletMouseEvent) => show(s, e.target as L.Marker) } } : {})} />;
+        return <Marker key={s.id} {...(regionStyle ? {} : { title: s.name })} alt={s.name} position={[s.lat, s.lon]} icon={markerIcon} zIndexOffset={1000} interactive={regionStyle} keyboard={regionStyle}
+          ref={(m) => { if (m) markers.current.set(s.id, m); else markers.current.delete(s.id); }}
+          {...(regionStyle ? { eventHandlers: { add: (e: L.LeafletEvent) => { (e.target as L.Marker).getElement()?.setAttribute("aria-label", `${s.name}: Messwerte anzeigen`); }, mouseover: (e: L.LeafletMouseEvent) => show(s, e.target as L.Marker), mouseout: () => setHover(null), click: (e: L.LeafletMouseEvent) => show(s, e.target as L.Marker) } } : {})} />;
       })}
     </MapContainer>
     {hover && hovered && <StationCard station={hovered} at={hover} />}

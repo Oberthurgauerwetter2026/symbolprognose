@@ -21,6 +21,7 @@ export function PublicWeatherLayout({ title, home = false, showNavigation = true
   const router = useRouter();
   const queryClient = useQueryClient();
   return <div className="weather-blue weather-page min-h-svh bg-background">
+    <a href="#inhalt" className="skip-link" onClick={(event) => { event.preventDefault(); mainRef.current?.focus(); }}>Zum Inhalt springen</a>
     {home && <PullToRefresh onRefresh={() => {
       onRefresh?.();
       return Promise.all([router.invalidate(), queryClient.invalidateQueries()]);
@@ -47,7 +48,7 @@ export function PublicWeatherLayout({ title, home = false, showNavigation = true
         {home && headerAction && <div className="ml-auto shrink-0">{headerAction}</div>}
       </div>
     </header>
-    <main ref={mainRef} className={`weather-main min-w-0 overflow-x-clip${home ? '' : ' weather-detail morph-card min-h-[calc(100svh-4rem)]'}${wide ? ' weather-wide' : ''}${mobileFit ? ' weather-mobile-product' : ''}`}>
+    <main ref={mainRef} id="inhalt" tabIndex={-1} className={`weather-main min-w-0 overflow-x-clip${home ? '' : ' weather-detail morph-card min-h-[calc(100svh-4rem)]'}${wide ? ' weather-wide' : ''}${mobileFit ? ' weather-mobile-product' : ''}`}>
       {!home && title && <div data-weather-title className={`mx-auto hidden pt-6 lg:block ${titleContainerClassName ?? (wide ? 'weather-wide-header px-4' : 'max-w-6xl px-8')}`}><h1 className="break-words font-display text-2xl font-semibold leading-tight">{title}</h1></div>}
       {children}
     </main>

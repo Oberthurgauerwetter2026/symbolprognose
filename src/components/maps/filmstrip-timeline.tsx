@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { haptic, hapticsAvailable } from "@/lib/haptics";
 import type { Playhead } from "./radar-playback";
+import { ownsArrowKeys, timeKeyStep } from "@/lib/keyboard-nav";
 
 
 /**
@@ -255,6 +256,33 @@ export function FilmstripTimeline({
     haptic(isDayBreak ? [10, 30, 15] : isForecast ? 8 : 4);
   };
 
+  // Tastatur: Pfeile, Pos1/Ende und Bild auf/ab bewegen die Zeit – am Regler selbst und seitenweit,
+  // solange das fokussierte Element die Pfeiltasten nicht selbst braucht (Eingaben, Karten, Diagramme …).
+  const keyStepRef = useRef<(key: string) => boolean>(() => false);
+  keyStepRef.current = (key) => {
+    const next = timeKeyStep(key, idx, frames.length);
+    if (next === null) return false;
+    stopMomentum();
+    if (next !== idx) {
+      if (next !== lastHapticIdxRef.current) {
+        lastHapticIdxRef.current = next;
+        hapticFor(times[next] ?? tMin);
+      }
+      onChange(next);
+    }
+    return true;
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      if (ownsArrowKeys(e.target) || !containerRef.current?.offsetParent) return;
+      if (keyStepRef.current(e.key)) e.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   const onDown = (e: React.PointerEvent) => {
     stopMomentum();
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
@@ -425,25 +453,11 @@ export function FilmstripTimeline({
         aria-valuemax={frames.length - 1}
         aria-valuenow={idx}
         tabIndex={0}
+        aria-valuetext={formatBubble(new Date(times[idx] ?? tMin))}
+        aria-keyshortcuts="ArrowLeft ArrowRight Home End"
         onKeyDown={(e) => {
-          if (e.key === "ArrowLeft" || e.key === "ArrowRight") stopMomentum();
-          if (e.key === "ArrowLeft") {
-            e.preventDefault();
-            const next = Math.max(0, idx - 1);
-            if (next !== lastHapticIdxRef.current) {
-              lastHapticIdxRef.current = next;
-              hapticFor(times[next] ?? tMin);
-            }
-            onChange(next);
-          } else if (e.key === "ArrowRight") {
-            e.preventDefault();
-            const next = Math.min(frames.length - 1, idx + 1);
-            if (next !== lastHapticIdxRef.current) {
-              lastHapticIdxRef.current = next;
-              hapticFor(times[next] ?? tMin);
-            }
-            onChange(next);
-          }
+          if (e.altKey || e.ctrlKey || e.metaKey) return;
+          if (keyStepRef.current(e.key)) { e.preventDefault(); e.stopPropagation(); }
         }}
         onPointerDown={onDown}
         onPointerMove={onMove}

@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect } from "react";
+import { trackInputModality } from "@/lib/keyboard-nav";
 
 import {
   Outlet,
@@ -168,6 +169,7 @@ function RootComponent() {
 
   // Unbehandelte Fehler protokollieren, damit Abstürze nachvollziehbar sind.
   useEffect(() => installClientErrorReporter(), []);
+  useEffect(() => trackInputModality(), []);
 
   // Besuche pro Tag für die Redaktion zählen (ohne Redaktion und Einbettungen).
   const visitPath = useRouterState({ select: (s) => s.location.pathname });

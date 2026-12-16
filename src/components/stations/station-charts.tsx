@@ -63,7 +63,7 @@ function Chart({ points, win, metric, buckets }: { points: SeriesPoint[]; win: S
   // «auto» liefert runde Achsenwerte; ohne Regen bräuchte die Achse sonst eine Spanne von null.
   const wet = buckets.some(b => (b.rain ?? 0) > 0), windy = points.some(p => (p.gust ?? p.wind ?? 0) > 0);
   if (metric === 'rain') return <ResponsiveContainer width="100%" height="100%">
-    <ComposedChart data={buckets} margin={{ top: 8, right: -6, left: 0, bottom: 0 }}>
+    <ComposedChart accessibilityLayer data={buckets} margin={{ top: 8, right: -6, left: 0, bottom: 0 }}>
       <CartesianGrid stroke={GRID} vertical={false} />
       <XAxis dataKey="label" ticks={raw && days === 1 && buckets.length > 25 ? buckets.filter(b => timeTicks(win).includes(b.t)).map(b => b.label) : undefined} tick={TICK} stroke={GRID} tickLine={false} minTickGap={14} interval="preserveStartEnd" />
       <YAxis yAxisId="bar" tick={TICK} stroke={GRID} tickLine={false} width={64} domain={wet ? [0, 'auto'] : [0, 1]} unit=" mm" />
@@ -79,7 +79,7 @@ function Chart({ points, win, metric, buckets }: { points: SeriesPoint[]; win: S
   // Farbfläche unter der Hauptkurve, wie in den Stationsgrafiken des Weather Hub.
   const area = (key: (typeof FILLS)[number], axis = 'main', width = 2) => <Area key={key} yAxisId={axis} dataKey={key} stroke={C[key]} strokeWidth={width} fill={`url(#${key}-fill)`} baseValue={key === 'hum' || key === 'wind' || key === 'gust' || (key === 'temp' && frost !== null) ? 0 : 'dataMin'} dot={false} connectNulls={false} isAnimationActive={false} />;
   return <ResponsiveContainer width="100%" height="100%">
-    <ComposedChart data={points} margin={metric === 'dew' ? { ...margin, right: 0 } : margin}>
+    <ComposedChart accessibilityLayer data={points} margin={metric === 'dew' ? { ...margin, right: 0 } : margin}>
       <defs>{FILLS.map(key => <linearGradient key={key} id={`${key}-fill`} x1="0" y1="0" x2="0" y2="1">
         <stop offset="0%" stopColor={C[key]} stopOpacity={0.32} />
         {key === 'temp' && frost !== null ? <>

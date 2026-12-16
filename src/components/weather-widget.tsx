@@ -809,6 +809,9 @@ function CompactHourlyStrip({
       <div className="relative overflow-hidden">
         <div
           ref={scrollerRef}
+          tabIndex={0}
+          role="region"
+          aria-label="Nächste Stunden, mit den Pfeiltasten seitlich verschiebbar"
           className="touch-pan-x overflow-x-auto overscroll-x-contain overscroll-y-none no-scrollbar"
         >
           <div className="inline-flex min-w-full flex-col">
@@ -1442,6 +1445,9 @@ function DetailPanel({
           <div
             ref={scrollerRef}
             data-local-scroller={appView ? "" : undefined}
+            tabIndex={0}
+            role="region"
+            aria-label="Stundenprognose, mit den Pfeiltasten seitlich verschiebbar"
             className="h-full touch-pan-x overflow-x-auto overscroll-x-contain overscroll-y-none no-scrollbar scroll-smooth snap-x"
           >
             <div className="inline-flex min-w-full flex-col">

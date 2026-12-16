@@ -934,12 +934,32 @@ function WarnMapInner({ bare = false, snapshot = false, tall = false, mobileShee
                 const path = layer as L.Path;
                 const enter = () => path.setStyle(hoverRef.current(feature as Feature));
                 const leave = () => path.setStyle(styleRef.current(feature as Feature));
-                layer.on("click", (e) => {
-                  // Nicht an die Karte weiterreichen: deren Klick schliesst das Handy-Pop-Fenster.
-                  L.DomEvent.stopPropagation(e);
+                const toggle = () => {
                   setSubscribeOpen(false);
                   setSubscribeTarget(null);
                   setSelected((cur) => (cur === id ? null : id));
+                };
+                layer.on("click", (e) => {
+                  // Nicht an die Karte weiterreichen: deren Klick schliesst das Handy-Pop-Fenster.
+                  L.DomEvent.stopPropagation(e);
+                  toggle();
+                });
+                // Tastatur: jede Gemeinde ist per Tab erreichbar, Enter oder Leertaste öffnet ihre Warnungen.
+                layer.on("add", () => {
+                  const el = path.getElement();
+                  if (!el || el.hasAttribute("tabindex")) return;
+                  el.setAttribute("tabindex", "0");
+                  el.setAttribute("role", "button");
+                  el.setAttribute("aria-label", `${name}: Warnungen anzeigen`);
+                  el.addEventListener("keydown", (ev) => {
+                    const key = (ev as KeyboardEvent).key;
+                    if (key !== "Enter" && key !== " ") return;
+                    ev.preventDefault();
+                    ev.stopPropagation();
+                    toggle();
+                  });
+                  el.addEventListener("focus", enter);
+                  el.addEventListener("blur", leave);
                 });
                 layer.on("mouseover", enter);
                 layer.on("mouseout", leave);

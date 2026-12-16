@@ -296,7 +296,7 @@ function SpotMarker({
       {...(hasWarning
         ? {
             eventHandlers: { click: () => openWarnPage() },
-            keyboard: false,
+            keyboard: true,
             title: "Warnungen anzeigen",
           }
         : {})}

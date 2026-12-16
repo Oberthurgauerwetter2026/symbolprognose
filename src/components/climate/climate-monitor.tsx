@@ -101,7 +101,7 @@ function Charts({ r, refName: ref, tempRef }: { r: ClimateReport; refName: strin
   const partial = r.running ? ' Der laufende Monat ist ein Zwischenstand.' : '';
   return <div className="mt-3 grid gap-3 lg:grid-cols-2">
     {ref && <Chart title="Temperatur: Abweichung pro Monat" note={`Monatsmittel gegenüber ${tempRef ?? ref}.${partial}`} label="Balkendiagramm der monatlichen Temperaturabweichung" legend={[{ name: 'wärmer als der langjährige Schnitt', color: C.plus }, { name: 'kühler als der langjährige Schnitt', color: C.minus }]}>
-      <ResponsiveContainer width="100%" height="100%"><BarChart data={months} margin={{ top: 8, right: 6, left: -14, bottom: 0 }}>
+      <ResponsiveContainer width="100%" height="100%"><BarChart accessibilityLayer data={months} margin={{ top: 8, right: 6, left: -14, bottom: 0 }}>
         <CartesianGrid stroke={GRID} vertical={false} /><XAxis dataKey="m" {...axis} interval={0} /><YAxis {...axis} width={48} tickFormatter={(v: number) => signed(v, 0)} />
         <Tooltip isAnimationActive={false} cursor={cursor} content={(s: TipState<MonthPoint>) => { const p = s.payload?.[0]?.payload; return <Tip active={s.active} title={`${p?.name ?? ''} ${r.year}`} rows={p && p.dev !== null && p.tavg !== null && p.tavgNorm !== null ? [{ name: 'Abweichung', value: `${signed(p.dev, 1)} °C` }, { name: 'Monatsmittel', value: `${num(p.tavg, 1)} °C` }, { name: 'Langjähriger Schnitt', value: `${num(p.tavgNorm, 1)} °C` }] : []} />; }} />
         <ReferenceLine y={0} stroke="rgba(255,255,255,0.6)" />
@@ -109,7 +109,7 @@ function Charts({ r, refName: ref, tempRef }: { r: ClimateReport; refName: strin
       </BarChart></ResponsiveContainer>
     </Chart>}
     <Chart title="Niederschlag pro Monat" note={ref ? `Monatssummen in mm, daneben ${ref}.${partial}` : 'Monatssummen in mm.'} label="Balkendiagramm der monatlichen Niederschlagssummen" legend={[{ name: `${r.year}`, color: C.rain }, ...(ref ? [{ name: 'Langjähriger Schnitt', color: C.norm }] : [])]}>
-      <ResponsiveContainer width="100%" height="100%"><BarChart data={months} margin={{ top: 8, right: 6, left: -14, bottom: 0 }} barGap={1}>
+      <ResponsiveContainer width="100%" height="100%"><BarChart accessibilityLayer data={months} margin={{ top: 8, right: 6, left: -14, bottom: 0 }} barGap={1}>
         <CartesianGrid stroke={GRID} vertical={false} /><XAxis dataKey="m" {...axis} interval={0} /><YAxis {...axis} width={48} />
         <Tooltip isAnimationActive={false} cursor={cursor} content={(s: TipState<MonthPoint>) => { const p = s.payload?.[0]?.payload; return <Tip active={s.active} title={`${p?.name ?? ''} ${r.year}`} rows={p && p.rain !== null ? [{ name: 'Gemessen', value: `${num(p.rain, 1)} mm`, color: C.rain }, ...(p.rainNorm !== null ? [{ name: 'Langjähriger Schnitt', value: `${num(p.rainNorm, 1)} mm`, color: C.norm }] : [])] : []} />; }} />
         <Bar dataKey="rain" fill={C.rain} radius={[3, 3, 0, 0]} isAnimationActive={false} />
@@ -117,7 +117,7 @@ function Charts({ r, refName: ref, tempRef }: { r: ClimateReport; refName: strin
       </BarChart></ResponsiveContainer>
     </Chart>
     <Chart title="Kenntage pro Monat" note="Hitzetage sind Teil der Sommertage, Eistage Teil der Frosttage." label="Gestapeltes Balkendiagramm der Sommer-, Hitze-, Frost- und Eistage pro Monat" legend={[{ name: 'Sommertage 25 bis 29,9 °C', color: C.warm }, { name: 'Hitzetage ab 30 °C', color: C.hot }, { name: 'Frosttage', color: C.frost }, { name: 'Eistage', color: C.ice }]}>
-      <ResponsiveContainer width="100%" height="100%"><BarChart data={months} margin={{ top: 8, right: 6, left: -14, bottom: 0 }}>
+      <ResponsiveContainer width="100%" height="100%"><BarChart accessibilityLayer data={months} margin={{ top: 8, right: 6, left: -14, bottom: 0 }}>
         <CartesianGrid stroke={GRID} vertical={false} /><XAxis dataKey="m" {...axis} interval={0} /><YAxis {...axis} width={48} allowDecimals={false} />
         <Tooltip isAnimationActive={false} cursor={cursor} content={(s: TipState<MonthPoint>) => { const p = s.payload?.[0]?.payload; return <Tip active={s.active} title={`${p?.name ?? ''} ${r.year}`} rows={p ? [{ name: 'Sommertage', value: num(p.summerOnly + p.hot), color: C.warm }, { name: 'davon Hitzetage', value: num(p.hot), color: C.hot }, { name: 'Frosttage', value: num(p.frostOnly + p.ice), color: C.frost }, { name: 'davon Eistage', value: num(p.ice), color: C.ice }] : []} />; }} />
         <Bar dataKey="summerOnly" stackId="k" fill={C.warm} isAnimationActive={false} /><Bar dataKey="hot" stackId="k" fill={C.hot} isAnimationActive={false} />
@@ -125,7 +125,7 @@ function Charts({ r, refName: ref, tempRef }: { r: ClimateReport; refName: strin
       </BarChart></ResponsiveContainer>
     </Chart>
     <Chart title="Niederschlag im Jahresverlauf" note={ref ? `Aufsummiert seit 1. Januar, gestrichelt ${ref}.` : 'Aufsummiert seit 1. Januar.'} label="Liniendiagramm der aufsummierten Niederschlagsmenge" legend={[{ name: `${r.year}`, color: C.rain }, ...(ref ? [{ name: 'Langjähriger Schnitt', color: '#ffffff', dashed: true }] : [])]}>
-      <ResponsiveContainer width="100%" height="100%"><LineChart data={r.cumulative} margin={{ top: 8, right: 6, left: -14, bottom: 0 }}>
+      <ResponsiveContainer width="100%" height="100%"><LineChart accessibilityLayer data={r.cumulative} margin={{ top: 8, right: 6, left: -14, bottom: 0 }}>
         <CartesianGrid stroke={GRID} vertical={false} /><XAxis dataKey="day" {...axis} ticks={firsts} interval={0} tickFormatter={(d: string) => MONTHS[Number(d.slice(5, 7)) - 1]?.slice(0, 1) ?? ''} /><YAxis {...axis} width={48} tickFormatter={(v: number) => num(v)} />
         <Tooltip isAnimationActive={false} content={(s: TipState<ClimateReport['cumulative'][number]>) => { const p = s.payload?.[0]?.payload; return <Tip active={s.active} title={p ? dateCH(p.day) : ''} rows={p ? [{ name: 'Gemessen', value: `${num(p.rain, 1)} mm`, color: C.rain }, ...(p.norm !== null ? [{ name: 'Langjähriger Schnitt', value: `${num(p.norm, 1)} mm` }] : [])] : []} />; }} />
         {ref && <Line dataKey="norm" stroke="rgba(255,255,255,0.8)" strokeDasharray="5 4" strokeWidth={1.5} dot={false} isAnimationActive={false} />}

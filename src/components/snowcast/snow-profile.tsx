@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import { useAnalyses } from "@/components/snowcast/section-chart";
 import { WindFlow, type FlowField } from "@/components/snowcast/wind-flow";
 import { nearbySnowcastPlace, snowcastPeaks } from "@/lib/snowcast-places";
@@ -261,6 +261,17 @@ export function SnowProfile({ hour, marks, terrain, layers: chosen, cursor, onCu
     window.clearTimeout(hide.current);
     if (e.pointerType === "mouse") onCursor(null); else hide.current = window.setTimeout(() => onCursor(null), 3500);
   };
+  // Tastatur: Pfeile links/rechts fahren die Strecke ab, auf/ab die Höhe; Esc blendet die Anzeige aus.
+  const keyMove = (e: KeyboardEvent<SVGSVGElement>) => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.key === "Escape") { onCursor(null); return; }
+    const dx = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0, dz = e.key === "ArrowDown" ? -1 : e.key === "ArrowUp" ? 1 : 0;
+    if (!dx && !dz) return;
+    e.preventDefault();
+    window.clearTimeout(hide.current);
+    const from = cursor ?? { km: kmMax / 2, z: top / 2 }, fine = e.shiftKey ? 0.25 : 1;
+    onCursor({ km: Math.max(0, Math.min(kmMax, from.km + dx * fine * kmMax / 50)), z: Math.max(0, Math.min(top, (from.z ?? top / 2) + dz * fine * top / 40)) });
+  };
   const halo = { paintOrder: "stroke" as const, stroke: SC.ink, strokeOpacity: 0.6, strokeWidth: 3 };
   const tipLeft = probe ? x(probe.km) : 0, tipRight = tipLeft > W * 0.58;
 
@@ -268,7 +279,8 @@ export function SnowProfile({ hour, marks, terrain, layers: chosen, cursor, onCu
     <div ref={wrap} data-snowcast-profile className={`relative w-full select-none ${fill ? "h-full" : ""}`} style={fill ? undefined : { height: H }}>
       <canvas ref={canvas} data-x={l} data-y={t} data-w={pw} data-h={ph} className="pointer-events-none absolute" style={{ left: l, top: t, width: pw, height: ph }} aria-hidden />
       {flow && <WindFlow field={flow} left={l} top={t} width={pw} height={ph} />}
-      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="absolute inset-0 touch-pan-y" role="img" aria-label={simple ? "Höhenprofil der Strecke mit Schneefallgrenze" : "Vertikalschnitt mit Temperatur, Wind, Nullgradgrenze und Schneefallgrenze"} fontFamily="SF Pro Text, -apple-system, system-ui, sans-serif" onPointerMove={move} onPointerDown={move} onPointerLeave={leave}>
+      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="absolute inset-0 touch-pan-y" role="img" aria-label={`${simple ? "Höhenprofil der Strecke mit Schneefallgrenze" : "Vertikalschnitt mit Temperatur, Wind, Nullgradgrenze und Schneefallgrenze"}. Pfeiltasten zeigen die Werte entlang der Strecke.`}
+        tabIndex={0} data-arrow-keys aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Escape" onKeyDown={keyMove} onBlur={() => { window.clearTimeout(hide.current); onCursor(null); }} fontFamily="SF Pro Text, -apple-system, system-ui, sans-serif" onPointerMove={move} onPointerDown={move} onPointerLeave={leave}>
         <defs>
           <linearGradient id="sc-terrain" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={SC.terrainTop} /><stop offset="1" stopColor={SC.terrainBottom} /></linearGradient>
           <linearGradient id="sc-band" gradientUnits="userSpaceOnUse" x1="0" y1={t} x2="0" y2={base}><stop offset="0" stopColor={SC.white} stopOpacity="0.16" /><stop offset="1" stopColor={SC.ice} stopOpacity="0.1" /></linearGradient>

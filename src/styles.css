@@ -935,3 +935,18 @@ html.home-return::view-transition-new(product-card) { width: 100%; height: auto;
 .leaflet-tooltip.sc-place::before { display: none; }
 .sc-km { position: absolute; transform: translate(-50%, -150%); padding: 0 5px; border-radius: 4px; background: rgb(18 45 77 / 0.9); color: #dbe8f5; font: 600 10px/15px "SF Pro Text", -apple-system, system-ui, sans-serif; white-space: nowrap; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .sc-flake, .sc-drop, .sc-wind, .sc-in { animation: none; } }
+
+/* Tastaturbedienung: jedes per Tab erreichte Bedienelement zeigt einen zweifarbigen Rahmen (innen Nachtblau, aussen Weiss),
+   der auf hellen wie auf blauen Flächen sichtbar bleibt. Bewusst ausserhalb der Tailwind-Ebenen, damit einzelne
+   `outline-none`-Klassen ihn nicht entfernen; `:where` hält die Regel schwach, damit gezielte Fokusregeln einzelner
+   Bauteile weiter gelten. Textfelder behalten ihre eigene Fokusdarstellung. */
+:where(a, button, summary, [tabindex], [role="slider"], [role="tab"], input:is([type="checkbox"], [type="radio"], [type="range"], [type="file"])):where(:not([tabindex="-1"])):focus-visible { outline: 2px solid #ffffff; outline-offset: 2px; box-shadow: 0 0 0 2px #183f6b; }
+/* Wo ein Rahmen ausserhalb abgeschnitten würde (flächenfüllende Links, Rollbereiche, Knopfgruppen mit Beschnitt), liegt er innen. */
+:where([class~="inset-0"], [role="region"][tabindex], [class~="overflow-hidden"] > *, [class~="overflow-hidden"] > * > *, .sums-zoom-control *):where(a, button, [tabindex]):where(:not([tabindex="-1"])):focus-visible { outline-offset: -2px; box-shadow: inset 0 0 0 4px #183f6b; }
+.leaflet-container path.leaflet-interactive:focus-visible { outline: none; stroke: #0b2038; stroke-width: 3.5; stroke-opacity: 1; }
+/* Karte selbst: Rahmen innen über den Kartenebenen, Markengold mit nachtblauer Innenlinie. */
+.leaflet-container:focus-visible { outline: none; box-shadow: none; }
+html[data-input="keyboard"] .leaflet-container:focus-visible::after { content: ""; position: absolute; inset: 0; z-index: 1000; pointer-events: none; border: 3px solid #f6c343; border-radius: inherit; box-shadow: inset 0 0 0 2px #183f6b; }
+.skip-link { position: absolute; left: 0.75rem; top: 0.75rem; z-index: 1000; transform: translateY(-300%); border-radius: 0.5rem; background: #ffffff; padding: 0.6rem 0.9rem; font-weight: 600; color: #183f6b; }
+.skip-link:focus-visible { transform: none; }
+main:focus { outline: none; }
