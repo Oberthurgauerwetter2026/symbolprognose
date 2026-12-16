@@ -42,12 +42,12 @@ function fieldImage(field: RegionField): string | null {
 /**
  * Region tinted by the station values spread between the stations (estimate, clipped to the real boundary); every station
  * sits on top with its own value. Without a field (too few stations) the region stays in the neutral `color`.
- * Markers are a pointer shortcut; the station table is the accessible path.
+ * Each station is a keyboard-reachable button, because the overview deliberately has no separate station table.
  */
-export function ClimateRegion({ color, field, markers, selected, onPick }: { color: string; field: RegionField | null; markers: RegionMarker[]; selected: string | undefined; onPick: (id: string) => void }) {
+export function ClimateRegion({ label, color, field, markers, selected, onPick }: { label: string; color: string; field: RegionField | null; markers: RegionMarker[]; selected: string | undefined; onPick: (id: string) => void }) {
   const [image, setImage] = useState<string | null>(null);
   useEffect(() => { setImage(field ? fieldImage(field) : null); }, [field]);
-  return <svg viewBox={`0 0 ${W} ${H}`} className="block w-full" aria-hidden="true" focusable="false">
+  return <svg viewBox={`0 0 ${W} ${H}`} className="block w-full" role="group" aria-label={label}>
     <defs>
       <linearGradient id="klima-fade-x" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stopColor="#000" /><stop offset="0.08" stopColor="#fff" /><stop offset="0.86" stopColor="#fff" /><stop offset="1" stopColor="#000" /></linearGradient>
       <linearGradient id="klima-fade-y" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#000" /><stop offset="0.14" stopColor="#fff" /><stop offset="0.9" stopColor="#fff" /><stop offset="1" stopColor="#000" /></linearGradient>
@@ -59,12 +59,13 @@ export function ClimateRegion({ color, field, markers, selected, onPick }: { col
     {image && <image href={image} x="0" y="0" width={COLS * CELL} height={ROWS * CELL} preserveAspectRatio="none" clipPath="url(#klima-region)" data-testid="climate-field" />}
     {paths.map((d, i) => <path key={i} d={d} fill={image ? 'none' : color} fillOpacity="0.82" stroke="rgba(11,32,56,0.55)" strokeWidth="0.8" strokeLinejoin="round" />)}
     {markers.map(m => {
-      const x = px(m.lon), y = py(m.lat), w = m.text.length * 6.3 + 12, cx = Math.min(W - w / 2 - 1, Math.max(w / 2 + 1, x)), on = m.id === selected;
-      return <g key={m.id} className="cursor-pointer" onClick={() => onPick(m.id)}>
+      const x = px(m.lon), y = py(m.lat), w = m.text.length * 6 + 8, cx = Math.min(W - w / 2 - 1, Math.max(w / 2 + 1, x)), on = m.id === selected;
+      return <g key={m.id} className="group cursor-pointer outline-hidden" role="button" tabIndex={0} aria-label={`${m.name}: Jahresbericht öffnen`} aria-current={on ? 'true' : undefined}
+        onClick={() => onPick(m.id)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPick(m.id); } }}>
         <title>{m.name}</title>
-        <circle cx={x} cy={y} r="3.6" fill={m.color} stroke="#0b2038" strokeWidth="1.3" />
-        <rect x={cx - w / 2} y={y - 23} width={w} height="17" rx="8.5" fill="#0b2038" fillOpacity="0.92" stroke={on ? '#fff' : 'rgba(255,255,255,0.25)'} strokeWidth={on ? 1.6 : 0.8} />
-        <text x={cx} y={y - 10.6} textAnchor="middle" fontSize="11" fontWeight="700" fill="#fff" style={{ fontVariantNumeric: 'tabular-nums' }}>{m.text}</text>
+        <circle cx={x} cy={y} r="2.7" fill={m.color} stroke="var(--card)" strokeWidth="1" />
+        <rect x={cx - w / 2 - 3} y={y - 23} width={w + 6} height="18" rx="2" fill="transparent" stroke="var(--color-brand-gold)" strokeWidth="1.4" className="opacity-0 group-focus-visible:opacity-100" />
+        <text x={cx} y={y - 11} textAnchor="middle" fontSize="10.5" fontWeight="650" fill="var(--card-foreground)" stroke="var(--card)" strokeWidth="2.6" paintOrder="stroke" strokeLinejoin="round" style={{ fontVariantNumeric: 'tabular-nums' }}>{m.text}</text>
       </g>;
     })}
   </svg>;

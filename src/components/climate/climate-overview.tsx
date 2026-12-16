@@ -9,7 +9,6 @@ import { RAIN_SCALE, TEMP_SCALE, classColor, type ClimateScale } from '@/lib/cli
 import { ClimateRegion, type RegionField, type RegionMarker } from './climate-region';
 import { TONE, dateCH, num, signed } from './climate-monitor';
 
-const NONE = 'Ohne Einordnung';
 const tempText = (s: StationBalance) => s.tempDev === null ? '–' : signed(s.tempDev, 1);
 const rainText = (s: StationBalance) => s.rainRatio === null ? '–' : `${num(s.rainRatio * 100)} %`;
 
@@ -26,13 +25,19 @@ const RAIN_LABELS: [number, string][] = [[1, '15'], [3, '50'], [5, '80'], [6.5, 
 
 function MapTile({ icon: Icon, title, a, value, unit, note, field, legend, markers, selected, onPick }: { icon: LucideIcon; title: string; a: ClimateAssessment; value: string; unit: string; note: string; field: RegionField | null; legend: [number, string][]; markers: RegionMarker[]; selected: string | undefined; onPick: (id: string) => void }) {
   const color = TONE[a.tone];
-  return <section aria-label={title} className="min-w-0 rounded-lg bg-card p-3 shadow-md sm:p-4">
-    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
-      <div className="min-w-0"><h3 className="flex items-center gap-2 text-base font-semibold"><Icon className="size-5 shrink-0" style={{ color }} aria-hidden />{title}</h3><p className="mt-0.5 text-xs font-medium" style={{ color }}>{a.label}</p></div>
-      <p className="text-right text-3xl font-bold leading-none tabular-nums">{value}<span className="ml-1 text-sm font-normal text-muted-foreground">{unit}</span></p>
+  return <section aria-label={title} className="min-w-0 border-white/10 p-4 max-md:border-b max-md:last:border-b-0 sm:p-5 md:p-6">
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
+      <div className="min-w-0">
+        <h3 className="flex items-center gap-2 text-lg font-semibold tracking-tight"><Icon className="size-5 shrink-0" style={{ color }} aria-hidden />{title}</h3>
+        <p className="mt-1 text-sm font-medium" style={{ color }}>{a.label}</p>
+      </div>
+      <div className="text-right">
+        <p className="text-4xl font-semibold leading-none tracking-tight tabular-nums sm:text-5xl">{value}<span className="ml-1 text-base font-normal tracking-normal text-muted-foreground">{unit}</span></p>
+        <p className="mt-1.5 text-[10px] text-muted-foreground">mittlere Station</p>
+      </div>
     </div>
-    <div className="mx-auto mt-1 max-w-md"><ClimateRegion color={color} field={field} markers={markers} selected={selected} onPick={onPick} />{field && <Legend scale={field.scale} labels={legend} unit={unit} />}</div>
-    <p className="mt-1 text-[11px] text-muted-foreground">{note}</p>
+    <div className="mx-auto mt-2 w-full"><ClimateRegion label={`${title}: Station für den Jahresbericht wählen`} color={color} field={field} markers={markers} selected={selected} onPick={onPick} />{field && <Legend scale={field.scale} labels={legend} unit={unit} />}</div>
+    <p className="mt-2 border-t border-white/10 pt-2 text-[11px] leading-relaxed text-muted-foreground">{note}</p>
   </section>;
 }
 
@@ -62,7 +67,7 @@ export function ClimateHead({ years, year, view, onYear, onView }: { years: numb
       if (Number.isInteger(y) && y !== year) onYear(y);
     }, 180);
   };
-  return <div className="mb-3 rounded-lg bg-card px-3 py-2 shadow-md sm:px-4 sm:py-3">
+  return <div className="mb-4 px-1 py-1">
     {year !== null && <div role="group" aria-label="Jahr" className="mx-auto grid max-w-xl grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2">
       <Button size="icon" variant="ghost" className={arrow} aria-label="Vorheriges Jahr" disabled={prev === undefined} onClick={() => { if (prev !== undefined) onYear(prev); }}><ChevronLeft /></Button>
       <div ref={strip} onScroll={onScroll} data-testid="climate-years" className="relative flex snap-x snap-mandatory items-center overflow-x-auto overscroll-x-contain px-[calc(50%-2rem)] [scrollbar-width:none] [mask-image:linear-gradient(90deg,transparent,black_28%,black_72%,transparent)]">
@@ -98,38 +103,21 @@ export function ClimateOverview({ data, pending, failed, selected, onStation, on
   }, [data?.stations]);
   const few = (n: number) => n < REGION_MIN_STATIONS ? `Nur ${num(n)} bewertbare ${n === 1 ? 'Station' : 'Stationen'}: Die Fläche bleibt ohne Einordnung.` : `Fläche: zwischen ${num(n)} Stationen rechnerisch verteilt.`;
   return <section aria-label="Der Oberthurgau im Überblick">
-    {region && <div className="rounded-lg bg-card px-3 py-2 shadow-md sm:px-4" aria-live="polite" data-testid="climate-head">
-      <div className="flex flex-wrap gap-2" aria-label="Jahresbilanz der Region">
-        {([[region.temperature, region.tempDev === null ? '' : ` · ${signed(region.tempDev, 1)} °C`], [region.rain, region.rainRatio === null ? '' : ` · ${num(region.rainRatio * 100)} %`]] as const).map(([a, extra], i) =>
-          <span key={i} className="rounded-full px-2.5 py-1 text-xs font-semibold sm:text-sm" style={{ color: TONE[a.tone], background: `${TONE[a.tone]}20` }}>{a.label === NONE ? `${i === 0 ? 'Temperatur' : 'Niederschlag'}: ohne Einordnung` : a.label}{extra}</span>)}
-      </div>
-      <p className="mt-2 flex flex-wrap gap-1.5 text-xs">
-        {data?.running && <span className="rounded-full bg-white/15 px-2 py-0.5 font-semibold">Bisheriger Jahresverlauf</span>}
-        <span className="rounded-full bg-white/10 px-2 py-0.5 text-muted-foreground">{num(stations.length)} {stations.length === 1 ? 'Station' : 'Stationen'} mit Messwerten</span>
-        {data?.through && <span className="rounded-full bg-white/10 px-2 py-0.5 text-muted-foreground">bis und mit {dateCH(data.through)}</span>}
-      </p>
+    {region && <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-1 text-xs" aria-live="polite" data-testid="climate-head">
+      <p className="font-medium text-card-foreground">{data?.running ? 'Bisheriger Jahresverlauf' : 'Abgeschlossenes Wetterjahr'}{data?.through && <span className="font-normal text-muted-foreground"> · bis und mit {dateCH(data.through)}</span>}</p>
+      <p className="text-muted-foreground">{num(stations.length)} {stations.length === 1 ? 'Station' : 'Stationen'} mit Messwerten</p>
     </div>}
 
     {pending && !region ? <p role="status" className="py-10 text-center text-sm text-muted-foreground">Das Wetterjahr wird geladen …</p>
       : failed || !region ? <div role="status" className="py-10 text-center text-sm text-muted-foreground">Die Messreihen sind momentan nicht erreichbar.<Button variant="ghost" className="ml-2" onClick={onRetry}>Erneut laden</Button></div>
       : stations.length === 0 ? <p role="status" className="py-10 text-center text-sm text-muted-foreground">Für dieses Jahr liegen keine Tageswerte vor.</p>
       : <>
-      <div className="mt-3 grid gap-3 md:grid-cols-2">
-        <MapTile icon={Thermometer} title="Temperatur" a={region.temperature} value={region.tempDev === null ? '–' : signed(region.tempDev, 1)} unit="°C" note={`${few(region.tempStations)} Zahlen: Abweichung je Station in °C.`} field={fields.temp} legend={TEMP_LABELS} markers={marker(tempText, TEMP_SCALE, tempOf)} selected={selected} onPick={onStation} />
-        <MapTile icon={CloudRain} title="Niederschlag" a={region.rain} value={region.rainRatio === null ? '–' : num(region.rainRatio * 100)} unit="%" note={`${few(region.rainStations)} Zahlen: Anteil am langjährigen Schnitt je Station.`} field={fields.rain} legend={RAIN_LABELS} markers={marker(rainText, RAIN_SCALE, rainOf)} selected={selected} onPick={onStation} />
+      <div className="grid overflow-hidden rounded-lg bg-card shadow-md md:grid-cols-2 md:divide-x md:divide-white/10">
+        <MapTile icon={Thermometer} title="Temperatur" a={region.temperature} value={region.tempDev === null ? '–' : signed(region.tempDev, 1)} unit="°C" note={`${few(region.tempStations)} Stationswerte als Abweichung in °C.`} field={fields.temp} legend={TEMP_LABELS} markers={marker(tempText, TEMP_SCALE, tempOf)} selected={selected} onPick={onStation} />
+        <MapTile icon={CloudRain} title="Niederschlag" a={region.rain} value={region.rainRatio === null ? '–' : num(region.rainRatio * 100)} unit="%" note={`${few(region.rainStations)} Stationswerte als Anteil am langjährigen Schnitt.`} field={fields.rain} legend={RAIN_LABELS} markers={marker(rainText, RAIN_SCALE, rainOf)} selected={selected} onPick={onStation} />
       </div>
-      <section aria-label="Alle Stationen" className="mt-3 rounded-lg bg-card px-3 py-2 shadow-md sm:px-4">
-        <div className="grid grid-cols-[minmax(0,1fr)_5.5rem_4.5rem_1rem] items-center gap-2 pb-1 text-[11px] text-muted-foreground"><h3 className="text-sm font-semibold text-card-foreground">Alle Stationen</h3><span className="text-right">Temperatur</span><span className="text-right">Niederschlag</span><span /></div>
-        <ul>{stations.map(s => <li key={s.id} className="border-t border-white/10">
-          <button type="button" onClick={() => onStation(s.id)} aria-current={s.id === selected ? 'true' : undefined} aria-label={`${s.name}: Jahresbericht öffnen`}
-            className="grid min-h-11 w-full grid-cols-[minmax(0,1fr)_5.5rem_4.5rem_1rem] items-center gap-2 rounded-md text-left text-sm outline-hidden hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-white/70 aria-[current=true]:bg-white/10">
-            <span className="min-w-0 truncate pl-1 font-medium">{s.name}</span>
-            <span className="text-right font-semibold tabular-nums" style={{ color: TONE[s.temperature.tone] }}>{tempText(s)}{s.tempDev !== null && ' °C'}</span>
-            <span className="text-right font-semibold tabular-nums" style={{ color: TONE[s.rain.tone] }}>{rainText(s)}</span>
-            <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
-          </button></li>)}</ul>
-      </section>
-      <p className="mt-2 px-1 text-[11px] text-muted-foreground">Vergleich mit {ref}. Die Farbfläche verteilt die Werte der Stationen rechnerisch über die Region und ist keine flächendeckende Messung; die grosse Zahl ist die mittlere Station (Median). Ein Strich bedeutet zu wenige Messtage, eine graue Fläche zu wenige Stationen.{norm?.localTemp && ' Klimareferenz: MeteoSchweiz, Normperiode 1991–2020, standortbezogene interpolierte Temperaturwerte im 1-km-Raster.'}{norm?.localRain && ' Niederschlag: standortbezogene Werte aus demselben Raster.'}</p>
+      <p className="mt-3 px-1 text-xs text-muted-foreground"><MapPin className="mr-1.5 inline size-3.5 align-[-2px]" aria-hidden />Station auf der Karte auswählen, um ihren ausführlichen Jahresbericht zu öffnen.</p>
+      <p className="mt-3 px-1 text-[11px] leading-relaxed text-muted-foreground">Vergleich mit {ref}. Die Farbfläche verteilt die Werte der Stationen rechnerisch über die Region und ist keine flächendeckende Messung; die grosse Zahl ist die mittlere Station (Median). Ein Strich bedeutet zu wenige Messtage, eine graue Fläche zu wenige Stationen.{norm?.localTemp && ' Klimareferenz: MeteoSchweiz, Normperiode 1991–2020, standortbezogene interpolierte Temperaturwerte im 1-km-Raster.'}{norm?.localRain && ' Niederschlag: standortbezogene Werte aus demselben Raster.'}</p>
     </>}
   </section>;
 }
