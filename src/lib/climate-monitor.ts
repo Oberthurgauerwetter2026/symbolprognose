@@ -141,3 +141,42 @@ export function climateSummary(r: ClimateReport): string | null {
   const lead = r.running ? 'Das bisherige Jahr war' : `Das Jahr ${r.year} war`;
   return `${lead} ${warm}${parts.length ? `, mit ${parts.join(' und ')}` : ''}.${wet}`;
 }
+
+/** Gemeinsame Skala einer Balkengruppe: alle Kenntage teilen ein Maximum, damit die Balkenlängen untereinander vergleichbar sind. */
+export function countScale(values: ClimateValue[]): number {
+  return Math.max(1, ...values.flatMap(v => [v.value, v.norm ?? 0])) * 1.08;
+}
+/** Abweichung in ganzen Tagen gegenüber dem gerundeten langjährigen Schnitt; ohne Bezug null. */
+export function countDeviation(v: ClimateValue): number | null {
+  return v.norm === null ? null : v.value - Math.round(v.norm);
+}
+
+export type HighlightCount = 'summer' | 'hot' | 'veryHot' | 'tropical' | 'frost' | 'ice' | 'rainDay';
+export type ClimateHighlight =
+  | { kind: 'count'; key: HighlightCount; value: number; norm: number; diff: number; score: number }
+  | { kind: 'monthTemp'; month: number; value: number; norm: number; diff: number; score: number }
+  | { kind: 'monthRain'; month: number; value: number; norm: number; ratio: number; score: number };
+const HIGHLIGHT_COUNTS: readonly HighlightCount[] = ['summer', 'hot', 'veryHot', 'tropical', 'frost', 'ice', 'rainDay'];
+/**
+ * Die auffälligsten Abweichungen eines Stationsjahres vom langjährigen Schnitt, stärkste zuerst.
+ * Nur aus vorhandenen Messwerten und Bezugswerten; ein unauffälliges Jahr liefert eine leere Liste.
+ */
+export function climateHighlights(r: ClimateReport, limit = 4): ClimateHighlight[] {
+  const out: ClimateHighlight[] = [];
+  for (const key of HIGHLIGHT_COUNTS) {
+    const v = r.counts[key], enough = key === 'rainDay' ? r.rainDays >= 30 : r.tempDays >= 30;
+    if (v.norm === null || !enough) continue;
+    const norm = Math.round(v.norm), diff = v.value - norm;
+    if (v.norm < 0.5 && v.value >= 1) out.push({ kind: 'count', key, value: v.value, norm, diff, score: 1.5 + v.value / 2 });
+    else if (Math.abs(diff) >= 5 && (v.value >= v.norm * 1.3 || v.value <= v.norm * 0.7)) out.push({ kind: 'count', key, value: v.value, norm, diff, score: Math.abs(diff) / Math.max(4, v.norm * 0.2) });
+  }
+  let warm: ClimateMonth | null = null, cold: ClimateMonth | null = null, wet: ClimateMonth | null = null, dry: ClimateMonth | null = null;
+  const dev = (m: ClimateMonth) => (m.tavg ?? 0) - (m.tavgNorm ?? 0), ratio = (m: ClimateMonth) => (m.rain ?? 0) / (m.rainNorm ?? 1);
+  for (const m of r.months) {
+    if (m.tavg !== null && m.tavgNorm !== null && m.days >= 20) { if (!warm || dev(m) > dev(warm)) warm = m; if (!cold || dev(m) < dev(cold)) cold = m; }
+    if (m.rain !== null && m.rainNorm !== null && m.rainNorm >= 20) { if (!wet || ratio(m) > ratio(wet)) wet = m; if (!dry || ratio(m) < ratio(dry)) dry = m; }
+  }
+  for (const m of [warm, cold]) if (m && m.tavg !== null && m.tavgNorm !== null && Math.abs(dev(m)) >= 2 && (m === warm ? dev(m) > 0 : dev(m) < 0)) out.push({ kind: 'monthTemp', month: m.month, value: m.tavg, norm: m.tavgNorm, diff: dev(m), score: Math.abs(dev(m)) / 1.2 });
+  for (const m of [wet, dry]) if (m && m.rain !== null && m.rainNorm !== null && (m === wet ? ratio(m) >= 1.6 : ratio(m) <= 0.4)) out.push({ kind: 'monthRain', month: m.month, value: m.rain, norm: m.rainNorm, ratio: ratio(m), score: Math.abs(ratio(m) - 1) / 0.35 });
+  return out.sort((a, b) => b.score - a.score).slice(0, limit);
+}

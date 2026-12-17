@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react';
 import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { CalendarRange, CloudRain, MapPin, Thermometer, ThermometerSnowflake, ThermometerSun, type LucideIcon } from 'lucide-react';
+import { CalendarRange, CloudRain, MapPin, Star, Thermometer, ThermometerSnowflake, ThermometerSun, type LucideIcon } from 'lucide-react';
 import { WindsockIcon } from '@/components/warnings/hazard-icons';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { type ClimateExtreme, type ClimateReport, type ClimateValue } from '@/lib/climate-monitor';
+import { climateHighlights, countDeviation, countScale, type ClimateExtreme, type ClimateHighlight, type ClimateReport, type ClimateValue, type HighlightCount } from '@/lib/climate-monitor';
 import { climateAssessment, type ClimateTone } from '@/lib/climate-appearance';
 import type { ClimateData } from '@/lib/climate-monitor.server';
 
@@ -44,9 +44,9 @@ function Gauge({ icon: Icon, title, label, color, value, sub, share, gradient, e
   </section>;
 }
 
-/** Kenntag als Balken: farbig das Jahr, der weisse Strich der langjährige Schnitt; die Definition öffnet ein Tipp auf den Namen. */
-function DayBar({ label, v, color, definition, known = true }: { label: string; v: ClimateValue; color: string; definition: string; known?: boolean }) {
-  const max = Math.max(v.value, v.norm ?? 0, 1) * 1.1;
+/** Kenntag als Balken: farbig das Jahr, der weisse Strich der langjährige Schnitt; `max` ist die gemeinsame Skala der Gruppe. Die Definition öffnet ein Tipp auf den Namen. */
+function DayBar({ label, v, color, definition, max, known = true }: { label: string; v: ClimateValue; color: string; definition: string; max: number; known?: boolean }) {
+  const diff = known ? countDeviation(v) : null;
   return <div className="border-t border-white/10 py-2" data-testid="climate-daybar">
     <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-2">
       <Popover><PopoverTrigger asChild><button type="button" aria-label={`${label}: Definition`} className="min-w-0 truncate rounded-sm py-1 text-left text-sm underline decoration-white/35 decoration-dotted underline-offset-4 outline-hidden focus-visible:ring-2 focus-visible:ring-white/70">{label}</button></PopoverTrigger>
@@ -54,9 +54,10 @@ function DayBar({ label, v, color, definition, known = true }: { label: string; 
       <p className="tabular-nums"><span className="text-lg font-bold leading-none" style={{ color }}>{known ? num(v.value) : '–'}</span>{known && v.norm !== null && <span className="ml-1.5 text-[11px] text-muted-foreground">Schnitt {num(v.norm)}</span>}</p>
     </div>
     <div className="relative mt-1 h-2.5 rounded-full bg-white/10" aria-hidden>
-      {known && <span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${v.value / max * 100}%`, background: color }} />}
+      {known && v.value > 0 && <span className="absolute inset-y-0 left-0 min-w-1 rounded-full" data-testid="climate-daybar-fill" style={{ width: `${v.value / max * 100}%`, background: color }} />}
       {known && v.norm !== null && <span className="absolute -inset-y-1 w-0.5 -translate-x-1/2 rounded-full bg-white" style={{ left: `${v.norm / max * 100}%` }} />}
     </div>
+    {diff !== null && <p className="mt-1 text-[11px] tabular-nums text-muted-foreground">{diff === 0 ? 'Wie üblich' : `${plural(Math.abs(diff), 'Tag', 'Tage')} ${diff > 0 ? 'mehr' : 'weniger'} als üblich`}</p>}
   </div>;
 }
 
@@ -65,6 +66,7 @@ function BarTile({ icon: Icon, title, color, children }: { icon: LucideIcon; tit
     <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1"><h3 className="flex items-center gap-2 text-base font-semibold"><Icon className="size-5" style={{ color }} aria-hidden />{title}</h3>
       <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground" aria-hidden><span className="h-3 w-0.5 rounded-full bg-white" />langjähriger Schnitt</p></div>
     {children}
+    <p className="border-t border-white/10 py-2 text-[11px] text-muted-foreground">Gemeinsame Skala: Die Balkenlängen sind untereinander vergleichbar.</p>
   </section>;
 }
 
@@ -135,6 +137,27 @@ function Charts({ r, refName: ref, tempRef }: { r: ClimateReport; refName: strin
   </div>;
 }
 
+const COUNT_NAMES: Record<HighlightCount, [string, string]> = { summer: ['Sommertag', 'Sommertage'], hot: ['Hitzetag', 'Hitzetage'], veryHot: ['sehr heisser Tag', 'sehr heisse Tage'], tropical: ['Tropennacht', 'Tropennächte'], frost: ['Frosttag', 'Frosttage'], ice: ['Eistag', 'Eistage'], rainDay: ['Niederschlagstag', 'Niederschlagstage'] };
+const COUNT_COLORS: Record<HighlightCount, string> = { summer: C.warm, hot: C.hot, veryHot: '#ff4d6d', tropical: C.gold, frost: C.frost, ice: C.ice, rainDay: C.rain };
+function highlightText(h: ClimateHighlight): { color: string; title: string; detail: string } {
+  if (h.kind === 'count') return { color: COUNT_COLORS[h.key], title: plural(h.value, ...COUNT_NAMES[h.key]), detail: `${num(Math.abs(h.diff))} ${h.diff > 0 ? 'mehr' : 'weniger'} als im langjährigen Schnitt (${num(h.norm)})` };
+  const month = MONTH_NAMES[h.month] ?? '';
+  if (h.kind === 'monthTemp') return { color: h.diff > 0 ? C.plus : C.minus, title: `${month}: ${signed(h.diff, 1)} °C`, detail: `Monatsmittel ${num(h.value, 1)} °C statt ${num(h.norm, 1)} °C – grösste Abweichung nach ${h.diff > 0 ? 'oben' : 'unten'}` };
+  return { color: h.ratio > 1 ? C.rain : C.gold, title: `${month}: ${num(h.ratio * 100)} % Niederschlag`, detail: `${num(h.value)} mm statt ${num(h.norm)} mm – ${h.ratio > 1 ? 'nassester' : 'trockenster'} Monat gegenüber dem Schnitt` };
+}
+/** Die auffälligsten Abweichungen des Jahres, automatisch aus den Messwerten; ein unauffälliges Jahr zeigt die Rubrik nicht. */
+function Highlights({ r }: { r: ClimateReport }) {
+  const items = climateHighlights(r);
+  if (!items.length) return null;
+  return <section aria-label="Highlights des Jahres" className="mt-3 rounded-lg bg-card px-3 pt-3 pb-1 shadow-md sm:px-4 sm:pt-4" data-testid="climate-highlights">
+    <h3 className="flex items-center gap-2 text-base font-semibold"><Star className="size-5" style={{ color: C.gold }} aria-hidden />Highlights des Jahres</h3>
+    <ul className="mt-2 grid gap-x-8 md:grid-cols-2">{items.map((h, i) => { const t = highlightText(h); return <li key={i} className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 border-t border-white/10 py-2.5">
+      <span aria-hidden className="mt-1 h-9 w-1 rounded-full" style={{ background: t.color }} />
+      <div className="min-w-0"><p className="text-base font-semibold leading-tight tabular-nums">{t.title}</p><p className="mt-0.5 text-xs text-muted-foreground">{t.detail}</p></div>
+    </li>; })}</ul>
+  </section>;
+}
+
 /** Klimamonitor, Reiter «Stationen im Detail»: das Wetterjahr einer gewählten Station; Jahr und Stationsliste kommen aus der Regionsübersicht. */
 export function ClimateMonitor({ data, stations, stationId, pending, failed, onStation, onRetry }: {
   data: ClimateData | undefined; stations: { id: string; name: string }[]; stationId: string | undefined; pending: boolean; failed: boolean;
@@ -156,6 +179,8 @@ export function ClimateMonitor({ data, stations, stationId, pending, failed, onS
     { icon: CalendarRange, color: C.gold, label: 'Längste Trockenperiode', e: r.drySpell ? { value: plural(r.drySpell.days, 'Tag', 'Tage'), when: r.drySpell.days === 1 ? dateCH(r.drySpell.from) : `${dateCH(r.drySpell.from)} – ${dateCH(r.drySpell.to)}` } : null },
   ] : [];
   const c = r?.counts;
+  // Eine Skala je Gruppe: 5 Tropennächte dürfen nicht so lang wirken wie 97 Sommertage.
+  const tempMax = c ? countScale([c.summer, c.hot, c.veryHot, c.tropical, c.frost, c.ice]) : 1, rainMax = c ? countScale([c.rainDay, c.dryDay]) : 1;
   return <section aria-label="Einzelne Station">
     <div className="rounded-lg bg-card p-3 shadow-md sm:p-5">
       <div>
@@ -188,18 +213,19 @@ export function ClimateMonitor({ data, stations, stationId, pending, failed, onS
       : failed || !r ? <div role="status" className="py-10 text-center text-sm text-muted-foreground">Die Messreihe ist momentan nicht erreichbar.<Button variant="ghost" className="ml-2" onClick={onRetry}>Erneut laden</Button></div>
       : r.tempDays === 0 && r.rainDays === 0 ? <p role="status" className="py-10 text-center text-sm text-muted-foreground">Für dieses Jahr liegen an dieser Station keine Tageswerte vor.</p>
       : c && <>
+      <Highlights r={r} />
       <div className="mt-3 grid gap-3 md:grid-cols-2">
         <BarTile icon={Thermometer} title="Warme und kalte Tage" color={TONE[assessment?.temperature.tone ?? 'neutral']}>
-          <DayBar label="Sommertage" v={c.summer} color={C.warm} definition="Tage mit einer Höchsttemperatur ab 25 °C; Hitzetage sind darin enthalten." />
-          <DayBar label="Hitzetage" v={c.hot} color={C.hot} definition="Tage mit einer Höchsttemperatur ab 30 °C." />
-          <DayBar label="Sehr heisse Tage" v={c.veryHot} color="#ff4d6d" definition="Tage mit einer Höchsttemperatur ab 35 °C." />
-          <DayBar label="Tropennächte" v={c.tropical} color={C.gold} definition="Tage, an denen die Temperatur nie unter 20 °C fiel; aus dem Tiefstwert des Kalendertages abgeleitet." />
-          <DayBar label="Frosttage" v={c.frost} color={C.frost} definition="Tage mit einer Tiefsttemperatur unter 0 °C; Eistage sind darin enthalten." />
-          <DayBar label="Eistage" v={c.ice} color={C.ice} definition="Tage mit Dauerfrost: Die Höchsttemperatur blieb unter 0 °C." />
+          <DayBar max={tempMax} label="Sommertage" v={c.summer} color={C.warm} definition="Tage mit einer Höchsttemperatur ab 25 °C; Hitzetage sind darin enthalten." />
+          <DayBar max={tempMax} label="Hitzetage" v={c.hot} color={C.hot} definition="Tage mit einer Höchsttemperatur ab 30 °C." />
+          <DayBar max={tempMax} label="Sehr heisse Tage" v={c.veryHot} color="#ff4d6d" definition="Tage mit einer Höchsttemperatur ab 35 °C." />
+          <DayBar max={tempMax} label="Tropennächte" v={c.tropical} color={C.gold} definition="Tage, an denen die Temperatur nie unter 20 °C fiel; aus dem Tiefstwert des Kalendertages abgeleitet." />
+          <DayBar max={tempMax} label="Frosttage" v={c.frost} color={C.frost} definition="Tage mit einer Tiefsttemperatur unter 0 °C; Eistage sind darin enthalten." />
+          <DayBar max={tempMax} label="Eistage" v={c.ice} color={C.ice} definition="Tage mit Dauerfrost: Die Höchsttemperatur blieb unter 0 °C." />
         </BarTile>
         <BarTile icon={CloudRain} title="Nasse und trockene Tage" color={TONE[assessment?.rain.tone ?? 'neutral']}>
-          <DayBar label="Niederschlagstage" v={c.rainDay} known={r.rainDays > 0} color={C.rain} definition="Tage mit mindestens 1 mm Niederschlag." />
-          <DayBar label="Trockentage" v={c.dryDay} known={r.rainDays > 0} color={C.gold} definition="Tage mit weniger als 1 mm Niederschlag. Tage ohne Messwert zählen nicht." />
+          <DayBar max={rainMax} label="Niederschlagstage" v={c.rainDay} known={r.rainDays > 0} color={C.rain} definition="Tage mit mindestens 1 mm Niederschlag." />
+          <DayBar max={rainMax} label="Trockentage" v={c.dryDay} known={r.rainDays > 0} color={C.gold} definition="Tage mit weniger als 1 mm Niederschlag. Tage ohne Messwert zählen nicht." />
         </BarTile>
       </div>
 

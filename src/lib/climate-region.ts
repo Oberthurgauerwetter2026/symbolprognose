@@ -28,3 +28,17 @@ export function regionBalance(stations: StationBalance[]): RegionBalance {
   const tempDev = temps.length >= REGION_MIN_STATIONS ? median(temps) : null, rainRatio = rains.length >= REGION_MIN_STATIONS ? median(rains) : null;
   return { tempDev, tempStations: temps.length, rainRatio, rainStations: rains.length, temperature: rateTemperature(tempDev), rain: rateRain(rainRatio) };
 }
+
+const de = (v: number, digits: number) => { const f = Math.abs(v).toFixed(digits); return `${v < 0 && Number(f) !== 0 ? '−' : ''}${f.replace('.', ',')}`; };
+/**
+ * Ein Satz zum Wetterjahr der Region aus dem Median der Stationen, mit denselben Schwellen wie die Einordnung.
+ * Ohne bewertbare Region (zu wenige Stationen) gibt es keinen Satz.
+ */
+export function regionSummary(region: RegionBalance, year: number, running: boolean): string | null {
+  const d = region.tempDev, q = region.rainRatio;
+  if (d === null && q === null) return null;
+  const temp = d === null ? null : `${d >= 1.5 ? 'deutlich wärmer als' : d >= 0.5 ? 'wärmer als' : d <= -1.5 ? 'deutlich kälter als' : d <= -0.5 ? 'kälter als' : 'etwa so warm wie'} im langjährigen Schnitt (${Number(Math.abs(d).toFixed(1)) === 0 ? '±0' : `${d > 0 ? '+' : ''}${de(d, 1)}`} °C)`;
+  const rain = q === null ? null : `${q >= 1.15 ? 'nasser als üblich' : q <= 0.85 ? 'trockener als üblich' : 'beim Niederschlag im üblichen Bereich'} (${de(q * 100, 0)} % der üblichen Menge)`;
+  const lead = running ? `Das Jahr ${year} ist im Oberthurgau bisher` : `Das Jahr ${year} war im Oberthurgau`;
+  return `${lead} ${[temp, rain].filter(Boolean).join(' und ')}.`;
+}

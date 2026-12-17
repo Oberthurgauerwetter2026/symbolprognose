@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { median, regionBalance, stationBalance, type StationBalance } from './climate-region';
+import { median, regionBalance, regionSummary, stationBalance, type StationBalance } from './climate-region';
+import { fitLabels } from './climate-labels';
 import { climateReport } from './climate-monitor';
 import { rateRain, rateTemperature } from './climate-appearance';
 
@@ -29,5 +30,25 @@ describe('Klimamonitor Region', () => {
     assert.equal(s.tempDev, 1);
     assert.equal(s.rainRatio, null);
     assert.equal(stationBalance({ id: 'a', name: 'A', lat: 47.5, lon: 9.3 }, { ...report, complete: false }).tempDev, null);
+  });
+  it('fasst das Wetterjahr der Region in einem Satz zusammen', () => {
+    const region = regionBalance([st(1.8, 1.12), st(1.8, 1.12), st(1.8, 1.12)]);
+    assert.equal(regionSummary(region, 2025, false), 'Das Jahr 2025 war im Oberthurgau deutlich wärmer als im langjährigen Schnitt (+1,8 °C) und beim Niederschlag im üblichen Bereich (112 % der üblichen Menge).');
+    const cold = regionBalance([st(-0.6, 0.8), st(-0.6, 0.8), st(-0.6, 0.8)]);
+    assert.equal(regionSummary(cold, 2026, true), 'Das Jahr 2026 ist im Oberthurgau bisher kälter als im langjährigen Schnitt (−0,6 °C) und trockener als üblich (80 % der üblichen Menge).');
+  });
+  it('schreibt ohne bewertbare Region keinen Satz und nennt nur vorhandene Grössen', () => {
+    assert.equal(regionSummary(regionBalance([st(2, 1.3), st(2, null)]), 2014, false), null);
+    assert.equal(regionSummary(regionBalance([st(0.1, null), st(0.1, null), st(0.1, null)]), 2014, false), 'Das Jahr 2014 war im Oberthurgau etwa so warm wie im langjährigen Schnitt (+0,1 °C).');
+  });
+  it('setzt Ortsnamen nur, wo sie keine Beschriftung überdecken und im Rahmen bleiben', () => {
+    const bounds = { x: 0, y: 0, w: 100, h: 100 }, taken = [{ x: 10, y: 10, w: 20, h: 10 }];
+    const kept = fitLabels([
+      { item: 'überdeckt Station', box: { x: 25, y: 15, w: 20, h: 8 } },
+      { item: 'frei', box: { x: 50, y: 50, w: 20, h: 8 } },
+      { item: 'überdeckt frei', box: { x: 60, y: 52, w: 20, h: 8 } },
+      { item: 'ausserhalb', box: { x: 90, y: 80, w: 20, h: 8 } },
+    ], taken, bounds);
+    assert.deepEqual(kept, ['frei']);
   });
 });

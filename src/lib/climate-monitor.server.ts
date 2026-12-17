@@ -8,7 +8,7 @@ export interface ClimateData { failed: boolean; station: { id: string; name: str
 const NORM: ClimateNorm = normData;
 const DEFAULT_STATION = 'Amriswil';
 
-export interface ClimateRegionData { failed: boolean; year: number | null; years: number[]; running: boolean; through: string | null; stations: StationBalance[]; region: RegionBalance | null; norm: ClimateData['norm'] }
+export interface ClimateRegionData { failed: boolean; year: number | null; years: number[]; running: boolean; through: string | null; stations: StationBalance[]; /** Stationen ohne jeden Messwert im gewählten Jahr. */ missing: { id: string; name: string; lat: number; lon: number }[]; region: RegionBalance | null; norm: ClimateData['norm'] }
 type Admin = (typeof import('@/integrations/supabase/client.server'))['supabaseAdmin'];
 const normInfo = (localTemp = false, localRain = false) => ({ station: NORM.station, source: NORM.source, from: NORM.from, to: NORM.to, localTemp, localRain });
 /** Standortbezogene Temperatur- und Niederschlagsnormen (MeteoSchweiz-Raster) je Station; fehlt ein Wert, bleibt die Grösse ohne Einordnung. */
@@ -67,7 +67,7 @@ export async function loadClimate(stationId: string | undefined, year: number | 
 /** Regionsübersicht eines Jahres: jede Station einzeln bilanziert, die Region als mittlere Station; Tageswerte werden nie gemischt. */
 export async function loadClimateRegion(year: number | undefined): Promise<ClimateRegionData> {
   const norm = normInfo();
-  const empty: ClimateRegionData = { failed: true, year: null, years: [], running: false, through: null, stations: [], region: null, norm };
+  const empty: ClimateRegionData = { failed: true, year: null, years: [], running: false, through: null, stations: [], missing: [], region: null, norm };
   try {
     const { supabaseAdmin: sb } = await import('@/integrations/supabase/client.server');
     const lastDay = lastCompleteDay(), lastYear = Number(lastDay.slice(0, 4));
@@ -82,8 +82,9 @@ export async function loadClimateRegion(year: number | undefined): Promise<Clima
     const reports = await Promise.all(SERIES_STATIONS.map(async s => ({ s, r: climateReport(await stationDays(sb, s.id, from, to), picked, lastDay, stationNorm(NORM, temps.get(s.id) ?? null)) })));
     const withData = reports.filter(x => x.r.tempDays > 0 || x.r.rainDays > 0);
     const stations = withData.map(x => stationBalance(x.s, x.r));
+    const missing = reports.filter(x => !withData.includes(x)).map(x => ({ id: x.s.id, name: x.s.name, lat: x.s.lat, lon: x.s.lon }));
     const through = withData.reduce<string | null>((max, x) => x.r.through && (!max || x.r.through > max) ? x.r.through : max, null);
-    return { failed: false, year: picked, years, running: reports[0]?.r.running ?? false, through, stations, region: regionBalance(stations), norm: normInfo(temps.size > 0, [...temps.values()].some(t => (t.rainMonths ?? null) !== null)) };
+    return { failed: false, year: picked, years, running: reports[0]?.r.running ?? false, through, stations, missing, region: regionBalance(stations), norm: normInfo(temps.size > 0, [...temps.values()].some(t => (t.rainMonths ?? null) !== null)) };
   } catch (error) {
     console.warn('[climate-region]', error instanceof Error ? error.message : error);
     return empty;
