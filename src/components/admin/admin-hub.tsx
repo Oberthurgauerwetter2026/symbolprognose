@@ -11,6 +11,7 @@ import { getAdminInbox, markLikesSeen } from "@/lib/site-content.functions";
 import { useAdminSession } from "./use-admin-session";
 import { useAdminTheme, type AdminTheme } from "./use-admin-theme";
 import { AdminThemeToggle } from "./theme-toggle";
+import { useWarningAssistant } from "./warning-assistant";
 
 const TickerPanel = lazy(() => import("./ticker-panel").then((m) => ({ default: m.TickerPanel })));
 const ReportPanel = lazy(() => import("./report-panel"));
@@ -54,8 +55,9 @@ export function CountBadge({ count, label }: { count: number; label: string }) {
 function Hub({ tab, onTab, password, logout, opened, theme, toggleTheme }: { tab: AdminTab; onTab: (tab: AdminTab) => void; password: string; logout: () => void; opened: AdminTab[]; theme: AdminTheme; toggleTheme: () => void }) {
   const readInbox = useServerFn(getAdminInbox);
   const { data: inbox = NO_INBOX } = useQuery({ queryKey: ["admin", "inbox"], queryFn: () => readInbox({ data: { password } }), refetchInterval: 60_000, refetchOnWindowFocus: true });
+  const assistant = useWarningAssistant(password);
   const badges = inboxBadges(inbox);
-  const tabCount: Partial<Record<AdminTab, number>> = { ticker: badges.ticker, inhalte: badges.inhalte };
+  const tabCount: Partial<Record<AdminTab, number>> = { ticker: badges.ticker, inhalte: badges.inhalte, warnungen: assistant.data?.signals.length ? 1 : 0 };
   const summary = inboxSummary(inbox);
   const qc = useQueryClient();
   const markSeen = useServerFn(markLikesSeen);

@@ -49,6 +49,7 @@ import { Suspense as __WarnSuspense } from "react";
 import { LazyWarnMap } from "@/components/maps/lazy-maps";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
+import { WarningAssistant } from "./warning-assistant";
 
 function nowLocal(offsetHours = 0): string {
   const d = new Date(Date.now() + offsetHours * 3600_000);
@@ -358,6 +359,7 @@ export function WarnAdminPanel({ password }: { password: string }) {
   return (
     <div className="px-4 py-6 text-base">
       <div className="mx-auto max-w-7xl space-y-8">
+        <WarningAssistant password={password} />
 
 
         {/* Formular */}

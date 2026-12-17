@@ -378,3 +378,10 @@
 
 ## Handy-Startseite: Tagesgang der Hintergrundfarbe
 - [x] Fliessende Abdunkelung nach Sonnenstand statt hartem Tag/Nacht-Wechsel; 10 Tests grün, 402 px zu fünf Tageszeiten und Desktop unverändert geprüft. Noch nicht veröffentlicht.
+
+## Privater Warnhinweis-Assistent
+- [x] Kurze Befunde und Zahl bei Warnungen, bestehende Kriterien unverändert.
+- [x] Neun Stationen, 24-h-Messhistorie, frische Bodentemperatur und vorhandenen Nebelcheck einbezogen; vier Modelle separat mit tatsächlicher Reichweite und Datenlücken.
+- [x] 24 Schwellen-/Glätte-/Modelltests grün, Anzeige/Badge/Tastatur und Ausfälle auf 1280/402 px mit kontrollierten Antworten geprüft. Echte Quellen: 36 Modell-Ortsreihen, neun Stationen, Bodentemperatur; aktuell keine Webcam-Befunde. Echte Redaktionsanmeldung ohne Passwort nicht geprüft.
+
+- [x] Alter WordPress-Testhinweis geprüft: aktuelle Beschriftung bereits ohne WordPress; Nutzerwunsch erfüllt.
