@@ -1,3 +1,7 @@
+## Klimamonitor als Monatschronik
+- [x] Jahreszwischenstand oben; Monatsdiagramm als Auswahl, zuletzt abgeschlossener Monat im laufenden Jahr, Jahresbilanz in archivierten Jahren.
+- [x] Monatskarten mit Ist/Soll und Stationsdetails zum Aufklappen; 38 Tests sowie Browserprüfung auf Handy/Desktop inklusive Pfeiltasten und Jahresarchiv grün. Noch nicht veröffentlicht.
+
 ## Klimamonitor kompakter und verständlicher
 - [x] Jahreswahl und Status verkleinert; «Langjähriger Schnitt» statt «Bezug», Stationsdetails ohne doppelte Extreme und Niederschlagswerte; alle sechs Kenntage erhalten.
 - [x] 17 Klimatests grün, Build OK; echte Daten auf 1280/402 px: kompakte Übersicht, sechs Kenntage, einmalige Extreme, Vergleichstexte, Definition ab 35 °C, Reiter und Jahreswahl geprüft; keine Veröffentlichung.

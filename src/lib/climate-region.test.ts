@@ -1,11 +1,11 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { median, regionBalance, regionSummary, stationBalance, type StationBalance } from './climate-region';
+import { median, monthExpectedDays, regionBalance, regionMonthSummary, regionSummary, stationBalance, stationMonthBalance, type StationBalance } from './climate-region';
 import { fitLabels } from './climate-labels';
 import { climateReport } from './climate-monitor';
 import { rateRain, rateTemperature } from './climate-appearance';
 
-const st = (tempDev: number | null, rainRatio: number | null): StationBalance => ({ id: 'x', name: 'X', lat: 47.5, lon: 9.3, meanTemp: 10, tempDev, rainSum: 900, rainRatio, temperature: rateTemperature(tempDev), rain: rateRain(rainRatio) });
+const st = (tempDev: number | null, rainRatio: number | null): StationBalance => ({ id: 'x', name: 'X', lat: 47.5, lon: 9.3, meanTemp: 10, tempNorm: 9, tempDev, rainSum: 900, rainNorm: 900, rainRatio, temperature: rateTemperature(tempDev), rain: rateRain(rainRatio) });
 describe('Klimamonitor Region', () => {
   it('nimmt die mittlere Station, damit ein Ausreisser die Region nicht verschiebt', () => {
     assert.equal(median([0.2, 0.3, 4]), 0.3);
@@ -40,6 +40,32 @@ describe('Klimamonitor Region', () => {
   it('schreibt ohne bewertbare Region keinen Satz und nennt nur vorhandene Grössen', () => {
     assert.equal(regionSummary(regionBalance([st(2, 1.3), st(2, null)]), 2014, false), null);
     assert.equal(regionSummary(regionBalance([st(0.1, null), st(0.1, null), st(0.1, null)]), 2014, false), 'Das Jahr 2014 war im Oberthurgau etwa so warm wie im langjährigen Schnitt (+0,1 °C).');
+  });
+  it('bilanziert einen vollständigen Monat mit Ist und Soll und sperrt unvollständige Monate', () => {
+    const rows = Array.from({ length: 31 }, (_, i) => ({ day: `2026-01-${String(i + 1).padStart(2, '0')}`, tavg: 12, tmin: 10, tmax: 14, rain: 3, gust: null, tminAt: null, tmaxAt: null, gustAt: null }));
+    const reference = { station: 'Test', source: 'Test', from: 1991, to: 2020, days: { tavg: Array(365).fill(10), rain: Array(365).fill(2), summer: Array(365).fill(0), hot: Array(365).fill(0), veryHot: Array(365).fill(0), tropical: Array(365).fill(0), frost: Array(365).fill(0), ice: Array(365).fill(0), rainDay: Array(365).fill(0.5) } };
+    const report = climateReport(rows, 2026, '2026-02-15', reference);
+    const full = stationMonthBalance({ id: 'a', name: 'A', lat: 47.5, lon: 9.3 }, report, 0, '2026-02-15');
+    assert.equal(full.tempDev, 2);
+    assert.equal(full.meanTemp, 12);
+    assert.equal(full.tempNorm, 10);
+    assert.equal(full.rainRatio, 1.5);
+    assert.equal(full.rainSum, 93);
+    const incomplete = stationMonthBalance({ id: 'a', name: 'A', lat: 47.5, lon: 9.3 }, climateReport(rows.slice(2), 2026, '2026-02-15', reference), 0, '2026-02-15');
+    assert.equal(incomplete.tempDev, null);
+    assert.equal(incomplete.rainRatio, null);
+    assert.equal(stationMonthBalance({ id: 'a', name: 'A', lat: 47.5, lon: 9.3 }, report, 1, '2026-02-15').tempDev, null);
+  });
+  it('erwartet volle, laufende und zukünftige Monate korrekt', () => {
+    assert.equal(monthExpectedDays(2024, 1, '2024-03-01'), 29);
+    assert.equal(monthExpectedDays(2026, 1, '2026-02-15'), 15);
+    assert.equal(monthExpectedDays(2026, 2, '2026-02-15'), 0);
+  });
+  it('fasst auch einen einzelnen Regionsmonat in einem Satz zusammen', () => {
+    const region = regionBalance([st(-1.8, 0.72), st(-1.8, 0.72), st(-1.8, 0.72)]);
+    assert.equal(regionMonthSummary(region, 2026, 10), 'Der November 2026 war im Oberthurgau deutlich kälter als im langjährigen Schnitt (−1,8 °C) und trockener als üblich (72 % der üblichen Menge).');
+    assert.equal(region.meanTemp, 10);
+    assert.equal(region.tempNorm, 9);
   });
   it('setzt Ortsnamen nur, wo sie keine Beschriftung überdecken und im Rahmen bleiben', () => {
     const bounds = { x: 0, y: 0, w: 100, h: 100 }, taken = [{ x: 10, y: 10, w: 20, h: 10 }];

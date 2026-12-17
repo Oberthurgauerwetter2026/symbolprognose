@@ -14,7 +14,7 @@ export const COUNT_KEYS: readonly CountKey[] = ['summer', 'hot', 'veryHot', 'tro
 export interface ClimateValue { value: number; norm: number | null }
 export interface ClimateExtreme { value: number; at: string }
 export interface ClimateSpell { days: number; from: string; to: string }
-export interface ClimateMonth { month: number; days: number; tavg: number | null; tavgNorm: number | null; rain: number | null; rainNorm: number | null; summer: number; hot: number; frost: number; ice: number }
+export interface ClimateMonth { month: number; days: number; /** Messtage für die Monatsbilanz und ihre Vollständigkeitsprüfung. */ tempDays: number; rainDays: number; through: string | null; tavg: number | null; tavgNorm: number | null; rain: number | null; rainNorm: number | null; summer: number; hot: number; frost: number; ice: number }
 export interface ClimateReport {
   year: number; running: boolean; through: string | null; expectedDays: number; tempDays: number; rainDays: number; windDays: number; complete: boolean;
   meanTemp: ClimateValue | null; rainSum: ClimateValue | null; counts: Record<CountKey, ClimateValue>; drySpell: ClimateSpell | null;
@@ -72,13 +72,14 @@ export function climateReport(rows: ClimateDay[], year: number, lastDay: string,
   let tavgSum = 0, tavgDays = 0, tavgRefDays = 0, rainTotal = 0, rainDays = 0, rainRefDays = 0, wetRefDays = 0, tempDays = 0, windDays = 0;
   const ex: ClimateReport['extremes'] = { tmax: null, tmin: null, warmest: null, coldest: null, wettest: null, gust: null };
   const top = (key: keyof ClimateReport['extremes'], value: number, at: string, lower = false) => { const p = ex[key]; if (!p || (lower ? value < p.value : value > p.value)) ex[key] = { value, at }; };
-  const months: ClimateMonth[] = Array.from({ length: 12 }, (_, month) => ({ month, days: 0, tavg: null, tavgNorm: null, rain: null, rainNorm: null, summer: 0, hot: 0, frost: 0, ice: 0 }));
+  const months: ClimateMonth[] = Array.from({ length: 12 }, (_, month) => ({ month, days: 0, tempDays: 0, rainDays: 0, through: null, tavg: null, tavgNorm: null, rain: null, rainNorm: null, summer: 0, hot: 0, frost: 0, ice: 0 }));
   const mAcc = months.map(() => ({ t: 0, tn: 0, td: 0, tnd: 0, r: 0, rn: 0, rd: 0, rnd: 0 }));
   const cumulative: ClimateReport['cumulative'] = [];
   let drySpell: ClimateSpell | null = null, run: ClimateSpell | null = null, cumNorm = 0, prev = '';
   for (const r of days) {
     const m = months[Number(r.day.slice(5, 7)) - 1], a = mAcc[Number(r.day.slice(5, 7)) - 1];
     if (!m || !a) continue;
+    m.through = r.day;
     if (ok(r.tmax) && ok(r.tmin)) { tempDays++; m.days++; }
     if (ok(r.tmax)) {
       if (r.tmax >= 25) { sum.summer++; m.summer++; } if (r.tmax >= 30) { sum.hot++; m.hot++; } if (r.tmax >= 35) sum.veryHot++; if (r.tmax < 0) { sum.ice++; m.ice++; }
@@ -112,6 +113,7 @@ export function climateReport(rows: ClimateDay[], year: number, lastDay: string,
   }
   months.forEach((m, i) => {
     const a = mAcc[i]; if (!a) return;
+    m.tempDays = a.td; m.rainDays = a.rd;
     if (a.td) m.tavg = a.t / a.td; if (a.tnd) m.tavgNorm = a.tn / a.tnd;
     if (a.rd) m.rain = a.r; if (a.rnd) m.rainNorm = a.rn;
   });

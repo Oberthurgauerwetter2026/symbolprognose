@@ -5,7 +5,7 @@ import { climateHighlights, climateReport, countDeviation, countScale, type Clim
 const v = (value: number, norm: number | null): ClimateValue => ({ value, norm });
 // Werte aus der Vorlage des Nutzers: Sommertage 97 (Ø 46), Hitzetage 54 (Ø 9), sehr heisse Tage 11 (Ø 0), Tropennächte 5 (Ø 0), Frosttage 69 (Ø 66), Eistage 9 (Ø 16).
 const summer = v(97, 46), hot = v(54, 9), veryHot = v(11, 0), tropical = v(5, 0), frost = v(69, 66), ice = v(9, 16);
-const month = (m: number, p: Partial<ClimateMonth>): ClimateMonth => ({ month: m, days: 30, tavg: null, tavgNorm: null, rain: null, rainNorm: null, summer: 0, hot: 0, frost: 0, ice: 0, ...p });
+const month = (m: number, p: Partial<ClimateMonth>): ClimateMonth => ({ month: m, days: 30, tempDays: 30, rainDays: 30, through: null, tavg: null, tavgNorm: null, rain: null, rainNorm: null, summer: 0, hot: 0, frost: 0, ice: 0, ...p });
 const report = (p: Partial<ClimateReport>): ClimateReport => {
   const base = climateReport([], 2025, '2026-06-01', null), none = v(0, 0);
   return { ...base, tempDays: 365, rainDays: 365, complete: true, counts: { ...base.counts, summer: none, hot: none, veryHot: none, tropical: none, frost: none, ice: none, rainDay: none }, ...p };

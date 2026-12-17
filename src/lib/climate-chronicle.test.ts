@@ -1,0 +1,25 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { chronicleMonthSelectable, selectChronicleMonth, type ChronicleMonth } from './climate-chronicle';
+
+const month = (n: number, finished = true, tempDev: number | null = 1): ChronicleMonth => ({ month: n, finished, region: { tempDev, rainRatio: null } });
+
+describe('Klimamonitor Monatschronik', () => {
+  it('öffnet im laufenden Jahr den neuesten abgeschlossenen auswertbaren Monat', () => {
+    const months = [month(0), month(1), month(2, false), month(3, false)];
+    assert.equal(selectChronicleMonth(true, months), 1);
+  });
+  it('öffnet ein abgeschlossenes Jahr mit der Jahresbilanz und respektiert die ausdrückliche Jahreswahl', () => {
+    assert.equal(selectChronicleMonth(false, [month(0), month(1)]), null);
+    assert.equal(selectChronicleMonth(true, [month(0), month(1)], 'jahr'), null);
+  });
+  it('lässt eine gültige Monatswahl zu, aber keinen laufenden oder leeren Monat', () => {
+    const months = [month(0), month(1), month(2, false), month(3, true, null)];
+    assert.equal(selectChronicleMonth(true, months, 0), 0);
+    assert.equal(selectChronicleMonth(true, months, 2), null);
+    assert.equal(chronicleMonthSelectable(months[3]), false);
+  });
+  it('zeigt im Januar ohne abgeschlossenen Monat den Jahreszwischenstand', () => {
+    assert.equal(selectChronicleMonth(true, [month(0, false, null)]), null);
+  });
+});
