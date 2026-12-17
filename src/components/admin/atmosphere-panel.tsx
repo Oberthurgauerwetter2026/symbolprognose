@@ -113,12 +113,12 @@ export default function AtmospherePanel({ start }: { start?: TileId }) {
           <div className={`mx-auto w-full ${open ? 'lg:max-w-[calc((100cqh-3rem)*1.5)]' : 'lg:max-w-[calc(100cqh*0.78)]'}`}><WindLevels profile={a.profile} hasSurface={Boolean(s)} controls={open === 'column'} /></div>
         </Tile> : null}
         {shown('wind') ? <Tile {...tile('wind')} title="Wind · 48 h" span="lg:col-start-4 lg:col-span-5 lg:row-start-1 lg:row-span-5"
-          legend={<><Scale label="Windfarbskala" stops={SPEED_STOPS.slice(0, 7).map(x => x[0])} tone={speedRgb} unit="km/h" /><p>{BARBS}</p></>}
+          legend={<><Scale label="Windfarbskala" stops={SPEED_STOPS.slice(0, 7).map(x => x[0])} tone={speedRgb} unit="km/h" /><Keys items={[['line', '#f8fafc', 'Isotachen alle 10 km/h, fett 50 / 100 km/h']]} /><p>{BARBS}</p></>}
           side={<><Facts items={[['Böen am Boden', text(s?.gust, 'km/h', 0)], ['Stärkster Wind', a.strongest ? `${Math.round(a.strongest.ws!)} km/h · ${a.strongest.p} hPa` : '–'], ['Scherung 0–1 km', speed(a.shear1)], ['Scherung 0–6 km', speed(a.shear6)]]} /></>}>
           <TimeHeight hours={hours} index={at} onPick={setIndex} mode="wind" />
         </Tile> : null}
         {shown('moist') ? <Tile {...tile('moist')} title="Wolken & Feuchte" span="lg:col-start-4 lg:col-span-5 lg:row-start-6 lg:row-span-7" note={`PW ${short(a.water)} mm`}
-          legend={<><Scale label="Feuchtefarbskala" stops={HUMIDITY_STOPS.slice(0, 6).map(x => x[0])} tone={humidityRgb} unit="%" /><Keys items={[['area', '#e2e8f0', 'Wolkenschicht (Dicke = Bedeckung)'], ['dash', 'currentColor', 'Stockwerksgrenzen 800 / 400 hPa'], ['dot', '#38bdf8', 'Nullgradgrenze'], ['area', '#e2e8f0', 'Balken unten: Bedeckung in Achteln'], ['area', '#38bdf8', 'Niederschlag mm/h']]} /></>}
+          legend={<><Scale label="Feuchtefarbskala" stops={HUMIDITY_STOPS.slice(0, 6).map(x => x[0])} tone={humidityRgb} unit="%" /><Keys items={[['area', '#e2e8f0', 'Wolkenschicht (Dicke = Bedeckung)'], ['dash', 'currentColor', 'Stockwerksgrenzen 800 / 400 hPa'], ['line', '#f8fafc', 'Feuchte 70 % und 90 %'], ['line', '#38bdf8', 'Nullgradgrenze'], ['area', '#e2e8f0', 'Balken unten: Bedeckung in Achteln'], ['area', '#38bdf8', 'Niederschlag mm/h']]} /></>}
           side={<>
             <ul data-testid="air-cloud-now" className="grid gap-2">{DECKS.map(d => { const cover = s?.[d.key] ?? null; return <li key={d.key} className="grid grid-cols-[3.5rem_minmax(0,1fr)_2.5rem] items-center gap-2">
               <span>{d.short}</span>

@@ -31,6 +31,19 @@ export function contourSegments(grid: Grid, level: number): Segment[] {
   return out;
 }
 
+/** Centre of the band of width `step` that holds `v`, so a colour field steps exactly on the contour lines drawn at multiples of `step`. */
+export const bandValue = (v: number, step: number) => (Math.floor(v / step) + 0.5) * step;
+/** Bilinear value of grid[column][row] at fractional coordinates; null outside the grid or beside a missing corner. */
+export function fieldAt(grid: Grid, col: number, row: number): number | null {
+  const i = Math.min(grid.length - 2, Math.max(0, Math.floor(col))), a = grid[i], b = grid[i + 1];
+  if (!a || !b || col < 0 || col > grid.length - 1 || row < 0) return null;
+  const j = Math.min(Math.min(a.length, b.length) - 2, Math.max(0, Math.floor(row)));
+  const v0 = a[j], v1 = b[j], v2 = b[j + 1], v3 = a[j + 1];
+  if (v0 == null || v1 == null || v2 == null || v3 == null || row > j + 1) return null;
+  const fx = col - i, fy = row - j;
+  return (v0 + (v1 - v0) * fx) * (1 - fy) + (v3 + (v2 - v3) * fx) * fy;
+}
+
 export type HeightLevel = { z: number; t: number; rh: number; cc?: number | null };
 /** Temperature, humidity and cloud cover at a height, linear between the two neighbouring levels; null outside the profile. */
 export function atHeight(profile: HeightLevel[], z: number): { t: number; rh: number; cc: number | null } | null {

@@ -139,9 +139,9 @@ export function WindLevels({ profile, hasSurface, controls = true }: { profile: 
       ctx.save(); ctx.beginPath(); ctx.rect(CX - RX, PAD, RX * 2, COL); ctx.clip();
       for (const p of particles) {
         const m = p.he.length; if (m < 2) continue;
-        const tone = speedRgb(p.s).map(c => Math.round(c + (255 - c) * 0.4)).join(','), y0 = PAD + (p.v - view.top) / view.span * COL;
+        const tone = speedRgb(p.s).map(c => Math.round(c + (255 - c) * 0.55)).join(','), y0 = PAD + (p.v - view.top) / view.span * COL;
         const fade = Math.max(0, Math.min(1, p.age / 0.3, (p.max - p.age) / 0.3));
-        for (const [from, to, alpha, lw] of [[0, Math.floor(m / 2), 0.3, 1.2], [Math.floor(m / 2), m - 1, 0.85, 1.9]] as const) {
+        for (const [from, to, alpha, lw] of [[0, Math.floor(m / 2), 0.45, 1], [Math.floor(m / 2), m - 1, 1, 1.5]] as const) {
           if (to <= from) continue;
           ctx.beginPath();
           for (let j = from; j <= to; j++) { const px = CX + p.he[j]! * RX, py = y0 - p.hn[j]! * RY; if (j === from) ctx.moveTo(px, py); else ctx.lineTo(px, py); }
@@ -186,11 +186,11 @@ export function WindLevels({ profile, hasSurface, controls = true }: { profile: 
       <defs><linearGradient id="air-wind-column" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1={cy(0)} y2={cy(count)}>
         {rows.map(row => <stop key={row.key} offset={row.at / count} stopColor={row.ws === null ? 'rgb(51,65,85)' : `rgb(${speedRgb(row.ws).join(',')})`} />)}
       </linearGradient></defs>
-      <rect data-testid="air-wind-column" x={CX - RX} y={PAD} width={RX * 2} height={COL} rx="6" fill="url(#air-wind-column)" fillOpacity="0.2" stroke="currentColor" strokeOpacity="0.3" />
+      <rect data-testid="air-wind-column" x={CX - RX} y={PAD} width={RX * 2} height={COL} rx="6" fill="url(#air-wind-column)" fillOpacity="0.42" stroke="currentColor" strokeOpacity="0.5" />
       <text x={CX - RX} y={PAD - 8} fontSize={small} fill="currentColor" opacity="0.75">W</text>
       <text x={CX + RX} y={PAD - 8} fontSize={small} fill="currentColor" opacity="0.75" textAnchor="end">O</text>
       <text x={CX} y={PAD - 8} fontSize={small} fill="currentColor" opacity="0.75" textAnchor="middle">Blick von Süden · Norden hinten</text>
-      {mains.slice(1).map((_, i) => { const y = cy(i + 1); return y > PAD + 1 && y < PAD + COL - 1 ? <line key={i} x1={CX - RX} x2={CX + RX} y1={y} y2={y} stroke="currentColor" strokeOpacity="0.14" strokeDasharray="3 5" /> : null; })}
+      {mains.slice(1).map((_, i) => { const y = cy(i + 1); return y > PAD + 1 && y < PAD + COL - 1 ? <line key={i} x1={CX - RX} x2={CX + RX} y1={y} y2={y} stroke="currentColor" strokeOpacity="0.3" strokeDasharray="3 5" /> : null; })}
       {rows.map(row => {
         const y = cy(row.at); if (!inside(y)) return null;
         const moving = row.ws !== null && row.wd !== null, blowing = moving && row.ws! >= CALM, tone = moving ? `rgb(${speedRgb(row.ws!).join(',')})` : 'currentColor';
