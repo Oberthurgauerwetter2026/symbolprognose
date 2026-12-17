@@ -5,6 +5,7 @@ import { WindsockIcon } from '@/components/warnings/hazard-icons';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { SourceFooter } from '@/components/source-footer';
+import { ShareButton } from '@/components/share-button';
 import { seriesQuery } from '@/lib/station-series-query';
 import { compass } from '@/lib/station-extremes';
 import { FIRST_YEAR, frostOffset, rainBuckets, seriesStats, shiftAnchor, spanDays, timeTicks, type SeriesMetric, type SeriesPoint, type SeriesRange, type SeriesWindow } from '@/lib/station-series';
@@ -120,14 +121,18 @@ export function StationCharts({ stations, state, today, onChange }: { stations: 
   const atEnd = step === 'day' ? anchor >= today : step === 'month' ? anchor.slice(0, 7) >= today.slice(0, 7) : anchor.slice(0, 4) >= today.slice(0, 4);
   const atStart = step === 'day' ? anchor <= first : step === 'month' ? anchor.slice(0, 7) <= first.slice(0, 7) : anchor.slice(0, 4) <= first.slice(0, 4);
   const active = METRICS.find(m => m.id === metric) ?? METRICS[0];
+  const selectedStation = stations.find(s => s.id === stationId);
   const legend = LEGEND[metric].filter(key => !(metric === 'temperature' && win?.resolution === 'raw' && key !== 'temp'));
   return <section aria-label="Grafiken">
     <div className="rounded-md bg-card p-3 shadow-md">
-      <Select value={stationId} onValueChange={id => onChange({ stationId: id })}>
-        <SelectTrigger aria-label="Station" className="h-11 w-full gap-2 text-base font-semibold sm:w-80 [&>span]:flex-1 [&>span]:text-left"><MapPin className="size-4 shrink-0 text-accent" /><SelectValue placeholder="Station wählen" /></SelectTrigger>
-        <SelectContent className="weather-menu border-border">{stations.map(s => <SelectItem key={s.id} value={s.id} className="focus:bg-secondary focus:text-secondary-foreground">{s.name} <span className="ml-1 text-xs font-normal text-muted-foreground">{s.source === 'meteoswiss' ? 'MCH' : 'OWT'}</span></SelectItem>)}</SelectContent>
-      </Select>
-      <div role="group" aria-label="Messgrösse" className="mt-3 flex gap-1 overflow-x-auto">
+      <div className="col-span-full flex items-center gap-2">
+        <Select value={stationId} onValueChange={id => onChange({ stationId: id })}>
+          <SelectTrigger aria-label="Station" className="h-11 w-full min-w-0 flex-1 gap-2 text-base font-semibold sm:w-80 [&>span]:flex-1 [&>span]:text-left"><MapPin className="size-4 shrink-0 text-accent" /><SelectValue placeholder="Station wählen" /></SelectTrigger>
+          <SelectContent className="weather-menu border-border">{stations.map(s => <SelectItem key={s.id} value={s.id} className="focus:bg-secondary focus:text-secondary-foreground">{s.name} <span className="ml-1 text-xs font-normal text-muted-foreground">{s.source === 'meteoswiss' ? 'MCH' : 'OWT'}</span></SelectItem>)}</SelectContent>
+        </Select>
+        {selectedStation && <ShareButton path={`/karten/stationen?st=${encodeURIComponent(selectedStation.id)}`} title={`Messwerte ${selectedStation.name}`} copiedMessage={`Direktlink zu Messwerten ${selectedStation.name} kopiert`} className="size-11 border border-border bg-transparent text-foreground hover:bg-accent/10" />}
+      </div>
+      <div role="group" aria-label="Messgrösse" className="col-span-full mt-3 flex gap-1 overflow-x-auto">
         {METRICS.map(m => <Choice key={m.id} active={m.id === metric} label={m.label} onClick={() => onChange({ metric: m.id })}><m.icon className="size-4" /><span className={m.id === metric ? '' : 'hidden md:inline'}>{m.label}</span></Choice>)}
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-border pt-3">
