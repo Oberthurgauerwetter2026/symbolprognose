@@ -1,9 +1,9 @@
 import { TransformWrapper, TransformComponent } from 'react-zoom-pan-pinch';
 import { RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { AIR_PRESSURES, atPressure, cloudThickness, dewpoint, humidityRgb, okta, speedRgb, thetaE, thetaW, type AirHour, type AirLevel } from '@/lib/atmosphere';
+import { AIR_PRESSURES, airTempRgb, atPressure, cloudThickness, dewpoint, humidityRgb, okta, speedRgb, thetaE, thetaW, type AirHour, type AirLevel } from '@/lib/atmosphere';
 import { dryAdiabat, heightAtPressure, moistAdiabat, pressureAtHeight, windVector, type Parcel, type Wind } from '@/lib/convection';
-import { tempRgb } from '@/lib/snowcast-view';
+import { IsoLines } from './atmosphere-iso';
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 const W = 960, H = 370, L = 65, R = 35, T = 25, B = 40, TOP = 200, SPAN = Math.log(1000 / TOP);
@@ -36,7 +36,7 @@ function Grid({ py = y, right = W - R, plain = false }: { py?: (p: number) => nu
     {plain ? null : <text x="10" y="15" fill="currentColor" fontSize="12">hPa</text>}
   </>;
 }
-function Barb({ level, x, py = y }: { level: AirLevel; x: number; py?: (p: number) => number }) {
+export function Barb({ level, x, py = y }: { level: AirLevel; x: number; py?: (p: number) => number }) {
   if (level.ws === null || level.wd === null) return null;
   const knots = level.ws / 1.852, n = Math.round(knots / 5), flags = Math.floor(n / 10), full = Math.floor((n % 10) / 2), half = n % 2;
   return <g transform={`translate(${x},${py(level.p)}) rotate(${level.wd})`} stroke="currentColor" fill="currentColor" strokeWidth="1.4">
@@ -51,7 +51,7 @@ function Barb({ level, x, py = y }: { level: AirLevel; x: number; py?: (p: numbe
 }
 
 const SECTION = {
-  temp: { label: 'Zeit-Höhen-Schnitt der Temperatur für die nächsten 48 Stunden', barbs: [925, 850, 700, 600, 400, 300], every: 6 },
+  temp: { label: 'Zeit-Höhen-Schnitt der Temperatur für die nächsten 48 Stunden', barbs: [950, 900, 850, 800, 700, 600, 500, 400, 300], every: 3 },
   wind: { label: 'Zeit-Höhen-Schnitt des Windes für die nächsten 48 Stunden', barbs: [925, 850, 700, 600, 500, 400, 300], every: 3 },
   moist: { label: 'Zeit-Höhen-Schnitt von Feuchte und Bewölkung für die nächsten 48 Stunden', barbs: [], every: 6 },
 } as const;
@@ -107,17 +107,20 @@ export function TimeHeight({ hours, index, onPick, mode = 'temp' }: { hours: Air
       if (mode === 'wind') return a.ws === null ? null : <rect key={`${i}-${j}`} {...box} fill={`rgb(${speedRgb(a.ws).join(',')})`} opacity="0.85" />;
       if (mode === 'moist') return <rect key={`${i}-${j}`} {...box} fill={`rgb(${humidityRgb(a.rh).join(',')})`} opacity="0.3" />;
       const td = dewpoint(a.t, a.rh);
-      return <g key={`${i}-${j}`}><rect {...box} fill={`rgb(${tempRgb(a.t).join(',')})`} opacity="0.72" />{td !== null && a.t - td < 2 ? <rect {...box} fill="url(#air-moist)" /> : null}</g>;
+      return <g key={`${i}-${j}`}><rect {...box} fill={`rgb(${airTempRgb(a.t).join(',')})`} opacity="0.9" />{td !== null && a.t - td < 2 ? <rect {...box} fill="url(#air-moist)" /> : null}</g>;
     }));
-    const contours = (mode === 'temp' ? [0, -10] : mode === 'moist' ? [0] : []).map(th => hours.flatMap(h => h.levels.slice(1).flatMap((b, i) => {
+    // Isotherms every 5 K with labels (zero line bold), from the same log-pressure rows as the colour field.
+    const edges = Array.from({ length: rows + 1 }, (_, j) => 1000 * Math.exp(-j / rows * SPAN));
+    const isotherms = mode === 'temp' ? <IsoLines xs={hours.map(h => x(h.time))} ys={edges.map(y)} grid={hours.map(h => edges.map(p => atPressure(h.levels, p)?.t ?? null))} step={5} labelStep={plain ? 10 : 5} size={plain ? 17 : 12} /> : null;
+    const contours = (mode === 'moist' ? [0] : []).map(th => hours.flatMap(h => h.levels.slice(1).flatMap((b, i) => {
       const a = h.levels[i]!; if ((a.t - th) * (b.t - th) > 0 || a.t === b.t) return [];
       const f = (th - a.t) / (b.t - a.t), p = a.p * Math.exp(Math.log(b.p / a.p) * f);
       return [<circle key={`${th}-${h.time}-${i}`} cx={x(h.time)} cy={y(p)} r={th === 0 ? 2.4 : 1.6} fill={th === 0 ? '#38bdf8' : '#cbd5e1'} stroke={th === 0 && mode === 'moist' ? '#0f172a' : 'none'} strokeWidth="0.6" />];
     })));
     const wettest = Math.max(1, ...hours.map(h => h.surface?.precip ?? 0));
     return <>
-      {cells}{mode === 'moist' ? <g data-testid="air-clouds">{cloudBodies(hours, x)}</g> : null}<Grid plain={plain} />{mode === 'temp' ? <line data-testid="air-850" x1={L} x2={W - R} y1={y(850)} y2={y(850)} stroke="white" strokeWidth="1.2" strokeDasharray="10 6" opacity="0.7" /> : null}{contours}
-      {hours.map(h => h.time % (cfg.every * 3600000) === 0 && x(h.time) > L + 26 ? <g key={`b${h.time}`}>{h.levels.filter(l => (cfg.barbs as readonly number[]).includes(l.p)).map(l => <Barb key={l.p} level={l} x={x(h.time)} />)}</g> : null)}
+      {cells}{mode === 'moist' ? <g data-testid="air-clouds">{cloudBodies(hours, x)}</g> : null}<Grid plain={plain} />{mode === 'temp' ? <line data-testid="air-850" x1={L} x2={W - R} y1={y(850)} y2={y(850)} stroke="#0f172a" strokeWidth="1.4" strokeDasharray="10 6" opacity="0.8" /> : null}{isotherms}{contours}
+      {hours.map(h => h.time % ((mode === 'temp' && plain ? 6 : cfg.every) * 3600000) === 0 && x(h.time) > L + 26 ? <g key={`b${h.time}`} style={mode === 'temp' ? { color: '#0f172a' } : undefined}>{h.levels.filter(l => (cfg.barbs as readonly number[]).includes(l.p)).map(l => <Barb key={l.p} level={l} x={x(h.time)} />)}</g> : null)}
       {hours.map((h, i) => i % (plain ? 12 : 6) === 0 ? <text key={`t${h.time}`} x={x(h.time)} y={H - 12} textAnchor={plain && i === 0 ? 'start' : 'middle'} fontSize={plain ? 20 : 12} fill="currentColor">{i === 0 ? 'Jetzt' : airTime(h.time)}</text> : null)}
       {strip ? <g data-testid="air-cloud-decks">
         {[800, 400].map(p => <line key={p} x1={L} x2={W - R} y1={y(p)} y2={y(p)} stroke="currentColor" strokeWidth="1" strokeDasharray="8 5" opacity="0.55" />)}
@@ -138,7 +141,7 @@ export function TimeHeight({ hours, index, onPick, mode = 'temp' }: { hours: Air
   const cx = x(hours[index]!.time);
   return <Zoom><svg role="img" aria-label={cfg.label} data-section={mode} viewBox={`0 0 ${W} ${H + strip}`} className="block h-full w-full">
     <defs>
-      <pattern id="air-moist" width="7" height="7" patternUnits="userSpaceOnUse"><path d="M0 7 L7 0" stroke="white" strokeWidth="1" opacity="0.6" /></pattern>
+      <pattern id="air-moist" width="7" height="7" patternUnits="userSpaceOnUse"><path d="M0 7 L7 0" stroke="#0f172a" strokeWidth="1" opacity="0.45" /></pattern>
       {DECKS.map(d => <linearGradient key={d.key} id={`air-cloud-${d.key}`} gradientUnits="userSpaceOnUse" x1="0" x2="0" y1={y(d.to)} y2={y(d.from)}><stop offset="0" stopColor={CLOUD_TONE[d.key][0]} /><stop offset="1" stopColor={CLOUD_TONE[d.key][1]} /></linearGradient>)}
     </defs>
     {still}

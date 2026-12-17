@@ -127,6 +127,9 @@ const ramp = (stops: readonly (readonly [number, readonly [number, number, numbe
 export const SPEED_STOPS = [[0,[51,65,85]],[15,[45,125,150]],[30,[52,168,110]],[50,[214,200,60]],[75,[240,140,40]],[100,[226,60,50]],[140,[200,60,190]],[200,[240,200,255]]] as const;
 export const HUMIDITY_STOPS = [[10,[150,96,52]],[35,[196,160,110]],[55,[120,128,134]],[70,[90,160,130]],[85,[40,150,170]],[95,[40,100,200]],[100,[30,60,160]]] as const;
 /** Wind speed in km/h to colour. */
+/** Classic chart colours for the temperature section (violet cold, green around freezing, red warm). */
+export const TEMP_STOPS = [[-65,[60,0,75]],[-50,[150,0,150]],[-40,[250,0,250]],[-30,[140,0,225]],[-20,[60,25,225]],[-15,[0,95,255]],[-10,[0,200,255]],[-5,[0,215,130]],[0,[135,230,45]],[5,[255,235,45]],[10,[255,170,35]],[15,[255,100,35]],[20,[220,35,35]],[30,[150,0,60]]] as const;
+export const airTempRgb = (t: number) => ramp(TEMP_STOPS, t);
 export const speedRgb = (kmh: number) => ramp(SPEED_STOPS, kmh);
 /** Relative humidity in % to colour: brown dry, blue moist. */
 export const humidityRgb = (rh: number) => ramp(HUMIDITY_STOPS, rh);

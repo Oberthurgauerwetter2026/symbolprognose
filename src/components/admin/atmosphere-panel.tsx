@@ -1,16 +1,18 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { List, Maximize2, Minimize2, Pause, Play, RefreshCw, SkipBack, SkipForward } from 'lucide-react';
-import { AIR_PLACES, HUMIDITY_STOPS, SPEED_STOPS, airArrowStep, airObservations, compass, dewpoint, airFromNow, humidityRgb, loadAtmosphere, okta, speedRgb, thetaE, thetaW, zeroHeights, type AirHour } from '@/lib/atmosphere';
+import { AIR_PLACES, airTempRgb, HUMIDITY_STOPS, SPEED_STOPS, airArrowStep, airObservations, compass, dewpoint, airFromNow, humidityRgb, loadAtmosphere, okta, speedRgb, thetaE, thetaW, zeroHeights, type AirHour } from '@/lib/atmosphere';
 import { airProfile, bulkShear, heightAtPressure, helicity, liftParcel, mixedParcel, precipitableWater, stormMotion, surfaceParcel } from '@/lib/convection';
 import { getLayerStations, getSunStations } from '@/lib/current-conditions.functions';
-import { tempRgb } from '@/lib/snowcast-view';
 import { Button } from '@/components/ui/button';
 import { airTime, ChartPlain, DECKS, HODOGRAPH_BANDS, Hodograph, LevelTable, SkewT, Sounding, TimeHeight } from './atmosphere-charts';
 import { WindLevels } from './wind-levels';
+import { LOW_TOP, LowSection } from './atmosphere-low';
+import { SnowSection } from './atmosphere-snow';
+import { lowInversions } from '@/lib/atmosphere-contours';
 
 type Fact = [string, string];
-export type TileId = 'column' | 'wind' | 'moist' | 'temp' | 'skewt' | 'hodo';
+export type TileId = 'column' | 'wind' | 'moist' | 'temp' | 'low' | 'skewt' | 'snow' | 'hodo';
 const text = (n: number | null | undefined, unit: string, digits = 1) => n == null ? '–' : `${n.toFixed(digits)} ${unit}`;
 const short = (n: number | null | undefined, digits = 0) => n == null ? '–' : n.toFixed(digits);
 function Facts({ items }: { items: Fact[] }) {
@@ -87,6 +89,7 @@ export default function AtmospherePanel({ start }: { start?: TileId }) {
     return () => window.removeEventListener('keydown', key, true);
   }, [at, count]);
   const l850 = picked?.levels.find(l => l.p === 850), tw850 = l850 ? thetaW(l850.t, l850.rh, 850) : null, s = picked?.surface, sb = a?.surfaceParcel, ml = a?.mixed;
+  const inversions = a ? lowInversions(a.profile).filter(v => v.base < LOW_TOP) : [], inv = inversions[0], zeros = picked ? zeroHeights(picked.levels) : [];
   const speed = (ms: number | null | undefined) => ms == null ? '–' : `${ms.toFixed(1)} m/s (${Math.round(ms * 1.944)} kn)`;
   const tile = (id: TileId) => ({ id, open: open === id, onToggle: () => { setAlt(false); setOpen(open === id ? null : id); } });
   const shown = (id: TileId) => open === null || open === id;
@@ -109,12 +112,12 @@ export default function AtmospherePanel({ start }: { start?: TileId }) {
           side={<Facts items={[['Böen am Boden', text(s?.gust, 'km/h', 0)], ['Stärkster Wind', a.strongest ? `${Math.round(a.strongest.ws!)} km/h · ${a.strongest.p} hPa${a.strongest.wd === null ? '' : ` · ${compass(a.strongest.wd)}`}` : '–'], ['Scherung 0–1 km', speed(a.shear1)], ['Scherung 0–6 km', speed(a.shear6)]]} />}>
           <div className={`mx-auto w-full ${open ? 'lg:max-w-[calc((100cqh-3rem)*1.5)]' : 'lg:max-w-[calc(100cqh*0.78)]'}`}><WindLevels profile={a.profile} hasSurface={Boolean(s)} controls={open === 'column'} /></div>
         </Tile> : null}
-        {shown('wind') ? <Tile {...tile('wind')} title="Wind · 48 h" span="lg:col-start-4 lg:col-span-5 lg:row-start-1 lg:row-span-7"
+        {shown('wind') ? <Tile {...tile('wind')} title="Wind · 48 h" span="lg:col-start-4 lg:col-span-5 lg:row-start-1 lg:row-span-5"
           legend={<><Scale label="Windfarbskala" stops={SPEED_STOPS.slice(0, 7).map(x => x[0])} tone={speedRgb} unit="km/h" /><p>{BARBS}</p></>}
           side={<><Facts items={[['Böen am Boden', text(s?.gust, 'km/h', 0)], ['Stärkster Wind', a.strongest ? `${Math.round(a.strongest.ws!)} km/h · ${a.strongest.p} hPa` : '–'], ['Scherung 0–1 km', speed(a.shear1)], ['Scherung 0–6 km', speed(a.shear6)]]} /></>}>
           <TimeHeight hours={hours} index={at} onPick={setIndex} mode="wind" />
         </Tile> : null}
-        {shown('moist') ? <Tile {...tile('moist')} title="Wolken & Feuchte" span="lg:col-start-4 lg:col-span-5 lg:row-start-8 lg:row-span-10" note={`PW ${short(a.water)} mm`}
+        {shown('moist') ? <Tile {...tile('moist')} title="Wolken & Feuchte" span="lg:col-start-4 lg:col-span-5 lg:row-start-6 lg:row-span-7" note={`PW ${short(a.water)} mm`}
           legend={<><Scale label="Feuchtefarbskala" stops={HUMIDITY_STOPS.slice(0, 6).map(x => x[0])} tone={humidityRgb} unit="%" /><Keys items={[['area', '#e2e8f0', 'Wolkenschicht (Dicke = Bedeckung)'], ['dash', 'currentColor', 'Stockwerksgrenzen 800 / 400 hPa'], ['dot', '#38bdf8', 'Nullgradgrenze'], ['area', '#e2e8f0', 'Balken unten: Bedeckung in Achteln'], ['area', '#38bdf8', 'Niederschlag mm/h']]} /></>}
           side={<>
             <ul data-testid="air-cloud-now" className="grid gap-2">{DECKS.map(d => { const cover = s?.[d.key] ?? null; return <li key={d.key} className="grid grid-cols-[3.5rem_minmax(0,1fr)_2.5rem] items-center gap-2">
@@ -125,17 +128,27 @@ export default function AtmospherePanel({ start }: { start?: TileId }) {
             <Facts items={[['Niederschlag', text(s?.precip, 'mm')], ['Ausfällbares Wasser', text(a.water, 'mm')], ['HKN Bodenpaket', a.level(sb?.lcl)], ['Feuchte 850 hPa', text(l850?.rh, '%', 0)], ['Taupunkt Boden', text(s?.td, '°C')]]} /></>}>
           <TimeHeight hours={hours} index={at} onPick={setIndex} mode="moist" />
         </Tile> : null}
-        {shown('temp') ? <Tile {...tile('temp')} title="Temperatur" span="lg:col-start-4 lg:col-span-5 lg:row-start-18 lg:row-span-7" note={`850 hPa ${short(l850?.t, 1)} °C${tw850 === null ? '' : ` · θw ${(tw850 - 273.15).toFixed(1)} °C`}`} alt={swap('Profil')}
-          legend={<><Scale label="Temperaturfarbskala" stops={[-40, -20, -10, 0, 10, 20]} tone={tempRgb} unit="°C" /><Keys items={[['dash', 'currentColor', '850 hPa'], ['dot', '#38bdf8', '0 °C'], ['dot', '#cbd5e1', '−10 °C'], ['area', '#94a3b8', 'schraffiert: Spread unter 2 K']]} /><p>{BARBS}</p></>}
+        {shown('temp') ? <Tile {...tile('temp')} title="Temperatur" span="lg:col-start-4 lg:col-span-5 lg:row-start-13 lg:row-span-6" note={`850 hPa ${short(l850?.t, 1)} °C${tw850 === null ? '' : ` · θw ${(tw850 - 273.15).toFixed(1)} °C`}`} alt={swap('Profil')}
+          legend={<><Scale label="Temperaturfarbskala" stops={[-40, -20, -10, 0, 10, 20]} tone={airTempRgb} unit="°C" /><Keys items={[['line', '#f8fafc', '0 °C'], ['line', '#475569', 'Isothermen alle 5 K'], ['dash', 'currentColor', '850 hPa'], ['area', '#94a3b8', 'schraffiert: Spread unter 2 K']]} /><p>{BARBS}</p></>}
           side={<><Facts items={airMass(picked)} /></>}>
           {open === 'temp' && alt ? <Sounding hour={picked} /> : <TimeHeight hours={hours} index={at} onPick={setIndex} mode="temp" />}
         </Tile> : null}
-        {shown('skewt') ? <Tile {...tile('skewt')} title="Skew-T" span="lg:col-start-9 lg:col-span-4 lg:row-start-1 lg:row-span-15" note={`CAPE ${short(sb?.cape)} · LI ${short(sb?.lifted, 1)}`} alt={swap('Tabelle')}
+        {shown('low') ? <Tile {...tile('low')} title="Untere Schichten" span="lg:col-start-4 lg:col-span-5 lg:row-start-19 lg:row-span-6" note={inv ? `Inversion ${Math.round(inv.base / 10) * 10}–${Math.round(inv.top / 10) * 10} m · +${inv.dT.toFixed(1)} K` : 'keine Inversion'}
+          legend={<><Scale label="Feuchtefarbskala" stops={HUMIDITY_STOPS.slice(0, 6).map(x => x[0])} tone={humidityRgb} unit="%" /><Keys items={[['area', '#f1f5f9', 'Modellwolke (Deckkraft = Bedeckung)'], ['area', '#fde047', 'schraffiert: Inversion'], ['line', '#f8fafc', '0 °C'], ['line', '#475569', 'Isothermen jedes Grad'], ['area', '#64748b', 'unter Grund']]} /><p>Höhe in m ü. M. bis {LOW_TOP} m · {BARBS}</p></>}
+          side={<Facts items={[...(inversions.length ? inversions.map((v, i): Fact => [`Inversion ${i + 1}`, `${Math.round(v.base / 10) * 10}–${Math.round(v.top / 10) * 10} m · +${v.dT.toFixed(1)} K`]) : [['Inversion', 'keine'] as Fact]), ['Tiefe Wolken', s?.low == null ? '–' : `${okta(s.low)}/8`], ['T / Td Boden', s ? `${s.t.toFixed(1)} / ${s.td.toFixed(1)} °C` : '–'], ...a.profile.slice(1).filter(l => l.z <= LOW_TOP).map((l): Fact => [`${l.p} hPa · ${Math.round(l.z / 10) * 10} m`, `${l.t.toFixed(1)} °C · ${Math.round(l.rh)} %${l.ws === null || l.wd === null ? '' : ` · ${compass(l.wd)} ${Math.round(l.ws)} km/h`}`])]} />}>
+          <LowSection hours={hours} index={at} onPick={setIndex} />
+        </Tile> : null}
+        {shown('skewt') ? <Tile {...tile('skewt')} title="Skew-T" span="lg:col-start-9 lg:col-span-4 lg:row-start-1 lg:row-span-10" note={`CAPE ${short(sb?.cape)} · LI ${short(sb?.lifted, 1)}`} alt={swap('Tabelle')}
           legend={<><Keys items={[['line', '#fb7185', 'Temperatur'], ['line', '#38bdf8', 'Taupunkt'], ['dash', '#fbbf24', 'Gehobenes Bodenpaket'], ['area', '#f43f5e', 'CAPE'], ['area', '#38bdf8', 'CIN'], ['area', '#fde047', 'Inversion'], ['line', '#f59e0b', 'Trockenadiabaten'], ['dash', '#22c55e', 'Feuchtadiabaten'], ['dash', '#2dd4bf', 'Mischungsverhältnis 1 · 2 · 4 · 7 · 10 · 16 g/kg'], ['area', '#64748b', 'unter Grund']]} /><p>HKN · NFK · GGN, Höhen in m ü. M. · {BARBS}</p></>}
           side={<Facts items={[['CAPE Boden', text(sb?.cape, 'J/kg', 0)], ['CIN Boden', sb?.cin == null ? '–' : text(sb.cin, 'J/kg', 0)], ['CAPE ML 50 hPa', text(ml?.cape, 'J/kg', 0)], ['CAPE ICON-D2', text(s?.cape, 'J/kg', 0)], ['Lifted Index', text(sb?.lifted, 'K')], ['HKN', a.level(sb?.lcl)], ['NFK', a.level(sb?.lfc)], ['GGN', a.level(sb?.el)], ['Ausfällbares Wasser', text(a.water, 'mm')], ...airMass(picked).slice(1)]} />}>
           {open === 'skewt' && alt ? <div className="h-full overflow-auto"><LevelTable hour={picked} /></div> : <SkewT profile={a.profile} parcel={sb ?? null} />}
         </Tile> : null}
-        {shown('hodo') ? <Tile {...tile('hodo')} title="Hodograph" span="lg:col-start-9 lg:col-span-4 lg:row-start-16 lg:row-span-9" note={`0–6 km ${short(a.shear6)} m/s`}
+        {shown('snow') ? <Tile {...tile('snow')} title="Schneefallgrenze" span="lg:col-start-9 lg:col-span-4 lg:row-start-11 lg:row-span-7" note={zeros.length ? `0 °C ${Math.round(zeros[0]! / 10) * 10} m` : ''}
+          legend={<><Keys items={[['line', '#f4faff', 'Schneefallgrenze'], ['dash', '#5fd4c8', 'Nullgradgrenze'], ['area', '#bfe3f7', 'Übergangsbereich Schnee/Regen']]} /><p>Schnitt entlang der Strecke, mit Stationsabgleich wie auf der öffentlichen Seite</p></>}
+          side={<Facts items={[['Nullgradgrenzen', zeros.map(z => `${Math.round(z)} m`).join(' · ') || 'keine'], ['T 850 hPa', text(l850?.t, '°C')], ['Niederschlag', text(s?.precip, 'mm')], ['T / Td Boden', s ? `${s.t.toFixed(1)} / ${s.td.toFixed(1)} °C` : '–']]} />}>
+          <SnowSection time={picked.time} now={now} choose={open === 'snow'} />
+        </Tile> : null}
+        {shown('hodo') ? <Tile {...tile('hodo')} title="Hodograph" span="lg:col-start-9 lg:col-span-4 lg:row-start-18 lg:row-span-7" note={`0–6 km ${short(a.shear6)} m/s`}
           legend={<><Keys items={HODOGRAPH_BANDS.map((b): [KeyKind, string, string] => ['line', b.tone, `${b.label} über Grund`])} /><p>Ringe in m/s · Punkt = Modellfläche · ✕ Zugrichtung (Bunkers, rechts)</p></>}
           side={<><Facts items={[['Scherung 0–1 km', speed(a.shear1)], ['Scherung 0–6 km', speed(a.shear6)], ['Helizität 0–1 km', text(a.srh1, 'm²/s²', 0)], ['Helizität 0–3 km', text(a.srh3, 'm²/s²', 0)]]} /></>}>
           <Hodograph profile={a.profile} storm={a.storm} />
