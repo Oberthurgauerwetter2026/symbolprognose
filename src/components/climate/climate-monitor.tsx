@@ -32,8 +32,8 @@ const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 function Gauge({ icon: Icon, title, label, color, value, sub, share, gradient, ends, testId }: { icon: LucideIcon; title: string; label: string; color: string; value: string; sub: string; share: number | null; gradient: string; ends: [string, string]; testId: string }) {
   return <section aria-label={title} className="min-w-0" data-testid={testId}>
     <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
-      <div className="min-w-0"><h3 className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"><Icon className="size-4 shrink-0" style={{ color }} aria-hidden />{title}</h3><p className="mt-0.5 text-lg font-bold leading-tight sm:text-xl" style={{ color }}>{label}</p></div>
-      <p className="text-3xl font-bold leading-none tabular-nums sm:text-4xl" style={{ color }}>{value}</p>
+      <div className="min-w-0"><h3 className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"><Icon className="size-4 shrink-0" aria-hidden />{title}</h3><p className="mt-0.5 text-lg font-bold leading-tight text-foreground sm:text-xl">{label}</p></div>
+      <p className="text-3xl font-bold leading-none tabular-nums text-foreground sm:text-4xl">{value}</p>
     </div>
     <div className="relative mt-3 h-3 rounded-full" style={{ background: gradient }} aria-hidden>
       <span className="absolute -inset-y-1 left-1/2 w-0.5 -translate-x-1/2 rounded-full bg-white" />
@@ -51,7 +51,7 @@ function DayBar({ label, v, color, definition, max, known = true }: { label: str
     <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-2">
       <Popover><PopoverTrigger asChild><button type="button" aria-label={`${label}: Definition`} className="min-w-0 truncate rounded-sm py-1 text-left text-sm underline decoration-white/35 decoration-dotted underline-offset-4 outline-hidden focus-visible:ring-2 focus-visible:ring-white/70">{label}</button></PopoverTrigger>
         <PopoverContent align="start" className="weather-detail w-64 border-border bg-card p-3 text-sm text-card-foreground"><p className="font-semibold">{label}</p><p className="mt-1 text-muted-foreground">{definition}</p></PopoverContent></Popover>
-      <p className="tabular-nums"><span className="text-lg font-bold leading-none" style={{ color }}>{known ? num(v.value) : '–'}</span>{known && v.norm !== null && <span className="ml-1.5 text-[11px] text-muted-foreground">Schnitt {num(v.norm)}</span>}</p>
+      <p className="tabular-nums"><span className="text-lg font-bold leading-none text-foreground">{known ? num(v.value) : '–'}</span>{known && v.norm !== null && <span className="ml-1.5 text-[11px] text-muted-foreground">Schnitt {num(v.norm)}</span>}</p>
     </div>
     <div className="relative mt-1 h-2.5 rounded-full bg-white/10" aria-hidden>
       {known && v.value > 0 && <span className="absolute inset-y-0 left-0 min-w-1 rounded-full" data-testid="climate-daybar-fill" style={{ width: `${v.value / max * 100}%`, background: color }} />}
@@ -61,9 +61,9 @@ function DayBar({ label, v, color, definition, max, known = true }: { label: str
   </div>;
 }
 
-function BarTile({ icon: Icon, title, color, children }: { icon: LucideIcon; title: string; color: string; children: ReactNode }) {
+function BarTile({ icon: Icon, title, children }: { icon: LucideIcon; title: string; children: ReactNode }) {
   return <section aria-label={title} className="min-w-0 rounded-lg bg-card px-3 pt-3 pb-1 shadow-md sm:px-4 sm:pt-4">
-    <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1"><h3 className="flex items-center gap-2 text-base font-semibold"><Icon className="size-5" style={{ color }} aria-hidden />{title}</h3>
+    <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1"><h3 className="flex items-center gap-2 text-base font-semibold"><Icon className="size-5 text-muted-foreground" aria-hidden />{title}</h3>
       <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground" aria-hidden><span className="h-3 w-0.5 rounded-full bg-white" />langjähriger Schnitt</p></div>
     {children}
     <p className="border-t border-white/10 py-2 text-[11px] text-muted-foreground">Gemeinsame Skala: Die Balkenlängen sind untereinander vergleichbar.</p>
@@ -71,8 +71,8 @@ function BarTile({ icon: Icon, title, color, children }: { icon: LucideIcon; tit
 }
 
 type IconType = LucideIcon | typeof WindsockIcon;
-function Extreme({ icon: Icon, color, label, value, when }: { icon: IconType; color: string; label: string; value: string; when: string }) {
-  return <li className="flex min-w-0 items-center gap-2 border-white/10 px-3 py-2 sm:border-l"><Icon className="size-4 shrink-0" style={{ color }} aria-hidden /><div className="min-w-0"><p className="text-[11px] text-muted-foreground">{label}</p><p className="text-base font-semibold leading-tight tabular-nums">{value}</p><p className="mt-0.5 text-[10px] tabular-nums text-muted-foreground">{when}</p></div></li>;
+function Extreme({ icon: Icon, label, value, when }: { icon: IconType; label: string; value: string; when: string }) {
+  return <li className="flex min-w-0 items-center gap-2 border-white/10 px-3 py-2 sm:border-l"><Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden /><div className="min-w-0"><p className="text-[11px] text-muted-foreground">{label}</p><p className="text-base font-semibold leading-tight tabular-nums">{value}</p><p className="mt-0.5 text-[10px] tabular-nums text-muted-foreground">{when}</p></div></li>;
 }
 
 type TipRow = { name: string; value: string; color?: string };
@@ -150,7 +150,7 @@ function Highlights({ r }: { r: ClimateReport }) {
   const items = climateHighlights(r);
   if (!items.length) return null;
   return <section aria-label="Highlights des Jahres" className="mt-3 rounded-lg bg-card px-3 pt-3 pb-1 shadow-md sm:px-4 sm:pt-4" data-testid="climate-highlights">
-    <h3 className="flex items-center gap-2 text-base font-semibold"><Star className="size-5" style={{ color: C.gold }} aria-hidden />Highlights des Jahres</h3>
+    <h3 className="flex items-center gap-2 text-base font-semibold"><Star className="size-5 text-muted-foreground" aria-hidden />Highlights des Jahres</h3>
     <ul className="mt-2 grid gap-x-8 md:grid-cols-2">{items.map((h, i) => { const t = highlightText(h); return <li key={i} className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 border-t border-white/10 py-2.5">
       <span aria-hidden className="mt-1 h-9 w-1 rounded-full" style={{ background: t.color }} />
       <div className="min-w-0"><p className="text-base font-semibold leading-tight tabular-nums">{t.title}</p><p className="mt-0.5 text-xs text-muted-foreground">{t.detail}</p></div>
@@ -171,12 +171,12 @@ export function ClimateMonitor({ data, stations, stationId, pending, failed, onS
   const rain = r?.rainSum ?? null;
   const rainPercent = rain && rain.norm !== null && rain.norm > 0 ? rain.value / rain.norm * 100 : null;
   const extreme = (e: ClimateExtreme | null | undefined, digits: number, unit: string) => e ? { value: `${num(e.value, digits)} ${unit}`, when: dateCH(e.at) } : null;
-  const list: { icon: IconType; color: string; label: string; e: { value: string; when: string } | null }[] = r && ex ? [
-    { icon: ThermometerSun, color: C.hot, label: 'Höchste Temperatur', e: extreme(ex.tmax, 1, '°C') },
-    { icon: ThermometerSnowflake, color: C.ice, label: 'Tiefste Temperatur', e: extreme(ex.tmin, 1, '°C') },
-    { icon: CloudRain, color: C.rain, label: 'Nassester Tag', e: extreme(ex.wettest, 1, 'mm') },
-    { icon: WindsockIcon, color: C.wind, label: 'Stärkste Windböe', e: extreme(ex.gust, 0, 'km/h') },
-    { icon: CalendarRange, color: C.gold, label: 'Längste Trockenperiode', e: r.drySpell ? { value: plural(r.drySpell.days, 'Tag', 'Tage'), when: r.drySpell.days === 1 ? dateCH(r.drySpell.from) : `${dateCH(r.drySpell.from)} – ${dateCH(r.drySpell.to)}` } : null },
+  const list: { icon: IconType; label: string; e: { value: string; when: string } | null }[] = r && ex ? [
+    { icon: ThermometerSun, label: 'Höchste Temperatur', e: extreme(ex.tmax, 1, '°C') },
+    { icon: ThermometerSnowflake, label: 'Tiefste Temperatur', e: extreme(ex.tmin, 1, '°C') },
+    { icon: CloudRain, label: 'Nassester Tag', e: extreme(ex.wettest, 1, 'mm') },
+    { icon: WindsockIcon, label: 'Stärkste Windböe', e: extreme(ex.gust, 0, 'km/h') },
+    { icon: CalendarRange, label: 'Längste Trockenperiode', e: r.drySpell ? { value: plural(r.drySpell.days, 'Tag', 'Tage'), when: r.drySpell.days === 1 ? dateCH(r.drySpell.from) : `${dateCH(r.drySpell.from)} – ${dateCH(r.drySpell.to)}` } : null },
   ] : [];
   const c = r?.counts;
   // Eine Skala je Gruppe: 5 Tropennächte dürfen nicht so lang wirken wie 97 Sommertage.
@@ -215,7 +215,7 @@ export function ClimateMonitor({ data, stations, stationId, pending, failed, onS
       : c && <>
       <Highlights r={r} />
       <div className="mt-3 grid gap-3 md:grid-cols-2">
-        <BarTile icon={Thermometer} title="Warme und kalte Tage" color={TONE[assessment?.temperature.tone ?? 'neutral']}>
+        <BarTile icon={Thermometer} title="Warme und kalte Tage">
           <DayBar max={tempMax} label="Sommertage" v={c.summer} color={C.warm} definition="Tage mit einer Höchsttemperatur ab 25 °C; Hitzetage sind darin enthalten." />
           <DayBar max={tempMax} label="Hitzetage" v={c.hot} color={C.hot} definition="Tage mit einer Höchsttemperatur ab 30 °C." />
           <DayBar max={tempMax} label="Sehr heisse Tage" v={c.veryHot} color="#ff4d6d" definition="Tage mit einer Höchsttemperatur ab 35 °C." />
@@ -223,7 +223,7 @@ export function ClimateMonitor({ data, stations, stationId, pending, failed, onS
           <DayBar max={tempMax} label="Frosttage" v={c.frost} color={C.frost} definition="Tage mit einer Tiefsttemperatur unter 0 °C; Eistage sind darin enthalten." />
           <DayBar max={tempMax} label="Eistage" v={c.ice} color={C.ice} definition="Tage mit Dauerfrost: Die Höchsttemperatur blieb unter 0 °C." />
         </BarTile>
-        <BarTile icon={CloudRain} title="Nasse und trockene Tage" color={TONE[assessment?.rain.tone ?? 'neutral']}>
+        <BarTile icon={CloudRain} title="Nasse und trockene Tage">
           <DayBar max={rainMax} label="Niederschlagstage" v={c.rainDay} known={r.rainDays > 0} color={C.rain} definition="Tage mit mindestens 1 mm Niederschlag." />
           <DayBar max={rainMax} label="Trockentage" v={c.dryDay} known={r.rainDays > 0} color={C.gold} definition="Tage mit weniger als 1 mm Niederschlag. Tage ohne Messwert zählen nicht." />
         </BarTile>
@@ -232,7 +232,7 @@ export function ClimateMonitor({ data, stations, stationId, pending, failed, onS
       <section aria-label="Jahresübersicht in Grafiken" className="mt-5"><h3 className="px-1 text-base font-semibold">Das Jahr in Grafiken</h3><Charts r={r} refName={ref} tempRef={norm?.localTemp ? `dem langjährigen Schnitt des Standorts ${norm.from}–${norm.to}` : null} /></section>
 
       <section aria-label="Die Extreme des Jahres" className="mt-5"><h3 className="mb-2 px-1 text-base font-semibold">Die Extreme des Jahres</h3>
-        <ul className="grid grid-cols-2 gap-y-1 rounded-lg bg-card py-1 shadow-md sm:grid-cols-3 lg:grid-cols-5">{list.flatMap(item => item.e ? [<Extreme key={item.label} icon={item.icon} color={item.color} label={item.label} value={item.e.value} when={item.e.when} />] : [])}</ul>
+        <ul className="grid grid-cols-2 gap-y-1 rounded-lg bg-card py-1 shadow-md sm:grid-cols-3 lg:grid-cols-5">{list.flatMap(item => item.e ? [<Extreme key={item.label} icon={item.icon} label={item.label} value={item.e.value} when={item.e.when} />] : [])}</ul>
       </section>
 
       <p className="mt-4 px-1 text-xs text-muted-foreground">Messwerte: Station {data?.station?.name ?? ''}, abgeschlossene Kalendertage (Europe/Zurich); fehlende Tage werden nicht als null gezählt.{norm?.localTemp && <> Klimareferenz: MeteoSchweiz, Normperiode 1991–2020, standortbezogene interpolierte Temperaturwerte im 1-km-Raster. Der Tagesverlauf innerhalb eines Monats folgt der Messreihe Güttingen und ist auf die Monatsnorm des Standorts verschoben.</>}{norm?.localRain && <> Niederschlag: standortbezogene Monatswerte aus demselben Raster, innerhalb des Monats nach der Messreihe Güttingen verteilt.</>}{norm && <> Langjähriger Schnitt {norm.from}–{norm.to} für {norm.localRain ? 'die Kenntage' : 'Niederschlag und Kenntage'}: Station {norm.station}, berechnet aus den offiziellen Tageswerten ({norm.source}), jeweils nur für die Tage mit eigenem Messwert; nicht der homogenisierte Normwert der MeteoSchweiz.</>}</p>
