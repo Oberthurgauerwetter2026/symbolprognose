@@ -11,7 +11,7 @@ import { getStationExtremes } from '@/lib/station-extremes.functions';
 import { zurichDay } from '@/lib/station-extremes';
 import { SERIES_METRICS, SERIES_RANGES, SUM_PERIODS, type SeriesMetric, type SeriesRange, type SumPeriod } from '@/lib/station-series';
 import { APP_MANIFEST_LINK } from '@/lib/pwa-links';
-import { initialSumMetric } from '@/lib/station-view';
+import { initialSumMetric, stationFromLink, stationLinkValue } from '@/lib/station-view';
 import { canonicalLink, ogUrl, logoShareMeta } from '@/lib/seo';
 import { recordsNew, recordsPreview, recordsPublic } from '@/lib/station-records-release';
 import { hasStoredAdminLogin } from '@/components/admin/use-admin-session';
@@ -27,11 +27,11 @@ function parseSearch(raw: Record<string, unknown>): Search {
   const s: Search = {};
   const tab = oneOf(raw['tab'], ['grafiken', 'summen', 'rekorde'] as const); if (tab) s.tab = tab;
   if (recordsPreview(raw['preview'])) s.preview = true;
-  if (typeof raw['rs'] === 'string' && /^[0-9a-f-]{36}$/.test(raw['rs'])) s.rs = raw['rs'];
-  if (typeof raw['rc'] === 'string' && /^[0-9a-f-]{36}$/.test(raw['rc'])) s.rc = raw['rc'];
+  if (typeof raw['rs'] === 'string') s.rs = raw['rs'];
+  if (typeof raw['rc'] === 'string') s.rc = raw['rc'];
   const rk = oneOf(raw['rk'], ['warm', 'cold'] as const); if (rk) s.rk = rk;
   const ry = Number(raw['ry']); if (Number.isInteger(ry) && ry >= 1900 && ry <= 2200) s.ry = ry;
-  if (typeof raw['st'] === 'string' && /^[0-9a-f-]{36}$/.test(raw['st'])) s.st = raw['st'];
+  if (typeof raw['st'] === 'string') s.st = raw['st'];
   const m = oneOf(raw['m'], SERIES_METRICS); if (m) s.m = m;
   const r = oneOf(raw['r'], SERIES_RANGES); if (r) s.r = r;
   const sm = oneOf(raw['sm'], ['temperature', 'rain', 'wind'] as const); if (sm) s.sm = sm;
@@ -69,7 +69,15 @@ function StationDataPage() {
   const { data } = useQuery(stationsQuery());
   const stations = data ?? [];
   const today = zurichDay(Date.now());
-  const set = (patch: Search) => { void navigate({ to: '.', search: prev => ({ ...prev, ...patch }), replace: true, resetScroll: false }); };
+  const readable = (values: Search): Search => {
+    const next = { ...values };
+    for (const key of ['st', 'rs', 'rc'] as const) {
+      const value = next[key];
+      if (value) next[key] = stationLinkValue(stations, value);
+    }
+    return next;
+  };
+  const set = (patch: Search) => { void navigate({ to: '.', search: prev => readable({ ...prev, ...patch }), replace: true, resetScroll: false }); };
   // Unbekannte Werte (alte Links) fallen auf die Grafiken: Suchparameter der Elternroute reichen sie ungeprüft durch.
   // Rekorde: bis zur Freigabe nur in der Redaktion oder über ?preview=1, danach eine Zeit lang als «Neu».
   const [internal, setInternal] = useState(false);
@@ -79,7 +87,7 @@ function StationDataPage() {
   const fresh = recordsNew(Date.now());
   const tab = search.tab === 'summen' || (search.tab === 'rekorde' && records) ? search.tab : 'grafiken';
   const fallback = stations.find(s => s.name === 'Amriswil') ?? stations[0];
-  const charts: ChartState = { stationId: stations.some(s => s.id === search.st) ? search.st ?? '' : fallback?.id ?? '', metric: search.m ?? 'temperature', range: search.r ?? 'day', anchor: search.a ?? today, from: search.f ?? today, to: search.t ?? today };
+  const charts: ChartState = { stationId: stationFromLink(stations, search.st) ?? fallback?.id ?? '', metric: search.m ?? 'temperature', range: search.r ?? 'day', anchor: search.a ?? today, from: search.f ?? today, to: search.t ?? today };
   const sums: SumState = { metric: initialSumMetric(search.sm), period: search.sp ?? 'today', anchor: search.sa ?? today, from: search.sf ?? today, to: search.su ?? today, tempStat: search.ss ?? 'avg', view: search.sv ?? 'map' };
   return <DashboardLayout title="Messwerte">
     <div ref={fitRef} data-station-product className="mx-auto max-w-6xl px-3 py-4 sm:px-8 sm:py-6">
@@ -90,7 +98,7 @@ function StationDataPage() {
           {records && <TabsTrigger value="rekorde" className="h-10 gap-1.5 text-sm data-[state=active]:bg-accent data-[state=active]:text-accent-foreground"><Trophy className="size-4" />Rekorde{fresh ? <span className="tile-new">Neu</span> : !recordsPublic(Date.now()) && <span className="rounded-full border border-current px-1.5 text-[10px] font-semibold opacity-80">{preview && !internal ? 'Vorschau' : 'intern'}</span>}</TabsTrigger>}
         </TabsList>
       </Tabs>
-      {tab === 'rekorde' ? <StationRecords stations={stations} stationId={search.rs} view={search.rk ?? 'warm'} year={search.ry} chartStationId={search.rc} today={today} onView={rk => set({ rk })} onYear={ry => set({ ry })} onChartStation={rc => set({ rc })} onChange={id => { void navigate({ to: '.', search: prev => { const next = { ...prev }; if (id === 'region') delete next.rs; else next.rs = id; return next; }, replace: true, resetScroll: false }); }} /> : tab === 'grafiken'
+      {tab === 'rekorde' ? <StationRecords stations={stations} stationId={stationFromLink(stations, search.rs)} view={search.rk ?? 'warm'} year={search.ry} chartStationId={stationFromLink(stations, search.rc)} today={today} onView={rk => set({ rk })} onYear={ry => set({ ry })} onChartStation={rc => set({ rc })} onChange={id => { void navigate({ to: '.', search: prev => { const next = { ...prev }; if (id === 'region') delete next.rs; else next.rs = id; return readable(next); }, replace: true, resetScroll: false }); }} /> : tab === 'grafiken'
         ? <StationCharts stations={stations} state={charts} today={today} onChange={p => set({ ...(p.stationId ? { st: p.stationId } : {}), ...(p.metric ? { m: p.metric } : {}), ...(p.range ? { r: p.range } : {}), ...(p.anchor ? { a: p.anchor } : {}), ...(p.from ? { f: p.from } : {}), ...(p.to ? { t: p.to } : {}) })} />
         : <StationSums live={stations} state={sums} today={today} onChange={p => set({ ...(p.metric ? { sm: p.metric } : {}), ...(p.period ? { sp: p.period } : {}), ...(p.anchor ? { sa: p.anchor } : {}), ...(p.from ? { sf: p.from } : {}), ...(p.to ? { su: p.to } : {}), ...(p.tempStat ? { ss: p.tempStat } : {}), ...(p.view ? { sv: p.view } : {}) })} />}
     </div>
