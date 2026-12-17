@@ -83,7 +83,7 @@ export const Route = createFileRoute('/')({
   },
   head: () => ({ meta: [
     ogUrl('/'),
-    { title: 'Oberthurgauer Wetter · Wetter für Oberthurgau und Bodensee' },
+    { title: 'Oberthurgauer Wetter · Dein Wetter. Ganz nah.' },
     { name: 'description', content: 'Wetter für Amriswil, Arbon, Romanshorn und den ganzen Oberthurgau: Live-Messwerte, Regenradar, Lokalprognose, Warnungen und Wetterbericht.' },
     { property: 'og:title', content: 'Oberthurgauer Wetter · Dein Wetter. Ganz nah.' },
     { property: 'og:description', content: 'Dein Wetter. Ganz nah. Lokale Messwerte, Regenradar, Warnungen und Wetterbericht für den Oberthurgau auf einen Blick.' },
