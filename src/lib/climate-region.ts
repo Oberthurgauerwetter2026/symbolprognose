@@ -81,22 +81,21 @@ export function regionBalance(stations: StationBalance[]): RegionBalance {
   };
 }
 
-const de = (v: number, digits: number) => { const f = Math.abs(v).toFixed(digits); return `${v < 0 && Number(f) !== 0 ? '−' : ''}${f.replace('.', ',')}`; };
-/** Ein Satz zur Region aus dem Median der Stationen, mit denselben Schwellen wie die Einordnung. */
+/** Knapper Zustand aus denselben Einordnungen wie die Karten; Zahlen stehen auf den Karten. */
 function summary(region: RegionBalance, lead: string): string | null {
   const d = region.tempDev, q = region.rainRatio;
   if (d === null && q === null) return null;
-  const temp = d === null ? null : `${d >= 1.5 ? 'deutlich wärmer als' : d >= 0.5 ? 'wärmer als' : d <= -1.5 ? 'deutlich kälter als' : d <= -0.5 ? 'kälter als' : 'etwa so warm wie'} im langjährigen Schnitt (${Number(Math.abs(d).toFixed(1)) === 0 ? '±0' : `${d > 0 ? '+' : ''}${de(d, 1)}`} °C)`;
-  const rain = q === null ? null : `${q >= 1.15 ? 'nasser als üblich' : q <= 0.85 ? 'trockener als üblich' : 'beim Niederschlag im üblichen Bereich'} (${de(q * 100, 0)} % der üblichen Menge)`;
-  return `${lead} ${[temp, rain].filter(Boolean).join(' und ')}.`;
+  const temp = d === null ? null : region.temperature.label.replace('Temperatur im üblichen Bereich', 'Temperatur normal');
+  const rain = q === null ? null : region.rain.label.replace('Niederschlag im üblichen Bereich', 'Niederschlag normal');
+  return `${lead}: ${[temp, rain].filter(Boolean).join(' · ')}.`;
 }
 
 export function regionSummary(region: RegionBalance, year: number, running: boolean): string | null {
-  return summary(region, running ? `Das Jahr ${year} ist im Oberthurgau bisher` : `Das Jahr ${year} war im Oberthurgau`);
+  return summary(region, running ? `${year} bisher` : `${year}`);
 }
 
 const MONTH_NAMES = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 export function regionMonthSummary(region: RegionBalance, year: number, month: number): string | null {
   const name = MONTH_NAMES[month];
-  return name ? summary(region, `Der ${name} ${year} war im Oberthurgau`) : null;
+  return name ? summary(region, `${name} ${year}`) : null;
 }

@@ -1,10 +1,19 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { adjacentChronicleMonth, chronicleMonthSelectable, selectChronicleMonth, type ChronicleMonth } from './climate-chronicle';
+import { adjacentChronicleMonth, chronicleMonthSelectable, returnChronicleMonth, selectChronicleMonth, type ChronicleMonth } from './climate-chronicle';
 
 const month = (n: number, finished = true, tempDev: number | null = 1): ChronicleMonth => ({ month: n, finished, region: { tempDev, rainRatio: null } });
 
 describe('Klimamonitor Monatschronik', () => {
+  it('kehrt vom Jahr zum zuletzt gewählten Monat zurück, auch Januar', () => {
+    assert.equal(returnChronicleMonth([month(0), month(5), month(10)], 5), 5);
+    assert.equal(returnChronicleMonth([month(0), month(10)], 0), 0);
+  });
+  it('nimmt ohne gültige vorherige Auswahl den neuesten verfügbaren Monat', () => {
+    assert.equal(returnChronicleMonth([month(0), month(10), month(11, false)], null), 10);
+    assert.equal(returnChronicleMonth([month(0), month(10)], 5), 10);
+    assert.equal(returnChronicleMonth([], null), null);
+  });
   it('blättert nur durch abgeschlossene auswertbare Monate, inklusive Januar', () => {
     const months = [month(0), month(1, true, null), month(2), month(3, false)];
     assert.equal(adjacentChronicleMonth(months, 2, -1), 0);

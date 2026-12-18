@@ -9,6 +9,12 @@ export function chronicleMonthSelectable(month: ChronicleMonth | undefined): boo
   return month?.finished === true && (month.region.tempDev !== null || month.region.rainRatio !== null);
 }
 
+/** Zurück vom Jahr: letzter gewählter Monat, sonst neuester auswertbarer Monat. */
+export function returnChronicleMonth(months: ChronicleMonth[], remembered: number | null): number | null {
+  if (remembered !== null && chronicleMonthSelectable(months.find(m => m.month === remembered))) return remembered;
+  return adjacentChronicleMonth(months, null, -1);
+}
+
 /** Monatswechsler überspringt laufende/leere Monate und bleibt an den Jahresgrenzen stehen. */
 export function adjacentChronicleMonth(months: ChronicleMonth[], selected: number | null, direction: -1 | 1): number | null {
   const available = months.filter(chronicleMonthSelectable).map(m => m.month).sort((a, b) => a - b);

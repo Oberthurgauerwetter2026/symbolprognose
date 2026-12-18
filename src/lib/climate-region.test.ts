@@ -33,13 +33,13 @@ describe('Klimamonitor Region', () => {
   });
   it('fasst das Wetterjahr der Region in einem Satz zusammen', () => {
     const region = regionBalance([st(1.8, 1.12), st(1.8, 1.12), st(1.8, 1.12)]);
-    assert.equal(regionSummary(region, 2025, false), 'Das Jahr 2025 war im Oberthurgau deutlich wärmer als im langjährigen Schnitt (+1,8 °C) und beim Niederschlag im üblichen Bereich (112 % der üblichen Menge).');
+    assert.equal(regionSummary(region, 2025, false), '2025: Deutlich zu warm · Niederschlag normal.');
     const cold = regionBalance([st(-0.6, 0.8), st(-0.6, 0.8), st(-0.6, 0.8)]);
-    assert.equal(regionSummary(cold, 2026, true), 'Das Jahr 2026 ist im Oberthurgau bisher kälter als im langjährigen Schnitt (−0,6 °C) und trockener als üblich (80 % der üblichen Menge).');
+    assert.equal(regionSummary(cold, 2026, true), '2026 bisher: Zu kalt · Zu trocken.');
   });
   it('schreibt ohne bewertbare Region keinen Satz und nennt nur vorhandene Grössen', () => {
     assert.equal(regionSummary(regionBalance([st(2, 1.3), st(2, null)]), 2014, false), null);
-    assert.equal(regionSummary(regionBalance([st(0.1, null), st(0.1, null), st(0.1, null)]), 2014, false), 'Das Jahr 2014 war im Oberthurgau etwa so warm wie im langjährigen Schnitt (+0,1 °C).');
+    assert.equal(regionSummary(regionBalance([st(0.1, null), st(0.1, null), st(0.1, null)]), 2014, false), '2014: Temperatur normal.');
   });
   it('bilanziert einen vollständigen Monat mit Ist und Soll und sperrt unvollständige Monate', () => {
     const rows = Array.from({ length: 31 }, (_, i) => ({ day: `2026-01-${String(i + 1).padStart(2, '0')}`, tavg: 12, tmin: 10, tmax: 14, rain: 3, gust: null, tminAt: null, tmaxAt: null, gustAt: null }));
@@ -63,7 +63,7 @@ describe('Klimamonitor Region', () => {
   });
   it('fasst auch einen einzelnen Regionsmonat in einem Satz zusammen', () => {
     const region = regionBalance([st(-1.8, 0.72), st(-1.8, 0.72), st(-1.8, 0.72)]);
-    assert.equal(regionMonthSummary(region, 2026, 10), 'Der November 2026 war im Oberthurgau deutlich kälter als im langjährigen Schnitt (−1,8 °C) und trockener als üblich (72 % der üblichen Menge).');
+    assert.equal(regionMonthSummary(region, 2026, 10), 'November 2026: Deutlich zu kalt · Zu trocken.');
     assert.equal(region.meanTemp, 10);
     assert.equal(region.tempNorm, 9);
   });

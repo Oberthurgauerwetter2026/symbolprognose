@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { ChevronLeft, ChevronRight, CloudRain, MapPin, Thermometer, type LucideIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { adjacentChronicleMonth } from '@/lib/climate-chronicle';
+import { adjacentChronicleMonth, returnChronicleMonth } from '@/lib/climate-chronicle';
 import { REGION_MIN_STATIONS, regionMonthSummary, regionSummary, type StationBalance } from '@/lib/climate-region';
 import type { ClimateAssessment } from '@/lib/climate-appearance';
 import type { ClimateRegionData } from '@/lib/climate-monitor.server';
@@ -89,6 +89,11 @@ export function ClimateOverview({ data, month, pending, failed, selected, onMont
   onMonth: (month: number) => void; onYear: () => void; onStation: (id: string) => void; onRetry: () => void;
 }) {
   const cards = useRef<HTMLDivElement>(null);
+  const lastMonth = useRef<{ year: number; month: number } | null>(null);
+  useEffect(() => {
+    if (month !== null && data?.year != null) lastMonth.current = { year: data.year, month };
+  }, [month, data?.year]);
+  const returnMonth = returnChronicleMonth(data?.months ?? [], lastMonth.current?.year === data?.year ? lastMonth.current?.month ?? null : null);
   const selectFromChart = (m: number | null) => {
     if (m === null) onYear(); else onMonth(m);
     if (window.matchMedia('(max-width: 767px)').matches) cards.current?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
@@ -110,9 +115,6 @@ export function ClimateOverview({ data, month, pending, failed, selected, onMont
   const rainLines = (s: StationBalance) => [`${rainText(s)} des langjährigen Schnitts`, ...(s.rainSum === null ? [] : [`${month !== null ? 'Monatssumme' : running ? 'Summe bisher' : 'Jahressumme'} ${num(s.rainSum)} mm`, ...(s.rainNorm === null ? [] : [`Langjähriger Schnitt ${num(s.rainNorm)} mm`])])];
   const summary = annual && data?.year != null ? regionSummary(annual, data.year, data.running) : null;
   const periodSummary = chosen && data?.year != null ? regionMonthSummary(chosen.region, data.year, chosen.month) : null;
-  const span = (values: number[], show: (v: number) => string, unit: string) => values.length >= REGION_MIN_STATIONS ? `${show(Math.min(...values))} bis ${show(Math.max(...values))} ${unit}` : null;
-  const spreadOf = (list: StationBalance[]) => [span(list.flatMap(s => s.tempDev === null ? [] : [s.tempDev]), v => signed(v, 1), '°C'), span(list.flatMap(s => s.rainRatio === null ? [] : [s.rainRatio * 100]), v => num(v), '%')].filter(Boolean).join(' · ');
-  const annualSpread = spreadOf(data?.stations ?? []), periodSpread = chosen ? spreadOf(stations) : '';
   const tempOf = (s: StationBalance) => s.tempDev, rainOf = (s: StationBalance) => s.rainRatio === null ? null : s.rainRatio * 100;
   // Stabile Referenz je Datenstand: die Karte rechnet ihr Farbfeld nur bei neuen Werten neu.
   const fields = useMemo(() => {
@@ -126,7 +128,6 @@ export function ClimateOverview({ data, month, pending, failed, selected, onMont
   return <section aria-label="Der Oberthurgau im Überblick">
     {summary && <div className="mb-3 rounded-lg bg-card px-4 py-3 shadow-md sm:px-5 sm:py-4" data-testid="climate-summary">
       <p className="text-[15px] font-medium leading-snug sm:text-lg">{summary}</p>
-      {annualSpread && <p className="mt-1.5 text-xs tabular-nums text-muted-foreground">Spanne der Stationen im Jahr: {annualSpread}</p>}
     </div>}
 
     {data && data.months.length === 12 && <ClimateMonthChronicle months={data.months} selected={month} onSelect={m => selectFromChart(m)} onYear={() => selectFromChart(null)} />}
@@ -136,13 +137,13 @@ export function ClimateOverview({ data, month, pending, failed, selected, onMont
       <Button size="icon" variant="ghost" aria-label="Vorheriger Monat" disabled={prevMonth === null} onClick={() => { if (prevMonth !== null) onMonth(prevMonth); }}><ChevronLeft /></Button>
       <p aria-live="polite" className="text-center text-xs font-semibold" data-testid="climate-card-period">{periodName ?? 'Jahresbilanz'} {data.year}</p>
       <Button size="icon" variant="ghost" aria-label="Nächster Monat" disabled={nextMonth === null} onClick={() => { if (nextMonth !== null) onMonth(nextMonth); }}><ChevronRight /></Button>
-      <Button size="sm" variant="ghost" aria-pressed={month === null} className="px-2 text-xs" onClick={onYear}>Jahr</Button>
+      <Button size="sm" variant="ghost" className="px-2 text-xs" disabled={month === null && returnMonth === null} onClick={() => { if (month !== null) onYear(); else if (returnMonth !== null) onMonth(returnMonth); }}>{month === null ? 'Monat' : 'Jahr'}</Button>
     </div>}
     {region && <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-1 text-xs" aria-live="polite" data-testid="climate-head">
       <p className="font-medium text-card-foreground">{periodName && data?.year ? `${periodName} ${data.year}` : data?.running ? 'Jahreszwischenstand' : 'Jahresbilanz'}{(chosen?.through ?? data?.through) && <span className="font-normal text-muted-foreground"> · bis {dateCH((chosen?.through ?? data?.through) ?? '')}</span>}</p>
       <p className="text-muted-foreground">{num(stations.length)} {stations.length === 1 ? 'Station' : 'Stationen'}</p>
     </div>}
-    {periodSummary && <div className="mb-3 px-1" data-testid="climate-month-summary"><p className="text-sm font-medium">{periodSummary}</p>{periodSpread && <p className="mt-1 text-xs tabular-nums text-muted-foreground">Spanne der Stationen im Monat: {periodSpread}</p>}</div>}
+    {periodSummary && <div className="mb-3 px-1" data-testid="climate-month-summary"><p className="text-sm font-medium">{periodSummary}</p></div>}
 
     {pending && !region ? <p role="status" className="py-10 text-center text-sm text-muted-foreground">Das Wetterjahr wird geladen …</p>
       : failed || !region ? <div role="status" className="py-10 text-center text-sm text-muted-foreground">Die Messreihen sind momentan nicht erreichbar.<Button variant="ghost" className="ml-2" onClick={onRetry}>Erneut laden</Button></div>
