@@ -23,7 +23,7 @@ function MonthChart({ months, selected, kind, onSelect }: { months: ClimateRegio
   return <section aria-label={title} className="min-w-0">
     <div className="flex items-baseline justify-between gap-2 px-1">
       <h4 className="text-xs font-semibold text-card-foreground">{title}</h4>
-      <p className="text-[10px] text-muted-foreground">{kind === 'temp' ? '°C' : '% über/unter Schnitt'}</p>
+      <p className="text-[10px] text-muted-foreground">{kind === 'temp' ? '°C' : '%'}</p>
     </div>
     <div className="mt-2 grid grid-cols-12 gap-0.5" role="group" aria-label={`${title}: Monat wählen`}>
       {months.map(m => {
@@ -54,7 +54,7 @@ export function ClimateMonthChronicle({ months, selected, onSelect, onYear }: { 
     <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
       <div className="min-w-0">
         <h3 className="flex items-center gap-2 text-sm font-semibold"><BarChart3 className="size-4 shrink-0 text-muted-foreground" aria-hidden />Monate im Jahresverlauf</h3>
-        <p className="mt-0.5 text-xs text-muted-foreground">Abgeschlossenen Monat antippen und unten auf der Karte ansehen.</p>
+        <p className="mt-0.5 text-xs text-muted-foreground">Monat antippen</p>
       </div>
       <button type="button" aria-pressed={selected === null} onClick={onYear} className="shrink-0 rounded-md bg-white/10 px-3 py-2 text-xs font-medium outline-hidden hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-white/70 aria-pressed:bg-white/20 aria-pressed:ring-1 aria-pressed:ring-white/40">Jahresbilanz</button>
     </div>
@@ -62,6 +62,5 @@ export function ClimateMonthChronicle({ months, selected, onSelect, onYear }: { 
       <MonthChart months={months} selected={selected} kind="temp" onSelect={onSelect} />
       <MonthChart months={months} selected={selected} kind="rain" onSelect={onSelect} />
     </div>
-    <p className="mt-3 border-t border-white/10 pt-2 text-[11px] text-muted-foreground">Über der Linie: wärmer beziehungsweise nasser als üblich, darunter kälter beziehungsweise trockener. Laufende oder unvollständige Monate sind nicht wählbar.</p>
   </section>;
 }

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { ChevronLeft, ChevronRight, CloudRain, MapPin, Thermometer, type LucideIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { adjacentChronicleMonth } from '@/lib/climate-chronicle';
 import { REGION_MIN_STATIONS, regionMonthSummary, regionSummary, type StationBalance } from '@/lib/climate-region';
 import type { ClimateAssessment } from '@/lib/climate-appearance';
 import type { ClimateRegionData } from '@/lib/climate-monitor.server';
@@ -87,10 +88,17 @@ export function ClimateOverview({ data, month, pending, failed, selected, onMont
   data: ClimateRegionData | undefined; month: number | null; pending: boolean; failed: boolean; selected: string | undefined;
   onMonth: (month: number) => void; onYear: () => void; onStation: (id: string) => void; onRetry: () => void;
 }) {
+  const cards = useRef<HTMLDivElement>(null);
+  const selectFromChart = (m: number | null) => {
+    if (m === null) onYear(); else onMonth(m);
+    if (window.matchMedia('(max-width: 767px)').matches) cards.current?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+  };
+  const prevMonth = adjacentChronicleMonth(data?.months ?? [], month, -1);
+  const nextMonth = adjacentChronicleMonth(data?.months ?? [], month, 1);
   const chosen = month === null ? undefined : data?.months.find(m => m.month === month);
   const region = chosen?.region ?? data?.region ?? null, stations = chosen?.stations ?? data?.stations ?? [], missing = chosen?.missing ?? data?.missing ?? [];
   const annual = data?.region ?? null, norm = data?.norm ?? null;
-  const ref = !norm ? 'dem langjährigen Schnitt' : norm.localTemp && norm.localRain ? `dem langjährigen Schnitt ${norm.from}–${norm.to} des jeweiligen Standorts` : norm.localTemp ? `dem langjährigen Schnitt ${norm.from}–${norm.to} (Temperatur je Standort, Niederschlag Güttingen)` : `dem langjährigen Schnitt von Güttingen ${norm.from}–${norm.to}`;
+
   const running = month === null && data?.running === true;
   const periodName = month === null ? null : MONTH_NAMES[month];
   // Stationen ohne Wert bleiben grau auf der Karte, statt zu verschwinden: so ist sichtbar, wo Messungen fehlen.
@@ -114,18 +122,25 @@ export function ClimateOverview({ data, month, pending, failed, selected, onMont
     };
     return { temp: of(TEMP_SCALE, tempOf), rain: of(RAIN_SCALE, rainOf) };
   }, [stations]);
-  const few = (n: number) => n < REGION_MIN_STATIONS ? `Nur ${num(n)} bewertbare ${n === 1 ? 'Station' : 'Stationen'}: Die Fläche bleibt ohne Einordnung.` : `Farbfläche: rechnerische Schätzung aus ${num(n)} Stationen, keine flächendeckende Messung.`;
+  const few = (n: number) => n < REGION_MIN_STATIONS ? `${num(n)} Stationen · keine Flächenschätzung` : `Rechnerische Schätzung aus ${num(n)} Stationen.`;
   return <section aria-label="Der Oberthurgau im Überblick">
     {summary && <div className="mb-3 rounded-lg bg-card px-4 py-3 shadow-md sm:px-5 sm:py-4" data-testid="climate-summary">
       <p className="text-[15px] font-medium leading-snug sm:text-lg">{summary}</p>
       {annualSpread && <p className="mt-1.5 text-xs tabular-nums text-muted-foreground">Spanne der Stationen im Jahr: {annualSpread}</p>}
     </div>}
 
-    {data && data.months.length === 12 && <ClimateMonthChronicle months={data.months} selected={month} onSelect={onMonth} onYear={onYear} />}
+    {data && data.months.length === 12 && <ClimateMonthChronicle months={data.months} selected={month} onSelect={m => selectFromChart(m)} onYear={() => selectFromChart(null)} />}
 
+    <div ref={cards} className="scroll-mt-3" data-testid="climate-card-start">
+    {data && <div role="group" aria-label="Kartenzeitraum" className="mb-3 grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-1 rounded-lg bg-card p-2 shadow-md md:hidden">
+      <Button size="icon" variant="ghost" aria-label="Vorheriger Monat" disabled={prevMonth === null} onClick={() => { if (prevMonth !== null) onMonth(prevMonth); }}><ChevronLeft /></Button>
+      <p aria-live="polite" className="text-center text-xs font-semibold" data-testid="climate-card-period">{periodName ?? 'Jahresbilanz'} {data.year}</p>
+      <Button size="icon" variant="ghost" aria-label="Nächster Monat" disabled={nextMonth === null} onClick={() => { if (nextMonth !== null) onMonth(nextMonth); }}><ChevronRight /></Button>
+      <Button size="sm" variant="ghost" aria-pressed={month === null} className="px-2 text-xs" onClick={onYear}>Jahr</Button>
+    </div>}
     {region && <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-1 text-xs" aria-live="polite" data-testid="climate-head">
-      <p className="font-medium text-card-foreground">{periodName && data?.year ? `${periodName} ${data.year} · abgeschlossener Monat` : data?.running ? 'Bisheriger Jahresverlauf' : 'Abgeschlossenes Wetterjahr'}{(chosen?.through ?? data?.through) && <span className="font-normal text-muted-foreground"> · Messwerte bis {dateCH((chosen?.through ?? data?.through) ?? '')}</span>}</p>
-      <p className="text-muted-foreground">{num(stations.length)} {stations.length === 1 ? 'Station' : 'Stationen'} mit Messwerten</p>
+      <p className="font-medium text-card-foreground">{periodName && data?.year ? `${periodName} ${data.year}` : data?.running ? 'Jahreszwischenstand' : 'Jahresbilanz'}{(chosen?.through ?? data?.through) && <span className="font-normal text-muted-foreground"> · bis {dateCH((chosen?.through ?? data?.through) ?? '')}</span>}</p>
+      <p className="text-muted-foreground">{num(stations.length)} {stations.length === 1 ? 'Station' : 'Stationen'}</p>
     </div>}
     {periodSummary && <div className="mb-3 px-1" data-testid="climate-month-summary"><p className="text-sm font-medium">{periodSummary}</p>{periodSpread && <p className="mt-1 text-xs tabular-nums text-muted-foreground">Spanne der Stationen im Monat: {periodSpread}</p>}</div>}
 
@@ -134,11 +149,12 @@ export function ClimateOverview({ data, month, pending, failed, selected, onMont
       : stations.length === 0 ? <p role="status" className="py-10 text-center text-sm text-muted-foreground">Für diesen Zeitraum liegen keine Tageswerte vor.</p>
       : <>
       <div className="grid overflow-hidden rounded-lg bg-card shadow-md md:grid-cols-2 md:divide-x md:divide-white/10">
-        <MapTile icon={Thermometer} title="Temperatur" a={region.temperature} value={region.tempDev === null ? '–' : signed(region.tempDev, 1)} unit="°C" actual={region.meanTemp !== null ? `Ist ${num(region.meanTemp, 1)} °C${region.tempNorm !== null ? ` · Soll ${num(region.tempNorm, 1)} °C` : ''}` : 'Kein auswertbares Monats- oder Jahresmittel'} note={`${few(region.tempStations)} Stationswerte als Abweichung in °C.`} field={fields.temp} legend={TEMP_LABELS} markers={marker(tempText, TEMP_SCALE, tempOf, tempLines)} selected={selected} onPick={onStation} />
-        <MapTile icon={CloudRain} title="Niederschlag" a={region.rain} value={region.rainRatio === null ? '–' : num(region.rainRatio * 100)} unit="%" actual={region.rainSum !== null ? `Ist ${num(region.rainSum)} mm${region.rainNorm !== null ? ` · Soll ${num(region.rainNorm)} mm` : ''}` : 'Keine auswertbare Niederschlagssumme'} note={`${few(region.rainStations)} Stationswerte als Anteil am langjährigen Schnitt.`} field={fields.rain} legend={RAIN_LABELS} markers={marker(rainText, RAIN_SCALE, rainOf, rainLines)} selected={selected} onPick={onStation} />
+        <MapTile icon={Thermometer} title="Temperatur" a={region.temperature} value={region.tempDev === null ? '–' : signed(region.tempDev, 1)} unit="°C" actual={region.meanTemp !== null ? `Ist ${num(region.meanTemp, 1)} °C${region.tempNorm !== null ? ` · Soll ${num(region.tempNorm, 1)} °C` : ''}` : 'Kein auswertbares Monats- oder Jahresmittel'} note={few(region.tempStations)} field={fields.temp} legend={TEMP_LABELS} markers={marker(tempText, TEMP_SCALE, tempOf, tempLines)} selected={selected} onPick={onStation} />
+        <MapTile icon={CloudRain} title="Niederschlag" a={region.rain} value={region.rainRatio === null ? '–' : num(region.rainRatio * 100)} unit="%" actual={region.rainSum !== null ? `Ist ${num(region.rainSum)} mm${region.rainNorm !== null ? ` · Soll ${num(region.rainNorm)} mm` : ''}` : 'Keine auswertbare Niederschlagssumme'} note={few(region.rainStations)} field={fields.rain} legend={RAIN_LABELS} markers={marker(rainText, RAIN_SCALE, rainOf, rainLines)} selected={selected} onPick={onStation} />
       </div>
-      <p className="mt-3 px-1 text-xs text-muted-foreground"><MapPin className="mr-1.5 inline size-3.5 align-[-2px]" aria-hidden />Station auf der Karte antippen: Name, Ist-Wert und langjähriger Schnitt erscheinen; von dort geht es zum aufklappbaren Jahresbericht.</p>
-      <p className="mt-3 px-1 text-[11px] leading-relaxed text-muted-foreground">Vergleich mit {ref}. Die Farbfläche ist eine rechnerische Schätzung zwischen den Stationen und keine flächendeckende Messung: Wenige Stationen können nicht alle lokalen Unterschiede abbilden. Die grosse Zahl ist der Median der Stationen. Graue Stationen mit Strich haben keine oder zu wenige Messwerte, eine graue Fläche bedeutet zu wenige Stationen. Gestrichelte Linie: Kantonsgrenze.{norm?.localTemp && ' Klimareferenz: MeteoSchweiz, Normperiode 1991–2020, standortbezogene interpolierte Temperaturwerte im 1-km-Raster.'}{norm?.localRain && ' Niederschlag: standortbezogene Werte aus demselben Raster.'}</p>
+      <p className="mt-3 px-1 text-xs text-muted-foreground"><MapPin className="mr-1.5 inline size-3.5 align-[-2px]" aria-hidden />Station antippen für Details.</p>
+      <p className="mt-3 px-1 text-[11px] leading-relaxed text-muted-foreground">{norm ? `Norm: MeteoSchweiz ${norm.from}–${norm.to}${norm.localTemp || norm.localRain ? ' · 1-km-Raster' : ' · Güttingen'}` : 'Keine Norm verfügbar'} · Gestrichelt: Kantonsgrenze · Grau: ohne ausreichende Messwerte.</p>
     </>}
+    </div>
   </section>;
 }

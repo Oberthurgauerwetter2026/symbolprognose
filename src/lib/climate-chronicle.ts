@@ -9,6 +9,13 @@ export function chronicleMonthSelectable(month: ChronicleMonth | undefined): boo
   return month?.finished === true && (month.region.tempDev !== null || month.region.rainRatio !== null);
 }
 
+/** Monatswechsler überspringt laufende/leere Monate und bleibt an den Jahresgrenzen stehen. */
+export function adjacentChronicleMonth(months: ChronicleMonth[], selected: number | null, direction: -1 | 1): number | null {
+  const available = months.filter(chronicleMonthSelectable).map(m => m.month).sort((a, b) => a - b);
+  if (selected === null) return (direction === -1 ? available.at(-1) : available[0]) ?? null;
+  return (direction === -1 ? available.filter(m => m < selected).at(-1) : available.find(m => m > selected)) ?? null;
+}
+
 /**
  * Im laufenden Jahr ist der neueste abgeschlossene Monat der Standard; in abgeschlossenen Jahren
  * die Jahresbilanz. Eine explizite Monatswahl gilt nur, wenn dieser Monat wirklich auswertbar ist.

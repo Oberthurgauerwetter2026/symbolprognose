@@ -1,3 +1,7 @@
+## Klimamonitor: weniger Text und Monatswechsel an den Karten
+- [x] Untertitel, Diagrammtexte und Quellen gekürzt; Schätzung und Normbasis bleiben sichtbar.
+- [x] Smartphone: Diagrammwahl führt zu Karten, dort Monats-Pfeile und Jahresbilanz ohne Zurückscrollen. 40 Klimatests und Browserprüfung auf 402/1280 px inklusive Tastatur grün, Build OK; nicht veröffentlicht.
+
 ## Klimamonitor als Monatschronik
 - [x] Jahreszwischenstand oben; Monatsdiagramm als Auswahl, zuletzt abgeschlossener Monat im laufenden Jahr, Jahresbilanz in archivierten Jahren.
 - [x] Monatskarten mit Ist/Soll und Stationsdetails zum Aufklappen; 38 Tests sowie Browserprüfung auf Handy/Desktop inklusive Pfeiltasten und Jahresarchiv grün. Noch nicht veröffentlicht.

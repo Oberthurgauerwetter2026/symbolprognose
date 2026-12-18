@@ -235,7 +235,7 @@ export function ClimateMonitor({ data, stations, stationId, pending, failed, onS
         <ul className="grid grid-cols-2 gap-y-1 rounded-lg bg-card py-1 shadow-md sm:grid-cols-3 lg:grid-cols-5">{list.flatMap(item => item.e ? [<Extreme key={item.label} icon={item.icon} label={item.label} value={item.e.value} when={item.e.when} />] : [])}</ul>
       </section>
 
-      <p className="mt-4 px-1 text-xs text-muted-foreground">Messwerte: Station {data?.station?.name ?? ''}, abgeschlossene Kalendertage (Europe/Zurich); fehlende Tage werden nicht als null gezählt.{norm?.localTemp && <> Klimareferenz: MeteoSchweiz, Normperiode 1991–2020, standortbezogene interpolierte Temperaturwerte im 1-km-Raster. Der Tagesverlauf innerhalb eines Monats folgt der Messreihe Güttingen und ist auf die Monatsnorm des Standorts verschoben.</>}{norm?.localRain && <> Niederschlag: standortbezogene Monatswerte aus demselben Raster, innerhalb des Monats nach der Messreihe Güttingen verteilt.</>}{norm && <> Langjähriger Schnitt {norm.from}–{norm.to} für {norm.localRain ? 'die Kenntage' : 'Niederschlag und Kenntage'}: Station {norm.station}, berechnet aus den offiziellen Tageswerten ({norm.source}), jeweils nur für die Tage mit eigenem Messwert; nicht der homogenisierte Normwert der MeteoSchweiz.</>}</p>
+      <p className="mt-4 px-1 text-xs text-muted-foreground">Messwerte: {data?.station?.name ?? ''} · abgeschlossene Tage, ohne Lückenfüllung.{norm && <> Norm: MeteoSchweiz {norm.from}–{norm.to}{(norm.localTemp || norm.localRain) && ' · Standortwerte im 1-km-Raster'} · Kenntage: {norm.station}.</>}</p>
     </>}
   </section>;
 }
