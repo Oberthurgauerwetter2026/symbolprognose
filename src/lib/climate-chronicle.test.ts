@@ -31,9 +31,9 @@ describe('Klimamonitor Monatschronik', () => {
     assert.equal(selectChronicleMonth(true, months), 1);
     assert.equal(selectChronicleMonth(false, [month(0), month(1), month(11)]), 11);
   });
-  it('führt alte Jahresbilanz-Links auf den neuesten Monat, weil die Jahresbilanz separat darunter steht', () => {
-    assert.equal(selectChronicleMonth(true, [month(0), month(1)], 'jahr'), 1);
-    assert.equal(selectChronicleMonth(false, [month(0), month(11)], 'jahr'), 11);
+  it('öffnet die Jahreskarten bei ausdrücklicher Jahreswahl in laufenden und abgeschlossenen Jahren', () => {
+    assert.equal(selectChronicleMonth(true, [month(0), month(1)], 'jahr'), null);
+    assert.equal(selectChronicleMonth(false, [month(0), month(11)], 'jahr'), null);
   });
   it('lässt eine gültige Monatswahl zu, aber keinen laufenden oder leeren Monat', () => {
     const months = [month(0), month(1), month(2, false), month(3, true, null)];

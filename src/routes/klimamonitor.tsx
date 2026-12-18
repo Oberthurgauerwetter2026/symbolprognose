@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { ChevronDown } from 'lucide-react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { PublicWeatherLayout } from '@/components/public-weather-layout';
@@ -51,23 +52,24 @@ function ClimatePage() {
   const region = useQuery({ ...climateRegionQuery(search.y), enabled: open, placeholderData: prev => prev });
   const year = region.data?.year ?? null;
   const month = region.data ? selectChronicleMonth(region.data.running, region.data.months, search.m) : null;
-  const chartsOpen = search.v === 'station';
-  // Die Jahresbilanz ist immer sichtbar; ohne ausdrückliche Wahl zeigt sie die erste Regionstation.
+  const detailsOpen = search.v === 'station';
+  const [chartsOpen, setChartsOpen] = useState(false);
+  // Die regionale Jahresbilanz bleibt sichtbar; Stationsdetails laden erst beim Aufklappen.
   const st = search.st ?? region.data?.stations[0]?.id;
-  const query = useQuery({ ...climateQuery(st, year ?? undefined), enabled: open && st !== undefined && year !== null, placeholderData: prev => prev });
+  const query = useQuery({ ...climateQuery(st, year ?? undefined), enabled: open && detailsOpen && st !== undefined && year !== null, placeholderData: prev => prev });
   const show = (patch: { st?: string; y?: number; m?: number | null; details?: boolean }) => {
     void navigate({ to: '.', replace: true, resetScroll: false, search: prev => {
       const next: Search = { ...prev };
       if (patch.y !== undefined) { next.y = patch.y; delete next.m; }
-      if (patch.m !== undefined) { if (patch.m === null) delete next.m; else next.m = patch.m; }
+      if (patch.m !== undefined) { if (patch.m === null) next.m = 'jahr'; else next.m = patch.m; }
       if (patch.st !== undefined) next.st = patch.st;
       if (patch.details !== undefined) { if (patch.details) next.v = 'station'; else delete next.v; }
       return next;
     } });
   };
   const detail = (id?: string) => {
-    show({ ...(id ? { st: id } : {}) });
-    document.getElementById('klima-jahresbilanz')?.scrollIntoView({ block: 'start' });
+    show({ ...(id ? { st: id } : {}), details: true });
+    document.getElementById('klima-stationsdetails')?.scrollIntoView({ block: 'start' });
   };
   const annualSummary = region.data?.region && year !== null ? regionSummary(region.data.region, year, region.data.running) : null;
   return <PublicWeatherLayout title="Klimamonitor">
@@ -75,16 +77,23 @@ function ClimatePage() {
       {open
         ? <>
             <ClimateHead years={region.data?.years ?? []} year={year} onYear={y => show({ y })} />
-            <ClimateOverview data={region.data} month={month} pending={region.isPending} failed={region.isError || region.data?.failed === true} selected={st}
+            <ClimateOverview data={region.data} month={month} annual={search.m === 'jahr'} pending={region.isPending} failed={region.isError || region.data?.failed === true} selected={st}
               onMonth={m => show({ m })} onStation={detail} onRetry={() => { void region.refetch(); }} />
 
             <section id="klima-jahresbilanz" aria-label="Jahresbilanz" className="mt-6 scroll-mt-4 border-t border-white/15 pt-4">
-              <h2 className="mb-3 px-1 text-xl font-semibold tracking-tight">Jahresbilanz{year !== null ? ` ${year}` : ''}</h2>
+              <h2 className="px-1 text-xl font-semibold tracking-tight">Jahresbilanz{year !== null ? ` ${year}` : ''}</h2>
+              {region.data && <p className="mb-3 mt-1 px-1 text-xs text-muted-foreground">{region.data.running ? `Zwischenstand${region.data.through ? ` bis ${region.data.through.split('-').reverse().join('.')}` : ''}` : 'Abgeschlossene Jahresbilanz'}</p>}
               {annualSummary && <div className="mb-3 rounded-lg bg-card px-4 py-3 shadow-md sm:px-5 sm:py-4" data-testid="climate-summary">
                 <p className="text-lg font-semibold leading-snug text-card-foreground sm:text-xl">{annualSummary}</p>
               </div>}
-              <ClimateMonitor data={query.data} stations={region.data?.stations ?? []} stationId={st} pending={query.isPending} failed={query.isError || query.data?.failed === true}
-                onStation={id => show({ st: id })} onRetry={() => { void query.refetch(); }} chartsOpen={chartsOpen} onToggleCharts={() => show({ details: !chartsOpen })} />
+            </section>
+
+            <section id="klima-stationsdetails" className="mt-4 scroll-mt-4">
+              <button type="button" aria-expanded={detailsOpen} aria-controls="klima-stationsbericht" onClick={() => show({ details: !detailsOpen })} className="flex w-full items-center justify-between gap-3 rounded-lg bg-card px-4 py-3 text-left font-semibold shadow-md focus-visible:ring-2 focus-visible:ring-ring">
+                <span>Stationen im Detail</span><ChevronDown className={`size-5 shrink-0 text-muted-foreground transition-transform ${detailsOpen ? 'rotate-180' : ''}`} aria-hidden />
+              </button>
+              {detailsOpen && <div id="klima-stationsbericht" className="mt-3"><ClimateMonitor data={query.data} stations={region.data?.stations ?? []} stationId={st} pending={query.isPending} failed={query.isError || query.data?.failed === true}
+                onStation={id => show({ st: id })} onRetry={() => { void query.refetch(); }} chartsOpen={chartsOpen} onToggleCharts={() => setChartsOpen(prev => !prev)} /></div>}
             </section>
           </>
         : internal === false && <p role="status" className="py-16 text-center text-sm text-muted-foreground">Der Klimamonitor ist noch in Arbeit und wird bald freigeschaltet.</p>}

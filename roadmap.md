@@ -1,3 +1,7 @@
+## Klimamonitor: Jahreskarten und optionale Stationsdetails
+- [x] Jahreskarten über «Jahr», eigener Verlaufstitel und feste regionale Textbilanz mit Zwischenstand/Abschluss. Gesamte Stationsdetails standardmässig eingeklappt.
+- [x] 42 Klimatests und Build OK; Jahreskarten, Rückkehr zu Januar, feste Jahresbilanz, laufendes/abgeschlossenes Jahr sowie Details öffnen/schliessen auf 402/1280 px geprüft. Nicht veröffentlicht.
+
 ## Klimamonitor: dreiteilige Chronik
 - [x] Monatskarten mit Filmstreifen oben, monatlicher Temperatur-/Niederschlagsverlauf in der Mitte, Jahresbilanz mit Klimatagen, Highlights und Extremen unten; Monatswahl verändert nur Karten und Monatsfazit.
 - [x] 34 Klimatests grün; Browser auf 402/1280 px: Standardmonat, Januarwahl, Pfeiltasten, Diagrammauswahl, stabile Jahresbilanz und aufklappbare Stationsgrafiken geprüft. Build OK; nicht veröffentlicht.

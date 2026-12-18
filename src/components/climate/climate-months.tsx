@@ -50,12 +50,12 @@ function MonthChart({ months, selected, kind, onSelect }: { months: ClimateRegio
 
 /** Zwölf Monatsbalken steuern ausschliesslich die Karten oben; der Jahresbericht darunter bleibt unverändert. */
 export function ClimateMonthChronicle({ months, selected, onSelect }: { months: ClimateRegionMonth[]; selected: number | null; onSelect: (month: number) => void }) {
-  return <section aria-label="Monatschronik" className="mt-6 rounded-lg bg-card p-3 shadow-md sm:p-4" data-testid="climate-months">
+  return <section aria-label="Monatschronik" className="mt-6" data-testid="climate-months">
     <div className="min-w-0">
-      <h3 className="flex items-center gap-2 text-sm font-semibold"><BarChart3 className="size-4 shrink-0 text-muted-foreground" aria-hidden />Monate im Jahresverlauf</h3>
-      <p className="mt-0.5 text-xs text-muted-foreground">Monat antippen · Karten oben</p>
+      <h2 className="flex items-center gap-2 px-1 text-xl font-semibold tracking-tight"><BarChart3 className="size-5 shrink-0 text-muted-foreground" aria-hidden />Monate im Jahresverlauf</h2>
+      <p className="mt-1 px-1 text-xs text-muted-foreground">Monat antippen · Karten oben</p>
     </div>
-    <div className="mt-4 grid gap-5 md:grid-cols-2 md:gap-4">
+    <div className="mt-3 grid gap-5 rounded-lg bg-card p-3 shadow-md sm:p-4 md:grid-cols-2 md:gap-4">
       <MonthChart months={months} selected={selected} kind="temp" onSelect={onSelect} />
       <MonthChart months={months} selected={selected} kind="rain" onSelect={onSelect} />
     </div>
