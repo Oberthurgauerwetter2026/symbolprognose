@@ -1,3 +1,7 @@
+## Klimamonitor: antippbare grosse Kartenansicht
+- [x] Kartenfläche erweitert; Antippen der Karte oder Vergrössern-Knopf öffnet grosse Ansicht mit X; Stationsdetails erhalten.
+- [x] 44 Klimatests und Build OK; Antippen der freien Karte, Vergrössern-Knopf, X/Escape, Stationsdetails und Jahr/Monat-Rückkehr auf 402/1280 px geprüft. Nicht veröffentlicht.
+
 ## Klimamonitor: Umschalter, Niederschlagsnorm und lesbare Karten
 - [x] Jahr/Monat-Rückkehr, 100-%-Sollmarke mit mm und zusammengehörige Orts-/Wertbeschriftungen.
 - [x] 44 Klimatests und Build OK; Juni → Jahr → Juni, Monats-/Jahres-Soll, neun überlagerungsfreie Stationslabels pro Karte und Stationsfenster per Tastatur auf 402/1280 px geprüft. Nicht veröffentlicht.

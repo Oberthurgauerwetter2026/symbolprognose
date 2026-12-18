@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef } from 'react';
-import { ChevronLeft, ChevronRight, CloudRain, MapPin, Thermometer, type LucideIcon } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight, CloudRain, MapPin, Maximize2, Thermometer, X, type LucideIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { adjacentChronicleMonth, chronicleMonthSelectable, returnChronicleMonth } from '@/lib/climate-chronicle';
 import { REGION_MIN_STATIONS, regionMonthSummary, regionSummary, type StationBalance } from '@/lib/climate-region';
 import type { ClimateAssessment } from '@/lib/climate-appearance';
@@ -29,6 +30,11 @@ const RAIN_LABELS: [number, string][] = [[1, '15'], [3, '50'], [5, '80'], [6.5, 
 
 function MapTile({ icon: Icon, title, a, value, unit, actual, note, field, legend, markers, selected, onPick, reference = null }: { icon: LucideIcon; title: string; a: ClimateAssessment; value: string; unit: string; actual: string; note: string; field: RegionField | null; legend: [number, string][]; markers: RegionMarker[]; selected: string | undefined; onPick: (id: string) => void; reference?: string | null }) {
   const color = TONE[a.tone];
+  const [expanded, setExpanded] = useState(false);
+  const openMap = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (e.target instanceof Element && e.target.closest('[data-station], [role="dialog"], button')) return;
+    setExpanded(true);
+  };
   return <section aria-label={title} className="min-w-0 border-white/10 p-4 max-md:border-b max-md:last:border-b-0 sm:p-5 md:p-6">
     <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
       <div className="min-w-0">
@@ -41,8 +47,19 @@ function MapTile({ icon: Icon, title, a, value, unit, actual, note, field, legen
       </div>
     </div>
     <p className="mt-2 text-xs tabular-nums text-muted-foreground">{actual}</p>
-    <div className="mx-auto mt-2 w-full"><div className="-mx-4 sm:-mx-5 md:-mx-6"><ClimateRegion label={`${title}: Stationen auf der Karte`} color={color} field={field} markers={markers} selected={selected} onPick={onPick} /></div>{field && <Legend scale={field.scale} labels={legend} unit={unit} reference={reference} />}</div>
+    <div className="mx-auto mt-2 w-full"><div className="relative -mx-4 cursor-zoom-in sm:-mx-5 md:-mx-6" onClick={openMap}>
+      <ClimateRegion label={`${title}: Stationen auf der Karte`} color={color} field={field} markers={markers} selected={selected} onPick={onPick} />
+      <Button size="icon" variant="ghost" aria-label={`${title}: Karte vergrössern`} onClick={() => setExpanded(true)} className="absolute right-2 top-2 size-9 bg-card/90"><Maximize2 className="size-4" /></Button>
+    </div>{field && <Legend scale={field.scale} labels={legend} unit={unit} reference={reference} />}</div>
     <p className="mt-2 border-t border-white/10 pt-2 text-[11px] leading-relaxed text-muted-foreground">{note}</p>
+    <Dialog open={expanded} onOpenChange={setExpanded}>
+      <DialogContent className="weather-detail h-[100svh] w-screen max-w-none grid-rows-[auto_minmax(0,1fr)_auto] gap-2 border-0 bg-card p-3 text-card-foreground sm:h-[94svh] sm:w-[96vw] sm:max-w-6xl sm:p-5 [&>button:last-child]:hidden">
+        <div className="pr-10"><DialogTitle>{title}</DialogTitle><DialogDescription className="mt-1">{actual}</DialogDescription></div>
+        <DialogClose asChild><Button size="icon" variant="ghost" aria-label="Kartenansicht schliessen" className="absolute right-2 top-2"><X /></Button></DialogClose>
+        <ClimateRegion label={`${title}: Vergrösserte Karte`} color={color} field={field} markers={markers} selected={selected} onPick={id => { setExpanded(false); onPick(id); }} expanded />
+        <div>{field && <Legend scale={field.scale} labels={legend} unit={unit} reference={reference} />}<p className="mt-2 text-[11px] text-muted-foreground">{note}</p></div>
+      </DialogContent>
+    </Dialog>
   </section>;
 }
 

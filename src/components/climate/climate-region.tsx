@@ -65,7 +65,7 @@ function mapNames(markers: RegionMarker[], labels: Map<string, LabelBox>): MapNa
  * sits on top with its own value. Without a field (too few stations) the region stays in the neutral `color`.
  * Each station is a keyboard-reachable button that opens a small window with name and value; from there the report opens.
  */
-export function ClimateRegion({ label, color, field, markers, selected, onPick }: { label: string; color: string; field: RegionField | null; markers: RegionMarker[]; selected: string | undefined; onPick: (id: string) => void }) {
+export function ClimateRegion({ label, color, field, markers, selected, onPick, expanded = false }: { label: string; color: string; field: RegionField | null; markers: RegionMarker[]; selected: string | undefined; onPick: (id: string) => void; expanded?: boolean }) {
   const [image, setImage] = useState<string | null>(null);
   useEffect(() => { setImage(field ? fieldImage(field) : null); }, [field]);
   const uid = useId();
@@ -83,8 +83,8 @@ export function ClimateRegion({ label, color, field, markers, selected, onPick }
     return () => document.removeEventListener('pointerdown', away);
   }, [openId]);
   const ox = open ? px(open.lon) : 0, oy = open ? py(open.lat) : 0, above = oy > H * 0.5;
-  return <div ref={box} className="relative" onKeyDown={e => { if (e.key === 'Escape' && openId) { e.stopPropagation(); close(true); } }}>
-  <svg viewBox={`0 0 ${W} ${H}`} className="block w-full" role="group" aria-label={label}>
+  return <div ref={box} className={expanded ? 'relative min-h-0' : 'relative'} onKeyDown={e => { if (e.key === 'Escape' && openId) { e.stopPropagation(); close(true); } }}>
+  <svg viewBox={`0 0 ${W} ${H}`} className={expanded ? 'block h-full w-full' : 'block w-full'} role="group" aria-label={label}>
     <defs>
       <linearGradient id="klima-fade-x" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stopColor="#000" /><stop offset="0.08" stopColor="#fff" /><stop offset="0.86" stopColor="#fff" /><stop offset="1" stopColor="#000" /></linearGradient>
       <linearGradient id="klima-fade-y" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#000" /><stop offset="0.14" stopColor="#fff" /><stop offset="0.9" stopColor="#fff" /><stop offset="1" stopColor="#000" /></linearGradient>
