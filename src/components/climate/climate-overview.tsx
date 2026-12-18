@@ -127,7 +127,7 @@ export function ClimateOverview({ data, month, pending, failed, selected, onMont
   const few = (n: number) => n < REGION_MIN_STATIONS ? `${num(n)} Stationen · keine Flächenschätzung` : `Rechnerische Schätzung aus ${num(n)} Stationen.`;
   return <section aria-label="Der Oberthurgau im Überblick">
     {summary && <div className="mb-3 rounded-lg bg-card px-4 py-3 shadow-md sm:px-5 sm:py-4" data-testid="climate-summary">
-      <p className="text-[15px] font-medium leading-snug sm:text-lg">{summary}</p>
+      <p className="text-lg font-semibold leading-snug text-card-foreground sm:text-xl">{summary}</p>
     </div>}
 
     {data && data.months.length === 12 && <ClimateMonthChronicle months={data.months} selected={month} onSelect={m => selectFromChart(m)} onYear={() => selectFromChart(null)} />}
@@ -143,7 +143,7 @@ export function ClimateOverview({ data, month, pending, failed, selected, onMont
       <p className="font-medium text-card-foreground">{periodName && data?.year ? `${periodName} ${data.year}` : data?.running ? 'Jahreszwischenstand' : 'Jahresbilanz'}{(chosen?.through ?? data?.through) && <span className="font-normal text-muted-foreground"> · bis {dateCH((chosen?.through ?? data?.through) ?? '')}</span>}</p>
       <p className="text-muted-foreground">{num(stations.length)} {stations.length === 1 ? 'Station' : 'Stationen'}</p>
     </div>}
-    {periodSummary && <div className="mb-3 px-1" data-testid="climate-month-summary"><p className="text-sm font-medium">{periodSummary}</p></div>}
+    {periodSummary && <div className="mb-3 rounded-lg bg-card px-4 py-3 shadow-md sm:px-5 sm:py-4" data-testid="climate-month-summary"><p className="text-lg font-semibold leading-snug text-card-foreground sm:text-xl">{periodSummary}</p></div>}
 
     {pending && !region ? <p role="status" className="py-10 text-center text-sm text-muted-foreground">Das Wetterjahr wird geladen …</p>
       : failed || !region ? <div role="status" className="py-10 text-center text-sm text-muted-foreground">Die Messreihen sind momentan nicht erreichbar.<Button variant="ghost" className="ml-2" onClick={onRetry}>Erneut laden</Button></div>
