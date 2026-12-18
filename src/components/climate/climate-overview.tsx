@@ -41,7 +41,7 @@ function MapTile({ icon: Icon, title, a, value, unit, actual, note, field, legen
       </div>
     </div>
     <p className="mt-2 text-xs tabular-nums text-muted-foreground">{actual}</p>
-    <div className="mx-auto mt-2 w-full"><ClimateRegion label={`${title}: Stationen auf der Karte`} color={color} field={field} markers={markers} selected={selected} onPick={onPick} />{field && <Legend scale={field.scale} labels={legend} unit={unit} reference={reference} />}</div>
+    <div className="mx-auto mt-2 w-full"><div className="-mx-4 sm:-mx-5 md:-mx-6"><ClimateRegion label={`${title}: Stationen auf der Karte`} color={color} field={field} markers={markers} selected={selected} onPick={onPick} /></div>{field && <Legend scale={field.scale} labels={legend} unit={unit} reference={reference} />}</div>
     <p className="mt-2 border-t border-white/10 pt-2 text-[11px] leading-relaxed text-muted-foreground">{note}</p>
   </section>;
 }

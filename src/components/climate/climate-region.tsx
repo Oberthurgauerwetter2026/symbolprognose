@@ -6,7 +6,7 @@ import { fitLabels, stationLabelBoxes, type LabelBox } from '@/lib/climate-label
 import { fieldValue, smoothColor, type ClimateScale, type FieldPoint } from '@/lib/climate-field';
 
 // Native Web-Mercator proportions, north up; the same dissolved boundary and whole-lake shape as the weather maps.
-const W = 360, H = 286, PAD_X = 26, PAD_TOP = 24, PAD_BOTTOM = 10;
+const W = 360, H = 310, PAD_X = 16, PAD_TOP = 24, PAD_BOTTOM = 10;
 const mx = (lon: number) => lon * Math.PI / 180, my = (lat: number) => -Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360));
 const rings = REGION_HOLES.map(r => r.flatMap(p => p[0] != null && p[1] != null ? [[mx(p[0]), my(p[1])] as const] : []));
 const all = rings.flat();
