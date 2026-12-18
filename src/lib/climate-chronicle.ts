@@ -23,15 +23,14 @@ export function adjacentChronicleMonth(months: ChronicleMonth[], selected: numbe
 }
 
 /**
- * Im laufenden Jahr ist der neueste abgeschlossene Monat der Standard; in abgeschlossenen Jahren
- * die Jahresbilanz. Eine explizite Monatswahl gilt nur, wenn dieser Monat wirklich auswertbar ist.
+ * Die Karten oben zeigen immer einen Monat: standardmässig den neuesten abgeschlossenen,
+ * auswertbaren Monat des gewählten Jahres. Die Jahresbilanz steht separat darunter und ist
+ * keine Kartenansicht mehr. Alte Links mit `m=jahr` erhalten daher ebenfalls diesen Standard.
  */
-export function selectChronicleMonth(running: boolean, months: ChronicleMonth[], requested?: number | 'jahr'): number | null {
-  if (requested === 'jahr') return null;
-  if (requested !== undefined) {
+export function selectChronicleMonth(_running: boolean, months: ChronicleMonth[], requested?: number | 'jahr'): number | null {
+  if (requested !== undefined && requested !== 'jahr') {
     const picked = months.find(m => m.month === requested);
-    return chronicleMonthSelectable(picked) ? requested : null;
+    if (chronicleMonthSelectable(picked)) return requested;
   }
-  if (!running) return null;
   return [...months].reverse().find(chronicleMonthSelectable)?.month ?? null;
 }

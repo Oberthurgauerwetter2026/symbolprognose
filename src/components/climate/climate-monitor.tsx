@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { CalendarRange, CloudRain, MapPin, Star, Thermometer, ThermometerSnowflake, ThermometerSun, type LucideIcon } from 'lucide-react';
+import { CalendarRange, ChevronDown, CloudRain, MapPin, Star, Thermometer, ThermometerSnowflake, ThermometerSun, type LucideIcon } from 'lucide-react';
 import { WindsockIcon } from '@/components/warnings/hazard-icons';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -158,10 +158,10 @@ function Highlights({ r }: { r: ClimateReport }) {
   </section>;
 }
 
-/** Klimamonitor, Reiter «Stationen im Detail»: das Wetterjahr einer gewählten Station; Jahr und Stationsliste kommen aus der Regionsübersicht. */
-export function ClimateMonitor({ data, stations, stationId, pending, failed, onStation, onRetry }: {
+/** Jahresbilanz einer Station; die zusätzlichen Jahresgrafiken bleiben bei Bedarf aufklappbar. */
+export function ClimateMonitor({ data, stations, stationId, pending, failed, onStation, onRetry, chartsOpen, onToggleCharts }: {
   data: ClimateData | undefined; stations: { id: string; name: string }[]; stationId: string | undefined; pending: boolean; failed: boolean;
-  onStation: (id: string) => void; onRetry: () => void;
+  onStation: (id: string) => void; onRetry: () => void; chartsOpen: boolean; onToggleCharts: () => void;
 }) {
   const r = stationId ? data?.report ?? null : null, norm = data?.norm ?? null;
   const ref = !norm ? null : norm.localRain ? `der langjährige Schnitt des Standorts ${norm.from}–${norm.to}` : `Güttingen ${norm.from}–${norm.to}`;
@@ -229,7 +229,13 @@ export function ClimateMonitor({ data, stations, stationId, pending, failed, onS
         </BarTile>
       </div>
 
-      <section aria-label="Jahresübersicht in Grafiken" className="mt-5"><h3 className="px-1 text-base font-semibold">Das Jahr in Grafiken</h3><Charts r={r} refName={ref} tempRef={norm?.localTemp ? `dem langjährigen Schnitt des Standorts ${norm.from}–${norm.to}` : null} /></section>
+      <section aria-label="Jahresübersicht in Grafiken" className="mt-5">
+        <button type="button" aria-expanded={chartsOpen} aria-controls="klima-stationsgrafiken" onClick={onToggleCharts}
+          className="flex w-full items-center justify-between gap-3 rounded-lg bg-card px-4 py-3 text-left text-base font-semibold shadow-md outline-hidden hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-white/70">
+          <span>Das Jahr in Grafiken</span><ChevronDown className={`size-5 shrink-0 text-muted-foreground transition-transform ${chartsOpen ? 'rotate-180' : ''}`} aria-hidden />
+        </button>
+        {chartsOpen && <div id="klima-stationsgrafiken"><Charts r={r} refName={ref} tempRef={norm?.localTemp ? `dem langjährigen Schnitt des Standorts ${norm.from}–${norm.to}` : null} /></div>}
+      </section>
 
       <section aria-label="Die Extreme des Jahres" className="mt-5"><h3 className="mb-2 px-1 text-base font-semibold">Die Extreme des Jahres</h3>
         <ul className="grid grid-cols-2 gap-y-1 rounded-lg bg-card py-1 shadow-md sm:grid-cols-3 lg:grid-cols-5">{list.flatMap(item => item.e ? [<Extreme key={item.label} icon={item.icon} label={item.label} value={item.e.value} when={item.e.when} />] : [])}</ul>

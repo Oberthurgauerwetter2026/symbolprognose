@@ -26,21 +26,22 @@ describe('Klimamonitor Monatschronik', () => {
     assert.equal(adjacentChronicleMonth([month(0), month(10)], null, -1), 10);
     assert.equal(adjacentChronicleMonth([], null, 1), null);
   });
-  it('öffnet im laufenden Jahr den neuesten abgeschlossenen auswertbaren Monat', () => {
+  it('öffnet in jedem Jahr standardmässig den neuesten abgeschlossenen auswertbaren Monat', () => {
     const months = [month(0), month(1), month(2, false), month(3, false)];
     assert.equal(selectChronicleMonth(true, months), 1);
+    assert.equal(selectChronicleMonth(false, [month(0), month(1), month(11)]), 11);
   });
-  it('öffnet ein abgeschlossenes Jahr mit der Jahresbilanz und respektiert die ausdrückliche Jahreswahl', () => {
-    assert.equal(selectChronicleMonth(false, [month(0), month(1)]), null);
-    assert.equal(selectChronicleMonth(true, [month(0), month(1)], 'jahr'), null);
+  it('führt alte Jahresbilanz-Links auf den neuesten Monat, weil die Jahresbilanz separat darunter steht', () => {
+    assert.equal(selectChronicleMonth(true, [month(0), month(1)], 'jahr'), 1);
+    assert.equal(selectChronicleMonth(false, [month(0), month(11)], 'jahr'), 11);
   });
   it('lässt eine gültige Monatswahl zu, aber keinen laufenden oder leeren Monat', () => {
     const months = [month(0), month(1), month(2, false), month(3, true, null)];
     assert.equal(selectChronicleMonth(true, months, 0), 0);
-    assert.equal(selectChronicleMonth(true, months, 2), null);
+    assert.equal(selectChronicleMonth(true, months, 2), 1);
     assert.equal(chronicleMonthSelectable(months[3]), false);
   });
-  it('zeigt im Januar ohne abgeschlossenen Monat den Jahreszwischenstand', () => {
+  it('zeigt ohne abgeschlossenen Monat keine Monatskarte', () => {
     assert.equal(selectChronicleMonth(true, [month(0, false, null)]), null);
   });
 });

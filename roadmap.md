@@ -1,3 +1,7 @@
+## Klimamonitor: dreiteilige Chronik
+- [x] Monatskarten mit Filmstreifen oben, monatlicher Temperatur-/Niederschlagsverlauf in der Mitte, Jahresbilanz mit Klimatagen, Highlights und Extremen unten; Monatswahl verändert nur Karten und Monatsfazit.
+- [x] 34 Klimatests grün; Browser auf 402/1280 px: Standardmonat, Januarwahl, Pfeiltasten, Diagrammauswahl, stabile Jahresbilanz und aufklappbare Stationsgrafiken geprüft. Build OK; nicht veröffentlicht.
+
 ## Klimamonitor: Jahr/Monat und kurze Zustandsübersicht
 - [x] Jahr/Monat-Umschalter mit Rückkehr zum letzten Monat; knappe Zustandszusammenfassungen.
 - [x] 38 Klimatests grün; Smartphone: beide Jahresknöpfe, Rückkehr zu Juni und Dezember ohne Vorauswahl geprüft; Desktop und kurze Texte geprüft. Nicht veröffentlicht.
