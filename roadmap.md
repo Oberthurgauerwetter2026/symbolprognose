@@ -1,3 +1,7 @@
+## Klimamonitor: Umschalter, Niederschlagsnorm und lesbare Karten
+- [x] Jahr/Monat-Rückkehr, 100-%-Sollmarke mit mm und zusammengehörige Orts-/Wertbeschriftungen.
+- [x] 44 Klimatests und Build OK; Juni → Jahr → Juni, Monats-/Jahres-Soll, neun überlagerungsfreie Stationslabels pro Karte und Stationsfenster per Tastatur auf 402/1280 px geprüft. Nicht veröffentlicht.
+
 ## Klimamonitor: Jahreskarten und optionale Stationsdetails
 - [x] Jahreskarten über «Jahr», eigener Verlaufstitel und feste regionale Textbilanz mit Zwischenstand/Abschluss. Gesamte Stationsdetails standardmässig eingeklappt.
 - [x] 42 Klimatests und Build OK; Jahreskarten, Rückkehr zu Januar, feste Jahresbilanz, laufendes/abgeschlossenes Jahr sowie Details öffnen/schliessen auf 402/1280 px geprüft. Nicht veröffentlicht.

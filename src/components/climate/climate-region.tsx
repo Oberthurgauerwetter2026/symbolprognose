@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ArrowRight, X } from 'lucide-react';
 import { LAKE_FULL, REGION_HOLES, THURGAU } from '@/components/maps/radar-base-geo';
 import { OBERTHURGAU_PLACES } from '@/data/oberthurgau-places';
-import { fitLabels, type LabelBox } from '@/lib/climate-labels';
+import { fitLabels, stationLabelBoxes, type LabelBox } from '@/lib/climate-labels';
 import { fieldValue, smoothColor, type ClimateScale, type FieldPoint } from '@/lib/climate-field';
 
 // Native Web-Mercator proportions, north up; the same dissolved boundary and whole-lake shape as the weather maps.
@@ -46,20 +46,18 @@ function fieldImage(field: RegionField): string | null {
 const canton = THURGAU.features.flatMap(f => f.geometry.type === 'Polygon' ? f.geometry.coordinates : f.geometry.type === 'MultiPolygon' ? f.geometry.coordinates.flat() : [])
   .map(r => line(r.flatMap(p => p[0] != null && p[1] != null ? [[px(p[0]), py(p[1])] as const] : []))).join('');
 const TOWNS = ['Romanshorn', 'Arbon', 'Bischofszell', 'Amriswil', 'Altnau', 'Erlen', 'Münsterlingen'];
-const NAME_SIZE = 7.5, NAME_CHAR = 4.1;
+const NAME_SIZE = 9, NAME_CHAR = 5.2;
 const short = (name: string) => name.split('-')[0] ?? name;
 const nameX = (name: string, x: number) => { const half = name.length * NAME_CHAR / 2 + 2; return Math.min(W - half, Math.max(half, x)); };
 const nameBox = (n: MapName): LabelBox => ({ x: n.tx - n.name.length * NAME_CHAR / 2 - 1, y: n.y + 3.5, w: n.name.length * NAME_CHAR + 2, h: NAME_SIZE + 2 });
-const valueWidth = (text: string) => text.length * 6 + 8;
-const valueX = (text: string, x: number) => Math.min(W - valueWidth(text) / 2 - 1, Math.max(valueWidth(text) / 2 + 1, x));
-interface MapName { key: string; name: string; x: number; y: number; /** Label centre, kept inside the frame. */ tx: number; dot: boolean }
-function mapNames(markers: RegionMarker[]): MapName[] {
-  const spots = markers.map(m => ({ m, x: px(m.lon), y: py(m.lat) }));
-  const taken: LabelBox[] = spots.flatMap(s => [{ x: valueX(s.m.text, s.x) - valueWidth(s.m.text) / 2, y: s.y - 21, w: valueWidth(s.m.text), h: 13 }, { x: s.x - 2.5, y: s.y - 2.5, w: 5, h: 5 }]);
-  const stationNames: MapName[] = spots.map(s => { const name = short(s.m.name); return { key: s.m.id, name, x: s.x, y: s.y, tx: nameX(name, s.x), dot: false }; });
-  const towns: MapName[] = TOWNS.filter(t => !stationNames.some(s => s.name === t)).flatMap(t => { const p = OBERTHURGAU_PLACES.find(o => o.name === t); return p ? [{ key: t, name: t, x: px(p.lon), y: py(p.lat), tx: nameX(t, px(p.lon)), dot: true }] : []; });
-  // The name sits just below its own dot (clear of the dot box by the padding); every other label or dot blocks it.
-  return fitLabels([...stationNames, ...towns].map(n => ({ item: n, box: nameBox(n) })), taken, { x: 0, y: 0, w: W, h: H }, 1);
+interface MapName { key: string; name: string; x: number; y: number; tx: number; dot: boolean }
+function mapNames(markers: RegionMarker[], labels: Map<string, LabelBox>): MapName[] {
+  const towns: MapName[] = TOWNS.filter(t => !markers.some(s => short(s.name) === t)).flatMap(t => {
+    const p = OBERTHURGAU_PLACES.find(o => o.name === t);
+    return p ? [{ key: t, name: t, x: px(p.lon), y: py(p.lat), tx: nameX(t, px(p.lon)), dot: true }] : [];
+  });
+  const dots = markers.map(m => ({ x: px(m.lon) - 4, y: py(m.lat) - 4, w: 8, h: 8 }));
+  return fitLabels(towns.map(n => ({ item: n, box: nameBox(n) })), [...labels.values(), ...dots], { x: 0, y: 0, w: W, h: H }, 3);
 }
 
 /**
@@ -74,7 +72,8 @@ export function ClimateRegion({ label, color, field, markers, selected, onPick }
   const [openId, setOpenId] = useState<string | null>(null);
   const open = markers.find(m => m.id === openId) ?? null;
   const box = useRef<HTMLDivElement>(null), card = useRef<HTMLDivElement>(null);
-  const names = useMemo(() => mapNames(markers), [markers]);
+  const labels = useMemo(() => stationLabelBoxes(markers.map(m => ({ id: m.id, x: px(m.lon), y: py(m.lat), width: Math.max(short(m.name).length * 5.2, m.text.length * 7) + 12 })), { x: 2, y: 2, w: W - 4, h: H - 4 }), [markers]);
+  const names = useMemo(() => mapNames(markers, labels), [markers, labels]);
   const close = (refocus: boolean) => { if (refocus && openId) box.current?.querySelector<SVGGElement>(`[data-station="${openId}"]`)?.focus(); setOpenId(null); };
   useEffect(() => {
     if (!openId) return;
@@ -105,15 +104,18 @@ export function ClimateRegion({ label, color, field, markers, selected, onPick }
       <text x={n.tx} y={n.y + 3.5 + NAME_SIZE} textAnchor="middle" fontSize={NAME_SIZE} fontWeight="500" letterSpacing="0.2" fill="#0b2038" stroke="rgba(255,255,255,0.72)" strokeWidth="1.8" paintOrder="stroke" strokeLinejoin="round">{n.name}</text>
     </g>)}</g>
     {markers.map(m => {
-      const x = px(m.lon), y = py(m.lat), w = valueWidth(m.text), cx = valueX(m.text, x), on = m.id === selected, active = m.id === openId;
+      const x = px(m.lon), y = py(m.lat), b = labels.get(m.id), on = m.id === selected, active = m.id === openId;
+      if (!b) return null;
+      const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
       return <g key={m.id} data-station={m.id} className="group cursor-pointer outline-hidden" role="button" tabIndex={0} aria-label={`${m.name}: ${m.muted ? 'kein Wert' : m.text}. Details anzeigen`} aria-expanded={active} aria-controls={active ? `${uid}-card` : undefined} aria-current={on ? 'true' : undefined}
         onClick={() => setOpenId(active ? null : m.id)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpenId(active ? null : m.id); } }}>
-        {/* Generous invisible target: the dot alone is too small for a finger. */}
-        <rect x={Math.min(cx - w / 2, x - 9) - 2} y={y - 24} width={Math.max(w, 18) + 4} height="34" fill="transparent" />
+        <line x1={x} y1={y} x2={cx} y2={cy} stroke="var(--card-foreground)" strokeOpacity="0.5" strokeWidth="0.8" />
+        <rect x={b.x} y={b.y} width={b.w} height={b.h} rx="3" fill="var(--card)" fillOpacity="0.94" stroke="var(--card-foreground)" strokeOpacity={active ? '0.8' : '0.2'} strokeWidth="0.7" data-testid="climate-station-label" />
+        <rect x={b.x - 2} y={b.y - 2} width={b.w + 4} height={b.h + 4} rx="4" fill="none" stroke="var(--color-brand-gold)" strokeWidth="1.5" className="opacity-0 group-focus-visible:opacity-100" />
+        <text x={cx} y={b.y + 11} textAnchor="middle" fontSize="9" fontWeight="500" fill="var(--card-foreground)">{short(m.name)}</text>
+        <text x={cx} y={b.y + 25} textAnchor="middle" fontSize="12" fontWeight="650" fill={m.muted ? '#c3cbd4' : 'var(--card-foreground)'} style={{ fontVariantNumeric: 'tabular-nums' }}>{m.text}</text>
         {active && <circle cx={x} cy={y} r="6" fill="none" stroke="var(--card-foreground)" strokeWidth="1.4" />}
-        <circle cx={x} cy={y} r="2.9" fill={m.color} stroke="var(--card)" strokeWidth="1" />
-        <rect x={cx - w / 2 - 3} y={y - 23} width={w + 6} height="18" rx="2" fill="transparent" stroke="var(--color-brand-gold)" strokeWidth="1.4" className="opacity-0 group-focus-visible:opacity-100" />
-        <text x={cx} y={y - 11} textAnchor="middle" fontSize="10.5" fontWeight="650" fill={m.muted ? '#c3cbd4' : 'var(--card-foreground)'} stroke="var(--card)" strokeWidth="2.6" paintOrder="stroke" strokeLinejoin="round" style={{ fontVariantNumeric: 'tabular-nums' }}>{m.text}</text>
+        <circle cx={x} cy={y} r="3" fill={m.color} stroke="var(--card)" strokeWidth="1.2" />
       </g>;
     })}
   </svg>

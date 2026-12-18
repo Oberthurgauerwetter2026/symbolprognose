@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { ChevronLeft, ChevronRight, CloudRain, MapPin, Thermometer, type LucideIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { adjacentChronicleMonth, chronicleMonthSelectable } from '@/lib/climate-chronicle';
+import { adjacentChronicleMonth, chronicleMonthSelectable, returnChronicleMonth } from '@/lib/climate-chronicle';
 import { REGION_MIN_STATIONS, regionMonthSummary, regionSummary, type StationBalance } from '@/lib/climate-region';
 import type { ClimateAssessment } from '@/lib/climate-appearance';
 import type { ClimateRegionData } from '@/lib/climate-monitor.server';
@@ -16,17 +16,18 @@ const tempText = (s: StationBalance) => s.tempDev === null ? '–' : signed(s.te
 const rainText = (s: StationBalance) => s.rainRatio === null ? '–' : `${num(s.rainRatio * 100)} %`;
 
 /** Kompakte Farbleiste: jede Klasse gleich breit, Beschriftung an ausgewählten Grenzen (Position in Klassenbreiten). */
-function Legend({ scale, labels, unit }: { scale: ClimateScale; labels: [number, string][]; unit: string }) {
+function Legend({ scale, labels, unit, reference }: { scale: ClimateScale; labels: [number, string][]; unit: string; reference: string | null }) {
   const n = scale.colors.length;
-  return <div className="mt-1" aria-hidden="true" data-testid="climate-legend">
-    <div className="flex h-2.5 overflow-hidden rounded-sm ring-1 ring-white/20">{scale.colors.map((c, i) => <span key={i} className="flex-1" style={{ background: `rgb(${c[0]},${c[1]},${c[2]})` }} />)}</div>
+  return <div className="mt-2" data-testid="climate-legend">
+    <div className="relative"><div className="flex h-2.5 overflow-hidden rounded-sm ring-1 ring-white/20">{scale.colors.map((c, i) => <span key={i} className="flex-1" style={{ background: `rgb(${c[0]},${c[1]},${c[2]})` }} />)}</div>{reference && <span aria-hidden="true" className="absolute -top-1 h-4 w-0.5 bg-card-foreground ring-1 ring-card" style={{ left: `${6.5 / n * 100}%` }} />}</div>
     <div className="relative mt-0.5 h-3.5 text-[10px] tabular-nums text-muted-foreground">{labels.map(([at, text]) => <span key={at} className="absolute -translate-x-1/2 whitespace-nowrap" style={{ left: `${at / n * 100}%` }}>{text}</span>)}<span className="absolute right-0 hidden sm:inline">{unit}</span></div>
+    {reference && <p className="mt-1 text-xs font-medium text-card-foreground" data-testid="climate-rain-reference">{reference}</p>}
   </div>;
 }
 const TEMP_LABELS: [number, string][] = [[1, '−7'], [4, '−4'], [6, '−2'], [8, '−1'], [9.5, '0'], [11, '+1'], [13, '+2'], [15, '+4'], [18, '+7']];
 const RAIN_LABELS: [number, string][] = [[1, '15'], [3, '50'], [5, '80'], [6.5, '100'], [8, '120'], [10, '180'], [12, '300']];
 
-function MapTile({ icon: Icon, title, a, value, unit, actual, note, field, legend, markers, selected, onPick }: { icon: LucideIcon; title: string; a: ClimateAssessment; value: string; unit: string; actual: string; note: string; field: RegionField | null; legend: [number, string][]; markers: RegionMarker[]; selected: string | undefined; onPick: (id: string) => void }) {
+function MapTile({ icon: Icon, title, a, value, unit, actual, note, field, legend, markers, selected, onPick, reference = null }: { icon: LucideIcon; title: string; a: ClimateAssessment; value: string; unit: string; actual: string; note: string; field: RegionField | null; legend: [number, string][]; markers: RegionMarker[]; selected: string | undefined; onPick: (id: string) => void; reference?: string | null }) {
   const color = TONE[a.tone];
   return <section aria-label={title} className="min-w-0 border-white/10 p-4 max-md:border-b max-md:last:border-b-0 sm:p-5 md:p-6">
     <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
@@ -40,7 +41,7 @@ function MapTile({ icon: Icon, title, a, value, unit, actual, note, field, legen
       </div>
     </div>
     <p className="mt-2 text-xs tabular-nums text-muted-foreground">{actual}</p>
-    <div className="mx-auto mt-2 w-full"><ClimateRegion label={`${title}: Stationen auf der Karte`} color={color} field={field} markers={markers} selected={selected} onPick={onPick} />{field && <Legend scale={field.scale} labels={legend} unit={unit} />}</div>
+    <div className="mx-auto mt-2 w-full"><ClimateRegion label={`${title}: Stationen auf der Karte`} color={color} field={field} markers={markers} selected={selected} onPick={onPick} />{field && <Legend scale={field.scale} labels={legend} unit={unit} reference={reference} />}</div>
     <p className="mt-2 border-t border-white/10 pt-2 text-[11px] leading-relaxed text-muted-foreground">{note}</p>
   </section>;
 }
@@ -88,6 +89,12 @@ function ClimateMonthStrip({ data, month, annual, onMonth }: {
   data: ClimateRegionData; month: number | null; annual: boolean; onMonth: (month: number | null) => void;
 }) {
   const strip = useRef<HTMLDivElement>(null), timer = useRef<number | undefined>(undefined), interacting = useRef(false);
+  const remembered = useRef<{ year: number | null; month: number | null }>({ year: null, month: null });
+  useEffect(() => {
+    if (remembered.current.year !== data.year) remembered.current = { year: data.year, month: null };
+    if (month !== null) remembered.current.month = month;
+  }, [month, data.year]);
+  const returnMonth = returnChronicleMonth(data.months, remembered.current.year === data.year ? remembered.current.month : null);
   const prev = adjacentChronicleMonth(data.months, month, -1), next = adjacentChronicleMonth(data.months, month, 1);
   const center = (m: number) => {
     const box = strip.current, el = box?.querySelector<HTMLElement>(`[data-month="${m}"]`);
@@ -121,7 +128,7 @@ function ClimateMonthStrip({ data, month, annual, onMonth }: {
     </div>
     <span aria-live="polite" className="sr-only" data-testid="climate-card-period">{annual ? `Jahr ${data.year}` : month === null ? 'Kein Monat verfügbar' : `${MONTH_NAMES[month]} ${data.year}`}</span>
     <Button size="icon" variant="ghost" aria-label="Nächster Monat" disabled={next === null} onClick={() => { if (next !== null) onMonth(next); }}><ChevronRight /></Button>
-    <Button size="sm" variant="ghost" aria-pressed={annual} onClick={() => onMonth(null)} className="aria-pressed:bg-white/10">Jahr</Button>
+    <Button size="sm" variant="ghost" disabled={annual && returnMonth === null} onClick={() => onMonth(annual ? returnMonth : null)} className="bg-white/10">{annual ? 'Monat' : 'Jahr'}</Button>
   </div>;
 }
 
@@ -174,7 +181,7 @@ export function ClimateOverview({ data, month, annual, pending, failed, selected
         : <>
         <div className="grid overflow-hidden rounded-lg bg-card shadow-md md:grid-cols-2 md:divide-x md:divide-white/10">
           <MapTile icon={Thermometer} title="Temperatur" a={region.temperature} value={region.tempDev === null ? '–' : signed(region.tempDev, 1)} unit="°C" actual={region.meanTemp !== null ? `Ist ${num(region.meanTemp, 1)} °C${region.tempNorm !== null ? ` · Soll ${num(region.tempNorm, 1)} °C` : ''}` : 'Kein auswertbares Temperaturmittel'} note={few(region.tempStations)} field={fields.temp} legend={TEMP_LABELS} markers={marker(tempText, TEMP_SCALE, tempOf, tempLines)} selected={selected} onPick={onStation} />
-          <MapTile icon={CloudRain} title="Niederschlag" a={region.rain} value={region.rainRatio === null ? '–' : num(region.rainRatio * 100)} unit="%" actual={region.rainSum !== null ? `Ist ${num(region.rainSum)} mm${region.rainNorm !== null ? ` · Soll ${num(region.rainNorm)} mm` : ''}` : 'Keine auswertbare Niederschlagssumme'} note={few(region.rainStations)} field={fields.rain} legend={RAIN_LABELS} markers={marker(rainText, RAIN_SCALE, rainOf, rainLines)} selected={selected} onPick={onStation} />
+          <MapTile icon={CloudRain} title="Niederschlag" a={region.rain} value={region.rainRatio === null ? '–' : num(region.rainRatio * 100)} unit="%" actual={region.rainSum !== null ? `Ist ${num(region.rainSum)} mm${region.rainNorm !== null ? ` · Soll ${num(region.rainNorm)} mm` : ''}` : 'Keine auswertbare Niederschlagssumme'} note={few(region.rainStations)} reference={`100 % = ${annual ? 'Jahres-Soll' : 'Monats-Soll'}${region.rainNorm === null ? '' : ` · ${num(region.rainNorm)} mm (Median)`}`} field={fields.rain} legend={RAIN_LABELS} markers={marker(rainText, RAIN_SCALE, rainOf, rainLines)} selected={selected} onPick={onStation} />
         </div>
         <p className="mt-3 px-1 text-xs text-muted-foreground"><MapPin className="mr-1.5 inline size-3.5 align-[-2px]" aria-hidden />Station antippen für Details.</p>
         <p className="mt-3 px-1 text-[11px] leading-relaxed text-muted-foreground">{norm ? `Norm: MeteoSchweiz ${norm.from}–${norm.to}${norm.localTemp || norm.localRain ? ' · 1-km-Raster' : ' · Güttingen'}` : 'Keine Norm verfügbar'} · Gestrichelt: Kantonsgrenze · Grau: ohne ausreichende Messwerte.</p>
