@@ -56,7 +56,12 @@ function MapTile({ icon: Icon, title, a, value, unit, actual, note, field, legen
       <DialogContent className="weather-detail h-[100svh] w-screen max-w-none grid-rows-[auto_minmax(0,1fr)_auto] gap-2 border-0 bg-card p-3 text-card-foreground sm:h-[94svh] sm:w-[96vw] sm:max-w-6xl sm:p-5 [&>button:last-child]:hidden">
         <div className="pr-10"><DialogTitle>{title}</DialogTitle><DialogDescription className="mt-1">{actual}</DialogDescription></div>
         <DialogClose asChild><Button size="icon" variant="ghost" aria-label="Kartenansicht schliessen" className="absolute right-2 top-2"><X /></Button></DialogClose>
-        <ClimateRegion label={`${title}: Vergrösserte Karte`} color={color} field={field} markers={markers} selected={selected} onPick={id => { setExpanded(false); onPick(id); }} expanded />
+        <div className="min-h-0 cursor-zoom-out" onClick={e => {
+          if (e.target instanceof Element && e.target.closest('[data-station], [data-testid="climate-callout"], button')) return;
+          setExpanded(false);
+        }}>
+          <ClimateRegion label={`${title}: Vergrösserte Karte`} color={color} field={field} markers={markers} selected={selected} onPick={id => { setExpanded(false); onPick(id); }} expanded />
+        </div>
         <div>{field && <Legend scale={field.scale} labels={legend} unit={unit} reference={reference} />}<p className="mt-2 text-[11px] text-muted-foreground">{note}</p></div>
       </DialogContent>
     </Dialog>
@@ -198,7 +203,7 @@ export function ClimateOverview({ data, month, annual, pending, failed, selected
         : <>
         <div className="grid overflow-hidden rounded-lg bg-card shadow-md md:grid-cols-2 md:divide-x md:divide-white/10">
           <MapTile icon={Thermometer} title="Temperatur" a={region.temperature} value={region.tempDev === null ? '–' : signed(region.tempDev, 1)} unit="°C" actual={region.meanTemp !== null ? `Ist ${num(region.meanTemp, 1)} °C${region.tempNorm !== null ? ` · Soll ${num(region.tempNorm, 1)} °C` : ''}` : 'Kein auswertbares Temperaturmittel'} note={few(region.tempStations)} field={fields.temp} legend={TEMP_LABELS} markers={marker(tempText, TEMP_SCALE, tempOf, tempLines)} selected={selected} onPick={onStation} />
-          <MapTile icon={CloudRain} title="Niederschlag" a={region.rain} value={region.rainRatio === null ? '–' : num(region.rainRatio * 100)} unit="%" actual={region.rainSum !== null ? `Ist ${num(region.rainSum)} mm${region.rainNorm !== null ? ` · Soll ${num(region.rainNorm)} mm` : ''}` : 'Keine auswertbare Niederschlagssumme'} note={few(region.rainStations)} reference={`100 % = ${annual ? 'Jahres-Soll' : 'Monats-Soll'}${region.rainNorm === null ? '' : ` · ${num(region.rainNorm)} mm (Median)`}`} field={fields.rain} legend={RAIN_LABELS} markers={marker(rainText, RAIN_SCALE, rainOf, rainLines)} selected={selected} onPick={onStation} />
+          <MapTile icon={CloudRain} title="Niederschlag" a={region.rain} value={region.rainRatio === null ? '–' : num(region.rainRatio * 100)} unit="%" actual={region.rainSum !== null ? `Ist ${num(region.rainSum)} mm${region.rainNorm !== null ? ` · Soll ${num(region.rainNorm)} mm` : ''}` : 'Keine auswertbare Niederschlagssumme'} note={few(region.rainStations)} reference={region.rainNorm === null ? 'Langjähriger Schnitt (Soll): nicht verfügbar' : `Langjähriger Schnitt (Soll): ${num(region.rainNorm)} mm (entspricht 100 %)`} field={fields.rain} legend={RAIN_LABELS} markers={marker(rainText, RAIN_SCALE, rainOf, rainLines)} selected={selected} onPick={onStation} />
         </div>
         <p className="mt-3 px-1 text-xs text-muted-foreground"><MapPin className="mr-1.5 inline size-3.5 align-[-2px]" aria-hidden />Station antippen für Details.</p>
         <p className="mt-3 px-1 text-[11px] leading-relaxed text-muted-foreground">{norm ? `Norm: MeteoSchweiz ${norm.from}–${norm.to}${norm.localTemp || norm.localRain ? ' · 1-km-Raster' : ' · Güttingen'}` : 'Keine Norm verfügbar'} · Gestrichelt: Kantonsgrenze · Grau: ohne ausreichende Messwerte.</p>

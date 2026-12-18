@@ -413,3 +413,6 @@
 - [x] 24 Schwellen-/Glätte-/Modelltests grün, Anzeige/Badge/Tastatur und Ausfälle auf 1280/402 px mit kontrollierten Antworten geprüft. Echte Quellen: 36 Modell-Ortsreihen, neun Stationen, Bodentemperatur; aktuell keine Webcam-Befunde. Echte Redaktionsanmeldung ohne Passwort nicht geprüft.
 
 - [x] Alter WordPress-Testhinweis geprüft: aktuelle Beschriftung bereits ohne WordPress; Nutzerwunsch erfüllt.
+
+## Klimamonitor: Sollmenge und Kartenrückkehr
+- [x] Klare Sollmenge in mm für Monat/Jahr; erneutes Antippen verkleinert die grosse Karte. Auf 402/1280 px geprüft: Stationsfenster unverändert, X/Escape schliessen; Build OK. Nicht veröffentlicht.
