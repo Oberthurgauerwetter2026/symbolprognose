@@ -33,7 +33,6 @@ export function WarningAssistant({ password }: { password: string }) {
         {s.evidence && <p className="mt-0.5 text-xs text-muted-foreground">{s.evidence}</p>}
       </li>)}</ul> : <p role="status" className="mt-3 text-sm">{data.errors.length ? 'Keine Signale in verfügbaren Daten · Beurteilung eingeschränkt' : 'Keine Gefahrensignale in geprüften Daten'}</p>}
       <p className="mt-3 text-xs text-muted-foreground">{data.coverage.join(' · ') || 'Keine Modellabdeckung'} · Stand {new Date(data.checkedAt).toLocaleTimeString('de-CH', { timeZone: 'Europe/Zurich', hour: '2-digit', minute: '2-digit' })}</p>
-      {data.errors.length > 0 && <p className="mt-1 text-xs text-destructive" role="status">Datenlücken: {data.errors.join(' · ')}</p>}
       <p className="mt-2 text-xs text-muted-foreground">Luftfrost allein bestimmt keine Warnstufe; Nebel beweist kein Glatteis.</p>
     </>}
   </section>;
