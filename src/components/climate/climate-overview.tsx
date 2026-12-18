@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { ChevronLeft, ChevronRight, CloudRain, MapPin, Thermometer, type LucideIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { adjacentChronicleMonth, returnChronicleMonth } from '@/lib/climate-chronicle';
+import { adjacentChronicleMonth, chronicleMonthSelectable, returnChronicleMonth } from '@/lib/climate-chronicle';
 import { REGION_MIN_STATIONS, regionMonthSummary, regionSummary, type StationBalance } from '@/lib/climate-region';
 import type { ClimateAssessment } from '@/lib/climate-appearance';
 import type { ClimateRegionData } from '@/lib/climate-monitor.server';
@@ -83,6 +83,49 @@ export function ClimateHead({ years, year, onYear }: { years: number[]; year: nu
   </div>;
 }
 
+/** Monatswahl wie die Jahreswahl: zentrierte Auswahl, Wischen, Klick und Tastatur. */
+function ClimateMonthStrip({ data, month, returnMonth, onMonth, onYear }: {
+  data: ClimateRegionData; month: number | null; returnMonth: number | null;
+  onMonth: (month: number) => void; onYear: () => void;
+}) {
+  const strip = useRef<HTMLDivElement>(null), timer = useRef<number | undefined>(undefined), interacting = useRef(false);
+  const prev = adjacentChronicleMonth(data.months, month, -1), next = adjacentChronicleMonth(data.months, month, 1);
+  const center = (m: number) => {
+    const box = strip.current, el = box?.querySelector<HTMLElement>(`[data-month="${m}"]`);
+    if (box && el) box.scrollTo({ left: el.offsetLeft + el.offsetWidth / 2 - box.clientWidth / 2, behavior: 'auto' });
+  };
+  useEffect(() => { interacting.current = false; const m = month ?? returnMonth; if (m !== null) center(m); }, [month, returnMonth, data.year]);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const onScroll = () => {
+    if (!interacting.current) return;
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => {
+      const box = strip.current; if (!box) return;
+      const mid = box.scrollLeft + box.clientWidth / 2;
+      let best: number | null = null, distance = Infinity;
+      box.querySelectorAll<HTMLButtonElement>('[data-month]').forEach(el => {
+        if (el.disabled) return;
+        const d = Math.abs(el.offsetLeft + el.offsetWidth / 2 - mid);
+        if (d < distance) { distance = d; best = Number(el.dataset['month']); }
+      });
+      interacting.current = false;
+      if (best !== null && best !== month) onMonth(best);
+    }, 180);
+  };
+  return <div role="group" aria-label="Kartenzeitraum" className="mb-3 grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-1 rounded-lg bg-card p-2 shadow-md md:hidden">
+    <Button size="icon" variant="ghost" aria-label="Vorheriger Monat" disabled={prev === null} onClick={() => { if (prev !== null) onMonth(prev); }}><ChevronLeft /></Button>
+    <div ref={strip} data-testid="climate-month-strip" onScroll={onScroll} onPointerDown={() => { interacting.current = true; }} onWheel={() => { interacting.current = true; }}
+      onKeyDown={e => { const m = e.key === 'ArrowLeft' ? prev : e.key === 'ArrowRight' ? next : null; if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); if (m !== null) onMonth(m); } }}
+      className="relative flex snap-x snap-mandatory items-center overflow-x-auto overscroll-x-contain px-[calc(50%-2.5rem)] [scrollbar-width:none] [mask-image:linear-gradient(90deg,transparent,black_25%,black_75%,transparent)]">
+      {data.months.map(m => <button key={m.month} type="button" data-month={m.month} disabled={!chronicleMonthSelectable(m)} aria-label={`${MONTH_NAMES[m.month]} ${data.year}`} aria-current={m.month === month ? 'true' : undefined}
+        onClick={() => onMonth(m.month)} className="h-11 w-20 shrink-0 snap-center rounded-md text-center text-xs font-medium text-muted-foreground outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-30 aria-[current=true]:text-base aria-[current=true]:font-bold aria-[current=true]:text-card-foreground">{MONTH_NAMES[m.month]}</button>)}
+    </div>
+    <span aria-live="polite" className="sr-only" data-testid="climate-card-period">{month === null ? 'Jahresbilanz' : MONTH_NAMES[month]} {data.year}</span>
+    <Button size="icon" variant="ghost" aria-label="Nächster Monat" disabled={next === null} onClick={() => { if (next !== null) onMonth(next); }}><ChevronRight /></Button>
+    <Button size="sm" variant="ghost" className="px-2 text-xs" disabled={month === null && returnMonth === null} onClick={() => { if (month !== null) onYear(); else if (returnMonth !== null) onMonth(returnMonth); }}>{month === null ? 'Monat' : 'Jahr'}</Button>
+  </div>;
+}
+
 /** Regionschronik: Jahreszwischenstand, Monatsdiagramm und die Karten des gewählten Zeitraums. */
 export function ClimateOverview({ data, month, pending, failed, selected, onMonth, onYear, onStation, onRetry }: {
   data: ClimateRegionData | undefined; month: number | null; pending: boolean; failed: boolean; selected: string | undefined;
@@ -98,8 +141,6 @@ export function ClimateOverview({ data, month, pending, failed, selected, onMont
     if (m === null) onYear(); else onMonth(m);
     if (window.matchMedia('(max-width: 767px)').matches) cards.current?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
   };
-  const prevMonth = adjacentChronicleMonth(data?.months ?? [], month, -1);
-  const nextMonth = adjacentChronicleMonth(data?.months ?? [], month, 1);
   const chosen = month === null ? undefined : data?.months.find(m => m.month === month);
   const region = chosen?.region ?? data?.region ?? null, stations = chosen?.stations ?? data?.stations ?? [], missing = chosen?.missing ?? data?.missing ?? [];
   const annual = data?.region ?? null, norm = data?.norm ?? null;
@@ -133,12 +174,7 @@ export function ClimateOverview({ data, month, pending, failed, selected, onMont
     {data && data.months.length === 12 && <ClimateMonthChronicle months={data.months} selected={month} onSelect={m => selectFromChart(m)} onYear={() => selectFromChart(null)} />}
 
     <div ref={cards} className="scroll-mt-3" data-testid="climate-card-start">
-    {data && <div role="group" aria-label="Kartenzeitraum" className="mb-3 grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-1 rounded-lg bg-card p-2 shadow-md md:hidden">
-      <Button size="icon" variant="ghost" aria-label="Vorheriger Monat" disabled={prevMonth === null} onClick={() => { if (prevMonth !== null) onMonth(prevMonth); }}><ChevronLeft /></Button>
-      <p aria-live="polite" className="text-center text-xs font-semibold" data-testid="climate-card-period">{periodName ?? 'Jahresbilanz'} {data.year}</p>
-      <Button size="icon" variant="ghost" aria-label="Nächster Monat" disabled={nextMonth === null} onClick={() => { if (nextMonth !== null) onMonth(nextMonth); }}><ChevronRight /></Button>
-      <Button size="sm" variant="ghost" className="px-2 text-xs" disabled={month === null && returnMonth === null} onClick={() => { if (month !== null) onYear(); else if (returnMonth !== null) onMonth(returnMonth); }}>{month === null ? 'Monat' : 'Jahr'}</Button>
-    </div>}
+    {data && <ClimateMonthStrip data={data} month={month} returnMonth={returnMonth} onMonth={onMonth} onYear={onYear} />}
     {region && <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-1 text-xs" aria-live="polite" data-testid="climate-head">
       <p className="font-medium text-card-foreground">{periodName && data?.year ? `${periodName} ${data.year}` : data?.running ? 'Jahreszwischenstand' : 'Jahresbilanz'}{(chosen?.through ?? data?.through) && <span className="font-normal text-muted-foreground"> · bis {dateCH((chosen?.through ?? data?.through) ?? '')}</span>}</p>
       <p className="text-muted-foreground">{num(stations.length)} {stations.length === 1 ? 'Station' : 'Stationen'}</p>
