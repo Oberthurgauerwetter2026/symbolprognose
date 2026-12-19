@@ -12,7 +12,8 @@ import { useAdminSession } from "./use-admin-session";
 import { useAdminTheme, type AdminTheme } from "./use-admin-theme";
 import { AdminThemeToggle } from "./theme-toggle";
 import { useWarningAssistant } from "@/hooks/use-warning-assistant";
-import { warningReviewCount } from "@/lib/editorial-notice";
+import { editorialBadgeCount, warningReviewCount } from "@/lib/editorial-notice";
+import { useEditorialAppBadge } from "@/hooks/use-editorial-app-badge";
 
 const TickerPanel = lazy(() => import("./ticker-panel").then((m) => ({ default: m.TickerPanel })));
 const ReportPanel = lazy(() => import("./report-panel"));
@@ -55,7 +56,8 @@ export function CountBadge({ count, label }: { count: number; label: string }) {
 
 function Hub({ tab, onTab, password, logout, opened, theme, toggleTheme }: { tab: AdminTab; onTab: (tab: AdminTab) => void; password: string; logout: () => void; opened: AdminTab[]; theme: AdminTheme; toggleTheme: () => void }) {
   const readInbox = useServerFn(getAdminInbox);
-  const { data: inbox = NO_INBOX } = useQuery({ queryKey: ["admin", "inbox"], queryFn: () => readInbox({ data: { password } }), refetchInterval: 60_000, refetchOnWindowFocus: true });
+  const inboxQuery = useQuery({ queryKey: ["admin", "inbox"], queryFn: () => readInbox({ data: { password } }), refetchInterval: 60_000, refetchOnWindowFocus: true });
+  const inbox = inboxQuery.data ?? NO_INBOX;
   const assistant = useWarningAssistant(password);
   const badges = inboxBadges(inbox);
   const tabCount: Partial<Record<AdminTab, number>> = { ticker: badges.ticker, inhalte: badges.inhalte, warnungen: warningReviewCount(assistant.data?.signals) };
@@ -67,11 +69,8 @@ function Hub({ tab, onTab, password, logout, opened, theme, toggleTheme }: { tab
     if (tab !== "ticker" || inbox.tickerLikes <= 0) return;
     void markSeen({ data: { password, type: "ticker" } }).then(() => qc.invalidateQueries({ queryKey: ["admin", "inbox"] })).catch(() => undefined);
   }, [tab, inbox.tickerLikes, password, markSeen, qc]);
-  // Installierte Redaktions-App: dieselbe Zahl am App-Symbol, wo das Gerät es unterstützt.
-  useEffect(() => {
-    const nav = navigator as Navigator & { setAppBadge?: (count: number) => Promise<void>; clearAppBadge?: () => Promise<void> };
-    void (badges.total > 0 ? nav.setAppBadge?.(badges.total) : nav.clearAppBadge?.())?.catch(() => undefined);
-  }, [badges.total]);
+  // Same confirmed count on editorial and weather pages, including the warning review.
+  useEditorialAppBadge(editorialBadgeCount(inboxQuery.data ? badges.total : undefined, assistant.data));
 
   return (
     <div className="min-h-svh bg-muted">

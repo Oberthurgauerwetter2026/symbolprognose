@@ -18,6 +18,7 @@ import { installClientErrorReporter } from "@/lib/client-error-reporter";
 import { countPageView } from "@/lib/visit-counter";
 import { Toaster } from "@/components/ui/sonner";
 import { siteJsonLd } from "@/lib/seo";
+import { EditorialBadgeGate } from "@/components/editorial-badge-gate";
 
 
 function NotFoundComponent() {
@@ -179,6 +180,7 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <AppErrorBoundary label="Die Seite" height={320}>
         <Outlet />
+        {!visitPath.startsWith('/admin') && !visitPath.startsWith('/embed') && !visitPath.startsWith('/vorschau') && visitPath !== '/tagesprognose-post-obt' && <EditorialBadgeGate key={visitPath} />}
         <Toaster />
       </AppErrorBoundary>
     </QueryClientProvider>

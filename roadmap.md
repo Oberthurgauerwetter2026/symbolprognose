@@ -409,7 +409,8 @@
 
 ## Privater Warnhinweis-Assistent
 - [x] Gemeinsame private Prüfung und Mitteilungszählung für Redaktion und Web-App vorbereiten.
-- [ ] Zusätzliche Anzeige einbauen und prüfen; wartet auf Auswahl App-Symbol, Wetterseiten oder beide.
+- [x] App-Symbol gewählt: private Prüfzahl mit offenen Eingängen zusammenzählen; Wetterseiten dürfen sie nicht löschen.
+- [x] App-Symbol-Aufrufe auf 402/1280 px geprüft: Startseite, Wetterseiten, Redaktion, Seitenwechsel, Sichtbarkeit, Datenlücken und normale Besucher; 29 Tests bestanden. Echtes Smartphone-App-Symbol nicht geprüft; keine Prüfung bei vollständig geschlossener App eingerichtet. Nicht veröffentlicht.
 - [x] Kurze Befunde und Zahl bei Warnungen, bestehende Kriterien unverändert.
 - [x] Neun Stationen, 24-h-Messhistorie, frische Bodentemperatur und vorhandenen Nebelcheck einbezogen; vier Modelle separat mit tatsächlicher Reichweite und Datenlücken.
 - [x] 24 Schwellen-/Glätte-/Modelltests grün, Anzeige/Badge/Tastatur und Ausfälle auf 1280/402 px mit kontrollierten Antworten geprüft. Echte Quellen: 36 Modell-Ortsreihen, neun Stationen, Bodentemperatur; aktuell keine Webcam-Befunde. Echte Redaktionsanmeldung ohne Passwort nicht geprüft.

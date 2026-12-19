@@ -1,12 +1,13 @@
 import { useEffect } from 'react';
+import { hasStoredAdminLogin } from '@/components/admin/use-admin-session';
 
 type BadgeNavigator = Navigator & { clearAppBadge?: () => Promise<void> };
 
-/** Öffnet oder holt jemand die App nach vorn, gilt die Warnung als gesehen: Zahl am App-Symbol löschen. */
+/** Public warning badges clear on opening; editorial devices keep their private review count. */
 export function useClearAppBadge() {
   useEffect(() => {
     const clear = () => {
-      if (document.visibilityState !== 'visible') return;
+      if (document.visibilityState !== 'visible' || hasStoredAdminLogin()) return;
       void (navigator as BadgeNavigator).clearAppBadge?.().catch(() => undefined);
     };
     clear();
