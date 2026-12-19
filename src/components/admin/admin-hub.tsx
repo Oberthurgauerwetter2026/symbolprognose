@@ -11,7 +11,8 @@ import { getAdminInbox, markLikesSeen } from "@/lib/site-content.functions";
 import { useAdminSession } from "./use-admin-session";
 import { useAdminTheme, type AdminTheme } from "./use-admin-theme";
 import { AdminThemeToggle } from "./theme-toggle";
-import { useWarningAssistant } from "./warning-assistant";
+import { useWarningAssistant } from "@/hooks/use-warning-assistant";
+import { warningReviewCount } from "@/lib/editorial-notice";
 
 const TickerPanel = lazy(() => import("./ticker-panel").then((m) => ({ default: m.TickerPanel })));
 const ReportPanel = lazy(() => import("./report-panel"));
@@ -57,7 +58,7 @@ function Hub({ tab, onTab, password, logout, opened, theme, toggleTheme }: { tab
   const { data: inbox = NO_INBOX } = useQuery({ queryKey: ["admin", "inbox"], queryFn: () => readInbox({ data: { password } }), refetchInterval: 60_000, refetchOnWindowFocus: true });
   const assistant = useWarningAssistant(password);
   const badges = inboxBadges(inbox);
-  const tabCount: Partial<Record<AdminTab, number>> = { ticker: badges.ticker, inhalte: badges.inhalte, warnungen: assistant.data?.signals.length ? 1 : 0 };
+  const tabCount: Partial<Record<AdminTab, number>> = { ticker: badges.ticker, inhalte: badges.inhalte, warnungen: warningReviewCount(assistant.data?.signals) };
   const summary = inboxSummary(inbox);
   const qc = useQueryClient();
   const markSeen = useServerFn(markLikesSeen);

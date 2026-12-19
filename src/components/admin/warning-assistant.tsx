@@ -1,23 +1,7 @@
-import { useServerFn } from '@tanstack/react-start';
-import { useQuery } from '@tanstack/react-query';
-import { getWarningContext } from '@/lib/warning-assistant.functions';
-import { readAssistantModels } from '@/lib/warning-assistant-models';
-import { assessWarnings, assistHazardLabel } from '@/lib/warning-assistant';
+import { useWarningAssistant } from '@/hooks/use-warning-assistant';
+import { assistHazardLabel } from '@/lib/warning-assistant';
 import { formatRange } from '@/lib/warnings-config';
 import { Button } from '@/components/ui/button';
-export function useWarningAssistant(password: string) {
-  const read = useServerFn(getWarningContext);
-  return useQuery({ queryKey: ['admin', 'warning-assistant', password], staleTime: 5 * 60_000, gcTime: 10 * 60_000, refetchInterval: 10 * 60_000, retry: false,
-    queryFn: async ({ signal }) => {
-      const context = await read({ data: { password } });
-      const forecast = await readAssistantModels(context.places, signal);
-      // Empty entries preserve station identities when a model fails, for independent live assessment.
-      const identity = context.places.map(place => ({ model: '', place, hours: [] }));
-      return { signals: assessWarnings([...forecast.models, ...identity], context.readings, context.fog, Date.now(), context.soil),
-        errors: [...context.errors, ...forecast.errors], coverage: forecast.coverage, checkedAt: Date.now() };
-    },
-  });
-}
 export function WarningAssistant({ password }: { password: string }) {
   const query = useWarningAssistant(password), data = query.data;
   return <section aria-label="Warnhinweis-Assistent" className="rounded-lg border border-border bg-card p-4 sm:p-5">
