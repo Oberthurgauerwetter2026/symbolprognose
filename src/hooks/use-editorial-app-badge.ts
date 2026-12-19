@@ -1,18 +1,22 @@
 import { useEffect } from 'react';
+import { editorialAppBadgeValue } from '@/lib/editorial-notice';
 
 type BadgeNavigator = Navigator & { setAppBadge?: (count: number) => Promise<void>; clearAppBadge?: () => Promise<void> };
 
-/** null retains the last confirmed count while the private assessment is pending. */
+/** Visible apps clear the icon; only background data updates can set a new notice. */
 export function useEditorialAppBadge(count: number | null) {
   useEffect(() => {
-    if (count === null) return;
     const sync = () => {
-      if (document.visibilityState !== 'visible') return;
+      const value = editorialAppBadgeValue(count, document.visibilityState === 'visible');
+      if (value === null) return;
       const nav = navigator as BadgeNavigator;
-      void (count > 0 ? nav.setAppBadge?.(count) : nav.clearAppBadge?.())?.catch(() => undefined);
+      void (value > 0 ? nav.setAppBadge?.(value) : nav.clearAppBadge?.())?.catch(() => undefined);
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') sync();
     };
     sync();
-    document.addEventListener('visibilitychange', sync);
-    return () => document.removeEventListener('visibilitychange', sync);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
   }, [count]);
 }

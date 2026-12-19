@@ -1,3 +1,7 @@
+## Redaktionsmitteilung beim App-Öffnen löschen
+- [x] App-Symbol beim Öffnen und Zurückkehren löschen, auch mit Redaktionsanmeldung; offene Aufgaben in der Redaktion unverändert.
+- [x] Sieben Mitteilungstests und Build OK; laufende App auf 402/1280 px mit nachgebildeter Symbolanzeige und gespeichertem Testlogin geprüft. Echtes Smartphone nicht geprüft, nicht veröffentlicht.
+
 ## Klimamonitor: antippbare grosse Kartenansicht
 - [x] Kartenfläche erweitert; Antippen der Karte oder Vergrössern-Knopf öffnet grosse Ansicht mit X; Stationsdetails erhalten.
 - [x] 44 Klimatests und Build OK; Antippen der freien Karte, Vergrössern-Knopf, X/Escape, Stationsdetails und Jahr/Monat-Rückkehr auf 402/1280 px geprüft. Nicht veröffentlicht.

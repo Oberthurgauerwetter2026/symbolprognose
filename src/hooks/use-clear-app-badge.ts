@@ -1,13 +1,12 @@
 import { useEffect } from 'react';
-import { hasStoredAdminLogin } from '@/components/admin/use-admin-session';
 
 type BadgeNavigator = Navigator & { clearAppBadge?: () => Promise<void> };
 
-/** Public warning badges clear on opening; editorial devices keep their private review count. */
+/** Opening or returning to the app clears the icon count, including editorial notices. */
 export function useClearAppBadge() {
   useEffect(() => {
     const clear = () => {
-      if (document.visibilityState !== 'visible' || hasStoredAdminLogin()) return;
+      if (document.visibilityState !== 'visible') return;
       void (navigator as BadgeNavigator).clearAppBadge?.().catch(() => undefined);
     };
     clear();

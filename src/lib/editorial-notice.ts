@@ -13,3 +13,8 @@ export function editorialBadgeCount(inbox: number | undefined, assessment: { sig
   if (inbox === undefined || !assessment || (!assessment.signals.length && assessment.errors.length)) return null;
   return editorialNoticeCount(inbox, assessment.signals);
 }
+
+/** An open app acknowledges the icon notice without completing the editorial tasks. */
+export function editorialAppBadgeValue(count: number | null, visible: boolean): number | null {
+  return visible ? 0 : count;
+}

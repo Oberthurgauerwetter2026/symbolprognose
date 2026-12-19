@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { editorialBadgeCount, editorialNoticeCount, warningReviewCount } from './editorial-notice';
+import { editorialAppBadgeValue, editorialBadgeCount, editorialNoticeCount, warningReviewCount } from './editorial-notice';
 
 describe('Private Warnprüfung: Mitteilungszahl', () => {
+  it('löscht beim Öffnen auch bestätigte oder noch nicht geladene Redaktionsmitteilungen', () => {
+    expect(editorialAppBadgeValue(1, true)).toBe(0);
+    expect(editorialAppBadgeValue(4, true)).toBe(0);
+    expect(editorialAppBadgeValue(null, true)).toBe(0);
+  });
+  it('behält bestätigte Hintergrundmeldungen und wartet bei unbekannter Prüfung', () => {
+    expect(editorialAppBadgeValue(1, false)).toBe(1);
+    expect(editorialAppBadgeValue(0, false)).toBe(0);
+    expect(editorialAppBadgeValue(null, false)).toBeNull();
+  });
   it('zeigt eine Eins, sobald Warnhinweise zu prüfen sind', () => {
     expect(warningReviewCount([{ model: 'ICON-D2' }])).toBe(1);
     expect(warningReviewCount([{ model: 'ICON-D2' }, { model: 'ICON-CH1' }])).toBe(1);
