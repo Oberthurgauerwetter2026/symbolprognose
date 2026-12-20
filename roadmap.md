@@ -1,3 +1,7 @@
+## Klimamonitor: automatisch gefüllte Vollansicht
+- [x] Zusätzliche Zoomfunktion entfernt; grosse Karte nutzt direkt den verfügbaren Platz, Daten und Stationsbedienung bleiben erhalten.
+- [x] 405/1280 px: beide Karten automatisch eingepasst, ohne Zoomknöpfe, mit Ist/Soll und Stationsfenstern geprüft; Handyansicht ohne grosse Leerräume innerhalb der Kachel. Build OK; echtes Smartphone nicht geprüft, nicht veröffentlicht.
+
 ## Klimamonitor: Standardansicht nach Jahr
 - [x] Laufendes Jahr mit letztem abgeschlossenen Monat; abgeschlossene Jahre mit Jahreskarten, ausdrückliche Monatswahl erhalten.
 - [x] Zehn Auswahltests grün, Build OK; 405/1280 px: laufender November, Archiv-Jahreskarten, Januarwahl, Jahresrückkehr, grosse Karte, Neuladen und unveränderte Jahresbilanz geprüft. Nicht veröffentlicht.

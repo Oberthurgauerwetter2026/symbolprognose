@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, CloudRain, MapPin, Maximize2, Thermometer, X, type LucideIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
@@ -12,7 +12,6 @@ import { ClimateMonthChronicle } from './climate-months';
 import { TONE, dateCH, num, signed } from './climate-monitor';
 
 const NO_VALUE = '#8a94a0';
-const ClimateMapZoom = lazy(() => import('./climate-map-zoom'));
 const MONTH_NAMES = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 const tempText = (s: StationBalance) => s.tempDev === null ? '–' : signed(s.tempDev, 1);
 const rainText = (s: StationBalance) => s.rainRatio === null ? '–' : `${num(s.rainRatio * 100)} %`;
@@ -57,14 +56,17 @@ function MapTile({ icon: Icon, title, period, a, value, unit, actual, note, fiel
       <DialogContent className="weather-detail z-[800] h-[100svh] w-screen max-w-none grid-rows-[auto_minmax(0,1fr)] gap-3 border-0 bg-background p-3 text-card-foreground sm:h-[94svh] sm:w-[96vw] sm:max-w-6xl sm:p-5 [&>button:last-child]:hidden">
         <div className="pr-10"><DialogTitle className="flex items-center gap-2"><Icon className="size-5" aria-hidden />{title}</DialogTitle><DialogDescription className="mt-1">{period}</DialogDescription></div>
         <DialogClose asChild><Button size="icon" variant="ghost" aria-label="Kartenansicht schliessen" className="absolute right-2 top-2"><X /></Button></DialogClose>
-        <div className="grid min-h-0 grid-rows-[auto_minmax(0,1fr)_auto] gap-3 rounded-xl border border-white/15 bg-card p-3 shadow-md sm:p-5" data-testid="climate-expanded-tile">
+        <div className="grid min-h-0 grid-rows-[auto_minmax(0,1fr)_auto] gap-3 rounded-xl border border-white/15 bg-card p-3 shadow-md max-sm:self-center max-sm:grid-rows-[auto_auto_auto] sm:p-5" data-testid="climate-expanded-tile">
           <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-white/10 pb-3">
             <div className="min-w-0"><p className="text-lg font-semibold sm:text-xl">{a.label}</p><p className="mt-1 text-xs tabular-nums text-muted-foreground">{actual}</p></div>
             <div className="text-right"><p className="text-4xl font-semibold tracking-tight tabular-nums sm:text-5xl">{value}<span className="ml-1 text-base font-normal text-muted-foreground">{unit}</span></p><p className="text-[10px] text-muted-foreground">Median der Stationen</p></div>
           </div>
-          {expanded && <Suspense fallback={<p role="status">Karte wird geladen …</p>}><ClimateMapZoom onClose={() => setExpanded(false)}>
+          {expanded && <div className="relative h-full min-h-0 cursor-zoom-out max-sm:-mx-3 max-sm:aspect-[360/310]" data-testid="climate-map-fullview" onClick={e => {
+            if (e.target instanceof Element && e.target.closest('[data-station], [data-testid="climate-callout"], button')) return;
+            setExpanded(false);
+          }}>
             <ClimateRegion label={`${title}: Vergrösserte Karte`} color={color} field={field} markers={markers} selected={selected} onPick={id => { setExpanded(false); onPick(id); }} expanded />
-          </ClimateMapZoom></Suspense>}
+          </div>}
           <div className="border-t border-white/10 pt-1">{field && <Legend scale={field.scale} labels={legend} unit={unit} reference={reference} />}<p className="mt-2 text-[11px] text-muted-foreground">{note}</p></div>
         </div>
       </DialogContent>
