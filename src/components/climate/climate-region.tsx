@@ -83,7 +83,7 @@ export function ClimateRegion({ label, color, field, markers, selected, onPick, 
     return () => document.removeEventListener('pointerdown', away);
   }, [openId]);
   const ox = open ? px(open.lon) : 0, oy = open ? py(open.lat) : 0, above = oy > H * 0.5;
-  return <div ref={box} className={expanded ? 'relative min-h-0' : 'relative'} onKeyDown={e => { if (e.key === 'Escape' && openId) { e.stopPropagation(); close(true); } }}>
+  return <div ref={box} className={expanded ? 'relative h-full min-h-0' : 'relative'} onKeyDown={e => { if (e.key === 'Escape' && openId) { e.stopPropagation(); close(true); } }}>
   <svg viewBox={`0 0 ${W} ${H}`} className={expanded ? 'block h-full w-full' : 'block w-full'} role="group" aria-label={label}>
     <defs>
       <linearGradient id="klima-fade-x" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stopColor="#000" /><stop offset="0.08" stopColor="#fff" /><stop offset="0.86" stopColor="#fff" /><stop offset="1" stopColor="#000" /></linearGradient>
@@ -107,7 +107,7 @@ export function ClimateRegion({ label, color, field, markers, selected, onPick, 
       const x = px(m.lon), y = py(m.lat), b = labels.get(m.id), on = m.id === selected, active = m.id === openId;
       if (!b) return null;
       const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
-      return <g key={m.id} data-station={m.id} className="group cursor-pointer outline-hidden" role="button" tabIndex={0} aria-label={`${m.name}: ${m.muted ? 'kein Wert' : m.text}. Details anzeigen`} aria-expanded={active} aria-controls={active ? `${uid}-card` : undefined} aria-current={on ? 'true' : undefined}
+      return <g key={m.id} data-station={m.id} className="climate-station group cursor-pointer outline-hidden" role="button" tabIndex={0} aria-label={`${m.name}: ${m.muted ? 'kein Wert' : m.text}. Details anzeigen`} aria-expanded={active} aria-controls={active ? `${uid}-card` : undefined} aria-current={on ? 'true' : undefined}
         onClick={() => setOpenId(active ? null : m.id)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpenId(active ? null : m.id); } }}>
         <line x1={x} y1={y} x2={cx} y2={cy} stroke="var(--card-foreground)" strokeOpacity="0.5" strokeWidth="0.8" />
         <rect x={b.x} y={b.y} width={b.w} height={b.h} rx="3" fill="var(--card)" fillOpacity="0.94" stroke="var(--card-foreground)" strokeOpacity={active ? '0.8' : '0.2'} strokeWidth="0.7" data-testid="climate-station-label" />
@@ -120,7 +120,7 @@ export function ClimateRegion({ label, color, field, markers, selected, onPick, 
     })}
   </svg>
   {open && <div ref={card} id={`${uid}-card`} role="dialog" aria-label={open.name} data-testid="climate-callout"
-    className="absolute z-10 w-48 -translate-x-1/2 rounded-md border border-white/25 bg-card p-3 text-card-foreground shadow-xl"
+    className="climate-callout absolute z-10 w-48 -translate-x-1/2 rounded-md border border-white/25 bg-card p-3 text-card-foreground shadow-xl"
     style={{ left: `${Math.min(74, Math.max(26, ox / W * 100))}%`, ...(above ? { bottom: `${(1 - (oy - 24) / H) * 100}%` } : { top: `${(oy + 9) / H * 100}%` }) }}>
     <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
       <p className="min-w-0 text-sm font-semibold leading-tight">{open.name}</p>

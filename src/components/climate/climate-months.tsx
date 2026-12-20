@@ -34,14 +34,14 @@ function MonthChart({ months, selected, kind, onSelect }: { months: ClimateRegio
         const color = kind === 'temp' ? (v ?? 0) >= 0 ? '#ff8a5c' : '#6fb8ff' : (v ?? 0) >= 0 ? '#38c6d9' : '#f6c343';
         return <button key={m.month} id={`climate-${kind}-month-${m.month}`} type="button" disabled={!selectable} aria-pressed={active} aria-keyshortcuts="ArrowLeft ArrowRight" aria-label={`${name}: ${selectable ? reading : m.finished ? 'zu wenige Messwerte' : 'noch nicht abgeschlossen'}`}
           onClick={() => onSelect(m.month)} onKeyDown={e => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); move(m.month, e.key === 'ArrowLeft' ? -1 : 1); } }}
-          className="group grid h-40 min-w-0 grid-rows-[minmax(0,1fr)_minmax(0,1fr)_auto] rounded-sm px-0.5 outline-hidden transition-colors hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-white/70 disabled:cursor-default disabled:opacity-35 aria-pressed:bg-white/15 aria-pressed:ring-2 aria-pressed:ring-white/60 aria-pressed:ring-inset sm:h-44">
+          className="group grid h-40 min-w-0 grid-rows-[minmax(0,1fr)_minmax(0,1fr)_auto] rounded-sm px-0.5 outline-hidden transition-colors hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-white/70 disabled:cursor-default disabled:opacity-35 aria-pressed:bg-white/10 sm:h-44">
           <span className="flex min-h-0 items-end justify-center border-b border-white/35 pb-px" aria-hidden>
-            {v !== null && v > 0 && <span className="w-2/3 max-w-5 rounded-t-sm" style={{ height: `${height}%`, background: color }} />}
+            {v !== null && v > 0 && <span className={`w-2/3 max-w-5 rounded-t-sm ${active ? 'ring-1 ring-white/70' : ''}`} style={{ height: `${height}%`, background: color }} />}
           </span>
           <span className="flex min-h-0 items-start justify-center pt-px" aria-hidden>
-            {v !== null && v < 0 && <span className="w-2/3 max-w-5 rounded-b-sm" style={{ height: `${height}%`, background: color }} />}
+            {v !== null && v < 0 && <span className={`w-2/3 max-w-5 rounded-b-sm ${active ? 'ring-1 ring-white/70' : ''}`} style={{ height: `${height}%`, background: color }} />}
           </span>
-          <span className={`pt-2 text-center text-[10px] leading-none sm:text-xs ${active ? 'font-bold text-card-foreground' : 'text-muted-foreground'}`}>{short}</span>
+          <span className={`pt-3 pb-2 text-center text-[10px] leading-none sm:text-xs ${active ? 'font-bold text-card-foreground' : 'text-muted-foreground'}`}>{short}</span>
         </button>;
       })}
     </div>

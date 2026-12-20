@@ -1,3 +1,7 @@
+## Klimamonitor: Monatsraum und grosse Karten
+- [x] Monatsnamen mit mehr Raum, 100-%-Strich entfernt; grosse Karte mit Zeitraum, Einstufung, Abweichung, Ist/Soll und Zoom.
+- [x] 405/1280 px: Monatswahl, Legende ohne Strich, sichtbarer Datenkopf, Zoomknöpfe, Tastatur/Mausrad, simulierte Fingergesten, Stationsfenster und Antippen zum Verkleinern geprüft. Build OK; echtes Smartphone nicht geprüft, nicht veröffentlicht.
+
 ## Klimamonitor: stärkere Auswahl und ruhiger Abschluss
 - [x] Aktiven Monat im Filmstreifen und Diagramm deutlicher markieren, Diagramme höher und lesbarer gestalten, Jahresfazit mit Trennlinie und ruhigem Abschlussblock hervorheben.
 - [x] Auf 402/1280 px geprüft: sichtbare Monatsmarkierung, höhere Diagramme, Jahresabschluss und Monatswechsel ohne Änderung der Jahresbilanz; Details eingeklappt, keine seitliche Überbreite. Build OK; Freigabe und Datenberechnung unverändert, nicht veröffentlicht.
