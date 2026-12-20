@@ -52,6 +52,7 @@ function ClimatePage() {
   const region = useQuery({ ...climateRegionQuery(search.y), enabled: open, placeholderData: prev => prev });
   const year = region.data?.year ?? null;
   const month = region.data ? selectChronicleMonth(region.data.running, region.data.months, search.m) : null;
+  const annual = search.m === 'jahr' || (region.data?.running === false && month === null);
   const detailsOpen = search.v === 'station';
   const [chartsOpen, setChartsOpen] = useState(false);
   // Die regionale Jahresbilanz bleibt sichtbar; Stationsdetails laden erst beim Aufklappen.
@@ -77,7 +78,7 @@ function ClimatePage() {
       {open
         ? <>
             <ClimateHead years={region.data?.years ?? []} year={year} onYear={y => show({ y })} />
-            <ClimateOverview data={region.data} month={month} annual={search.m === 'jahr'} pending={region.isPending} failed={region.isError || region.data?.failed === true} selected={st}
+            <ClimateOverview data={region.data} month={month} annual={annual} pending={region.isPending} failed={region.isError || region.data?.failed === true} selected={st}
               onMonth={m => show({ m })} onStation={detail} onRetry={() => { void region.refetch(); }} />
 
             <section id="klima-jahresbilanz" aria-label="Jahresbilanz" className="mt-8 scroll-mt-4 border-t border-white/35 pt-6">

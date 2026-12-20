@@ -23,14 +23,15 @@ export function adjacentChronicleMonth(months: ChronicleMonth[], selected: numbe
 }
 
 /**
- * Standard ist der neueste abgeschlossene, auswertbare Monat des gewählten Jahres.
+ * Im laufenden Jahr ist der neueste abgeschlossene, auswertbare Monat der Standard,
+ * in abgeschlossenen Jahren die Jahreskarte.
  * Die ausdrückliche Jahreswahl öffnet die Jahreskarten; der feste Jahresverlauf bleibt bestehen.
  */
-export function selectChronicleMonth(_running: boolean, months: ChronicleMonth[], requested?: number | 'jahr'): number | null {
+export function selectChronicleMonth(running: boolean, months: ChronicleMonth[], requested?: number | 'jahr'): number | null {
   if (requested === 'jahr') return null;
   if (requested !== undefined) {
     const picked = months.find(m => m.month === requested);
     if (chronicleMonthSelectable(picked)) return requested;
   }
-  return [...months].reverse().find(chronicleMonthSelectable)?.month ?? null;
+  return running ? [...months].reverse().find(chronicleMonthSelectable)?.month ?? null : null;
 }

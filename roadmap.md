@@ -1,3 +1,7 @@
+## Klimamonitor: Standardansicht nach Jahr
+- [x] Laufendes Jahr mit letztem abgeschlossenen Monat; abgeschlossene Jahre mit Jahreskarten, ausdrückliche Monatswahl erhalten.
+- [x] Zehn Auswahltests grün, Build OK; 405/1280 px: laufender November, Archiv-Jahreskarten, Januarwahl, Jahresrückkehr, grosse Karte, Neuladen und unveränderte Jahresbilanz geprüft. Nicht veröffentlicht.
+
 ## Klimamonitor: Monatsraum und grosse Karten
 - [x] Monatsnamen mit mehr Raum, 100-%-Strich entfernt; grosse Karte mit Zeitraum, Einstufung, Abweichung, Ist/Soll und Zoom.
 - [x] 405/1280 px: Monatswahl, Legende ohne Strich, sichtbarer Datenkopf, Zoomknöpfe, Tastatur/Mausrad, simulierte Fingergesten, Stationsfenster und Antippen zum Verkleinern geprüft. Build OK; echtes Smartphone nicht geprüft, nicht veröffentlicht.
