@@ -1,3 +1,7 @@
+## Klimamonitor: stärkere Auswahl und ruhiger Abschluss
+- [x] Aktiven Monat im Filmstreifen und Diagramm deutlicher markieren, Diagramme höher und lesbarer gestalten, Jahresfazit mit Trennlinie und ruhigem Abschlussblock hervorheben.
+- [x] Auf 402/1280 px geprüft: sichtbare Monatsmarkierung, höhere Diagramme, Jahresabschluss und Monatswechsel ohne Änderung der Jahresbilanz; Details eingeklappt, keine seitliche Überbreite. Build OK; Freigabe und Datenberechnung unverändert, nicht veröffentlicht.
+
 ## Untere Reiterleiste beim Scrollen
 - [x] Reiterleiste ausserhalb des scrollenden Hauptinhalts anzeigen, eigene Darstellungsebene; Reiterwahl und Aussehen erhalten.
 - [x] Scrollen und alle vier Reiter auf 402/820 px geprüft, Desktop-Leiste auf 1280 px ausgeblendet; Build OK. Echtes Safari-Gerät nicht verfügbar, nicht veröffentlicht.

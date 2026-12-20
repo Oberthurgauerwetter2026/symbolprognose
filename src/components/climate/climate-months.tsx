@@ -22,10 +22,10 @@ function MonthChart({ months, selected, kind, onSelect }: { months: ClimateRegio
   };
   return <section aria-label={title} className="min-w-0">
     <div className="flex items-baseline justify-between gap-2 px-1">
-      <h4 className="text-xs font-semibold text-card-foreground">{title}</h4>
-      <p className="text-[10px] text-muted-foreground">{kind === 'temp' ? '°C' : '%'}</p>
+      <h4 className="text-sm font-semibold text-card-foreground">{title}</h4>
+      <p className="text-xs text-muted-foreground">{kind === 'temp' ? '°C' : '%'}</p>
     </div>
-    <div className="mt-2 grid grid-cols-12 gap-0.5" role="group" aria-label={`${title}: Monat wählen`}>
+    <div className="mt-3 grid grid-cols-12 gap-0.5 sm:gap-1" role="group" aria-label={`${title}: Monat wählen`}>
       {months.map(m => {
         const v = value(m), selectable = chronicleMonthSelectable(m), active = selected === m.month;
         const name = NAMES[m.month] ?? '', short = MONTHS[m.month] ?? '';
@@ -34,14 +34,14 @@ function MonthChart({ months, selected, kind, onSelect }: { months: ClimateRegio
         const color = kind === 'temp' ? (v ?? 0) >= 0 ? '#ff8a5c' : '#6fb8ff' : (v ?? 0) >= 0 ? '#38c6d9' : '#f6c343';
         return <button key={m.month} id={`climate-${kind}-month-${m.month}`} type="button" disabled={!selectable} aria-pressed={active} aria-keyshortcuts="ArrowLeft ArrowRight" aria-label={`${name}: ${selectable ? reading : m.finished ? 'zu wenige Messwerte' : 'noch nicht abgeschlossen'}`}
           onClick={() => onSelect(m.month)} onKeyDown={e => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); move(m.month, e.key === 'ArrowLeft' ? -1 : 1); } }}
-          className="group grid h-28 min-w-0 grid-rows-[minmax(0,1fr)_minmax(0,1fr)_auto] rounded-sm px-0.5 outline-hidden transition-colors hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-white/70 disabled:cursor-default disabled:opacity-35 aria-pressed:bg-white/10 aria-pressed:ring-1 aria-pressed:ring-white/40">
+          className="group grid h-40 min-w-0 grid-rows-[minmax(0,1fr)_minmax(0,1fr)_auto] rounded-sm px-0.5 outline-hidden transition-colors hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-white/70 disabled:cursor-default disabled:opacity-35 aria-pressed:bg-white/15 aria-pressed:ring-2 aria-pressed:ring-white/60 aria-pressed:ring-inset sm:h-44">
           <span className="flex min-h-0 items-end justify-center border-b border-white/35 pb-px" aria-hidden>
             {v !== null && v > 0 && <span className="w-2/3 max-w-5 rounded-t-sm" style={{ height: `${height}%`, background: color }} />}
           </span>
           <span className="flex min-h-0 items-start justify-center pt-px" aria-hidden>
             {v !== null && v < 0 && <span className="w-2/3 max-w-5 rounded-b-sm" style={{ height: `${height}%`, background: color }} />}
           </span>
-          <span className={`pt-1 text-center text-[9px] leading-none sm:text-[10px] ${active ? 'font-semibold text-card-foreground' : 'text-muted-foreground'}`}>{short}</span>
+          <span className={`pt-2 text-center text-[10px] leading-none sm:text-xs ${active ? 'font-bold text-card-foreground' : 'text-muted-foreground'}`}>{short}</span>
         </button>;
       })}
     </div>
@@ -55,7 +55,7 @@ export function ClimateMonthChronicle({ months, selected, onSelect }: { months: 
       <h2 className="flex items-center gap-2 px-1 text-xl font-semibold tracking-tight"><BarChart3 className="size-5 shrink-0 text-muted-foreground" aria-hidden />Monate im Jahresverlauf</h2>
       <p className="mt-1 px-1 text-xs text-muted-foreground">Monat antippen · Karten oben</p>
     </div>
-    <div className="mt-3 grid gap-5 rounded-lg bg-card p-3 shadow-md sm:p-4 md:grid-cols-2 md:gap-4">
+    <div className="mt-4 grid gap-7 rounded-lg bg-card px-3 py-5 shadow-md sm:p-5 md:grid-cols-2 md:gap-6">
       <MonthChart months={months} selected={selected} kind="temp" onSelect={onSelect} />
       <MonthChart months={months} selected={selected} kind="rain" onSelect={onSelect} />
     </div>

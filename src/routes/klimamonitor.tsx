@@ -80,12 +80,14 @@ function ClimatePage() {
             <ClimateOverview data={region.data} month={month} annual={search.m === 'jahr'} pending={region.isPending} failed={region.isError || region.data?.failed === true} selected={st}
               onMonth={m => show({ m })} onStation={detail} onRetry={() => { void region.refetch(); }} />
 
-            <section id="klima-jahresbilanz" aria-label="Jahresbilanz" className="mt-6 scroll-mt-4 border-t border-white/15 pt-4">
-              <h2 className="px-1 text-xl font-semibold tracking-tight">Jahresbilanz{year !== null ? ` ${year}` : ''}</h2>
-              {region.data && <p className="mb-3 mt-1 px-1 text-xs text-muted-foreground">{region.data.running ? `Zwischenstand${region.data.through ? ` bis ${region.data.through.split('-').reverse().join('.')}` : ''}` : 'Abgeschlossene Jahresbilanz'}</p>}
-              {annualSummary && <div className="mb-3 rounded-lg bg-card px-4 py-3 shadow-md sm:px-5 sm:py-4" data-testid="climate-summary">
-                <p className="text-lg font-semibold leading-snug text-card-foreground sm:text-xl">{annualSummary}</p>
-              </div>}
+            <section id="klima-jahresbilanz" aria-label="Jahresbilanz" className="mt-8 scroll-mt-4 border-t border-white/35 pt-6">
+              <div className="rounded-lg border-l-4 border-white/50 bg-card px-4 py-5 shadow-md sm:px-6 sm:py-6">
+                <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">Jahresbilanz{year !== null ? ` ${year}` : ''}</h2>
+                {region.data && <p className="mt-1 text-xs text-muted-foreground sm:text-sm">{region.data.running ? `Zwischenstand${region.data.through ? ` bis ${region.data.through.split('-').reverse().join('.')}` : ''}` : 'Abgeschlossene Jahresbilanz'}</p>}
+                {annualSummary && <div className="mt-4 border-t border-white/15 pt-4" data-testid="climate-summary">
+                  <p className="text-xl font-semibold leading-snug text-card-foreground sm:text-2xl">{annualSummary}</p>
+                </div>}
+              </div>
             </section>
 
             <section id="klima-stationsdetails" className="mt-4 scroll-mt-4">
