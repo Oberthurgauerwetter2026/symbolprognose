@@ -1,3 +1,7 @@
+## Untere Reiterleiste beim Scrollen
+- [x] Reiterleiste ausserhalb des scrollenden Hauptinhalts anzeigen, eigene Darstellungsebene; Reiterwahl und Aussehen erhalten.
+- [x] Scrollen und alle vier Reiter auf 402/820 px geprüft, Desktop-Leiste auf 1280 px ausgeblendet; Build OK. Echtes Safari-Gerät nicht verfügbar, nicht veröffentlicht.
+
 ## Radarstart bei Jetzt
 - [x] App-Radar startet bei aktueller Uhrzeit; nachladende Bildfolge nachführen, manuelle Auswahl erhalten, Einbettungsloop unverändert.
 - [x] 60 Wiedergabetests grün, Build OK; Start, Vergangenheitswahl, Jetzt und Neuladen auf 402/1280 px geprüft. Echtes Smartphone nicht geprüft; nicht veröffentlicht.

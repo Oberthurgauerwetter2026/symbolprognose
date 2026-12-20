@@ -1,7 +1,7 @@
-import { createFileRoute, Link } from '@tanstack/react-router';
+import { createFileRoute, Link, useHydrated } from '@tanstack/react-router';
 import { queryOptions, useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { Fragment, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { flushSync } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
 import { getMorphCard, setMorphCard } from '@/lib/card-morph';
 import { describeHomeClick, notifyHomeShown, rememberHomeAnchor, rememberHomeTab, restoreHomePosition, takeHomeReturn, type HomeAnchor } from '@/lib/home-return';
 import { BookOpen, Camera, Ellipsis, Heart, House, Images, Map as MapIcon, Mail, MessageSquareText, Newspaper, Scale, MapPin, LocateFixed, Search, Share2, Smartphone, Droplets, TriangleAlert } from 'lucide-react';
@@ -53,6 +53,12 @@ const warningsQuery = () => queryOptions({ queryKey: ['overview-warnings'], quer
 const DESKTOP_QUERY = '(min-width: 1024px)';
 
 const TAB_ICONS: Record<HomeTab, ReactNode> = { home: <House aria-hidden />, karten: <MapIcon aria-hidden />, region: <Images aria-hidden />, mehr: <Ellipsis aria-hidden /> };
+
+function HomeTabbarPortal({ children }: { children: ReactNode }) {
+  const hydrated = useHydrated();
+  // Outside main's clipping/scroll layers; retain React context and route state.
+  return hydrated ? createPortal(children, document.body) : null;
+}
 
 export const Route = createFileRoute('/')({
   staticData: { sitemap: true },
@@ -452,9 +458,9 @@ function WeatherOverview() {
       </div>
     </div>
     {/* Der Link selbst hielte Home in jedem Reiter für aktiv (leere Suche passt immer): explicitUndefined schaltet das ab, aria-current kommt vom Reiter. */}
-    <nav aria-label="Hauptbereiche" className="home-tabbar">
+    <HomeTabbarPortal><nav aria-label="Hauptbereiche" className="home-tabbar">
       {HOME_TABS.map(item => <Link key={item} to="/" search={{ reiter: item === 'home' ? undefined : item }} replace activeOptions={{ exact: true, includeSearch: true, explicitUndefined: true }} aria-current={item === tab ? 'page' : undefined} data-bounce={bounce === item ? '' : undefined} onClick={() => setBounce(item)} onAnimationEnd={() => setBounce(null)}><span className="home-tab-icon">{TAB_ICONS[item]}{item === 'karten' && unseenCount > 0 && <span className="home-tab-dot" role="status" aria-label={unseenCount === 1 ? '1 neue Warnung' : `${unseenCount} neue Warnungen`} />}</span><span>{HOME_TAB_NAMES[item]}</span></Link>)}
-    </nav>
+    </nav></HomeTabbarPortal>
     <AnnouncementPopup />
   </DashboardLayout>;
 }
