@@ -1,3 +1,7 @@
+## Klimamonitor: getrennte Monatsdiagramme
+- [x] Dezente Trennlinie und neutrale Produktsymbole, gemeinsame Kachel und Diagrammbedienung erhalten.
+- [x] 405/820/1280 px: horizontale bzw. vertikale Trennlinie, zwei neutrale Symbole und lesbare Diagramme geprüft; Build OK. Nicht veröffentlicht.
+
 ## Klimamonitor: automatisch gefüllte Vollansicht
 - [x] Zusätzliche Zoomfunktion entfernt; grosse Karte nutzt direkt den verfügbaren Platz, Daten und Stationsbedienung bleiben erhalten.
 - [x] 405/1280 px: beide Karten automatisch eingepasst, ohne Zoomknöpfe, mit Ist/Soll und Stationsfenstern geprüft; Handyansicht ohne grosse Leerräume innerhalb der Kachel. Build OK; echtes Smartphone nicht geprüft, nicht veröffentlicht.

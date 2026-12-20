@@ -1,4 +1,4 @@
-import { BarChart3 } from 'lucide-react';
+import { BarChart3, CloudRain, Thermometer } from 'lucide-react';
 import { chronicleMonthSelectable } from '@/lib/climate-chronicle';
 import type { ClimateRegionMonth } from '@/lib/climate-monitor.server';
 import { num, signed } from './climate-monitor';
@@ -20,9 +20,10 @@ function MonthChart({ months, selected, kind, onSelect }: { months: ClimateRegio
       return;
     }
   };
-  return <section aria-label={title} className="min-w-0">
+  const Icon = kind === 'temp' ? Thermometer : CloudRain;
+  return <section aria-label={title} className="min-w-0 first:pb-6 last:pt-6 md:first:pb-0 md:first:pr-6 md:last:pt-0 md:last:pl-6">
     <div className="flex items-baseline justify-between gap-2 px-1">
-      <h4 className="text-sm font-semibold text-card-foreground">{title}</h4>
+      <h4 className="flex min-w-0 items-center gap-2 text-sm font-semibold text-card-foreground"><Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden />{title}</h4>
       <p className="text-xs text-muted-foreground">{kind === 'temp' ? '°C' : '%'}</p>
     </div>
     <div className="mt-3 grid grid-cols-12 gap-0.5 sm:gap-1" role="group" aria-label={`${title}: Monat wählen`}>
@@ -55,7 +56,7 @@ export function ClimateMonthChronicle({ months, selected, onSelect }: { months: 
       <h2 className="flex items-center gap-2 px-1 text-xl font-semibold tracking-tight"><BarChart3 className="size-5 shrink-0 text-muted-foreground" aria-hidden />Monate im Jahresverlauf</h2>
       <p className="mt-1 px-1 text-xs text-muted-foreground">Monat antippen · Karten oben</p>
     </div>
-    <div className="mt-4 grid gap-7 rounded-lg bg-card px-3 py-5 shadow-md sm:p-5 md:grid-cols-2 md:gap-6">
+    <div className="mt-4 grid divide-y divide-white/15 rounded-lg bg-card px-3 py-5 shadow-md sm:p-5 md:grid-cols-2 md:divide-x md:divide-y-0">
       <MonthChart months={months} selected={selected} kind="temp" onSelect={onSelect} />
       <MonthChart months={months} selected={selected} kind="rain" onSelect={onSelect} />
     </div>
