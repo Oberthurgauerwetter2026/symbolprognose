@@ -36,6 +36,17 @@ export function playbackSample(position: PlaybackPosition, times: number[], nowI
 
 export type TimelineFrame = { t: string; source?: string; computed?: boolean };
 
+/** Jetzt nur innerhalb der gelieferten Bildfolge; leere Daten sind keine Position 0. */
+export function radarNowMs(frames: readonly TimelineFrame[], nowMs: number): number | null {
+  const first = frames[0];
+  const last = frames[frames.length - 1];
+  if (!first || !last) return null;
+  const from = Date.parse(first.t);
+  const to = Date.parse(last.t);
+  if (!Number.isFinite(from) || !Number.isFinite(to) || !Number.isFinite(nowMs)) return null;
+  return Math.max(from, Math.min(to, nowMs));
+}
+
 export const MEASUREMENT_LOOP_WINDOW_MS = 2 * 60 * 60 * 1000;
 
 /** Nur echte Messungen der letzten zwei Stunden für den kleinen externen Radarloop. */

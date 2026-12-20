@@ -37,7 +37,7 @@ import { ADVECT_REASON_TEXT, advectedOnly, mergeAdvectFrames, type AdvectStatus 
 import { cn } from "@/lib/utils";
 import { FilmstripTimeline } from "./filmstrip-timeline";
 import {
-  advancePlayback, playbackSample, buildTimelineSteps, nextModelHour, type PlaybackPosition,
+  advancePlayback, playbackSample, buildTimelineSteps, nextModelHour, radarNowMs, type PlaybackPosition,
   advanceFluid, createPlayhead, fluidSegment, FLUID_SPEEDS, type FluidState,
   FORECAST_ANIMATION_DEFAULT, FORECAST_ANIMATION_KEY, FORECAST_ANIMATION_OPTIONS, originalStepMs, parseForecastAnimation, type ForecastAnimationMode,
   FLUID_HOUR_MS, HOLD_HOUR_MS, HOLD_TRANSITIONS, HOLD_TRANSITION_DEFAULT, HOLD_TRANSITION_KEY, holdShownMs, parseHoldTransition, naturalShownMs,
@@ -2251,10 +2251,14 @@ function RadarMapInner({
   // Auf "jetzt" springen sobald Daten da sind.
   useEffect(() => {
     if (idx === null && frames.length > 0) {
-      setIdx(nowIdx);
-      setRenderMs(Date.parse(frames[nowIdx]?.t ?? frames[0].t));
+      const targetMs = animatedPrecip && !snapshot && !measurementLoop
+        ? radarNowMs(frames, Date.now())
+        : Date.parse(frames[nowIdx]?.t ?? frames[0].t);
+      if (targetMs === null || !Number.isFinite(targetMs)) return;
+      setIdx(nearestFrameIndexForMs(frames, targetMs));
+      setRenderMs(targetMs);
     }
-  }, [nowIdx, frames, idx]);
+  }, [nowIdx, frames, idx, animatedPrecip, snapshot, measurementLoop]);
 
   // Hat der Nutzer selbst eine Zeit gewählt? Dann wird nicht nachgezogen.
   const userInteractedRef = useRef(false);
@@ -2267,19 +2271,21 @@ function RadarMapInner({
     return frames.length > 0 ? Date.parse(frames[frames.length - 1].t) : null;
   }, [frames]);
 
-  // Neue Messung eingetroffen (Auto-Refetch alle 60 s): Anzeige folgt der
-  // aktuellen Messzeit, solange nicht gespielt/gescrubbt oder manuell gewählt.
+  // Auch später eintreffende Prognosebilder führen den App-Start zu Jetzt nach.
+  // Eine manuell gewählte Zeit bleibt bei jeder Aktualisierung erhalten.
   useEffect(() => {
     if (lastMeasMs === null || frames.length === 0 || idx === null) return;
     if (playing || scrubVisualMs !== null) return;
     if (!snapshot && userInteractedRef.current) return;
-    const targetMs = Date.parse(frames[nowIdx]?.t ?? frames[frames.length - 1].t);
-    if (!Number.isFinite(targetMs)) return;
-    setIdx(nowIdx);
+    const targetMs = animatedPrecip && !snapshot && !measurementLoop
+      ? radarNowMs(frames, Date.now())
+      : Date.parse(frames[nowIdx]?.t ?? frames[frames.length - 1].t);
+    if (targetMs === null || !Number.isFinite(targetMs)) return;
+    setIdx(nearestFrameIndexForMs(frames, targetMs));
     setRenderMs(targetMs);
     setPlayVisualMs(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lastMeasMs]);
+  }, [lastMeasMs, frames, nowIdx]);
 
   useEffect(() => {
     if (renderMs === null || frames.length === 0) return;
@@ -2323,11 +2329,13 @@ function RadarMapInner({
 
   // Cursor im 5-min-Raster für eine gegebene Zeit (nächstgelegener Schritt).
   const cursorForMs = (ms: number | null): number => {
-    if (timelineSteps.length === 0 || ms === null) return 0;
+    if (timelineSteps.length === 0) return 0;
+    // Noch nicht gesetzte Render-Zeit niemals als ältestes Bild interpretieren.
+    const targetMs = ms ?? Date.now();
     let best = 0;
     let bestDt = Infinity;
     for (let i = 0; i < timelineSteps.length; i++) {
-      const dt = Math.abs(timelineSteps[i] - ms);
+      const dt = Math.abs(timelineSteps[i] - targetMs);
       if (dt < bestDt) {
         bestDt = dt;
         best = i;
@@ -2961,18 +2969,18 @@ function RadarMapInner({
                     <ChevronLeft className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
                   </button>
 
-                  {/* Jetzt — zurück auf aktuelle Messzeit */}
+                  {/* Jetzt — zurück auf aktuelle Uhrzeit innerhalb der Bildfolge */}
                   <button
                     type="button"
                     onClick={() => {
                       setPlaying(false);
-                      setTimelineToMs(timelineSteps[stripNowIdx], false);
+                      setTimelineToMs(animatedPrecip ? radarNowMs(frames, Date.now()) : timelineSteps[stripNowIdx], false);
                       // "Jetzt" heisst: wieder automatisch mitlaufen.
                       userInteractedRef.current = false;
                     }}
                     disabled={stripIdx === stripNowIdx}
                     className="inline-flex h-9 shrink-0 items-center gap-1 rounded-full border border-neutral-200 bg-white px-2.5 text-[11px] font-semibold text-neutral-700 transition hover:border-neutral-300 hover:bg-neutral-50 disabled:opacity-50 disabled:hover:bg-white sm:h-7 sm:px-2 sm:text-[10px]"
-                    aria-label="Auf aktuelle Messzeit zurückspringen"
+                    aria-label={animatedPrecip ? "Auf Jetzt zurückspringen" : "Auf aktuelle Messzeit zurückspringen"}
                   >
                     <Clock className="h-3.5 w-3.5 sm:h-3 sm:w-3" />
                     <span>Jetzt</span>

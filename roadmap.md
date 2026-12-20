@@ -1,3 +1,7 @@
+## Radarstart bei Jetzt
+- [x] App-Radar startet bei aktueller Uhrzeit; nachladende Bildfolge nachführen, manuelle Auswahl erhalten, Einbettungsloop unverändert.
+- [x] 60 Wiedergabetests grün, Build OK; Start, Vergangenheitswahl, Jetzt und Neuladen auf 402/1280 px geprüft. Echtes Smartphone nicht geprüft; nicht veröffentlicht.
+
 ## Redaktionsmitteilung beim App-Öffnen löschen
 - [x] App-Symbol beim Öffnen und Zurückkehren löschen, auch mit Redaktionsanmeldung; offene Aufgaben in der Redaktion unverändert.
 - [x] Sieben Mitteilungstests und Build OK; laufende App auf 402/1280 px mit nachgebildeter Symbolanzeige und gespeichertem Testlogin geprüft. Echtes Smartphone nicht geprüft, nicht veröffentlicht.

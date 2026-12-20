@@ -1,5 +1,27 @@
 import { describe, test } from "node:test";
 import { strict as assert } from "node:assert";
+import { radarNowMs } from "./radar-playback";
+
+describe("Radarstart bei Jetzt", () => {
+  const now = Date.parse("2026-12-20T08:19:00Z");
+  const measured = [
+    { t: "2026-12-20T06:10:00Z", source: "radar" },
+    { t: "2026-12-20T08:10:00Z", source: "radar" },
+  ];
+  test("leere Daten warten statt das älteste Bild festzulegen", () => {
+    assert.equal(radarNowMs([], now), null);
+  });
+  test("mit Nowcast startet die Karte an der aktuellen Minute", () => {
+    assert.equal(radarNowMs([...measured, { t: "2026-12-20T09:00:00Z", source: "nowcast" }], now), now);
+  });
+  test("nachladender Nowcast löst die vorläufige letzte Messung ab", () => {
+    assert.equal(radarNowMs(measured, now), Date.parse("2026-12-20T08:10:00Z"));
+    assert.equal(radarNowMs([...measured, { t: "2026-12-20T09:00:00Z" }], now), now);
+  });
+  test("keine erfundene Zeit ausserhalb der Bildfolge", () => {
+    assert.equal(radarNowMs(measured, Date.parse("2026-12-20T05:00:00Z")), Date.parse(measured[0]!.t));
+  });
+});
 import { advancePlayback, buildTimelineSteps, nextModelHour, playbackDuration, playbackSample, advanceFluid, createPlayhead, fluidSegment, fluidStepDuration, FLUID_SPEEDS, originalStepMs, parseForecastAnimation, fluidPace, fluidPaced, HOLD_HOUR_MS, holdApplies, holdShownMs, holdWeight, parseHoldTransition, NATURAL_HOLD, naturalShownMs, naturalWeight, parseSequenceStep, sequenceShownMs, sequenceWeight, SEQUENCE_STEPS, FORECAST_ANIMATION_OPTIONS, advectQuarterMs, FLUID_QUARTER_MS, hybridHourMs, hybridNowcastMs, hybridShownMs, hybridWeight, parseHybridQuarter, HYBRID_QUARTER_DEFAULT, measurementLoopFrames } from "./radar-playback";
 
 describe("radar playback at the default 2× speed", () => {
