@@ -44,7 +44,7 @@ function PostForecastPage() {
   const [selected, setSelected] = useState<Spot | null>(null);
   const { data: note } = useQuery(pageTextQuery("post"));
   // Long-lived Post displays recover after temporary data failures and stay current.
-  const { data: forecasts, isError, refetch } = useQuery({
+  const { data: forecasts, isError, error, refetch } = useQuery({
     ...regionForecastQuery(),
     refetchInterval: (query) => query.state.data ? 5 * 60_000 : POST_RETRY_MS,
     refetchIntervalInBackground: true,
@@ -78,6 +78,15 @@ function PostForecastPage() {
       window.removeEventListener("online", reconnect);
     };
   }, [forecasts, refetch]);
+
+  // The unattended display cannot be inspected: surface the failure reason to error monitoring.
+  useEffect(() => {
+    if (!isError || forecasts) return;
+    const reason = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+    const report = new Error(`Post-Anzeige ohne Wetterdaten (online=${navigator.onLine}): ${reason.slice(0, 160)}`);
+    if (typeof window.reportError === "function") window.reportError(report);
+    else console.error(report);
+  }, [isError, error, forecasts]);
 
   // Aufbau wie die bisherige Post-Seite (Karte links, Spendenhinweis rechts), im Erscheinungsbild der App.
   return (
