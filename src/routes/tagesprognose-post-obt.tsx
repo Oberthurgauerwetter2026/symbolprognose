@@ -1,8 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { ArrowLeft, RefreshCw } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { PublicWeatherLayout } from "@/components/public-weather-layout";
 import { WeatherWidget } from "@/components/weather-widget";
 import { ContentBody } from "@/components/site/content-body";
@@ -11,6 +10,7 @@ import { LazyRegionMap, preloadRegionMap } from "@/components/maps/lazy-maps";
 import { MapSkeleton } from "@/components/maps/map-skeleton";
 import { regionForecastQuery, warningsQuery } from "@/lib/map-queries";
 import { pageTextQuery } from "@/lib/site-content.functions";
+import { POST_RETRY_MS, shouldReloadPost } from "@/lib/post-recovery";
 import twint from "@/assets/twint.png.asset.json";
 
 // Feste Adresse für die Post CH AG: Pfad nie umbenennen oder weiterleiten.
@@ -44,10 +44,40 @@ function PostForecastPage() {
   const [selected, setSelected] = useState<Spot | null>(null);
   const { data: note } = useQuery(pageTextQuery("post"));
   // Long-lived Post displays recover after temporary data failures and stay current.
-  const { data: forecasts, isError, isFetching, refetch } = useQuery({
+  const { data: forecasts, isError, refetch } = useQuery({
     ...regionForecastQuery(),
-    refetchInterval: (query) => query.state.data ? 5 * 60_000 : 30_000,
+    refetchInterval: (query) => query.state.data ? 5 * 60_000 : POST_RETRY_MS,
+    refetchIntervalInBackground: true,
+    refetchOnReconnect: "always",
   });
+
+  useEffect(() => {
+    const key = "post-outage-reloaded";
+    if (forecasts) {
+      try { sessionStorage.removeItem(key); } catch { /* Storage can be blocked in kiosks. */ }
+      return;
+    }
+    const started = Date.now();
+    const recover = () => {
+      // Without durable loop protection, keep query retries instead of reloading.
+      try {
+        if (shouldReloadPost(Date.now() - started, navigator.onLine, sessionStorage.getItem(key) === "1")) {
+          sessionStorage.setItem(key, "1");
+          window.location.reload();
+        }
+      } catch { /* Query retries still recover when storage is unavailable. */ }
+    };
+    const reconnect = () => {
+      void refetch();
+      recover();
+    };
+    const timer = window.setInterval(recover, POST_RETRY_MS);
+    window.addEventListener("online", reconnect);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("online", reconnect);
+    };
+  }, [forecasts, refetch]);
 
   // Aufbau wie die bisherige Post-Seite (Karte links, Spendenhinweis rechts), im Erscheinungsbild der App.
   return (
@@ -76,11 +106,8 @@ function PostForecastPage() {
           ) : !forecasts ? (
             isError ? (
               <div role="status" className="flex min-h-64 flex-col items-center justify-center gap-4 text-center">
-                <p>Die Wetterdaten sind vorübergehend nicht verfügbar.</p>
-                <Button variant="secondary" onClick={() => void refetch()} disabled={isFetching}>
-                  <RefreshCw className="size-4" aria-hidden="true" />
-                  Erneut laden
-                </Button>
+                <RefreshCw className="size-5" aria-hidden="true" />
+                <p>Die Wetterdaten werden automatisch erneut geladen.</p>
               </div>
             ) : <MapSkeleton regionHeight />
           ) : (

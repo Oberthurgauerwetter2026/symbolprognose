@@ -1,3 +1,8 @@
+## Post-Anzeige: automatische Erholung
+- [x] Alle 20 Sekunden erneut laden, auch im Hintergrund; bei Rückkehr der Verbindung sofort versuchen.
+- [x] Einmaliger vollständiger Neustart nach zwei Minuten ohne Daten, keine Reload-Schleife; ruhiger Hinweis ohne Knopf.
+- [x] Fünf Tests grün, Build OK; simulierter Ausfall, 20-Sekunden-Wiederholung, einmaliger Neustart und automatische Rückkehr der Ortsdaten im Browser geprüft. Region-Einbettung lädt unverändert. Echter Post-Bildschirm nicht geprüft, nicht veröffentlicht.
+
 ## Klimamonitor: getrennte Monatsdiagramme
 - [x] Dezente Trennlinie und neutrale Produktsymbole, gemeinsame Kachel und Diagrammbedienung erhalten.
 - [x] 405/820/1280 px: horizontale bzw. vertikale Trennlinie, zwei neutrale Symbole und lesbare Diagramme geprüft; Build OK. Nicht veröffentlicht.
