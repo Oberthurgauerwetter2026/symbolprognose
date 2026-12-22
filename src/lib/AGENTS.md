@@ -55,3 +55,5 @@
 - The oberthurgau.ch sidebar uses region-embed.ts with four fixed places and a separate forecast query key, so adding Arbon cannot change the app's region batch; radar-playback.ts's tested measurementLoopFrames selects only measured frames within two hours of the latest measurement, because missing measurements must never turn into a model or dry-weather loop.
 
 - Report field classification stays in the pure tested report-editor-text.ts for both copy paths and reloads; match whole wind/temperature terms and leave mixed weather sentences in weather, because incidental words such as «föhnbedingt» must not move a weather statement into Wind.
+
+- Weather reports archive current plus three previous publications atomically via a security-invoker trigger in private weather_report_versions; publish/restore share report-publish.server.ts and verify the editorial password, because failed archiving must not overwrite the public report.

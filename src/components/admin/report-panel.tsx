@@ -7,8 +7,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { ReportTextFields } from './report-text-fields';
+import { ReportHistory } from './report-history';
+import { reportVersionInput, type ReportVersion } from '@/lib/report-versions';
 import { WeatherReportArticle } from '@/components/weather-report-view';
-import { discardWeatherReportDraft, getWeatherReport, getWeatherReportDraft, publishWeatherReport, saveWeatherReportDraft } from '@/lib/weather-report.functions';
+import { discardWeatherReportDraft, getWeatherReport, getWeatherReportDraft, publishWeatherReport, restoreWeatherReportVersion, saveWeatherReportDraft } from '@/lib/weather-report.functions';
 import { WEEKDAYS, copyFirstDayToForecast, copyFollowingDayText, defaultEdition, editionWeekday, followOutlookTitle, forecastProblem, joinForecast, nextWeekday, NIGHT_HEADING, reportDraftSchema, reportSchedule, reportSchema, reportTime, rollReport, rememberTexts, scheduleMatches, splitForecast, type ForecastBlock, type ReportDay, type ReportEdition, type ReportInput } from '@/lib/weather-report';
 
 const EMPTY: ReportInput = { title: '', situation: '', forecast_title: '', forecast: '', outlook_title: '', days: [], trend: '' };
@@ -41,6 +43,7 @@ export default function ReportPanel({ password }: { password: string }) {
   const [publishedAt, setPublishedAt] = useState('');
   const read = useServerFn(getWeatherReport);
   const publish = useServerFn(publishWeatherReport);
+  const restore = useServerFn(restoreWeatherReportVersion);
   const readDraft = useServerFn(getWeatherReportDraft);
   const saveDraft = useServerFn(saveWeatherReportDraft);
   const discardDraft = useServerFn(discardWeatherReportDraft);
@@ -156,8 +159,34 @@ export default function ReportPanel({ password }: { password: string }) {
       setForm(fields); setBlocks(blocksOf(fields.forecast)); setUndo(null); setRolled(''); setPublishedAt(published_at);
       clearLocal(); setDraftAt('');
       await qc.invalidateQueries({ queryKey: ['weather-report'] });
+      await qc.invalidateQueries({ queryKey: ['admin', 'report-versions'] });
       setSuccess('Veröffentlicht. Der Wetterbericht ist jetzt auf der Startseite sichtbar.');
     } catch (err) { setError(err instanceof Error ? err.message : 'Veröffentlichung fehlgeschlagen. Dein Text bleibt erhalten.'); }
+    finally { setBusy(false); }
+  }
+
+  function adoptVersion(version: ReportVersion): boolean {
+    if (!window.confirm('Diese Version ins Formular übernehmen? Die jetzigen Eingaben werden ersetzt. Es wird nichts veröffentlicht.')) return false;
+    const next = reportVersionInput(version);
+    update(next); setBlocks(blocksOf(next.forecast)); setPreview(false); setUndo(null); setRolled('');
+    remembered.current = rememberTexts(next);
+    setSuccess('Frühere Version übernommen. Du kannst sie bearbeiten, als Entwurf speichern oder veröffentlichen.');
+    return true;
+  }
+
+  async function restoreVersion(version: ReportVersion): Promise<boolean> {
+    if (!window.confirm(`Wetterbericht vom ${reportTime(version.published_at)} wieder veröffentlichen? Der aktuelle Bericht und deine Eingaben werden ersetzt. Der bisher veröffentlichte Stand bleibt im Verlauf.`)) return false;
+    setBusy(true); setError(''); setSuccess('');
+    try {
+      const saved = await restore({ data: { password, id: version.id } });
+      const { published_at, ...fields } = saved;
+      setForm(fields); setBlocks(blocksOf(fields.forecast)); setUndo(null); setRolled(''); setPublishedAt(published_at); setPreview(false);
+      remembered.current = rememberTexts(fields);
+      clearLocal(); setDraftAt('');
+      await Promise.all([qc.invalidateQueries({ queryKey: ['weather-report'] }), qc.invalidateQueries({ queryKey: ['admin', 'report-versions'] })]);
+      setSuccess('Frühere Version wieder veröffentlicht. Der bisherige Bericht bleibt im Verlauf.');
+      return true;
+    } catch (err) { setError(err instanceof Error ? err.message : 'Zurücksetzen fehlgeschlagen. Dein Text bleibt erhalten.'); return false; }
     finally { setBusy(false); }
   }
 
@@ -171,6 +200,7 @@ export default function ReportPanel({ password }: { password: string }) {
       {publishedAt && <p>Zuletzt veröffentlicht: {reportTime(publishedAt)}</p>}
       {draftAt && <p className="flex flex-wrap items-center gap-x-3 gap-y-1"><span className="font-semibold text-foreground">Entwurf gespeichert: {reportTime(draftAt)} – noch nicht veröffentlicht</span><button type="button" disabled={busy} onClick={dropDraft} className="underline underline-offset-2">Entwurf verwerfen</button></p>}
     </div>
+    <ReportHistory password={password} busy={busy} onAdopt={adoptVersion} onRestore={restoreVersion} />
     {preview ? <WeatherReportArticle report={{ ...form, published_at: publishedAt || new Date().toISOString() }} unavailable={false} /> : <form id="report-form" onSubmit={submit} className="space-y-6">
       {rolled && undo && <div role="status" className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl border border-accent bg-card px-4 py-3 text-sm">
         <p className="min-w-0"><span className="font-semibold">Wochentage umgestellt: {rolled}.</span> Die Texte sind mit ihrem Wochentag mitgewandert, leere Felder sind neu.</p>

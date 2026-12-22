@@ -225,6 +225,13 @@
       "when": 1797369900522,
       "tag": "0031_station_rain_norms",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1797913785248,
+      "tag": "0032_weather_report_versions",
+      "breakpoints": true
     }
   ]
 }

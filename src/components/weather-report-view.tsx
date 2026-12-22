@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useId, useRef, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import authorAsset from '@/assets/bruno-rutishauser.jpg.asset.json';
 import { REPORT_AUTHOR, forecastHeading, reportTime, reportTimeLong, type WeatherReport } from '@/lib/weather-report';
@@ -57,7 +57,8 @@ function PressureMap() {
 
 const heading = 'font-display text-xl font-semibold sm:text-2xl';
 
-export function WeatherReportArticle({ report, unavailable }: { report: WeatherReport | null; unavailable: boolean }) {
+export function WeatherReportArticle({ report, unavailable, historical = false }: { report: WeatherReport | null; unavailable: boolean; historical?: boolean }) {
+  const sectionId = useId();
   if (!report) return <section aria-label="Wetterbericht" className="py-6">
     <h2 className={heading}>Wetterbericht</h2>
     <p className="mt-3 text-sm text-muted-foreground">{unavailable ? 'Der Wetterbericht ist momentan nicht erreichbar.' : 'Ein neuer Wetterbericht folgt.'}</p>
@@ -71,27 +72,27 @@ export function WeatherReportArticle({ report, unavailable }: { report: WeatherR
       </div>
     </header>
 
-    <section aria-labelledby="report-situation" className="border-b border-border py-6">
-      <h3 id="report-situation" className={heading}>Allgemeine Lage</h3>
+    <section aria-labelledby={`${sectionId}-situation`} className="border-b border-border py-6">
+      <h3 id={`${sectionId}-situation`} className={heading}>Allgemeine Lage</h3>
       {report.situation && <div className="mt-3"><Prose text={report.situation} /></div>}
-      <PressureMap />
+      {!historical && <PressureMap />}
     </section>
 
-    <section aria-labelledby="report-forecast" className="py-6">
-      <h3 id="report-forecast" className={heading}>{report.forecast_title || 'Prognose'}</h3>
+    <section aria-labelledby={`${sectionId}-forecast`} className="py-6">
+      <h3 id={`${sectionId}-forecast`} className={heading}>{report.forecast_title || 'Prognose'}</h3>
       <div className="mt-3"><Prose text={report.forecast} /></div>
     </section>
 
-    {report.days.length > 0 && <section aria-labelledby="report-outlook" className="border-t border-border py-6">
-      <h3 id="report-outlook" className={heading}>{report.outlook_title || 'Aussichten'}</h3>
+    {report.days.length > 0 && <section aria-labelledby={`${sectionId}-outlook`} className="border-t border-border py-6">
+      <h3 id={`${sectionId}-outlook`} className={heading}>{report.outlook_title || 'Aussichten'}</h3>
       <div className="mt-4 space-y-6">{report.days.map((day, i) => <div key={i}>
         <h4 className="text-base font-extrabold">{day.label}</h4>
         <div className="mt-2"><Prose text={day.text} /></div>
       </div>)}</div>
     </section>}
 
-    {report.trend && <section aria-labelledby="report-trend" className="border-t border-border py-6">
-      <h3 id="report-trend" className={heading}>Trend für die Folgetage</h3>
+    {report.trend && <section aria-labelledby={`${sectionId}-trend`} className="border-t border-border py-6">
+      <h3 id={`${sectionId}-trend`} className={heading}>Trend für die Folgetage</h3>
       <div className="mt-3"><Prose text={report.trend} /></div>
     </section>}
 

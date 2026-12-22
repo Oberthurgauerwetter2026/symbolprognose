@@ -1,3 +1,7 @@
+## Wetterbericht: frühere Versionen
+- [x] Drei frühere Veröffentlichungen geschützt sichern; Vorschau, Übernahme und bestätigtes Zurücksetzen.
+- [x] 36 Tests, Build OK; echte Anmeldung/Leerzustand sowie Testversion-Vorschau, Übernahme, Abbruch und simuliertes Zurücksetzen auf 402/1280 px geprüft. Echte Endpunkte lehnen falsches Passwort ab; RLS ohne Besucherrechte bestätigt. Öffentlicher Bericht unverändert; keine echte Veröffentlichung ausgelöst. Noch nicht veröffentlicht.
+
 ## Post-Anzeige: automatische Erholung
 - [x] Alle 20 Sekunden erneut laden, auch im Hintergrund; bei Rückkehr der Verbindung sofort versuchen.
 - [x] Einmaliger vollständiger Neustart nach zwei Minuten ohne Daten, keine Reload-Schleife; ruhiger Hinweis ohne Knopf.

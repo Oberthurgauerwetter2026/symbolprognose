@@ -858,6 +858,28 @@ export type Database = {
         }
         Relationships: []
       }
+      weather_report_versions: {
+        Row: {
+          archived_at: string
+          content: NonNullable<Json>
+          id: string
+          published_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          archived_at?: string
+          content: NonNullable<Json>
+          id?: string
+          published_at: string
+        }
+        Update: {
+          archived_at?: string
+          content?: NonNullable<Json>
+          id?: string
+          published_at?: string
+        }
+        Relationships: []
+      }
       weather_reports: {
         Row: {
           body: string

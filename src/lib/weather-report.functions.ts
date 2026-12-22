@@ -4,6 +4,8 @@ import { queryOptions } from '@tanstack/react-query';
 import { z } from 'zod';
 import { reportDays, reportDraftSaveSchema, reportSchema, type ReportInput, type WeatherReport } from './weather-report';
 
+import { previousReportVersions } from './report-versions';
+
 const COLUMNS = 'title,situation,forecast_title,forecast,outlook_title,days,trend,published_at';
 
 export const getWeatherReport = createServerFn({ method: 'GET' }).handler(async (): Promise<{ report: WeatherReport | null; unavailable: boolean }> => {
@@ -27,25 +29,43 @@ export const getWeatherReport = createServerFn({ method: 'GET' }).handler(async 
 });
 
 export const publishWeatherReport = createServerFn({ method: 'POST' })
-  .inputValidator((input: ReportInput & { password: string }) => input)
+  .inputValidator((input: unknown) => reportSchema.extend({ password: z.string().max(200) }).parse(input))
   .handler(async ({ data }) => {
     const { assertAdmin } = await import('./warnings.server');
     assertAdmin(data.password);
-    const report = reportSchema.parse(data);
-    const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
-    const { data: saved, error } = await supabaseAdmin.from('weather_reports')
-      .upsert({ id: 'current', ...report, published_at: new Date().toISOString() })
-      .select(COLUMNS).single();
-    if (error) {
-      console.error('weather report publish failed', error.code, error.message);
-      throw new Error('Der Wetterbericht konnte nicht gespeichert werden. Bitte erneut versuchen.');
-    }
-    // Der veröffentlichte Stand ersetzt den Entwurf; ein Rest wäre beim nächsten Öffnen irreführend.
-    await supabaseAdmin.from('weather_report_drafts').delete().eq('id', 'current');
-    return { ...saved, days: reportDays(saved.days) } satisfies WeatherReport;
+    const { password: _password, ...report } = data;
+    const { savePublishedReport } = await import('./report-publish.server');
+    return savePublishedReport(report);
   });
 
 const passwordInput = z.object({ password: z.string().max(200) });
+
+export const getWeatherReportVersions = createServerFn({ method: 'POST' })
+  .inputValidator((input: unknown) => passwordInput.parse(input))
+  .handler(async ({ data }) => {
+    const { assertAdmin } = await import('./warnings.server');
+    assertAdmin(data.password);
+    const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+    const [versions, current] = await Promise.all([
+      supabaseAdmin.from('weather_report_versions').select('id,content,published_at').order('archived_at', { ascending: false }).order('id', { ascending: false }).limit(4),
+      supabaseAdmin.from('weather_reports').select('published_at').eq('id', 'current').maybeSingle(),
+    ]);
+    if (versions.error || current.error) throw new Error('Die früheren Versionen konnten nicht geladen werden.');
+    return previousReportVersions(versions.data ?? [], current.data?.published_at ?? null);
+  });
+
+export const restoreWeatherReportVersion = createServerFn({ method: 'POST' })
+  .inputValidator((input: unknown) => passwordInput.extend({ id: z.string().uuid() }).parse(input))
+  .handler(async ({ data }) => {
+    const { assertAdmin } = await import('./warnings.server');
+    assertAdmin(data.password);
+    const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+    const { data: row, error } = await supabaseAdmin.from('weather_report_versions').select('content').eq('id', data.id).maybeSingle();
+    if (error || !row) throw new Error('Diese Version ist nicht mehr verfügbar. Bitte den Verlauf erneut öffnen.');
+    const report = reportSchema.parse(row.content);
+    const { savePublishedReport } = await import('./report-publish.server');
+    return savePublishedReport(report);
+  });
 
 /** Entwürfe sind nur mit dem Redaktionspasswort lesbar und nie öffentlich. */
 export const getWeatherReportDraft = createServerFn({ method: 'POST' })
