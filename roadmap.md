@@ -1,3 +1,7 @@
+## Atmosphärenanalyse: Strecken-Höhenschnitte
+- [x] Zeit/Strecke, fünf gemeinsame Strecken und θw-Höhenschnitt mit 850 hPa; ICON-D2, öffentliche Schneefallgrenze unverändert.
+- [x] 34 Tests und Build OK; Genf–München mit echten ICON-D2-Daten, übrige Strecken mit Testdaten, gemeinsame Schneefallgrenze, Legende, Vergrösserung, Zeit/Pfeiltasten und 402/1280 px geprüft. Keine echte Handyprüfung; nicht veröffentlicht.
+
 ## Wetterbericht: frühere Versionen
 - [x] Drei frühere Veröffentlichungen geschützt sichern; Vorschau, Übernahme und bestätigtes Zurücksetzen.
 - [x] 36 Tests, Build OK; echte Anmeldung/Leerzustand sowie Testversion-Vorschau, Übernahme, Abbruch und simuliertes Zurücksetzen auf 402/1280 px geprüft. Echte Endpunkte lehnen falsches Passwort ab; RLS ohne Besucherrechte bestätigt. Öffentlicher Bericht unverändert; keine echte Veröffentlichung ausgelöst. Noch nicht veröffentlicht.

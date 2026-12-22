@@ -3,7 +3,7 @@ import { distanceKm } from './weather-overview';
 /** Model sounding; pressure in hPa, temperatures in °C, wind in km/h. */
 export type AirLevel = { p: number; z: number; t: number; rh: number; ws: number | null; wd: number | null; /** Cloud cover in %, derived by the provider from humidity. */ cc?: number | null };
 /** Model values at the ground of the model column (2 m / 10 m), never a station measurement. */
-export type AirSurface = { p: number; z: number; t: number; td: number; ws: number | null; wd: number | null; gust: number | null; precip: number | null; cape: number | null; cin: number | null; low: number | null; mid: number | null; high: number | null };
+export type AirSurface = { snow?: number | null; p: number; z: number; t: number; td: number; ws: number | null; wd: number | null; gust: number | null; precip: number | null; cape: number | null; cin: number | null; low: number | null; mid: number | null; high: number | null };
 export type AirHour = { time: number; levels: AirLevel[]; surface?: AirSurface };
 export type AtmosphereData = { hours: AirHour[]; fetched: number };
 export const AIR_PLACES = [
@@ -68,7 +68,7 @@ export function airFromNow(hours: AirHour[], now: number): AirHour[] {
   if (!s || !e) return [{time:now,levels},...future];
   const mix = (x:number,y:number) => x+(y-x)*f, soft = (x:number|null,y:number|null) => x !== null && y !== null ? mix(x,y) : null;
   // Precipitation is an hourly sum and stays the sum of the running hour.
-  const surface: AirSurface = {p:mix(s.p,e.p),z:s.z,t:mix(s.t,e.t),td:mix(s.td,e.td),ws:soft(s.ws,e.ws),wd:turn(s.wd,e.wd),gust:soft(s.gust,e.gust),precip:e.precip,cape:soft(s.cape,e.cape),cin:soft(s.cin,e.cin),low:soft(s.low,e.low),mid:soft(s.mid,e.mid),high:soft(s.high,e.high)};
+  const surface: AirSurface = {p:mix(s.p,e.p),z:s.z,t:mix(s.t,e.t),td:mix(s.td,e.td),ws:soft(s.ws,e.ws),wd:turn(s.wd,e.wd),gust:soft(s.gust,e.gust),precip:e.precip,snow:e.snow ?? null,cape:soft(s.cape,e.cape),cin:soft(s.cin,e.cin),low:soft(s.low,e.low),mid:soft(s.mid,e.mid),high:soft(s.high,e.high)};
   return [{time:now,levels,surface},...future];
 }
 /** Cloud cover in eighths as observers report it: 0/8 only for a clear sky, 8/8 only for a closed deck. */
@@ -84,17 +84,30 @@ export function zeroHeights(levels: AirLevel[]): number[] {
   return levels.slice(1).flatMap((b,i) => { const a=levels[i]!; return a.t*b.t<=0 && a.t!==b.t ? [a.z+(b.z-a.z)*(-a.t)/(b.t-a.t)] : []; });
 }
 const LEVEL_VARS = ['temperature','relative_humidity','geopotential_height','wind_speed','wind_direction','cloud_cover'];
-const SURFACE_VARS = ['surface_pressure','temperature_2m','dew_point_2m','wind_speed_10m','wind_direction_10m','wind_gusts_10m','precipitation','cape','convective_inhibition','cloud_cover_low','cloud_cover_mid','cloud_cover_high'];
-export async function loadAtmosphere(place: typeof AIR_PLACES[number]): Promise<AtmosphereData> {
+const SURFACE_VARS = ['surface_pressure','temperature_2m','dew_point_2m','wind_speed_10m','wind_direction_10m','wind_gusts_10m','precipitation','snowfall','cape','convective_inhibition','cloud_cover_low','cloud_cover_mid','cloud_cover_high'];
+export async function loadAtmosphere(place: { lat: number; lon: number }): Promise<AtmosphereData> {
+  return (await loadAtmospherePoints([place]))[0]!;
+}
+/** One selected route, three variable packages; never fetch a model per tile. */
+export async function loadAtmospherePoints(points: { lat: number; lon: number }[]): Promise<AtmosphereData[]> {
   const vars = [...SURFACE_VARS, ...AIR_PRESSURES.flatMap(p => LEVEL_VARS.map(v => `${v}_${p}hPa`))];
-  const base = `https://api.open-meteo.com/v1/forecast?latitude=${place.lat}&longitude=${place.lon}&models=icon_d2&forecast_hours=52&timeformat=unixtime&timezone=GMT&wind_speed_unit=kmh&hourly=`;
+  const base = `https://api.open-meteo.com/v1/forecast?latitude=${points.map(p => p.lat.toFixed(4)).join(',')}&longitude=${points.map(p => p.lon.toFixed(4)).join(',')}&models=icon_d2&forecast_hours=52&timeformat=unixtime&timezone=GMT&wind_speed_unit=kmh&hourly=`;
   const parts = [vars.slice(0,32), vars.slice(32,64), vars.slice(64)];
+  type Doc = { elevation?: number; hourly: Record<string, (number|null)[]> };
   const docs = await Promise.all(parts.map(async v => {
     const res = await fetch(base+v.join(',')); if(!res.ok) throw new Error(`Höhendaten momentan nicht verfügbar (${res.status}).`);
-    return await res.json() as {elevation?: number; hourly: Record<string, (number|null)[]>};
+    const json = await res.json() as Doc | Doc[];
+    const list = Array.isArray(json) ? json : [json];
+    if (list.length !== points.length) throw new Error('Unvollständige Höhendaten für die Strecke.');
+    return list;
   }));
-  const h = Object.assign({}, ...docs.map(d => d.hourly)) as Record<string, (number|null)[]>;
-  return {hours: airHours(h, docs[0]?.elevation ?? null), fetched: Date.now()};
+  const fetched = Date.now();
+  return points.map((_, i) => {
+    const times = docs[0]![i]!.hourly['time'];
+    if (!times || docs.some(d => JSON.stringify(d[i]!.hourly['time']) !== JSON.stringify(times))) throw new Error('Die Höhendaten enthalten unterschiedliche Zeitachsen.');
+    const h = Object.assign({}, ...docs.map(d => d[i]!.hourly)) as Record<string, (number|null)[]>;
+    return { hours: airHours(h, docs[0]?.[i]?.elevation ?? null), fetched };
+  });
 }
 /** Hours from the provider's columns; levels below the model ground and incomplete levels are left out. */
 export function airHours(h: Record<string, (number|null)[]>, elevation: number | null): AirHour[] {
@@ -112,7 +125,7 @@ export function airHours(h: Record<string, (number|null)[]>, elevation: number |
     if(levels.length<3) return [];
     const t2=at('temperature_2m',i),td=at('dew_point_2m',i);
     if(ps===null||t2===null||td===null||elevation===null) return [{time:time*1000,levels}];
-    const surface: AirSurface = {p:ps,z:elevation,t:t2,td:Math.min(td,t2),ws:at('wind_speed_10m',i),wd:at('wind_direction_10m',i),gust:at('wind_gusts_10m',i),precip:at('precipitation',i),cape:at('cape',i),cin:at('convective_inhibition',i),low:at('cloud_cover_low',i),mid:at('cloud_cover_mid',i),high:at('cloud_cover_high',i)};
+    const surface: AirSurface = {p:ps,z:elevation,t:t2,td:Math.min(td,t2),ws:at('wind_speed_10m',i),wd:at('wind_direction_10m',i),gust:at('wind_gusts_10m',i),precip:at('precipitation',i),snow:at('snowfall',i),cape:at('cape',i),cin:at('convective_inhibition',i),low:at('cloud_cover_low',i),mid:at('cloud_cover_mid',i),high:at('cloud_cover_high',i)};
     return [{time:time*1000,levels,surface}];
   });
   if(!hours.length) throw new Error('Für diesen Ort fehlen vollständige Höhendaten.');
