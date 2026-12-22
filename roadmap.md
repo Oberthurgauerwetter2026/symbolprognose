@@ -464,3 +464,7 @@
 
 ## Klimamonitor: Sollmenge und Kartenrückkehr
 - [x] Klare Sollmenge in mm für Monat/Jahr; erneutes Antippen verkleinert die grosse Karte. Auf 402/1280 px geprüft: Stationsfenster unverändert, X/Escape schliessen; Build OK. Nicht veröffentlicht.
+
+## Feine Atmosphären-Querschnitte
+- [x] θw direkt bei Temperatur in Zeit und Strecke; klare feine Farbflächen, Wolkenkonturen, Kacheln ausfüllen.
+- [x] Stundensteuerung und grosse/kleine Schnitte mit echten ICON-D2-Daten (Genf–München) auf 1280/402 px geprüft; alle fünf Strecken und synchroner Farbflächenwechsel bis zum letzten Zeitpunkt mit kontrollierten Wetterdaten. 35 Tests grün; Modelldaten und öffentlicher SnowProfile unverändert. Nicht veröffentlicht.

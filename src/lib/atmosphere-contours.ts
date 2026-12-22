@@ -33,6 +33,11 @@ export function contourSegments(grid: Grid, level: number): Segment[] {
 
 /** Centre of the band of width `step` that holds `v`, so a colour field steps exactly on the contour lines drawn at multiples of `step`. */
 export const bandValue = (v: number, step: number) => (Math.floor(v / step) + 0.5) * step;
+/** Colour of the band of width `step` that holds `v`, computed once per band; `max` caps the value so a full 100 % stays in the last band. */
+export function bandTone<C>(rgb: (v: number) => C, step: number, max = Infinity): (v: number) => C {
+  const cache = new Map<number, C>();
+  return v => { const k = Math.floor(Math.min(max, v) / step); let c = cache.get(k); if (c === undefined) { c = rgb((k + 0.5) * step); cache.set(k, c); } return c; };
+}
 /** Bilinear value of grid[column][row] at fractional coordinates; null outside the grid or beside a missing corner. */
 export function fieldAt(grid: Grid, col: number, row: number): number | null {
   const i = Math.min(grid.length - 2, Math.max(0, Math.floor(col))), a = grid[i], b = grid[i + 1];

@@ -1,5 +1,13 @@
-import { useEffect, useState } from 'react';
-import { contourSegments, fieldAt } from '@/lib/atmosphere-contours';
+import { useMemo } from 'react';
+import { airTempRgb, humidityRgb, speedRgb, thetaRgb } from '@/lib/atmosphere';
+import { bandTone, contourSegments, fieldAt } from '@/lib/atmosphere-contours';
+
+/** Fine colour steps that end on the drawn lines: 1 K (lines every 5 or 2 K), 5 km/h (isotachs every 10), 5 % (70/90 % lines). */
+export const TEMP_TONE = bandTone(airTempRgb, 1), THETA_TONE = bandTone(thetaRgb, 1), WIND_TONE = bandTone(speedRgb, 5), HUM_TONE = bandTone(humidityRgb, 5, 99.9);
+/** Thin diagonal hatching where the value is below `limit` (chart units). */
+export const hatchTone = (limit: number) => (v: number, x: number, y: number) => v < limit && (x + y) % 7 < 1.1 ? HATCH : null;
+const HATCH = [15, 23, 42, 125] as const, CLOUD = [203, 213, 225, 240] as const, CLOUD_FULL = [248, 250, 252, 250] as const;
+const lerp = (pos: number[], f: number) => { const i = Math.max(0, Math.min(pos.length - 2, Math.floor(f))); return pos[i]! + (pos[i + 1]! - pos[i]!) * (f - i); };
 
 const minus = (v: number) => `${v < 0 ? '−' : ''}${Math.abs(v)}`;
 type Field = { xs: number[]; ys: number[]; grid: (number | null)[][] };
@@ -8,7 +16,7 @@ export function IsoLines({ xs, ys, grid, step, labelStep, size, levels, bold = v
   const flat = grid.flat().filter((v): v is number => v !== null);
   if (!flat.length || xs.length < 2 || ys.length < 2) return null;
   const lo = Math.ceil(Math.min(...flat) / step), hi = Math.floor(Math.max(...flat) / step);
-  const at = (pos: number[], f: number) => { const i = Math.max(0, Math.min(pos.length - 2, Math.floor(f))); return pos[i]! + (pos[i + 1]! - pos[i]!) * (f - i); };
+  const at = lerp;
   const x0 = xs[0]!, width = xs.at(-1)! - x0, every = Math.max(1, Math.round(labelStep / step));
   const lines = levels ? levels.map((v, k) => ({ v, labelled: true, shift: k + nudge })) : Array.from({ length: Math.max(0, hi - lo + 1) }, (_, k) => ({ v: (lo + k) * step, labelled: (lo + k) % every === 0, shift: (lo + k) / every }));
   return <g data-testid="air-isolines">{lines.map(({ v, labelled, shift }) => {
@@ -38,27 +46,40 @@ const indices = (pos: number[], count: number) => {
   }
   return out;
 };
-/** Colour field of a time-height grid as one sharp bitmap: every pixel takes the bilinear grid value, so banded tones end exactly on the contour lines. */
-export function FieldImage({ xs, ys, grid, tone, opacity = 1 }: Field & { tone: (v: number) => readonly [number, number, number]; opacity?: number }) {
-  const [href, setHref] = useState<string | null>(null);
+type Tone = (v: number, x: number, y: number) => readonly number[] | null;
+/** Colour field of a grid as one sharp bitmap: every pixel takes the bilinear grid value, so banded tones end exactly on the contour lines. Drawn during render, so the field changes in the same frame as its lines when the time moves. `tone` gets the value and the chart position and may return an alpha or nothing. */
+export function FieldImage({ xs, ys, grid, tone, opacity = 1, scale = 2 }: Field & { tone: Tone; opacity?: number; /** Bitmap pixels per chart unit. */ scale?: number }) {
   const x0 = xs[0] ?? 0, x1 = xs.at(-1) ?? 0, ya = ys[0] ?? 0, yb = ys.at(-1) ?? 0, top = Math.min(ya, yb), width = x1 - x0, height = Math.abs(yb - ya);
-  useEffect(() => {
-    if (xs.length < 2 || ys.length < 2 || width <= 0 || height <= 0) { setHref(null); return; }
-    const w = Math.round(width * 2), h = Math.round(height * 2), cv = document.createElement('canvas');
+  const href = useMemo(() => {
+    if (typeof document === 'undefined' || xs.length < 2 || ys.length < 2 || width <= 0 || height <= 0) return null;
+    const sampling = Math.min(scale, Math.sqrt(1500000 / (width * height)));
+    const w = Math.round(width * sampling), h = Math.round(height * sampling), cv = document.createElement('canvas');
     cv.width = w; cv.height = h;
-    const ctx = cv.getContext('2d'); if (!ctx) return;
+    const ctx = cv.getContext('2d'); if (!ctx) return null;
     const img = ctx.createImageData(w, h), cols = indices(xs, w), rows = indices(ya < yb ? ys : [...ys].reverse(), h), last = ys.length - 1;
     for (let py = 0; py < h; py++) {
       const fr = ya < yb ? rows[py]! : last - rows[py]!;
       for (let px = 0; px < w; px++) {
         const v = fieldAt(grid, cols[px]!, fr); if (v === null) continue;
-        const c = tone(v), o = (py * w + px) * 4;
-        img.data[o] = c[0]; img.data[o + 1] = c[1]; img.data[o + 2] = c[2]; img.data[o + 3] = 255;
+        const c = tone(v, px / sampling, py / sampling); if (!c) continue;
+        const o = (py * w + px) * 4;
+        img.data[o] = c[0]!; img.data[o + 1] = c[1]!; img.data[o + 2] = c[2]!; img.data[o + 3] = c[3] ?? 255;
       }
     }
     ctx.putImageData(img, 0, 0);
-    setHref(cv.toDataURL());
+    return cv.toDataURL();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the grid identity covers positions and tone
-  }, [grid]);
+  }, [grid, scale]);
   return href ? <image data-testid="air-field" href={href} x={x0} y={top} width={width} height={height} preserveAspectRatio="none" opacity={opacity} /> : null;
+}
+
+/** One unlabelled contour, e.g. the edge of a cloud. */
+export function IsoOutline({ xs, ys, grid, level, width = 1.2, stroke = '#0f172a', opacity = 0.85 }: Field & { level: number; width?: number; stroke?: string; opacity?: number }) {
+  if (xs.length < 2 || ys.length < 2) return null;
+  const d = contourSegments(grid, level).map(([a, b, c, e]) => `M${lerp(xs, a).toFixed(1)},${lerp(ys, b).toFixed(1)}L${lerp(xs, c).toFixed(1)},${lerp(ys, e).toFixed(1)}`).join('');
+  return d ? <path data-iso-outline={level} d={d} fill="none" stroke={stroke} strokeWidth={width} strokeLinecap="round" opacity={opacity} /> : null;
+}
+/** Model cloud as a solid body with a clear edge: grey from 50 % cover, bright from 90 %. */
+export function CloudLayer({ scale, ...f }: Field & { scale?: number }) {
+  return <g data-testid="air-cloud-field"><FieldImage {...f} tone={v => v >= 90 ? CLOUD_FULL : v >= 50 ? CLOUD : null} {...(scale ? { scale } : {})} /><IsoOutline {...f} level={50} width={1.4} /><IsoOutline {...f} level={90} width={0.8} opacity={0.6} /></g>;
 }

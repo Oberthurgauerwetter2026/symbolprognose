@@ -6,7 +6,7 @@ import type { TileId } from '@/components/admin/atmosphere-panel';
 const AtmospherePanel = lazy(() => import('@/components/admin/atmosphere-panel'));
 
 /** Adressname je Kachel für `?kachel=`: öffnet dieses Produkt von Anfang an vergrössert. */
-const TILES: Record<string, TileId> = { saeule: 'column', wind: 'wind', wolken: 'moist', temperatur: 'temp', tief: 'low', schnee: 'snow', skewt: 'skewt', hodograph: 'hodo' };
+const TILES: Record<string, TileId> = { saeule: 'column', wind: 'wind', wolken: 'moist', temperatur: 'temp', theta: 'theta', tief: 'low', schnee: 'snow', skewt: 'skewt', hodograph: 'hodo' };
 
 /** Atmosphärenanalyse zum Einbetten in die eigene Wetter-Arbeitsfläche: nirgends verlinkt, ohne Anmeldung, weil ein fremdes Fenster die Redaktionsanmeldung nicht kennt. */
 export const Route = createFileRoute('/embed/sounding')({

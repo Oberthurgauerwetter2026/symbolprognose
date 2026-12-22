@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { atHeight, contourSegments, lowInversions, bandValue, fieldAt } from './atmosphere-contours';
+import { atHeight, contourSegments, lowInversions, bandValue, bandTone, fieldAt } from './atmosphere-contours';
 
 describe('Isolinien und untere Schichten', () => {
   it('eine Isolinie schneidet die Zelle dort, wo der Wert linear erreicht wird', () => {
@@ -30,6 +30,16 @@ describe('Isolinien und untere Schichten', () => {
     expect(bandValue(19.9, 10)).toBe(15);
     expect(bandValue(20, 10)).toBe(25);
     expect(bandValue(0, 10)).toBe(5);
+  });
+  it('feine Farbstufen: ein Ton je Stufe, nur einmal berechnet, 100 % bleibt in der letzten Stufe', () => {
+    let calls = 0;
+    const tone = bandTone((v: number) => { calls++; return v; }, 5, 99.9);
+    expect(tone(12)).toBe(12.5);
+    expect(tone(14.9)).toBe(12.5);
+    expect(tone(15)).toBe(17.5);
+    expect(tone(100)).toBe(97.5);
+    expect(tone(-0.1)).toBe(-2.5);
+    expect(calls).toBe(4);
   });
   it('Feldwert zwischen vier Gitterpunkten ist bilinear, an Lücken und ausserhalb fehlt er', () => {
     const g = [[0, 10], [20, 30]];
