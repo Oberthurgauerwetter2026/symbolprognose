@@ -9,9 +9,9 @@ import { airTime, ChartPlain, DECKS, HODOGRAPH_BANDS, Hodograph, LevelTable, Ske
 import { WindLevels } from './wind-levels';
 import { LOW_TOP, LowSection } from './atmosphere-low';
 import { SnowSection } from './atmosphere-snow';
-import { AIR_ROUTES, airSamples, routeMarks, sectionAt, sectionSnow } from '@/lib/atmosphere-section';
+import { AIR_ROUTES, airSamples, FULL_WINDOW, routeMarks, sectionAt, sectionSnow, type RouteWindow } from '@/lib/atmosphere-section';
 import { loadTerrain } from '@/lib/snowcast-data';
-import { SpatialSection } from './atmosphere-section';
+import { AirZoom, SpatialSection } from './atmosphere-section';
 import { probeLevel } from '@/lib/atmosphere-probe';
 import { AirProbe, type AirProbePoint } from './atmosphere-probe';
 import { lowInversions } from '@/lib/atmosphere-contours';
@@ -69,7 +69,7 @@ function Tile({ id, title, note, span, open, onToggle, alt, side, legend, childr
 export default function AtmospherePanel({ start }: { start?: TileId }) {
   const [place, setPlace] = useState<string>('guettingen'), [index, setIndex] = useState(0), [now, setNow] = useState(() => Date.now()), [open, setOpen] = useState<TileId | null>(start ?? null), [alt, setAlt] = useState(false), [playing, setPlaying] = useState(false), [pace, setPace] = useState(500);
   const [probeEnabled, setProbeEnabled] = useState(true), [probePoint, setProbePoint] = useState<AirProbePoint | null>(null);
-  const [view, setView] = useState('time'), [routeId, setRouteId] = useState('schweiz');
+  const [view, setView] = useState('route'), [routeId, setRouteId] = useState('schweiz'), [routeWin, setRouteWin] = useState<RouteWindow>(FULL_WINDOW);
   const route = AIR_ROUTES.find(r => r.id === routeId) ?? AIR_ROUTES[0]!;
   const samples = useMemo(() => airSamples(route.points), [route]);
   const marks = useMemo(() => routeMarks(route.points), [route]);
@@ -108,14 +108,14 @@ export default function AtmospherePanel({ start }: { start?: TileId }) {
   const tile = (id: TileId) => ({ id, open: open === id, onToggle: () => { setAlt(false); setOpen(open === id ? null : id); } });
   const shown = (id: TileId) => open === null || open === id;
   const swap = (label: string) => ({ label: alt ? 'Diagramm' : label, on: alt, toggle: () => setAlt(v => !v) });
-  const spatial = (mode: 'temp' | 'wind' | 'moist' | 'low' | 'theta') => section.isPending ? <p role="status">Streckendaten werden geladen …</p> : section.isError ? <p role="alert">{section.error.message}</p> : columns.some(h => h === null) ? <p role="alert">Für diesen Zeitpunkt fehlen Streckendaten.</p> : <SpatialSection columns={columns} samples={samples} marks={marks} {...(terrain.data ? {terrain: terrain.data} : {})} mode={mode} />;
+  const spatial = (mode: 'temp' | 'wind' | 'flow' | 'moist' | 'low' | 'theta') => section.isPending ? <p role="status">Streckendaten werden geladen …</p> : section.isError ? <p role="alert">{section.error.message}</p> : columns.some(h => h === null) ? <p role="alert">Für diesen Zeitpunkt fehlen Streckendaten.</p> : <SpatialSection columns={columns} samples={samples} marks={marks} {...(terrain.data ? {terrain: terrain.data} : {})} mode={mode} />;
   const probeHour = probePoint ? (view === 'route' ? columns[probePoint.index] : hours[probePoint.index]) : null;
   const probeValue = probePoint ? probeLevel(probeHour, probePoint.z) : null;
   const probeTheta = probeValue ? thetaW(probeValue.t, probeValue.rh, probeValue.p) : null;
-  return <AirProbe.Provider value={{ enabled: probeEnabled, point: probePoint, set: setProbePoint }}><div tabIndex={-1} onPointerDownCapture={e => e.currentTarget.focus({ preventScroll: true })} className="flex min-h-0 flex-col gap-2 lg:h-full">
+  return <AirProbe.Provider value={{ enabled: probeEnabled, point: probePoint, set: setProbePoint }}><AirZoom.Provider value={{ win: routeWin, set: setRouteWin }}><div tabIndex={-1} onPointerDownCapture={e => e.currentTarget.focus({ preventScroll: true })} className="flex min-h-0 flex-col gap-2 lg:h-full">
     <div className="flex flex-wrap items-center gap-2">
-      <select aria-label="Ansicht" className="h-8 max-w-full rounded-md border border-input bg-background px-2 text-sm text-foreground" value={view} onChange={e => { setProbePoint(null); setView(e.target.value); setPlaying(false); }}><option value="time">Zeit · ein Ort</option><option value="route">Strecke · ein Zeitpunkt</option></select>
-      {view === 'route' ? <select aria-label="Analysestrecke" className="h-8 min-w-0 max-w-full rounded-md border border-input bg-background px-2 text-sm text-foreground" value={routeId} onChange={e => {setProbePoint(null);setRouteId(e.target.value);setPlaying(false);}}>{AIR_ROUTES.map(r => <option key={r.id} value={r.id}>{r.label}</option>)}</select> : null}
+      <select aria-label="Ansicht" className="h-8 max-w-full rounded-md border border-input bg-background px-2 text-sm text-foreground" value={view} onChange={e => { setProbePoint(null); setRouteWin(FULL_WINDOW); setView(e.target.value); setPlaying(false); }}><option value="route">Strecke · ein Zeitpunkt</option><option value="time">Zeit · ein Ort</option></select>
+      {view === 'route' ? <select aria-label="Analysestrecke" className="h-8 min-w-0 max-w-full rounded-md border border-input bg-background px-2 text-sm text-foreground" value={routeId} onChange={e => {setProbePoint(null);setRouteWin(FULL_WINDOW);setRouteId(e.target.value);setPlaying(false);}}>{AIR_ROUTES.map(r => <option key={r.id} value={r.id}>{r.label}</option>)}</select> : null}
       {view === 'route' ? <span className="text-xs text-muted-foreground">Einzelprofile:</span> : null}
       <select aria-label="Standort" className="h-8 rounded-md border border-input bg-background px-2 text-sm text-foreground" value={place} onChange={e => { setProbePoint(null);setPlace(e.target.value); setIndex(0); }}>{AIR_PLACES.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
       <Button size="sm" variant="outline" aria-pressed={probeEnabled} onClick={() => { setProbeEnabled(v => !v); setProbePoint(null); }}>Ablesepunkt</Button>
@@ -149,14 +149,14 @@ export default function AtmospherePanel({ start }: { start?: TileId }) {
           <SnowSection time={picked.time} now={now} choose={view !== 'route' && open === 'snow'} {...(view === 'route' ? {points: route.points, data: snowData, ...(terrain.data ? {terrain: terrain.data} : {})} : {})} />
         </Tile> : null}
         {shown('wind') ? <Tile {...tile('wind')} title={view === 'route' ? 'Wind · Strecke' : 'Wind · 48 h'} span="lg:col-start-2 lg:row-start-1"
-          legend={<><Scale label="Windfarbskala" stops={SPEED_STOPS.slice(0, 7).map(x => x[0])} tone={speedRgb} unit="km/h" /><Keys items={[['line', '#f8fafc', 'Isotachen alle 10 km/h, fett 50 / 100 km/h']]} /><p>{BARBS}</p></>}
+          legend={<><Scale label="Windfarbskala" stops={SPEED_STOPS.slice(0, 7).map(x => x[0])} tone={speedRgb} unit="km/h" /><Keys items={[['line', '#f8fafc', 'Isotachen alle 10 km/h, fett 50 / 100 km/h']]} /><p>{view === 'route' ? 'Pfeile: wohin der Wind weht · Windpixel entlang der Strecke (0–6’000 m)' : BARBS}</p></>}
           side={<><Facts items={[['Böen am Boden', text(s?.gust, 'km/h', 0)], ['Stärkster Wind', a.strongest ? `${Math.round(a.strongest.ws!)} km/h · ${a.strongest.p} hPa` : '–'], ['Scherung 0–1 km', speed(a.shear1)], ['Scherung 0–6 km', speed(a.shear6)]]} /></>}>
           {view === 'route' ? spatial('wind') : <TimeHeight hours={hours} index={at} onPick={setIndex} mode="wind" />}
         </Tile> : null}
-        {shown('column') ? <Tile {...tile('column')} title="Wind · Säule" span="lg:col-start-2 lg:row-start-2" note={a.strongest ? `max. ${Math.round(a.strongest.ws!)} km/h · ${a.strongest.p} hPa` : ''}
-          legend={<><Scale label="Windfarbskala" stops={SPEED_STOPS.slice(0, 7).map(x => x[0])} tone={speedRgb} unit="km/h" /><p>Blick von Süden · Pfeil: wohin der Wind weht · ≈ Zwischenwert</p></>}
+        {shown('column') ? <Tile {...tile('column')} title={view === 'route' ? 'Wind · Strömung' : 'Wind · Säule'} span="lg:col-start-2 lg:row-start-2" note={a.strongest ? `max. ${Math.round(a.strongest.ws!)} km/h · ${a.strongest.p} hPa` : ''}
+          legend={<><Scale label="Windfarbskala" stops={SPEED_STOPS.slice(0, 7).map(x => x[0])} tone={speedRgb} unit="km/h" /><p>{view === 'route' ? 'Strömungspartikel entlang der Strecke · Pfeile: wohin der Wind weht (0–6’000 m)' : 'Blick von Süden · Pfeil: wohin der Wind weht · ≈ Zwischenwert'}</p></>}
           side={<Facts items={[['Böen am Boden', text(s?.gust, 'km/h', 0)], ['Stärkster Wind', a.strongest ? `${Math.round(a.strongest.ws!)} km/h · ${a.strongest.p} hPa${a.strongest.wd === null ? '' : ` · ${compass(a.strongest.wd)}`}` : '–'], ['Scherung 0–1 km', speed(a.shear1)], ['Scherung 0–6 km', speed(a.shear6)]]} />}>
-          <div className={`mx-auto w-full ${open ? 'max-w-[calc((100cqh-3rem)*1.5)]' : 'max-w-[calc(100cqh*0.78)]'}`}><WindLevels profile={a.profile} hasSurface={Boolean(s)} controls={open === 'column'} /></div>
+          {view === 'route' ? spatial('flow') : <div className={`mx-auto w-full ${open ? 'max-w-[calc((100cqh-3rem)*1.5)]' : 'max-w-[calc(100cqh*0.78)]'}`}><WindLevels profile={a.profile} hasSurface={Boolean(s)} controls={open === 'column'} /></div>}
         </Tile> : null}
         {shown('hodo') ? <Tile {...tile('hodo')} title="Hodograph" span="lg:col-start-2 lg:row-start-3" note={`0–6 km ${short(a.shear6)} m/s`}
           legend={<><Keys items={HODOGRAPH_BANDS.map((b): [KeyKind, string, string] => ['line', b.tone, `${b.label} über Grund`])} /><p>Ringe in m/s · Punkt = Modellfläche · ✕ Zugrichtung (Bunkers, rechts)</p></>}
@@ -175,7 +175,7 @@ export default function AtmospherePanel({ start }: { start?: TileId }) {
           {view === 'route' ? spatial('moist') : <TimeHeight hours={hours} index={at} onPick={setIndex} mode="moist" />}
         </Tile> : null}
         {shown('low') ? <Tile {...tile('low')} title="Untere Schichten" span="lg:col-start-3 lg:row-start-2" note={inv ? `Inversion ${Math.round(inv.base / 10) * 10}–${Math.round(inv.top / 10) * 10} m · +${inv.dT.toFixed(1)} K` : 'keine Inversion'}
-          legend={<><Scale label="Feuchtefarbskala" stops={HUMIDITY_STOPS.slice(0, 6).map(x => x[0])} tone={humidityRgb} unit="%" /><Keys items={[['area', '#f1f5f9', 'Modellwolke ab 50 %, hell ab 90 %'], ['area', '#fde047', 'schraffiert: Inversion'], ['line', '#f8fafc', '0 °C'], ['line', '#475569', 'Isothermen jedes Grad'], ['area', '#64748b', 'unter Grund']]} /><p>Höhe in m ü. M. bis {LOW_TOP} m · {BARBS}</p></>}
+          legend={<><Scale label="Feuchtefarbskala" stops={HUMIDITY_STOPS.slice(0, 6).map(x => x[0])} tone={humidityRgb} unit="%" /><Keys items={[['area', '#f1f5f9', 'Modellwolke (weicher Übergang ab 15 %)'], ['area', '#fde047', 'schraffiert: Inversion'], ['line', '#f8fafc', '0 °C'], ['line', '#475569', 'Isothermen jedes Grad'], ['area', '#64748b', 'unter Grund']]} /><p>Höhe in m ü. M. bis {LOW_TOP} m · {BARBS}</p></>}
           side={<Facts items={[...(inversions.length ? inversions.map((v, i): Fact => [`Inversion ${i + 1}`, `${Math.round(v.base / 10) * 10}–${Math.round(v.top / 10) * 10} m · +${v.dT.toFixed(1)} K`]) : [['Inversion', 'keine'] as Fact]), ['Tiefe Wolken', s?.low == null ? '–' : `${okta(s.low)}/8`], ['T / Td Boden', s ? `${s.t.toFixed(1)} / ${s.td.toFixed(1)} °C` : '–'], ...a.profile.slice(1).filter(l => l.z <= LOW_TOP).map((l): Fact => [`${l.p} hPa · ${Math.round(l.z / 10) * 10} m`, `${l.t.toFixed(1)} °C · ${Math.round(l.rh)} %${l.ws === null || l.wd === null ? '' : ` · ${compass(l.wd)} ${Math.round(l.ws)} km/h`}`])]} />}>
           {view === 'route' ? spatial('low') : <LowSection hours={hours} index={at} onPick={setIndex} />}
         </Tile> : null}
@@ -203,7 +203,7 @@ export default function AtmospherePanel({ start }: { start?: TileId }) {
         </div>
       </section>
     </>}
-  </div></AirProbe.Provider>;
+  </div></AirZoom.Provider></AirProbe.Provider>;
 }
 
 function airMass(hour: AirHour): Fact[] {

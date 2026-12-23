@@ -1,12 +1,18 @@
 import { useMemo } from 'react';
 import { airTempRgb, humidityRgb, speedRgb, thetaRgb } from '@/lib/atmosphere';
-import { bandTone, contourSegments, fieldAt } from '@/lib/atmosphere-contours';
+import { bandTone, contourSegments, fieldAt, smoothFieldAt } from '@/lib/atmosphere-contours';
 
-/** Fine colour steps that end on the drawn lines: 1 K (lines every 5 or 2 K), 5 km/h (isotachs every 10), 5 % (70/90 % lines). */
-export const TEMP_TONE = bandTone(airTempRgb, 1), THETA_TONE = bandTone(thetaRgb, 1), WIND_TONE = bandTone(speedRgb, 5), HUM_TONE = bandTone(humidityRgb, 5, 99.9);
+/** Fine colour steps for temperature/θw/wind, and a smooth continuous ramp for humidity and clouds. */
+export const TEMP_TONE = bandTone(airTempRgb, 1), THETA_TONE = bandTone(thetaRgb, 1), WIND_TONE = bandTone(speedRgb, 5), HUM_TONE = (v: number) => humidityRgb(Math.max(0, Math.min(100, v)));
 /** Thin diagonal hatching where the value is below `limit` (chart units). */
 export const hatchTone = (limit: number) => (v: number, x: number, y: number) => v < limit && (x + y) % 7 < 1.1 ? HATCH : null;
-const HATCH = [15, 23, 42, 125] as const, CLOUD = [203, 213, 225, 240] as const, CLOUD_FULL = [248, 250, 252, 250] as const;
+const HATCH = [15, 23, 42, 125] as const;
+/** Organic cloud density: soft mist from 15 % cover rising smoothly to bright opaque cloud decks at 100 %. */
+export const CLOUD_TONE = (v: number): readonly [number, number, number, number] | null => {
+  if (v < 15) return null;
+  const t = Math.min(1, (v - 15) / 85), s = t * t * (3 - 2 * t);
+  return [Math.round(218 + 37 * s), Math.round(226 + 29 * s), Math.round(238 + 17 * s), Math.round(s * 235)];
+};
 const lerp = (pos: number[], f: number) => { const i = Math.max(0, Math.min(pos.length - 2, Math.floor(f))); return pos[i]! + (pos[i + 1]! - pos[i]!) * (f - i); };
 
 const minus = (v: number) => `${v < 0 ? '−' : ''}${Math.abs(v)}`;
@@ -36,31 +42,34 @@ export function IsoLines({ xs, ys, grid, step, labelStep, size, levels, bold = v
   })}</g>;
 }
 
-/** Fractional grid index of every pixel between the first and last grid position (rising or falling). */
-const indices = (pos: number[], count: number) => {
-  const a = pos[0]!, b = pos.at(-1)!, out = new Float32Array(count);
+/** Fractional grid index of every pixel across [from, to] inside `pos` (rising or falling). */
+const indices = (pos: number[], count: number, from = pos[0]!, to = pos.at(-1)!) => {
+  const rising = pos.at(-1)! >= pos[0]!, out = new Float32Array(count);
   for (let n = 0, i = 0; n < count; n++) {
-    const at = a + (b - a) * (n + 0.5) / count;
-    while (i < pos.length - 2 && (b > a ? pos[i + 1]! < at : pos[i + 1]! > at)) i++;
+    const at = from + (to - from) * (n + 0.5) / count;
+    while (i < pos.length - 2 && (rising ? pos[i + 1]! < at : pos[i + 1]! > at)) i++;
     out[n] = i + (at - pos[i]!) / (pos[i + 1]! - pos[i]!);
   }
   return out;
 };
 type Tone = (v: number, x: number, y: number) => readonly number[] | null;
-/** Colour field of a grid as one sharp bitmap: every pixel takes the bilinear grid value, so banded tones end exactly on the contour lines. Drawn during render, so the field changes in the same frame as its lines when the time moves. `tone` gets the value and the chart position and may return an alpha or nothing. */
-export function FieldImage({ xs, ys, grid, tone, opacity = 1, scale = 2 }: Field & { tone: Tone; opacity?: number; /** Bitmap pixels per chart unit. */ scale?: number }) {
-  const x0 = xs[0] ?? 0, x1 = xs.at(-1) ?? 0, ya = ys[0] ?? 0, yb = ys.at(-1) ?? 0, top = Math.min(ya, yb), width = x1 - x0, height = Math.abs(yb - ya);
+/** Colour field of a grid as one sharp bitmap: drawn during render so the field moves in the same frame as its lines. `clipX` restricts rendering to the visible zoomed window; `smooth` softens transitions for humidity/clouds. */
+export function FieldImage({ xs, ys, grid, tone, opacity = 1, scale = 2, clipX, smooth = false }: Field & { tone: Tone; opacity?: number; /** Bitmap pixels per chart unit. */ scale?: number; clipX?: [number, number]; smooth?: boolean }) {
+  const gx0 = xs[0] ?? 0, gx1 = xs.at(-1) ?? 0, x0 = clipX ? Math.max(gx0, clipX[0]) : gx0, x1 = clipX ? Math.min(gx1, clipX[1]) : gx1;
+  const ya = ys[0] ?? 0, yb = ys.at(-1) ?? 0, top = Math.min(ya, yb), width = x1 - x0, height = Math.abs(yb - ya);
   const href = useMemo(() => {
     if (typeof document === 'undefined' || xs.length < 2 || ys.length < 2 || width <= 0 || height <= 0) return null;
-    const sampling = Math.min(scale, Math.sqrt(1500000 / (width * height)));
+    const budget = scale <= 0.8 ? 180000 : 1000000;
+    const sampling = Math.min(scale, Math.sqrt(budget / (width * height)));
     const w = Math.round(width * sampling), h = Math.round(height * sampling), cv = document.createElement('canvas');
     cv.width = w; cv.height = h;
     const ctx = cv.getContext('2d'); if (!ctx) return null;
-    const img = ctx.createImageData(w, h), cols = indices(xs, w), rows = indices(ya < yb ? ys : [...ys].reverse(), h), last = ys.length - 1;
+    const img = ctx.createImageData(w, h), cols = indices(xs, w, x0, x1), rows = indices(ya < yb ? ys : [...ys].reverse(), h), last = ys.length - 1;
+    const sample = smooth ? smoothFieldAt : fieldAt;
     for (let py = 0; py < h; py++) {
       const fr = ya < yb ? rows[py]! : last - rows[py]!;
       for (let px = 0; px < w; px++) {
-        const v = fieldAt(grid, cols[px]!, fr); if (v === null) continue;
+        const v = sample(grid, cols[px]!, fr); if (v === null) continue;
         const c = tone(v, px / sampling, py / sampling); if (!c) continue;
         const o = (py * w + px) * 4;
         img.data[o] = c[0]!; img.data[o + 1] = c[1]!; img.data[o + 2] = c[2]!; img.data[o + 3] = c[3] ?? 255;
@@ -69,7 +78,7 @@ export function FieldImage({ xs, ys, grid, tone, opacity = 1, scale = 2 }: Field
     ctx.putImageData(img, 0, 0);
     return cv.toDataURL();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the grid identity covers positions and tone
-  }, [grid, scale]);
+  }, [grid, scale, x0, x1, smooth]);
   return href ? <image data-testid="air-field" href={href} x={x0} y={top} width={width} height={height} preserveAspectRatio="none" opacity={opacity} /> : null;
 }
 
@@ -79,7 +88,7 @@ export function IsoOutline({ xs, ys, grid, level, width = 1.2, stroke = '#0f172a
   const d = contourSegments(grid, level).map(([a, b, c, e]) => `M${lerp(xs, a).toFixed(1)},${lerp(ys, b).toFixed(1)}L${lerp(xs, c).toFixed(1)},${lerp(ys, e).toFixed(1)}`).join('');
   return d ? <path data-iso-outline={level} d={d} fill="none" stroke={stroke} strokeWidth={width} strokeLinecap="round" opacity={opacity} /> : null;
 }
-/** Model cloud as a solid body with a clear edge: grey from 50 % cover, bright from 90 %. */
-export function CloudLayer({ scale, ...f }: Field & { scale?: number }) {
-  return <g data-testid="air-cloud-field"><FieldImage {...f} tone={v => v >= 90 ? CLOUD_FULL : v >= 50 ? CLOUD : null} {...(scale ? { scale } : {})} /><IsoOutline {...f} level={50} width={1.4} /><IsoOutline {...f} level={90} width={0.8} opacity={0.6} /></g>;
+/** Model cloud as a soft, natural density field without hard blocky edges. */
+export function CloudLayer({ scale, clipX, ...f }: Field & { scale?: number; clipX?: [number, number] }) {
+  return <g data-testid="air-cloud-field"><FieldImage {...f} tone={CLOUD_TONE} smooth {...(scale ? { scale } : {})} {...(clipX ? { clipX } : {})} /></g>;
 }

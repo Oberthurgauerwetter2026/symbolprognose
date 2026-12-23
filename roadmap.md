@@ -1,3 +1,7 @@
+## Atmosphärenanalyse: Streckenstandard, 6’000 m, Windströmung & Streckenzoom
+- [x] Standardansicht Strecke West–Ost (Genf–München), Süd–Nord erweitert auf Como–Ulm; Höhenfokus 6’000 m ü. M. mit m ü. M. links und hPa rechts; weiche Wolken- und Feuchtebänder; Windstrecke & Wind-Strömung (Variante A) mit gedrehten Windpfeilen und fliessenden Windpixeln; flüssige Wiedergabe und gekoppelter Streckenzoom mit festen Achsen und Zwischenorten.
+- [x] 31 Atmosphärentests grün, Build OK; Computer (1280×1000) und Handy (402×725) im Browser mit kontrollierten Wetterdaten geprüft (Standardansicht, 6’000 m/hPa-Achsen, Windpfeile/Windpixel, synchroner Zoom/Reset, Como–Ulm, flüssiges Abspielen, Rückkehr zur Zeitansicht). Keine echte Open-Meteo-Live-Prüfung und kein echtes Handy; noch nicht veröffentlicht.
+
 ## Atmosphärenanalyse: Strecken-Höhenschnitte
 - [x] Zeit/Strecke, fünf gemeinsame Strecken und θw-Höhenschnitt mit 850 hPa; ICON-D2, öffentliche Schneefallgrenze unverändert.
 - [x] 34 Tests und Build OK; Genf–München mit echten ICON-D2-Daten, übrige Strecken mit Testdaten, gemeinsame Schneefallgrenze, Legende, Vergrösserung, Zeit/Pfeiltasten und 402/1280 px geprüft. Keine echte Handyprüfung; nicht veröffentlicht.

@@ -20,9 +20,9 @@ export function LowSection({ hours, index, onPick }: { hours: AirHour[]; index: 
     const y = (z: number) => HH - B - (Math.min(LOW_TOP, Math.max(floor, z)) - floor) / (LOW_TOP - floor) * (HH - T - B);
     const rows = Math.round((LOW_TOP - floor) / STEP), heights = Array.from({ length: rows + 1 }, (_, j) => floor + j * STEP);
     // Below a column's ground its lowest value is held; the ground band covers it.
-    const xs = hours.map(h => x(h.time)), ys = heights.map(y), scale = plain ? 1.5 : 2;
+    const xs = hours.map(h => x(h.time)), ys = heights.map(y), scale = plain ? 0.65 : 1.5;
     const field = (pick: (a: NonNullable<ReturnType<typeof atHeight>>) => number | null) => profiles.map(p => heights.map(z => { const a = atHeight(p, Math.max(z, p[0]!.z)); return a ? pick(a) : null; }));
-    const cells = <><FieldImage xs={xs} ys={ys} grid={field(a => a.rh)} tone={HUM_TONE} scale={scale} /><CloudLayer xs={xs} ys={ys} grid={field(a => a.cc ?? 0)} scale={scale} /></>;
+    const cells = <><FieldImage xs={xs} ys={ys} grid={field(a => a.rh)} tone={HUM_TONE} scale={scale} smooth /><CloudLayer xs={xs} ys={ys} grid={field(a => a.cc ?? 0)} scale={scale} /></>;
     const inversions = profiles.flatMap((p, i) => lowInversions(p).filter(v => v.base < LOW_TOP).map(v => <rect key={`${i}-${v.base}`} data-low-inversion x={left(i)} y={y(v.top)} width={right(i) - left(i) + 0.3} height={Math.max(1, y(v.base) - y(v.top))} fill="url(#air-low-inv)"><title>{`${airTime(hours[i]!.time)}: Inversion ${Math.round(v.base)}–${Math.round(v.top)} m, +${v.dT.toFixed(1)} K`}</title></rect>));
     const grid = field(a => a.t);
     const every = plain ? 6 : 3;

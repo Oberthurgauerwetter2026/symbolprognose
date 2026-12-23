@@ -1,13 +1,19 @@
 import { describe, expect, it, vi } from 'vitest';
-import { AIR_ROUTES, airSamples, sectionAt, sectionSnow, sectionLabels } from './atmosphere-section';
+import { AIR_ROUTES, airSamples, buildAirFlowField, panRouteWindow, sectionAt, sectionSnow, sectionLabels, zoomRouteWindow } from './atmosphere-section';
+import { smoothFieldAt } from './atmosphere-contours';
 import { loadAtmospherePoints, thetaW } from './atmosphere';
 import { PRESET_ROUTES } from './snowcast';
 const levels = [1000,850,700].map(p => ({p,z:(1000-p)*10,t:10,rh:70,ws:20,wd:270}));
 describe('private atmosphere routes', () => {
-  it('offers five routes with Ravensburg and Munich, without changing public presets', () => {
+  it('offers five routes with Munich and Como–Ulm, without changing public presets', () => {
     expect(AIR_ROUTES).toHaveLength(5);
     expect(AIR_ROUTES.find(r=>r.id==='schweiz')!.points.slice(-2).map(p=>p.name)).toEqual(['Ravensburg','München']);
     expect(PRESET_ROUTES.find(r=>r.id==='schweiz')!.points.at(-1)!.name).toBe('Romanshorn');
+    const southNorth = AIR_ROUTES.find(r=>r.id==='tessin')!;
+    expect(southNorth.points[0]!.name).toBe('Como');
+    expect(southNorth.points.at(-1)!.name).toBe('Ulm');
+    expect(PRESET_ROUTES.find(r=>r.id==='tessin')!.points[0]!.name).toBe('Lugano');
+    expect(PRESET_ROUTES.find(r=>r.id==='tessin')!.points.at(-1)!.name).toBe('Romanshorn');
   });
   it('limits every selected route to twenty model points including endpoints', () => {
     for(const r of AIR_ROUTES) { const s=airSamples(r.points);expect(s.length).toBeLessThanOrEqual(20);expect(s[0]!.lat).toBe(r.points[0]!.lat);expect(s.at(-1)!.lon).toBe(r.points.at(-1)!.lon); }
@@ -45,7 +51,26 @@ it('downloads just three packages for multiple points and rejects unequal packag
 
 it('keeps reference place labels without overlaps in either row',()=>{
  const route=AIR_ROUTES.find(r=>r.id==='schweiz')!;
- const labels=sectionLabels(routeMarksForTest(route.points),1000,860,false);
+ const marks=routeMarksForTest(route.points);
+ const labels=sectionLabels(marks,1000,860,false);
  for(const a of labels)for(const b of labels)if(a!==b&&a.row===b.row)expect(a.left>b.right||a.right<b.left).toBe(true);
+ const zoomed=sectionLabels(marks,1000,860,true,{start:0.25,end:0.65});
+ expect(zoomed.some(l=>l.mark.name==='Winterthur'||l.mark.name==='Frauenfeld'||l.mark.name==='Zürich')).toBe(true);
+});
+it('clamps horizontal route zoom and pan to [0, 1]', () => {
+  const z = zoomRouteWindow({ start: 0, end: 1 }, 2, 0.5);
+  expect(z.start).toBeCloseTo(0.25); expect(z.end).toBeCloseTo(0.75);
+  const p = panRouteWindow(z, 10);
+  expect(p.start).toBeCloseTo(0.5); expect(p.end).toBeCloseTo(1);
+  const min = zoomRouteWindow({ start: 0, end: 1 }, 100, 0.5, 8);
+  expect(min.end - min.start).toBeCloseTo(0.125);
+});
+it('builds a SnowCast-compatible wind flow field over the visible route window', () => {
+  const cols = [{ time: 0, levels }, { time: 0, levels }];
+  const samples = [{ lat: 47.5, lon: 9.0, km: 0 }, { lat: 47.5, lon: 9.5, km: 40 }];
+  const f = buildAirFlowField(cols, samples, [{ km: 0, z: 400 }, { km: 40, z: 500 }], 0, 40, 6000, 300)!;
+  expect(f.nx).toBeGreaterThan(10); expect(f.along.some(v => v > 15)).toBe(true);
+  expect(smoothFieldAt([[0, 100], [0, 100]], 0.5, 0.5)).toBeCloseTo(50);
+  expect(smoothFieldAt([[0, 100], [0, 100]], -1, 0)).toBeNull();
 });
 function routeMarksForTest(points:{name?:string}[]){return points.map((p,i)=>({km:i*1000/(points.length-1),name:p.name??''}));}

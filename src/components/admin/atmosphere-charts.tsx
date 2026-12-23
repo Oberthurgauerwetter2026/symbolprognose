@@ -109,13 +109,13 @@ export function TimeHeight({ hours, index, onPick, mode = 'temp' }: { hours: Air
   const still = useMemo(() => {
     const rows = 80, edges = Array.from({ length: rows + 1 }, (_, j) => 1000 * Math.exp(-j / rows * SPAN));
     const field = (pick: (a: NonNullable<ReturnType<typeof atPressure>>) => number | null) => ({ xs: hours.map(h => x(h.time)), ys: edges.map(py), grid: hours.map(h => edges.map(p => { const a = atPressure(h.levels, p); return a ? pick(a) : null; })) });
-    const temps = field(a => a.t), size = plain ? 17 : 12, scale = plain ? 1.5 : 2, warm = mode === 'temp' || mode === 'theta';
+    const temps = field(a => a.t), size = plain ? 17 : 12, scale = plain ? 0.65 : 1.5, warm = mode === 'temp' || mode === 'theta';
     // Hatched where the spread is below 2 K; θw as its own field in °C.
     const spread = mode === 'temp' ? field(a => { const td = dewpoint(a.t, a.rh); return td === null ? null : a.t - td; }) : null;
     const theta = mode === 'theta' ? field(a => { const v = thetaW(a.t, a.rh, a.p); return v === null ? null : v - 273.15; }) : null;
     // Wind and humidity are banded bitmaps whose steps lie exactly on the labelled contour lines.
     const winds = mode === 'wind' ? field(a => a.ws) : null, damp = mode === 'moist' ? field(a => a.rh) : null;
-    const shade = spread ? <><FieldImage {...temps} tone={TEMP_TONE} scale={scale} /><FieldImage {...spread} tone={DRY_HATCH} scale={scale} /></> : theta ? <FieldImage {...theta} tone={THETA_TONE} scale={scale} /> : winds ? <FieldImage {...winds} tone={WIND_TONE} scale={scale} /> : damp ? <FieldImage {...damp} tone={HUM_TONE} scale={scale} /> : null;
+    const shade = spread ? <><FieldImage {...temps} tone={TEMP_TONE} scale={scale} /><FieldImage {...spread} tone={DRY_HATCH} scale={scale} /></> : theta ? <FieldImage {...theta} tone={THETA_TONE} scale={scale} /> : winds ? <FieldImage {...winds} tone={WIND_TONE} scale={scale} /> : damp ? <FieldImage {...damp} tone={HUM_TONE} scale={scale} smooth /> : null;
     // Humidity lines lie above the cloud bodies so their labels stay readable.
     const lines = theta ? <IsoLines {...theta} step={2} labelStep={plain ? 8 : 4} size={size} bold={() => false} /> : winds ? <IsoLines {...winds} step={10} labelStep={20} size={size} bold={v => v > 0 && v % 50 === 0} halo /> : damp ? <IsoLines {...damp} step={10} labelStep={10} levels={[70, 90]} size={size} bold={() => false} halo suffix=" %" /> : null;
     // Isotherms every 5 K with labels (zero line bold), from the same log-pressure rows as the colour field.
