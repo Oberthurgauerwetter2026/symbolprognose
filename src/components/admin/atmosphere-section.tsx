@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { atPressure, compass, speedRgb, thetaW, type AirHour, type AirLevel } from '@/lib/atmosphere';
+import { atPressure, thetaW, type AirHour } from '@/lib/atmosphere';
 import { airProfile, pressureAtHeight } from '@/lib/convection';
 import { lowInversions } from '@/lib/atmosphere-contours';
 import { buildAirFlowField, FULL_WINDOW, panRouteWindow, sectionLabels, zoomRouteWindow, type RouteWindow } from '@/lib/atmosphere-section';
@@ -17,20 +17,6 @@ export const AirZoom = createContext<{ win: RouteWindow; set: (fn: (w: RouteWind
 const W = 960, H = 430, L = 65, R = 66, T = 25, B = 65;
 const BARBS = [950, 925, 850, 800, 700, 600, 500];
 const LABEL = { theta: 'θw', temp: 'Temperatur', wind: 'Wind', flow: 'Wind · Strömung', low: 'Untere Schichten', moist: 'Wolken & Feuchte' } as const;
-
-/** Rotated wind arrow pointing where the air moves, with dark halo for readability over colour fields. */
-function WindArrow({ level, x, y, colored, plain }: { level: AirLevel; x: number; y: number; colored: boolean; plain: boolean }) {
-  if (level.ws === null || level.wd === null) return null;
-  const tone = colored ? `rgb(${speedRgb(level.ws).join(',')})` : '#f8fafc', s = plain ? 0.92 : 0.78;
-  return <g transform={`translate(${x.toFixed(1)},${y.toFixed(1)})`} data-wind-arrow>
-    <title>{`${Math.round(level.p)} hPa: ${Math.round(level.ws)} km/h aus ${compass(level.wd)} (${Math.round(level.wd)}°)`}</title>
-    {level.ws < 2 ? <circle r={3 * s} fill="none" stroke={tone} strokeWidth="1.6" /> : <g transform={`rotate(${level.wd + 180}) scale(${s})`}>
-      <g stroke="#0f172a" fill="#0f172a" strokeWidth="4.6" strokeLinecap="round" strokeLinejoin="round" opacity="0.65"><line y1="11" y2="-6" /><path d="M0 -13 L5.5 -4 L-5.5 -4 Z" /></g>
-      <g stroke={tone} fill={tone} strokeWidth="2.2" strokeLinecap="round"><line y1="11" y2="-6" /><path d="M0 -13 L5.5 -4 L-5.5 -4 Z" stroke="none" /></g>
-    </g>}
-    {colored && !plain && level.ws >= 5 ? <text y="19" textAnchor="middle" fontSize="10" fontWeight="600" fill="#f8fafc" stroke="#0f172a" strokeWidth="2.6" paintOrder="stroke">{Math.round(level.ws)}</text> : null}
-  </g>;
-}
 
 /** Same route, instant and zoom window in every spatial product; 6000 m focus (3000 m for low) with fixed m/hPa axes. */
 export function SpatialSection({ columns, samples, marks, terrain, mode }: { columns: (AirHour | null)[]; samples: Sample[]; marks: { km: number; name: string }[]; terrain?: { km: number; z: number }[]; mode: SpatialMode }) {
@@ -89,7 +75,7 @@ export function SpatialSection({ columns, samples, marks, terrain, mode }: { col
   // Exact pixel rect of the SVG plot box for the live WindFlow canvas overlay.
   const k = size.w > 0 && size.h > 0 ? Math.min(size.w / W, size.h / HH) : 0;
   const flowBox = k > 0 ? { left: (size.w - W * k) / 2 + L * k, top: (size.h - HH * k) / 2 + T * k, width: plotW * k, height: plotH * k } : null;
-  const flowField = useMemo(() => isWind && flowBox ? buildAirFlowField(columns, samples, surface, km0, km1, top, flowBox.height) : null, [isWind, columns, samples, surface, km0, km1, top, flowBox?.height]);
+  const flowField = useMemo(() => mode === 'flow' && flowBox ? buildAirFlowField(columns, samples, surface, km0, km1, top, flowBox.height) : null, [mode, columns, samples, surface, km0, km1, top, flowBox?.height]);
   const windCols = new Set<number>(); let lastCol = -Infinity;
   xs.forEach((xx, i) => { if (xx >= L + 14 && xx <= W - R - 14 && xx - lastCol >= (plain ? 66 : 48)) { windCols.add(i); lastCol = xx; } });
   const mid = (i: number, side: -1 | 1) => { const a = xs[i]!, b = xs[i + side]; return b === undefined ? a : (a + b) / 2; };
@@ -121,17 +107,18 @@ export function SpatialSection({ columns, samples, marks, terrain, mode }: { col
         {mode === 'low' ? data.profiles.flatMap((p, i) => lowInversions(p).filter(v => v.base < top).map(v => <rect key={`${i}-${v.base}`} data-low-inversion x={mid(i, -1)} y={y(v.top)} width={Math.max(1, mid(i, 1) - mid(i, -1))} height={Math.max(1, y(v.base) - y(v.top))} fill={`url(#${id}-inv)`} />)) : null}
         {surfaces.map(s => s.d ? s.p === 850 ? <path key={s.p} data-testid="air-spatial-850" d={s.d} fill="none" stroke="#fbbf24" strokeWidth="2" strokeDasharray="8 5" /> : <path key={s.p} data-surface={s.p} d={s.d} fill="none" stroke={damp || isWind ? '#f8fafc' : '#0f172a'} strokeWidth="1" strokeDasharray="3 4" opacity="0.65" /> : null)}
         <g style={mode === 'temp' || mode === 'theta' ? { color: '#0f172a' } : undefined}>
-          {mode === 'moist' ? null : columns.map((h, i) => windCols.has(i) && h ? h.levels.filter(l => l.z < top - 120 && l.z > (h.surface?.z ?? 0) + 150 && BARBS.includes(l.p)).map(l => isWind ? <WindArrow key={`${i}-${l.p}`} level={l} x={xs[i]!} y={y(l.z)} colored={mode === 'flow'} plain={plain} /> : <Barb key={`${i}-${l.p}`} level={l} x={xs[i]!} py={() => y(l.z)} halo={damp} />) : null)}
+          {mode === 'moist' || mode === 'flow' ? null : columns.map((h, i) => windCols.has(i) && h ? h.levels.filter(l => l.z < top - 120 && l.z > (h.surface?.z ?? 0) + 150 && BARBS.includes(l.p)).map(l => <Barb key={`${i}-${l.p}`} level={l} x={xs[i]!} py={() => y(l.z)} halo={damp || mode === 'wind'} />) : null)}
         </g>
         {path ? <path data-testid="air-spatial-terrain" d={`${path} L${x(surface.at(-1)!.km)},${HH - B} L${x(surface[0]!.km)},${HH - B} Z`} fill="#334155" stroke="#cbd5e1" strokeWidth="1.2" /> : null}
       </g>
       {zTicks.filter((_, i) => !plain || i % 2 === 0 || mode === 'low').map(z => <g key={z}><line x1={L} x2={W - R} y1={y(z)} y2={y(z)} stroke="currentColor" opacity="0.15" /><text x={L - 8} y={y(z) + 4} textAnchor="end" fill="currentColor" fontSize={plain ? 17 : 12}>{z}</text></g>)}
       {surfaces.map(s => s.endY !== null && s.d && s.endY >= T + 6 && s.endY <= HH - B - 4 ? <text key={s.p} x={W - R + 5} y={s.endY + 4} fontSize={plain ? 14 : 11} fontWeight={s.p === 850 ? '600' : '400'} fill={s.p === 850 ? '#fbbf24' : 'currentColor'}>{`${s.p} hPa`}</text> : null)}
       <text x={L} y="16" fill="currentColor" fontSize={plain ? 16 : 12}>m ü. M.</text>
+      {mode === 'wind' ? <text data-testid="air-wind-compass" x={L + 95} y="16" fill="currentColor" fontSize={plain ? 17 : 12}><title>Windfiedern in Kartenorientierung: Norden oben, Osten rechts; Schaft zur Herkunft des Windes</title>N ↑ · O →</text> : null}
       <text x={W - 4} y="16" textAnchor="end" fill="currentColor" fontSize={plain ? 15 : 11} opacity="0.8">hPa</text>
       {sectionLabels(marks, total, plotW, plain, win).map(({ mark: m, row, anchor }) => <text key={m.name} x={x(m.km)} y={HH - 38 + row * 22} textAnchor={anchor} fontSize={plain ? 19 : 13} fill="currentColor">{m.name}</text>)}
       <ProbeLayer xs={xs} hours={columns} y={z => y(z)} height={HH - B} right={W - R} mode={mode} fromY={yy => (HH - B - yy) / plotH * top} />
     </svg>
-    {flowField && flowBox ? <div className="pointer-events-none absolute inset-0" style={{ opacity: mode === 'wind' ? 0.78 : 1 }}><WindFlow field={flowField} left={flowBox.left} top={flowBox.top} width={flowBox.width} height={flowBox.height} /></div> : null}
+    {flowField && flowBox ? <div className="pointer-events-none absolute inset-0"><WindFlow field={flowField} left={flowBox.left} top={flowBox.top} width={flowBox.width} height={flowBox.height} /></div> : null}
   </div>;
 }

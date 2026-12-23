@@ -9,6 +9,12 @@ describe('shared model probe', () => {
     expect(probeText(hour,1500,'wind')).toContain('40.0 km/h');
     expect(probeText(hour,1500,'moist')).toContain('100.0 %');
   });
+  it('reports wind origin in compass and degrees in both wind products', () => {
+    for (const mode of ['wind', 'flow']) {
+      expect(probeText(hour, 1500, mode)).toContain('40.0 km/h aus N (10°)');
+      expect(probeText(hour, 1500, mode)).toContain('850 hPa');
+    }
+  });
   it('never extrapolates below ground, above model or across missing columns', () => {
     expect(probeLevel(hour,0)).toBeNull();expect(probeLevel(hour,2000)).toBeNull();expect(probeLevel(null,1000)).toBeNull();
     expect(probeText(null,1000,'temp')).toContain('Keine Modelldaten');

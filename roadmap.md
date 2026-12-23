@@ -1,3 +1,7 @@
+## Atmosphärenanalyse: eindeutige Winddarstellungen
+- [x] Strömung nur mit Windpixeln; Strecke mit klassischen Windfiedern und N/O-Orientierung; gemeinsame Ablesewerte mit Windherkunft.
+- [x] 13 Tests und Build OK; Windfiedern/N-O-Orientierung, Windpixel nur in Strömung und Tastatur-Ablesewerte auf 1280/402 px mit kontrollierten Wetterdaten geprüft. Live-Wetter und echtes Smartphone nicht geprüft; nicht veröffentlicht.
+
 ## Atmosphärenanalyse: Streckenstandard, 6’000 m, Windströmung & Streckenzoom
 - [x] Standardansicht Strecke West–Ost (Genf–München), Süd–Nord erweitert auf Como–Ulm; Höhenfokus 6’000 m ü. M. mit m ü. M. links und hPa rechts; weiche Wolken- und Feuchtebänder; Windstrecke & Wind-Strömung (Variante A) mit gedrehten Windpfeilen und fliessenden Windpixeln; flüssige Wiedergabe und gekoppelter Streckenzoom mit festen Achsen und Zwischenorten.
 - [x] 31 Atmosphärentests grün, Build OK; Computer (1280×1000) und Handy (402×725) im Browser mit kontrollierten Wetterdaten geprüft (Standardansicht, 6’000 m/hPa-Achsen, Windpfeile/Windpixel, synchroner Zoom/Reset, Como–Ulm, flüssiges Abspielen, Rückkehr zur Zeitansicht). Keine echte Open-Meteo-Live-Prüfung und kein echtes Handy; noch nicht veröffentlicht.

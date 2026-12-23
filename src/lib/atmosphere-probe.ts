@@ -1,4 +1,4 @@
-import { atPressure, thetaW, type AirHour } from './atmosphere';
+import { atPressure, compass, thetaW, type AirHour } from './atmosphere';
 import { airProfile, pressureAtHeight } from './convection';
 /** Probe only within the real model column, never below terrain or above available levels. */
 export function probeLevel(hour: AirHour | null | undefined, z: number) {
@@ -11,7 +11,7 @@ export function probeText(hour: AirHour | null | undefined, z: number, mode: str
   if (!a) return 'Keine Modelldaten auf dieser Höhe';
   const n = (v: number | null, unit: string) => v === null ? '–' : `${v.toFixed(1)} ${unit}`;
   const theta = thetaW(a.t, a.rh, a.p);
-  const value = mode === 'theta' ? `θw ${n(theta === null ? null : theta - 273.15, '°C')}` : mode === 'wind' ? `${n(a.ws, 'km/h')} aus ${a.wd === null ? '–' : `${Math.round(a.wd)}°`}` : mode === 'moist' || mode === 'low' ? `${n(a.rh, '%')} · Wolken ${n(a.cc ?? null, '%')}` : `T ${n(a.t, '°C')}`;
+  const value = mode === 'theta' ? `θw ${n(theta === null ? null : theta - 273.15, '°C')}` : mode === 'wind' || mode === 'flow' ? `${n(a.ws, 'km/h')} aus ${a.wd === null ? '–' : `${compass(a.wd)} (${Math.round(a.wd)}°)`}` : mode === 'moist' || mode === 'low' ? `${n(a.rh, '%')} · Wolken ${n(a.cc ?? null, '%')}` : `T ${n(a.t, '°C')}`;
   return `≈ ${value} · ${Math.round(z)} m · ${Math.round(a.p)} hPa`;
 }
 export function nearestProbe(xs: number[], x: number) {
