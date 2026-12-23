@@ -39,7 +39,7 @@ export function SnowSection({ time, now, choose, points: supplied, data, terrain
     return { ...blendHour(a, b ?? a, f), time: new Date(Math.max(ta, Math.min(time, tb ?? ta))).toISOString() };
   }, [hours, time]);
   const same = hour?.columns.length === samples.length;
-  return <div data-testid="air-snow" className="snowcast flex h-[380px] flex-col gap-1 lg:h-full">
+  return <div data-testid="air-snow" className="snowcast flex h-full flex-col gap-1">
     {choose ? <select aria-label="Strecke" className="h-8 w-full max-w-xs shrink-0 rounded-md border border-input bg-background px-2 text-sm text-foreground" value={routeId} onChange={e => setRouteId(e.target.value)}>{PRESET_ROUTES.map(r => <option key={r.id} value={r.id}>{r.label}</option>)}</select> : null}
     <div className={`sc-stage relative min-h-0 flex-1 overflow-hidden rounded-md ${q.isPlaceholderData ? 'opacity-40' : ''}`}>
       {hour ? <SnowProfile hour={hour} marks={same ? marks : []} terrain={same ? suppliedTerrain ?? terrain.data ?? null : null} layers={LAYERS} cursor={cursor} onCursor={setCursor} top={top} fill />

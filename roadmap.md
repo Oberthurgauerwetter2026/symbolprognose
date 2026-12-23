@@ -468,3 +468,7 @@
 ## Feine Atmosphären-Querschnitte
 - [x] θw direkt bei Temperatur in Zeit und Strecke; klare feine Farbflächen, Wolkenkonturen, Kacheln ausfüllen.
 - [x] Stundensteuerung und grosse/kleine Schnitte mit echten ICON-D2-Daten (Genf–München) auf 1280/402 px geprüft; alle fünf Strecken und synchroner Farbflächenwechsel bis zum letzten Zeitpunkt mit kontrollierten Wetterdaten. 35 Tests grün; Modelldaten und öffentlicher SnowProfile unverändert. Nicht veröffentlicht.
+
+## Einheitliche Atmosphären-Kacheln
+- [x] Neun gleich grosse Kacheln, Temperatur/Wind/Feuchte thematisch geordnet, schärfere Farbflächen.
+- [x] Zeit/Strecke auf 1280×1800 und 402×725 mit kontrollierten Modelldaten geprüft: gleiche Kachel-/Zeichenflächengrösse, Anordnung, höher aufgelöste PNGs, Wind-Säule ohne Überlauf, Vergrössern/Verkleinern und Stundenwiedergabe; 26 Atmosphärentests grün. Nicht veröffentlicht.

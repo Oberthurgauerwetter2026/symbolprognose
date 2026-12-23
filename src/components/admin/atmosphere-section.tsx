@@ -14,7 +14,7 @@ const SURFACES = [850, 700, 500, 300], BARBS = [925, 850, 700, 600, 500, 400, 30
 const LABEL = { theta: 'θw', temp: 'Temperatur', wind: 'Wind', low: 'Untere Schichten', moist: 'Wolken & Feuchte' } as const;
 /** Same route and instant in every product; height coordinates allow a real terrain silhouette. */
 export function SpatialSection({ columns, samples, marks, terrain, mode }: { columns: (AirHour | null)[]; samples: Sample[]; marks: { km: number; name: string }[]; terrain?: { km: number; z: number }[]; mode: SpatialMode }) {
-  const plain = useContext(ChartPlain), [box, ratio] = useRatio(H / W), HH = fitHeight(W * ratio, 270, plain ? 640 : 2048), id = useId(), top = mode === 'low' ? 3000 : 11000, damp = mode === 'moist' || mode === 'low';
+  const plain = useContext(ChartPlain), [box, ratio] = useRatio(H / W), HH = fitHeight(W * ratio, 270, 2048), id = useId(), top = mode === 'low' ? 3000 : 11000, damp = mode === 'moist' || mode === 'low';
   const total = Math.max(1, samples.at(-1)?.km ?? 1), x = (km: number) => L + km / total * (W - L - R), y = (z: number) => HH - B - z / top * (HH - T - B);
   const data = useMemo(() => {
     const heights = Array.from({ length: ROWS + 1 }, (_, i) => i / ROWS * top);
@@ -29,7 +29,7 @@ export function SpatialSection({ columns, samples, marks, terrain, mode }: { col
     return { heights, profiles, temp, value, cloud: damp ? grid(a => a.cc ?? 0) : null };
   }, [columns, mode, top, damp]);
   const xs = useMemo(() => samples.map(s => L + s.km / total * (W - L - R)), [samples, total]), ys = useMemo(() => data.heights.map(z => HH - B - z / top * (HH - T - B)), [data.heights, top, HH]);
-  const scale = plain ? 0.8 : 2, size = plain ? 18 : 13, tone = mode === 'wind' ? WIND_TONE : damp ? HUM_TONE : mode === 'theta' ? THETA_TONE : TEMP_TONE;
+  const scale = plain ? 1.5 : 2, size = plain ? 18 : 13, tone = mode === 'wind' ? WIND_TONE : damp ? HUM_TONE : mode === 'theta' ? THETA_TONE : TEMP_TONE;
   const surface = terrain?.length ? terrain : samples.flatMap((s, i) => { const z = columns[i]?.surface?.z; return z == null ? [] : [{ km: s.km, z }]; });
   const path = surface.map((p, i) => `${i ? 'L' : 'M'}${x(p.km).toFixed(1)},${y(p.z).toFixed(1)}`).join(' ');
   const surfaces = SURFACES.map(p => {
@@ -40,7 +40,7 @@ export function SpatialSection({ columns, samples, marks, terrain, mode }: { col
   const barbs = new Set<number>(); let lastBarb = -Infinity;
   xs.forEach((xx, i) => { if (xx > L + 12 && xx < W - R - 12 && xx - lastBarb >= (plain ? 60 : 42)) { barbs.add(i); lastBarb = xx; } });
   const mid = (i: number, side: -1 | 1) => { const a = xs[i]!, b = xs[i + side]; return b === undefined ? a : (a + b) / 2; };
-  return <Zoom><div ref={box} className="h-full w-full max-lg:aspect-[960/430]"><svg role="img" aria-label={`Strecken-Höhenschnitt: ${LABEL[mode]}`} data-testid={`air-spatial-${mode}`} viewBox={`0 0 ${W} ${HH}`} className="block h-full w-full">
+  return <Zoom><div ref={box} className="h-full w-full"><svg role="img" aria-label={`Strecken-Höhenschnitt: ${LABEL[mode]}`} data-testid={`air-spatial-${mode}`} viewBox={`0 0 ${W} ${HH}`} className="block h-full w-full">
     <defs><clipPath id={id}><rect x={L} y={T} width={W - L - R} height={HH - T - B} /></clipPath><pattern id={`${id}-inv`} width="10" height="10" patternUnits="userSpaceOnUse"><path d="M0 10L10 0" stroke="#fde047" strokeWidth="1.1" /></pattern></defs>
     <g clipPath={`url(#${id})`}>
       <FieldImage xs={xs} ys={ys} grid={data.value} tone={tone} scale={scale} />

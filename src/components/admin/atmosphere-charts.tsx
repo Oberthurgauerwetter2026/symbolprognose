@@ -102,13 +102,13 @@ export function TimeHeight({ hours, index, onPick, mode = 'temp' }: { hours: Air
   const left = (i: number) => i === 0 ? L : (x(hours[i - 1]!.time) + x(hours[i]!.time)) / 2, right = (i: number) => i === hours.length - 1 ? W - R : (x(hours[i + 1]!.time) + x(hours[i]!.time)) / 2;
   const plain = useContext(ChartPlain), cfg = SECTION[mode], decks = mode === 'moist' ? DECKS.length * DECK + 12 : 0, strip = mode === 'moist' ? decks + 34 : 0;
   // The drawing height follows the tile, so the section fills it instead of keeping one fixed shape.
-  const [box, ratio] = useRatio((H + strip) / W), HH = fitHeight(W * ratio - strip, 230, plain ? 640 : 2048), rain = HH + decks + 28;
+  const [box, ratio] = useRatio((H + strip) / W), HH = fitHeight(W * ratio - strip, 230, 2048), rain = HH + decks + 28;
   const py = (p: number) => HH - B - Math.log(1000 / p) / SPAN * (HH - T - B);
   // Everything that does not depend on the selected hour is drawn once, so playback only moves the cursor.
   const still = useMemo(() => {
     const rows = 80, edges = Array.from({ length: rows + 1 }, (_, j) => 1000 * Math.exp(-j / rows * SPAN));
     const field = (pick: (a: NonNullable<ReturnType<typeof atPressure>>) => number | null) => ({ xs: hours.map(h => x(h.time)), ys: edges.map(py), grid: hours.map(h => edges.map(p => { const a = atPressure(h.levels, p); return a ? pick(a) : null; })) });
-    const temps = field(a => a.t), size = plain ? 17 : 12, scale = plain ? 0.8 : 2, warm = mode === 'temp' || mode === 'theta';
+    const temps = field(a => a.t), size = plain ? 17 : 12, scale = plain ? 1.5 : 2, warm = mode === 'temp' || mode === 'theta';
     // Hatched where the spread is below 2 K; θw as its own field in °C.
     const spread = mode === 'temp' ? field(a => { const td = dewpoint(a.t, a.rh); return td === null ? null : a.t - td; }) : null;
     const theta = mode === 'theta' ? field(a => { const v = thetaW(a.t, a.rh, a.p); return v === null ? null : v - 273.15; }) : null;
@@ -141,7 +141,7 @@ export function TimeHeight({ hours, index, onPick, mode = 'temp' }: { hours: Air
     // eslint-disable-next-line react-hooks/exhaustive-deps -- geometry helpers derive from hours and mode only
   }, [hours, mode, plain, HH]);
   const cx = x(hours[index]!.time);
-  return <Zoom><div ref={box} className={`h-full w-full ${mode === 'moist' ? 'max-lg:aspect-[960/488]' : 'max-lg:aspect-[960/370]'}`}><svg role="img" aria-label={cfg.label} data-section={mode} viewBox={`0 0 ${W} ${HH + strip}`} className="block h-full w-full">
+  return <Zoom><div ref={box} className="h-full w-full"><svg role="img" aria-label={cfg.label} data-section={mode} viewBox={`0 0 ${W} ${HH + strip}`} className="block h-full w-full">
     <defs>
       {DECKS.map(d => <linearGradient key={d.key} id={`air-cloud-${d.key}`} gradientUnits="userSpaceOnUse" x1="0" x2="0" y1={py(d.to)} y2={py(d.from)}><stop offset="0" stopColor={CLOUD_TONE[d.key][0]} /><stop offset="1" stopColor={CLOUD_TONE[d.key][1]} /></linearGradient>)}
     </defs>
@@ -213,7 +213,7 @@ export function SkewT({ profile, parcel }: { profile: AirLevel[]; parcel: Parcel
   const zeros = profile.slice(1).flatMap((b, i) => { const a = profile[i]!; if (a.t === b.t || a.t * b.t > 0) return []; const f = a.t / (a.t - b.t); return [{ p: a.p * Math.exp(Math.log(b.p / a.p) * f), z: a.z + (b.z - a.z) * f }]; });
   const kms = Array.from({ length: 12 }, (_, i) => i + 1).flatMap(km => { const p = pressureAtHeight(profile, km * 1000); return p === null || p < TOP ? [] : [{ km, p }]; });
   const l850 = profile.find(l => l.p === 850), td850 = l850 ? dewpoint(l850.t, l850.rh) : null, tw850 = l850 ? thetaW(l850.t, l850.rh, 850) : null, te850 = l850 ? thetaE(l850.t, l850.rh, 850) : null;
-  return <Zoom><div ref={box} className="h-full w-full max-lg:aspect-[5/6]"><svg role="img" aria-label="Skew-T-Diagramm mit Temperatur, Taupunkt, gehobenem Luftpaket und Wind" data-testid="air-skewt" viewBox={`0 0 ${W} ${HS}`} className="block h-full w-full">
+  return <Zoom><div ref={box} className="h-full w-full"><svg role="img" aria-label="Skew-T-Diagramm mit Temperatur, Taupunkt, gehobenem Luftpaket und Wind" data-testid="air-skewt" viewBox={`0 0 ${W} ${HS}`} className="block h-full w-full">
     <defs><clipPath id="air-skew"><rect x={L} y={T} width={PR - L} height={YB - T} /></clipPath></defs>
     <Grid py={ys} right={PR} plain={plain} />
     <g clipPath="url(#air-skew)">
