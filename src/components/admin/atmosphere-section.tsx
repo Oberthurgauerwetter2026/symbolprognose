@@ -1,3 +1,4 @@
+import { ProbeLayer } from './atmosphere-probe';
 import { useContext, useId, useMemo } from 'react';
 import { atPressure, thetaW, type AirHour } from '@/lib/atmosphere';
 import { airProfile, pressureAtHeight } from '@/lib/convection';
@@ -59,5 +60,6 @@ export function SpatialSection({ columns, samples, marks, terrain, mode }: { col
     {surfaces.map(s => s.end && s.d ? <text key={s.p} x={W - R + 4} y={s.end.y + 4} fontSize={plain ? 14 : 11} fill={s.p === 850 ? '#fbbf24' : 'currentColor'}>{s.p}</text> : null)}
     <text x={L} y="16" fill="currentColor" fontSize={plain ? 18 : 12}>m ü. M. · rechts: Druckflächen in hPa</text>
     {sectionLabels(marks, total, W - L - R, plain).map(({ mark: m, row }) => <text key={m.name} x={x(m.km)} y={HH - 38 + row * 22} textAnchor={m === marks[0] ? 'start' : m === marks.at(-1) ? 'end' : 'middle'} fontSize={plain ? 20 : 13} fill="currentColor">{m.name}</text>)}
+    <ProbeLayer xs={xs} hours={columns} y={z => y(z)} height={HH - B} mode={mode} fromY={yy => (HH - B - yy) / (HH - T - B) * top} />
   </svg></div></Zoom>;
 }

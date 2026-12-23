@@ -1,8 +1,9 @@
+import { ProbeLayer } from './atmosphere-probe';
 import { TransformWrapper, TransformComponent } from 'react-zoom-pan-pinch';
 import { RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { AIR_PRESSURES, atPressure, cloudThickness, dewpoint, okta, thetaE, thetaW, type AirHour, type AirLevel } from '@/lib/atmosphere';
-import { dryAdiabat, heightAtPressure, moistAdiabat, pressureAtHeight, windVector, type Parcel, type Wind } from '@/lib/convection';
+import { airProfile, dryAdiabat, heightAtPressure, moistAdiabat, pressureAtHeight, windVector, type Parcel, type Wind } from '@/lib/convection';
 import { FieldImage, HUM_TONE, IsoLines, TEMP_TONE, THETA_TONE, WIND_TONE, hatchTone } from './atmosphere-iso';
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
@@ -149,6 +150,9 @@ export function TimeHeight({ hours, index, onPick, mode = 'temp' }: { hours: Air
     <line data-testid="air-cursor" x1={cx} x2={cx} y1={T} y2={strip ? HH + decks - 4 : HH - B} stroke="currentColor" strokeWidth="2" />
     {strip ? DECKS.map((d, k) => { const n = okta(hours[index]!.surface?.[d.key] ?? null); return <text key={d.key} data-okta-now={d.key} x={W - R + 4} y={HH + 8 + k * DECK + 15} fontSize={plain ? 15 : 11} fontWeight="600" fill="currentColor">{n === null ? '–' : `${n}/8`}</text>; }) : null}
     {hours.map((h, i) => <rect key={`hit${h.time}`} x={left(i)} y={T} width={Math.max(6, right(i) - left(i))} height={HH - T - B} fill="transparent" onClick={() => onPick(i)} style={{ cursor: 'pointer' }}><title>{airTime(h.time)} wählen</title></rect>)}
+    <ProbeLayer xs={hours.map(h => x(h.time))} hours={hours} mode={mode} height={HH - B} onPick={onPick}
+      y={(z, i) => { const p = pressureAtHeight(airProfile(hours[i]!), z); return p === null ? null : py(p); }}
+      fromY={(yy, i) => heightAtPressure(airProfile(hours[i]!), 1000 * Math.exp(-(HH - B - yy) / (HH - T - B) * SPAN))} />
   </svg></div></Zoom>;
 }
 

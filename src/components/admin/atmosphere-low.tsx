@@ -1,3 +1,4 @@
+import { ProbeLayer } from './atmosphere-probe';
 import { useContext, useMemo } from 'react';
 import type { AirHour } from '@/lib/atmosphere';
 import { atHeight, lowInversions } from '@/lib/atmosphere-contours';
@@ -36,11 +37,15 @@ export function LowSection({ hours, index, onPick }: { hours: AirHour[]; index: 
     </>;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- geometry helpers derive from hours only
   }, [hours, plain, HH]);
+  const floor = Math.floor(Math.min(...hours.map(h => airProfile(h)[0]!.z)) / 100) * 100;
   const cx = x(hours[index]!.time);
   return <Zoom><div ref={box} className="h-full w-full"><svg role="img" aria-label="Zeit-Höhen-Schnitt der untersten 3000 Meter für die nächsten 48 Stunden: Feuchte, Wolken, Temperatur und Inversionen" data-section="low" viewBox={`0 0 ${W} ${HH}`} className="block h-full w-full">
     <defs><pattern id="air-low-inv" width="11" height="11" patternUnits="userSpaceOnUse"><path d="M0 11 L11 0" stroke="#fde047" strokeWidth="1.1" opacity="0.85" /></pattern></defs>
     {still}
     <line data-testid="air-low-cursor" x1={cx} x2={cx} y1={T} y2={HH - B} stroke="currentColor" strokeWidth="2" />
     {hours.map((h, i) => <rect key={`hit${h.time}`} x={left(i)} y={T} width={Math.max(6, right(i) - left(i))} height={HH - T - B} fill="transparent" onClick={() => onPick(i)} style={{ cursor: 'pointer' }}><title>{airTime(h.time)} wählen</title></rect>)}
+    <ProbeLayer xs={hours.map(h => x(h.time))} hours={hours} height={HH - B} mode="low" onPick={onPick}
+      y={z => HH - B - (z - floor) / (LOW_TOP - floor) * (HH - T - B)}
+      fromY={yy => floor + (HH - B - yy) / (HH - T - B) * (LOW_TOP - floor)} />
   </svg></div></Zoom>;
 }

@@ -472,3 +472,6 @@
 ## Einheitliche Atmosphären-Kacheln
 - [x] Neun gleich grosse Kacheln, Temperatur/Wind/Feuchte thematisch geordnet, schärfere Farbflächen.
 - [x] Zeit/Strecke auf 1280×1800 und 402×725 mit kontrollierten Modelldaten geprüft: gleiche Kachel-/Zeichenflächengrösse, Anordnung, höher aufgelöste PNGs, Wind-Säule ohne Überlauf, Vergrössern/Verkleinern und Stundenwiedergabe; 26 Atmosphärentests grün. Nicht veröffentlicht.
+
+## Gemeinsamer Atmosphären-Ablesepunkt
+- [x] Zeit- und Streckenschnitte mit gemeinsamem Ablesepunkt und lesbarer gemeinsamer Wertezeile; keine Extrapolation. Auf 1280/402 px mit kontrollierten Modelldaten geprüft: gleiche Koordinaten, Tastatur, Vergrösserung, Stundenwechsel und Abschaltung; 29 Tests bestanden. Nicht veröffentlicht.

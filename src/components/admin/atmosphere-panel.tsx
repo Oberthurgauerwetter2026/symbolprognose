@@ -12,6 +12,8 @@ import { SnowSection } from './atmosphere-snow';
 import { AIR_ROUTES, airSamples, routeMarks, sectionAt, sectionSnow } from '@/lib/atmosphere-section';
 import { loadTerrain } from '@/lib/snowcast-data';
 import { SpatialSection } from './atmosphere-section';
+import { probeLevel } from '@/lib/atmosphere-probe';
+import { AirProbe, type AirProbePoint } from './atmosphere-probe';
 import { lowInversions } from '@/lib/atmosphere-contours';
 
 type Fact = [string, string];
@@ -66,6 +68,7 @@ function Tile({ id, title, note, span, open, onToggle, alt, side, legend, childr
 /** `start` opens one product enlarged from the beginning (embed view); it can still be closed back to the overview. */
 export default function AtmospherePanel({ start }: { start?: TileId }) {
   const [place, setPlace] = useState<string>('guettingen'), [index, setIndex] = useState(0), [now, setNow] = useState(() => Date.now()), [open, setOpen] = useState<TileId | null>(start ?? null), [alt, setAlt] = useState(false), [playing, setPlaying] = useState(false), [pace, setPace] = useState(500);
+  const [probeEnabled, setProbeEnabled] = useState(true), [probePoint, setProbePoint] = useState<AirProbePoint | null>(null);
   const [view, setView] = useState('time'), [routeId, setRouteId] = useState('schweiz');
   const route = AIR_ROUTES.find(r => r.id === routeId) ?? AIR_ROUTES[0]!;
   const samples = useMemo(() => airSamples(route.points), [route]);
@@ -106,12 +109,16 @@ export default function AtmospherePanel({ start }: { start?: TileId }) {
   const shown = (id: TileId) => open === null || open === id;
   const swap = (label: string) => ({ label: alt ? 'Diagramm' : label, on: alt, toggle: () => setAlt(v => !v) });
   const spatial = (mode: 'temp' | 'wind' | 'moist' | 'low' | 'theta') => section.isPending ? <p role="status">Streckendaten werden geladen …</p> : section.isError ? <p role="alert">{section.error.message}</p> : columns.some(h => h === null) ? <p role="alert">Für diesen Zeitpunkt fehlen Streckendaten.</p> : <SpatialSection columns={columns} samples={samples} marks={marks} {...(terrain.data ? {terrain: terrain.data} : {})} mode={mode} />;
-  return <div tabIndex={-1} onPointerDownCapture={e => e.currentTarget.focus({ preventScroll: true })} className="flex min-h-0 flex-col gap-2 lg:h-full">
+  const probeHour = probePoint ? (view === 'route' ? columns[probePoint.index] : hours[probePoint.index]) : null;
+  const probeValue = probePoint ? probeLevel(probeHour, probePoint.z) : null;
+  const probeTheta = probeValue ? thetaW(probeValue.t, probeValue.rh, probeValue.p) : null;
+  return <AirProbe.Provider value={{ enabled: probeEnabled, point: probePoint, set: setProbePoint }}><div tabIndex={-1} onPointerDownCapture={e => e.currentTarget.focus({ preventScroll: true })} className="flex min-h-0 flex-col gap-2 lg:h-full">
     <div className="flex flex-wrap items-center gap-2">
-      <select aria-label="Ansicht" className="h-8 max-w-full rounded-md border border-input bg-background px-2 text-sm text-foreground" value={view} onChange={e => { setView(e.target.value); setPlaying(false); }}><option value="time">Zeit · ein Ort</option><option value="route">Strecke · ein Zeitpunkt</option></select>
-      {view === 'route' ? <select aria-label="Analysestrecke" className="h-8 min-w-0 max-w-full rounded-md border border-input bg-background px-2 text-sm text-foreground" value={routeId} onChange={e => {setRouteId(e.target.value);setPlaying(false);}}>{AIR_ROUTES.map(r => <option key={r.id} value={r.id}>{r.label}</option>)}</select> : null}
+      <select aria-label="Ansicht" className="h-8 max-w-full rounded-md border border-input bg-background px-2 text-sm text-foreground" value={view} onChange={e => { setProbePoint(null); setView(e.target.value); setPlaying(false); }}><option value="time">Zeit · ein Ort</option><option value="route">Strecke · ein Zeitpunkt</option></select>
+      {view === 'route' ? <select aria-label="Analysestrecke" className="h-8 min-w-0 max-w-full rounded-md border border-input bg-background px-2 text-sm text-foreground" value={routeId} onChange={e => {setProbePoint(null);setRouteId(e.target.value);setPlaying(false);}}>{AIR_ROUTES.map(r => <option key={r.id} value={r.id}>{r.label}</option>)}</select> : null}
       {view === 'route' ? <span className="text-xs text-muted-foreground">Einzelprofile:</span> : null}
-      <select aria-label="Standort" className="h-8 rounded-md border border-input bg-background px-2 text-sm text-foreground" value={place} onChange={e => { setPlace(e.target.value); setIndex(0); }}>{AIR_PLACES.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+      <select aria-label="Standort" className="h-8 rounded-md border border-input bg-background px-2 text-sm text-foreground" value={place} onChange={e => { setProbePoint(null);setPlace(e.target.value); setIndex(0); }}>{AIR_PLACES.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+      <Button size="sm" variant="outline" aria-pressed={probeEnabled} onClick={() => { setProbeEnabled(v => !v); setProbePoint(null); }}>Ablesepunkt</Button>
       <Button size="sm" variant="outline" onClick={() => { setNow(Date.now()); setIndex(0); }}>Jetzt</Button>
       <Button size="icon" variant="ghost" className="size-8" aria-label="Daten aktualisieren" disabled={q.isFetching} onClick={() => { void q.refetch(); void measurements.refetch(); if(view === 'route') void section.refetch(); }}><RefreshCw className="size-4" /></Button>
       <span data-testid="atmosphere-data-status" className="text-xs text-muted-foreground">ICON-D2 · Open-Meteo{q.data ? ` · abgerufen ${airTime(q.data.fetched)}` : ''}{count && hours.at(-1)!.time < now + 47 * 3600000 ? ` · reicht bis ${airTime(hours.at(-1)!.time)}` : ''}</span>
@@ -120,6 +127,10 @@ export default function AtmospherePanel({ start }: { start?: TileId }) {
         {observed.length ? <ul className="absolute right-0 z-30 mt-1 max-h-80 w-[min(30rem,90vw)] space-y-2 overflow-y-auto rounded-lg border border-border bg-card p-3 shadow-lg">{observed.map(({ station: st, distance }) => <li key={st.id} className="border-b border-border/50 pb-2"><strong>{measurements.data?.names.find(n => n.id === st.id)?.name ?? `${st.lat.toFixed(3)} / ${st.lon.toFixed(3)}`}</strong> · {Math.round(st.altitude)} m · {distance.toFixed(1)} km<br />{airTime(st.t)} · T {text(st.temperature, '°C')} · Td {text(dewpoint(st.temperature!, st.humidity), '°C')} · {Math.round(st.humidity)} %</li>)}</ul> : null}
       </details>
     </div>
+    {probeEnabled && probePoint ? <div data-testid="air-probe-summary" className="flex shrink-0 flex-wrap gap-x-3 gap-y-1 rounded-md border border-border bg-card px-3 py-2 text-xs">
+      <strong>{view === 'route' ? `${samples[probePoint.index]?.km.toFixed(0) ?? '–'} km ab ${route.points[0]?.name ?? 'Start'}` : probeHour ? airTime(probeHour.time) : '–'} · {Math.round(probePoint.z)} m ü. M.</strong>
+      {probeValue ? <><span>≈ T {text(probeValue.t, '°C')}</span><span>θw {text(probeTheta === null ? null : probeTheta - 273.15, '°C')}</span><span>Wind {text(probeValue.ws, 'km/h')} aus {text(probeValue.wd, '°', 0)}</span><span>Feuchte {text(probeValue.rh, '%')}</span><span>Wolken {text(probeValue.cc, '%')}</span></> : <span>Keine Modelldaten auf dieser Höhe</span>}
+    </div> : null}
     {q.isPending ? <p role="status">Atmosphäre wird geladen …</p> : q.isError ? <p role="alert">{q.error.message} Bitte später erneut versuchen.</p> : !picked || !a ? <p role="alert">Der Modelllauf deckt die aktuelle Zeit nicht mehr ab. Bitte Daten aktualisieren.</p> : <>
       <div data-testid="air-tiles" className="grid min-h-0 flex-1 gap-2 lg:grid-cols-3 lg:grid-rows-[repeat(3,minmax(0,1fr))]">
         {shown('temp') ? <Tile {...tile('temp')} title="Temperatur" span="lg:col-start-1 lg:row-start-1" note={`850 hPa ${short(l850?.t, 1)} °C${tw850 === null ? '' : ` · θw ${(tw850 - 273.15).toFixed(1)} °C`}`} alt={swap('Profil')}
@@ -192,7 +203,7 @@ export default function AtmospherePanel({ start }: { start?: TileId }) {
         </div>
       </section>
     </>}
-  </div>;
+  </div></AirProbe.Provider>;
 }
 
 function airMass(hour: AirHour): Fact[] {

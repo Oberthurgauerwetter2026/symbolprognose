@@ -1,0 +1,19 @@
+import { atPressure, thetaW, type AirHour } from './atmosphere';
+import { airProfile, pressureAtHeight } from './convection';
+/** Probe only within the real model column, never below terrain or above available levels. */
+export function probeLevel(hour: AirHour | null | undefined, z: number) {
+  if (!hour) return null;
+  const profile = airProfile(hour), p = pressureAtHeight(profile, z);
+  return p === null ? null : atPressure(profile, p);
+}
+export function probeText(hour: AirHour | null | undefined, z: number, mode: string) {
+  const a = probeLevel(hour, z);
+  if (!a) return 'Keine Modelldaten auf dieser Höhe';
+  const n = (v: number | null, unit: string) => v === null ? '–' : `${v.toFixed(1)} ${unit}`;
+  const theta = thetaW(a.t, a.rh, a.p);
+  const value = mode === 'theta' ? `θw ${n(theta === null ? null : theta - 273.15, '°C')}` : mode === 'wind' ? `${n(a.ws, 'km/h')} aus ${a.wd === null ? '–' : `${Math.round(a.wd)}°`}` : mode === 'moist' || mode === 'low' ? `${n(a.rh, '%')} · Wolken ${n(a.cc ?? null, '%')}` : `T ${n(a.t, '°C')}`;
+  return `≈ ${value} · ${Math.round(z)} m · ${Math.round(a.p)} hPa`;
+}
+export function nearestProbe(xs: number[], x: number) {
+  return xs.reduce((best, v, i) => Math.abs(v - x) < Math.abs(xs[best]! - x) ? i : best, 0);
+}

@@ -1,0 +1,19 @@
+import { describe, expect, it } from 'vitest';
+import { nearestProbe, probeLevel, probeText } from './atmosphere-probe';
+const hour = { time: 0, levels: [{p:1000,z:100,t:10,rh:60,ws:20,wd:350,cc:40},{p:850,z:1500,t:0,rh:100,ws:40,wd:10,cc:80}] };
+describe('shared model probe', () => {
+  it('reads the same height for temperature, wind and moisture', () => {
+    const a = probeLevel(hour, 1500)!;
+    expect(a.t).toBe(0); expect(a.ws).toBe(40); expect(a.rh).toBe(100);
+    expect(probeText(hour,1500,'temp')).toContain('0.0 °C');
+    expect(probeText(hour,1500,'wind')).toContain('40.0 km/h');
+    expect(probeText(hour,1500,'moist')).toContain('100.0 %');
+  });
+  it('never extrapolates below ground, above model or across missing columns', () => {
+    expect(probeLevel(hour,0)).toBeNull();expect(probeLevel(hour,2000)).toBeNull();expect(probeLevel(null,1000)).toBeNull();
+    expect(probeText(null,1000,'temp')).toContain('Keine Modelldaten');
+  });
+  it('snaps the location to available model columns', () => {
+    expect(nearestProbe([65,200,925],190)).toBe(1);expect(nearestProbe([65,200,925],900)).toBe(2);
+  });
+});
