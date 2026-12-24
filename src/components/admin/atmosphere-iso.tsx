@@ -77,8 +77,7 @@ export function FieldImage({ xs, ys, grid, tone, opacity = 1, scale = 2, clipX, 
     }
     ctx.putImageData(img, 0, 0);
     return cv.toDataURL();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the grid identity covers positions and tone
-  }, [grid, scale, x0, x1, smooth]);
+  }, [grid, xs, ys, tone, scale, x0, x1, width, height, ya, yb, smooth]);
   return href ? <image data-testid="air-field" href={href} x={x0} y={top} width={width} height={height} preserveAspectRatio="none" opacity={opacity} /> : null;
 }
 
