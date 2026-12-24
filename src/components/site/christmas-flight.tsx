@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type CSSProperties } from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
 import { christmasFlightLive, type ChristmasFlightSettings } from '@/lib/christmas-flight';
 import sleigh from '@/assets/weihnachtsmann-goldener-schlitten.png.asset.json';
 
@@ -32,6 +32,7 @@ function WalkingSleigh() {
 export function ChristmasFlight({ settings, preview = false }: { settings: ChristmasFlightSettings; preview?: boolean }) {
   const [live, setLive] = useState(false);
   const [calm, setCalm] = useState(false);
+  const flightRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const update = () => setLive(preview || christmasFlightLive(settings, Date.now()));
     update();
@@ -42,8 +43,49 @@ export function ChristmasFlight({ settings, preview = false }: { settings: Chris
     document.addEventListener('visibilitychange', update);
     return () => { clearInterval(timer); motion.removeEventListener('change', reduce); document.removeEventListener('visibilitychange', update); };
   }, [settings.active, settings.year, preview]);
+  useEffect(() => {
+    const flight = flightRef.current;
+    if (!live || calm || !flight?.closest('.christmas-flight-map')) return;
+    const track = flight.querySelector<HTMLElement>('.christmas-flight-track');
+    const team = flight.querySelector<HTMLElement>('.christmas-flight-team');
+    if (!track || !team) return;
+    let crossing: Animation | undefined;
+    let turning: Animation | undefined;
+    let direction = 1;
+    let y = flight.clientHeight * .25;
+    const fly = () => {
+      crossing?.cancel(); turning?.cancel();
+      const width = Math.max(0, flight.clientWidth - team.offsetWidth - 16);
+      const map = flight.parentElement?.parentElement?.querySelector('.leaflet-container');
+      const mapHeight = map ? Math.min(flight.clientHeight, map.getBoundingClientRect().bottom - flight.getBoundingClientRect().top) : flight.clientHeight;
+      const height = Math.max(0, mapHeight - team.offsetHeight - 16);
+      y = Math.min(height, Math.max(0, y));
+      const startY = y;
+      const endY = Math.random() * height;
+      const bendY = Math.random() * height;
+      const startX = direction === 1 ? 8 : width + 8;
+      const endX = direction === 1 ? width + 8 : 8;
+      const frames = Array.from({ length: 61 }, (_, i) => {
+        const t = i / 60, u = 1 - t;
+        // Bounded Bézier arc: every crossing gets a new height and curvature.
+        const py = u * u * u * startY + 3 * u * u * t * startY + 3 * u * t * t * bendY + t * t * t * endY;
+        return { offset: t, transform: `translate(${startX + (endX - startX) * t}px, ${py + 8}px)` };
+      });
+      const duration = 26_000 + Math.random() * 10_000;
+      crossing = track.animate(frames, { duration, fill: 'forwards' });
+      turning = team.animate([
+        { offset: 0, transform: `scaleX(${direction})` },
+        { offset: .97, transform: `scaleX(${direction})` },
+        { offset: 1, transform: `scaleX(${-direction})` },
+      ], { duration, fill: 'forwards' });
+      crossing.onfinish = () => { y = endY; direction *= -1; fly(); };
+    };
+    const observer = new ResizeObserver(fly);
+    observer.observe(flight);
+    return () => { observer.disconnect(); crossing?.cancel(); turning?.cancel(); };
+  }, [live, calm]);
   if (!live) return null;
-  return <div className="christmas-flight" data-testid="christmas-flight" data-paused={calm ? 'true' : 'false'}>
+  return <div ref={flightRef} className="christmas-flight" data-testid="christmas-flight" data-paused={calm ? 'true' : 'false'}>
     <div className="christmas-flight-track" aria-hidden="true"><div className="christmas-flight-team">
       <svg className="christmas-flight-trail" viewBox="0 0 130 65" fill="none">
         {Array.from({ length: 17 }, (_, i) => <g key={i} className="christmas-flight-flake" style={{ animationDelay: `${-i * .31}s`, '--flake-drift': `${12 + i % 4 * 3}px` } as CSSProperties} transform={`translate(${8 + i * 7},${12 + (i * 17) % 36})`} opacity={.2 + i / 24}>
