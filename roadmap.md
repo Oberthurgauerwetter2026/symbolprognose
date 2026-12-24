@@ -1,3 +1,7 @@
+## Wetterbericht: Texte beim Ausgabenwechsel erhalten
+- [x] Tagesprognose und eigene Aussichtstagsnamen beim Wechsel vom Vorabend erhalten; Feiertagsnamen über ihren bekannten Prognosezeitraum zuordnen, ohne feste Feiertagsliste.
+- [x] 40 Berichtstests und Build OK; 1280/402 px mit kontrollierten Berichtsdaten: Öffnen, Tagsüber, Rückgängig, Neuladen und Versionsauswahl geprüft. Keine produktiven Berichtsinhalte gespeichert oder veröffentlicht; echte Anmeldung und echtes Smartphone nicht geprüft.
+
 ## Atmosphärenanalyse: eindeutige Winddarstellungen
 - [x] Strömung nur mit Windpixeln; Strecke mit klassischen Windfiedern und N/O-Orientierung; gemeinsame Ablesewerte mit Windherkunft.
 - [x] 13 Tests und Build OK; Windfiedern/N-O-Orientierung, Windpixel nur in Strömung und Tastatur-Ablesewerte auf 1280/402 px mit kontrollierten Wetterdaten geprüft. Live-Wetter und echtes Smartphone nicht geprüft; nicht veröffentlicht.

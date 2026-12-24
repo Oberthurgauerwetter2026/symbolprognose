@@ -94,6 +94,50 @@ describe('editorial workflow of the weather report', () => {
     expect(defaultEdition(afterMidnight)).toBe('evening');
     expect(WEEKDAY(editionWeekday(afterMidnight, 'evening'))).toBe('Donnerstag');
   });
+  const christmas = {
+    ...base, forecast_title: 'Prognose bis Donnerstagabend', outlook_title: 'Aussichten bis Montag',
+    forecast: '**Am Abend und in der Nacht**\n\nNachts bewölkt.\n\n**Am Heiligabend**\n\nTagsüber mild.\n\nHöchstwerte um 8 Grad.',
+    days: [{ label: 'Weihnachtstag', text: 'Regen am Freitag.' }, { label: 'Stephanstag', text: 'Nebel am Samstag.' }, { label: 'Sonntag', text: 'Wolken.' }, { label: 'Montag', text: 'Trocken.' }],
+  };
+  it('carries the Christmas Eve forecast from the previous evening into the morning edition', () => {
+    const morning = new Date('2026-12-24T04:42:00Z');
+    const schedule = reportSchedule(defaultEdition(morning), editionWeekday(morning, 'day'));
+    expect(splitForecast(rollReport(christmas, schedule, true).forecast)).toEqual([
+      { heading: 'Heute Donnerstag', text: 'Tagsüber mild.\n\nHöchstwerte um 8 Grad.' },
+    ]);
+  });
+  it('keeps all matching outlook texts and custom names when the forecast period stays the same', () => {
+    const schedule = reportSchedule('day', 3);
+    expect(scheduleMatches(christmas, schedule)).toBe(true);
+    expect(rollReport(christmas, schedule, true).days).toEqual(christmas.days);
+  });
+  it('keeps freely named day blocks for the same period without requiring a holiday dictionary', () => {
+    const custom = { ...christmas, forecast: '**Am Abend und in der Nacht**\n\nNacht.\n\n**Unser Festtag**\n\nMein Tagesbericht.' };
+    expect(splitForecast(rollReport(custom, reportSchedule('day', 3), true).forecast)[0]?.text).toBe('Mein Tagesbericht.');
+  });
+  it('moves holiday outlook texts to the right day on the next evening, never to the night', () => {
+    const rolled = rollReport(christmas, reportSchedule('evening', 3), true);
+    expect(splitForecast(rolled.forecast)).toEqual([
+      { heading: 'Am Abend und in der Nacht', text: '' }, { heading: 'Am Freitag', text: 'Regen am Freitag.' },
+    ]);
+    expect(rolled.days).toEqual([{ label: 'Stephanstag', text: 'Nebel am Samstag.' }, ...christmas.days.slice(2), { label: 'Dienstag', text: '' }]);
+  });
+  it('restores night and holiday outlooks after switching the same-period day edition back to evening', () => {
+    const memory = rememberTexts(christmas);
+    const day = rollReport(christmas, reportSchedule('day', 3), true, memory);
+    const evening = rollReport(day, reportSchedule('evening', 2), true, rememberTexts(day, memory));
+    expect(splitForecast(evening.forecast)).toEqual([
+      { heading: 'Am Abend und in der Nacht', text: 'Nachts bewölkt.' },
+      { heading: 'Am Donnerstag', text: 'Tagsüber mild.\n\nHöchstwerte um 8 Grad.' },
+    ]);
+    expect(evening.days).toEqual(christmas.days);
+  });
+  it('does not reuse holiday texts or labels when carrying an old report is disabled', () => {
+    const rolled = rollReport(christmas, reportSchedule('day', 3), false, rememberTexts(christmas));
+    expect(rolled.days.map(day => day.label)).toEqual(['Freitag', 'Samstag', 'Sonntag', 'Montag']);
+    expect(rolled.days.every(day => day.text === '')).toBe(true);
+    expect(splitForecast(rolled.forecast)[0]?.text).toBe('');
+  });
   it('shows both blocks to the reader as one text and reads them back as separate blocks', () => {
     const blocks = [{ heading: 'Am Abend und in der Nacht', text: 'Nebel.\n\nTiefstwerte -2 Grad.' }, { heading: 'Am Freitag', text: 'Hochnebel.' }];
     expect(joinForecast(blocks)).toBe(thursday.forecast);

@@ -140,11 +140,28 @@ function weekdayOf(label: string): string | null {
   return WEEKDAYS.find(day => day.toLowerCase() === word) ?? null;
 }
 
+/** Eigene Tagesnamen behalten ihre Position im bekannten Prognosezeitraum. */
+function forecastDay(title: string): string | null {
+  return /^Prognose bis (Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag)abend$/.exec(title.trim())?.[1] ?? null;
+}
+function outlookDay(report: Pick<ReportInput, 'forecast_title'>, day: ReportDay, index: number): string | null {
+  const explicit = weekdayOf(day.label);
+  const end = forecastDay(report.forecast_title);
+  return explicit ?? (end ? WEEKDAYS[(WEEKDAYS.findIndex(name => name === end) + index + 1) % 7] ?? null : null);
+}
+function blockDay(report: Pick<ReportInput, 'forecast_title'>, block: ForecastBlock, blocks: readonly ForecastBlock[]): string | null {
+  const explicit = weekdayOf(block.heading);
+  if (explicit || !block.heading.trim() || block.heading.trim() === NIGHT_HEADING) return explicit;
+  // Nur ein eindeutig zuordenbarer Tagesblock; niemals mehrere freie Abschnitte zusammenwürfeln.
+  return blocks.filter(item => item.heading.trim() && item.heading.trim() !== NIGHT_HEADING).length === 1
+    ? forecastDay(report.forecast_title) : null;
+}
+
 /** Stimmen Prognose-Überschrift und Aussichtstage schon mit der Ausgabe überein? */
 export function scheduleMatches(report: Pick<ReportInput, 'forecast_title' | 'days'>, schedule: ReportSchedule): boolean {
   return report.forecast_title.trim() === schedule.forecast_title
     && report.days.length === schedule.dayLabels.length
-    && report.days.every((day, i) => day.label.trim() === schedule.dayLabels[i]);
+    && report.days.every((day, i) => outlookDay(report, day, i) === schedule.dayLabels[i]);
 }
 
 export type RememberedTexts = Map<string, string>;
@@ -155,10 +172,14 @@ const periodKey = (kind: 'night' | 'loose', forecastTitle: string) => `${kind}:$
  * Text je Prognosezeitraum), damit ein Wechsel der Ausgabe und zurück nichts verliert.
  */
 export function rememberTexts(report: Pick<ReportInput, 'forecast_title' | 'forecast' | 'days'>, into: RememberedTexts = new Map()): RememberedTexts {
-  for (const day of report.days) { const key = weekdayOf(day.label); if (key && day.text.trim()) into.set(key, day.text); }
-  for (const block of splitForecast(report.forecast)) {
+  report.days.forEach((day, i) => {
+    const key = outlookDay(report, day, i);
+    if (key && day.text.trim()) { into.set(key, day.text); into.set(`label:${key}`, day.label); }
+  });
+  const blocks = splitForecast(report.forecast);
+  for (const block of blocks) {
     if (!block.text.trim()) continue;
-    const key = weekdayOf(block.heading);
+    const key = blockDay(report, block, blocks);
     if (key) into.set(key, block.text);
     else if (!block.heading.trim()) into.set(periodKey('loose', report.forecast_title), block.text);
     else if (block.heading.trim() === NIGHT_HEADING) into.set(periodKey('night', report.forecast_title), block.text);
@@ -176,10 +197,7 @@ export function rollReport(report: ReportInput, schedule: ReportSchedule, carry:
   const blocks = splitForecast(report.forecast);
   const samePeriod = report.forecast_title.trim() === schedule.forecast_title;
   const texts = new Map<string, string>(carry ? remembered : []);
-  if (carry) {
-    for (const day of report.days) { const key = weekdayOf(day.label); if (key && day.text.trim()) texts.set(key, day.text); }
-    for (const block of blocks) { const key = weekdayOf(block.heading); if (key && block.text.trim()) texts.set(key, block.text); }
-  }
+  if (carry) rememberTexts(report, texts);
   const next = schedule.headings.map(heading => {
     const key = weekdayOf(heading);
     if (key) return { heading, text: texts.get(key) ?? '' };
@@ -189,12 +207,21 @@ export function rollReport(report: ReportInput, schedule: ReportSchedule, carry:
   // Bisheriger Text ohne Überschrift geht bei gleichem Zeitraum nicht verloren.
   const loose = (samePeriod ? blocks.find(block => !block.heading.trim())?.text : '') || texts.get(periodKey('loose', schedule.forecast_title)) || '';
   if (carry && loose && next.every(block => !block.text) && next[0]) next[0] = { ...next[0], text: loose };
+  // Gleicher Zeitraum: auch bei frei benannter Prognoseüberschrift den einzigen Tagesblock mitnehmen.
+  const dayBlocks = blocks.filter(block => block.heading.trim() !== NIGHT_HEADING);
+  if (carry && samePeriod && next.length === 1 && !next[0]?.text && dayBlocks.length === 1 && dayBlocks[0]?.text && next[0]) {
+    next[0] = { ...next[0], text: dayBlocks[0].text };
+  }
   return {
     ...report,
     forecast_title: schedule.forecast_title,
     forecast: joinForecast(next),
     outlook_title: schedule.outlook_title,
-    days: schedule.dayLabels.map(label => ({ label, text: texts.get(label) ?? '' })),
+    days: schedule.dayLabels.map((label, i) => {
+      const current = samePeriod ? report.days[i] : undefined;
+      if (carry && current && (!weekdayOf(current.label) || weekdayOf(current.label) === label)) return { ...current };
+      return { label: texts.get(`label:${label}`) ?? label, text: texts.get(label) ?? '' };
+    }),
   };
 }
 
