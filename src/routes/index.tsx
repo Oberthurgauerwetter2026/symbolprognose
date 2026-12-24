@@ -10,8 +10,9 @@ import { SITE_URL } from '@/lib/site-url';
 import { DashboardLayout } from '@/components/dashboard-layout';
 import { PartnersFooter } from '@/components/site/partners-footer';
 import { AnnouncementPopup } from '@/components/site/announcement-popup';
+import { ChristmasFlight } from '@/components/site/christmas-flight';
 import { WebcamTile } from '@/components/webcam-tile';
-import { articleCardsQuery, homeLayoutQuery, newsCardsQuery, partnersQuery, whiteChristmasQuery } from '@/lib/site-content.functions';
+import { articleCardsQuery, christmasFlightQuery, homeLayoutQuery, newsCardsQuery, partnersQuery, whiteChristmasQuery } from '@/lib/site-content.functions';
 import { WhiteChristmasTile } from '@/components/site/white-christmas-tile';
 import { isNewTile, normalizeLayout, tileSpan, type LayoutMode, type Tile, type TileId } from '@/lib/tile-layout';
 import { useUnseenWarningCount } from '@/hooks/use-unseen-warnings';
@@ -129,6 +130,7 @@ function WeatherOverview() {
   const { data: stations } = useSuspenseQuery(stationsQuery());
   const { data: warnings } = useSuspenseQuery(warningsQuery());
   const { data: report } = useSuspenseQuery(weatherReportQuery());
+  const { data: christmasFlight } = useQuery(christmasFlightQuery());
   const [location, setLocation] = useState<HomeLocation | null>(null);
   const [previousLocation, setPreviousLocation] = useState(false);
   const locationSelection = useRef(new HomeLocationSelection());
@@ -408,6 +410,7 @@ function WeatherOverview() {
       <div className="min-w-0 lg:flex lg:flex-col lg:pb-6">
       {tab !== 'home' && <h1 className="pb-4 font-display text-2xl font-semibold lg:hidden">{HOME_TAB_NAMES[tab]}</h1>}
       <section aria-label="Wetter an deinem Ort" className={`pb-6 sm:pb-8 lg:hidden${tab === 'home' ? '' : ' hidden'}`}>
+        {christmasFlight && <div className="christmas-flight-mobile relative"><ChristmasFlight settings={christmasFlight} /></div>}
         <div data-home-sky={homeNight === null ? undefined : homeNight} className="home-current-surface grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
           <div className="min-w-0">
             <div className="flex items-center gap-2"><MapPin className="size-4 shrink-0" /><h1 onClick={tapPlaceName} className="min-w-0 break-words font-display text-2xl font-semibold sm:text-4xl">{location?.name ?? (locating ? 'Standort wird ermittelt …' : 'Ort wählen')}</h1>{homeWarning && <Link to="/karten/warnungen" viewTransition onClick={() => openCard('/karten/warnungen')} title="Aktive Warnung – Warnkarte öffnen" aria-label={`${homeWarningText} – Warnkarte öffnen`} className="ml-1 grid size-9 shrink-0 place-items-center rounded-full shadow-md ring-2 ring-white/70" style={{ backgroundColor: LEVELS[3].color, color: LEVELS[3].textOnColor }}><TriangleAlert className="size-5" aria-hidden /></Link>}</div>
@@ -433,8 +436,9 @@ function WeatherOverview() {
         <OverviewHourlyForecast location={location} onOpen={() => openCard('/karten/lokal')} morph={morph === '/karten/lokal'} />
       </section>
 
-      <section aria-label="Symbolprognose der Region" className="weather-surface weather-map-open hidden flex-1 lg:block">
+      <section aria-label="Symbolprognose der Region" className="weather-surface weather-map-open relative hidden flex-1 lg:block">
         {desktop ? <Suspense fallback={<MapSkeleton regionHeight />}><LazyRegionMap search filmstrip showWarnBanner={false} /></Suspense> : <MapSkeleton regionHeight />}
+        {christmasFlight && <div className="christmas-flight-map"><ChristmasFlight settings={christmasFlight} /></div>}
       </section>
       </div>
       <aside aria-label="Aktuell" className="hidden min-w-0 flex-col gap-4 pb-6 lg:flex">

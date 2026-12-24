@@ -232,6 +232,13 @@
       "when": 1797913785248,
       "tag": "0032_weather_report_versions",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1798130528572,
+      "tag": "0033_christmas_flight_public_read",
+      "breakpoints": true
     }
   ]
 }

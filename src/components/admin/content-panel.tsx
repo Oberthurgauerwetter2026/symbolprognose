@@ -16,6 +16,7 @@ import { CountBadge } from "./admin-hub";
 import PartnersEditor from './partners-editor';
 import AnnouncementEditor from './announcement-editor';
 import WhiteChristmasEditor from './white-christmas-editor';
+import ChristmasFlightEditor from './christmas-flight-editor';
 import { Switch } from '@/components/ui/switch';
 import { webcamPosition } from '@/lib/webcam-fog';
 import { WebcamFogStatus } from './webcam-fog-status';
@@ -59,7 +60,7 @@ export default function ContentPanel({ password, inbox }: { password: string; in
     {section === "webcams" && <WebcamsEditor password={password} />}
     {section === "partner" && <PartnersEditor password={password} />}
     {section === "mitteilung" && <AnnouncementEditor password={password} />}
-    {section === "weihnachten" && <WhiteChristmasEditor password={password} />}
+    {section === "weihnachten" && <><ChristmasFlightEditor password={password} /><WhiteChristmasEditor password={password} /></>}
     {section === "galerie" && <GalleryEditor password={password} />}
     {section === "news" && <ArticlesEditor key="news" password={password} kind="news" />}
     {section === "wissen" && <ArticlesEditor key="wissen" password={password} kind="wissen" />}

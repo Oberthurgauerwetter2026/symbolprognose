@@ -1,0 +1,1 @@
+CREATE POLICY "Christmas flight settings are publicly readable" ON public.site_content FOR SELECT TO anon, authenticated USING (key = 'weihnachts-animation');

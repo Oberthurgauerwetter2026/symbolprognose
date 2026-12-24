@@ -6,6 +6,7 @@ import { partnersSchema } from './partners';
 import { logoSettingsSchema } from './brand-logo';
 import { ANNOUNCEMENT_KEY, announcementSchema } from './announcement';
 import { WHITE_CHRISTMAS_KEY, whiteChristmasSchema } from './white-christmas';
+import { CHRISTMAS_FLIGHT_KEY, christmasFlightSchema } from './christmas-flight';
 import { LAYOUT_KEY, layoutSchema, normalizeLayout } from './tile-layout';
 import { ARTICLE_KINDS, articleSchema, CONTACT_BURST, CONTENT_BUCKET, contactSchema, galleryMetaSchema, GUESTBOOK_BURST, guestbookSchema, LIKES_SEEN_KEY, PAGE_KEYS, pageTextSchema, TWINT_KEY, twintLinkSchema, videoSource, webcamsSchema, type AdminInbox, type Article, type ContactMessage, type GalleryItem, type GuestbookAdminEntry, type PageKey } from './site-content';
 
@@ -39,6 +40,12 @@ export const getWhiteChristmas = createServerFn({ method: 'GET' }).handler(async
   return readWhiteChristmas();
 });
 export const whiteChristmasQuery = () => queryOptions({ queryKey: ['site', 'weihnachten'], queryFn: () => getWhiteChristmas(), staleTime: 60_000 });
+
+export const getChristmasFlight = createServerFn({ method: 'GET' }).handler(async () => {
+  const { readChristmasFlight } = await import('./site-content.server');
+  return readChristmasFlight();
+});
+export const christmasFlightQuery = () => queryOptions({ queryKey: ['site', 'christmas-flight'], queryFn: () => getChristmasFlight(), staleTime: 60_000, refetchInterval: 60_000 });
 
 export const getGallery = createServerFn({ method: 'GET' }).handler(async () => {
   const { readGallery } = await import('./site-content.server');
@@ -192,6 +199,15 @@ export const saveAnnouncement = createServerFn({ method: 'POST' })
     const sb = await admin(data.password);
     const { error } = await sb.from('site_content').upsert({ key: ANNOUNCEMENT_KEY, content: data.content, updated_at: new Date().toISOString() });
     if (error) throw new Error('Die Mitteilung konnte nicht gespeichert werden.');
+    return { ok: true };
+  });
+
+export const saveChristmasFlight = createServerFn({ method: 'POST' })
+  .inputValidator((input: unknown) => adminOnly.extend({ content: christmasFlightSchema }).parse(input))
+  .handler(async ({ data }) => {
+    const sb = await admin(data.password);
+    const { error } = await sb.from('site_content').upsert({ key: CHRISTMAS_FLIGHT_KEY, content: data.content, updated_at: new Date().toISOString() });
+    if (error) throw new Error('Die Weihnachtsanimation konnte nicht gespeichert werden.');
     return { ok: true };
   });
 

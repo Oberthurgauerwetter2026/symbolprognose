@@ -5,6 +5,7 @@ import { storedPartners } from './partners';
 import { storedLogoSettings } from './brand-logo';
 import { ANNOUNCEMENT_KEY, storedAnnouncement } from './announcement';
 import { WHITE_CHRISTMAS_KEY, storedWhiteChristmas } from './white-christmas';
+import { CHRISTMAS_FLIGHT_KEY, storedChristmasFlight } from './christmas-flight';
 import { CONTENT_BUCKET, contentPath, storedWebcams, TWINT_KEY, twintLink, type Article, type ArticleCard, type ArticleKind, type GuestbookEntry, type GalleryItem, type PageKey, type Webcam } from './site-content';
 
 /** Öffentlicher Lesezugriff auf die Rubriken; nur was die Zugriffsregeln freigeben. */
@@ -52,6 +53,10 @@ export async function readAnnouncement() {
 
 export async function readWhiteChristmas() {
   return storedWhiteChristmas(await readContent(WHITE_CHRISTMAS_KEY));
+}
+
+export async function readChristmasFlight() {
+  return storedChristmasFlight(await readContent(CHRISTMAS_FLIGHT_KEY));
 }
 
 export async function readPageText(key: PageKey): Promise<string> {

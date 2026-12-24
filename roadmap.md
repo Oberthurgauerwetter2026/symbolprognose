@@ -1,3 +1,8 @@
+## Weihnachtsgespann auf der Startseite
+- [x] Goldener Schlitten mit Weihnachtsmann, Rentieren und feinem Schneeflockenschweif; langsamer Hin-/Rückweg auf Handy über dem Wetter und Desktop in der Regionskarte, ohne Änderung an Einbettungen.
+- [x] Redaktion → Inhalte → Weihnachten: eigener Ein-/Ausschalter und Weihnachtsjahr; 2026 eingeschaltet, nur 24.–26. Dezember Schweizer Zeit; nächstes Jahr ausdrücklich aktivierbar.
+- [x] Sechs Datumstests und Build OK; echte öffentliche Einstellung, geladenes Bild, Hin-/Rückweg, Pause/Fortsetzen, Ortssuche und reduzierte Bewegung auf 1280/402 px geprüft. Echter Redaktions-Speichervorgang und echtes Smartphone nicht geprüft; nicht veröffentlicht.
+
 ## Wetterbericht: Texte beim Ausgabenwechsel erhalten
 - [x] Tagesprognose und eigene Aussichtstagsnamen beim Wechsel vom Vorabend erhalten; Feiertagsnamen über ihren bekannten Prognosezeitraum zuordnen, ohne feste Feiertagsliste.
 - [x] 40 Berichtstests und Build OK; 1280/402 px mit kontrollierten Berichtsdaten: Öffnen, Tagsüber, Rückgängig, Neuladen und Versionsauswahl geprüft. Keine produktiven Berichtsinhalte gespeichert oder veröffentlicht; echte Anmeldung und echtes Smartphone nicht geprüft.
