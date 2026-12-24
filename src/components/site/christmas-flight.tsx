@@ -1,5 +1,4 @@
 import { useEffect, useId, useState, type CSSProperties } from 'react';
-import { Pause, Play } from 'lucide-react';
 import { christmasFlightLive, type ChristmasFlightSettings } from '@/lib/christmas-flight';
 import sleigh from '@/assets/weihnachtsmann-goldener-schlitten.png.asset.json';
 
@@ -32,7 +31,6 @@ function WalkingSleigh() {
 /** Decoration only: never intercept map or location interactions. */
 export function ChristmasFlight({ settings, preview = false }: { settings: ChristmasFlightSettings; preview?: boolean }) {
   const [live, setLive] = useState(false);
-  const [paused, setPaused] = useState(false);
   const [calm, setCalm] = useState(false);
   useEffect(() => {
     const update = () => setLive(preview || christmasFlightLive(settings, Date.now()));
@@ -45,7 +43,7 @@ export function ChristmasFlight({ settings, preview = false }: { settings: Chris
     return () => { clearInterval(timer); motion.removeEventListener('change', reduce); document.removeEventListener('visibilitychange', update); };
   }, [settings.active, settings.year, preview]);
   if (!live) return null;
-  return <div className="christmas-flight" data-testid="christmas-flight" data-paused={paused || calm ? 'true' : 'false'}>
+  return <div className="christmas-flight" data-testid="christmas-flight" data-paused={calm ? 'true' : 'false'}>
     <div className="christmas-flight-track" aria-hidden="true"><div className="christmas-flight-team">
       <svg className="christmas-flight-trail" viewBox="0 0 130 65" fill="none">
         {Array.from({ length: 17 }, (_, i) => <g key={i} className="christmas-flight-flake" style={{ animationDelay: `${-i * .31}s`, '--flake-drift': `${12 + i % 4 * 3}px` } as CSSProperties} transform={`translate(${8 + i * 7},${12 + (i * 17) % 36})`} opacity={.2 + i / 24}>
@@ -54,6 +52,5 @@ export function ChristmasFlight({ settings, preview = false }: { settings: Chris
       </svg>
       <WalkingSleigh />
     </div></div>
-    {!calm && <button type="button" className="christmas-flight-toggle" aria-label={paused ? 'Weihnachtsanimation fortsetzen' : 'Weihnachtsanimation anhalten'} onClick={() => setPaused(p => !p)}>{paused ? <Play aria-hidden /> : <Pause aria-hidden />}</button>}
   </div>;
 }

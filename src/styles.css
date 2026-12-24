@@ -963,8 +963,6 @@ main:focus { outline: none; }
 .christmas-flight-legs { transform-box: view-box; animation: christmas-gallop 1.4s ease-in-out infinite; }
 .christmas-flight-trail { position: absolute; width: 104px; height: 52px; right: calc(100% - 12px); top: 12px; overflow: visible; }
 .christmas-flight-flake { animation: christmas-snow 3.8s ease-in-out infinite; }
-.christmas-flight-toggle { position: absolute; right: 3px; bottom: 3px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: #183f6baa; color: #fff; pointer-events: auto; }
-.christmas-flight-toggle svg { width: 12px; height: 12px; }
 .christmas-flight[data-paused="true"] * { animation-play-state: paused; }
 @keyframes christmas-crossing { 0%, 100% { transform: translateX(8px); } 48%, 52% { transform: translateX(calc(100% - var(--team-width) - 8px)); } }
 @keyframes christmas-turn { 0%, 48% { transform: scaleX(1); } 49% { transform: scaleX(0); } 50%, 98% { transform: scaleX(-1); } 99% { transform: scaleX(0); } 100% { transform: scaleX(1); } }
