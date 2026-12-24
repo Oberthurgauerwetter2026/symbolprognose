@@ -1988,7 +1988,9 @@ function RadarLegendStrip({ bare, open, onHeight }: { bare: boolean; open: boole
   const rainGradientStops = displayScale.map((s, i) => {
     const a = (i * 100) / displayScale.length;
     const b = ((i + 1) * 100) / displayScale.length;
-    return `rgb(${s.rgb.join(",")}) ${a.toFixed(2)}% ${b.toFixed(2)}%`;
+    return bare
+      ? `rgb(${s.rgb.join(",")}) ${a.toFixed(2)}% ${b.toFixed(2)}%`
+      : `rgb(${s.rgb.join(",")}) ${a.toFixed(2)}%`;
   });
   const short: Record<string, string> = { "Gefrierender Regen": "Glatteis" };
   return (
@@ -2001,6 +2003,7 @@ function RadarLegendStrip({ bare, open, onHeight }: { bare: boolean; open: boole
       inert={!open}
       className={cn(
         "radar-legend absolute inset-x-3 z-[460] mx-auto",
+        !bare && "map-legend-glass",
         bare ? "bottom-[4.5rem]" : "bottom-3",
       )}
     >

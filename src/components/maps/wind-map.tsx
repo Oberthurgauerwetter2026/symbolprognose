@@ -1279,25 +1279,25 @@ function WindMapInner({
         </button>}
 
         {legendOpen && (
-          <div className="absolute right-[3.75rem] top-3 z-[450] w-44 rounded-2xl border border-neutral-200/80 bg-white/95 p-3 text-[11px] text-neutral-700 shadow-xl backdrop-blur-md">
+          <div data-map-legend aria-label="Windlegende" className="map-legend-glass wind-legend absolute right-[3.75rem] top-3 z-[450] w-44 max-w-[calc(100%-5rem)] p-3">
             <div className="mb-2 flex items-center justify-between">
-              <span className="text-xs font-semibold text-neutral-900">{measure === "speed" ? "Mittelwind km/h" : "Böen km/h"}</span>
+              <span className="text-[13px] font-semibold">{measure === "speed" ? "Mittelwind km/h" : "Böen km/h"}</span>
               <button
                 type="button"
                 aria-label="Legende schliessen"
                 onClick={() => setLegendOpen(false)}
-                className="rounded-md p-0.5 text-neutral-500 hover:bg-neutral-100"
+                className="wind-legend-close"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
             </div>
             {[...WIND_SCALE].reverse().map((s) => (
-              <div key={s.v} className="flex items-center gap-1.5">
+              <div key={s.v} className="wind-legend-row">
                 <span
-                  className="inline-block h-3 w-5 rounded"
+                  className="inline-block h-3 w-5 shrink-0 rounded-sm"
                   style={{ background: `rgb(${s.rgb.join(",")})` }}
                 />
-                <span className="tabular-nums text-neutral-600">{s.label}</span>
+                <span className="tabular-nums">{s.label}</span>
               </div>
             ))}
           </div>

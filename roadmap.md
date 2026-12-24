@@ -1,3 +1,7 @@
+## Kartenlegenden: Premium Glass
+- [x] Nur Regen-/Neuschneesummen-, Radar- und Windlegenden gestalten; bestehende Farben, Werte und Steuerungen erhalten.
+- [x] 320/402/1280 px im Browser: Regen/Schnee-Umschaltung, unveränderte Skalenwerte, überlappungsfreie Summenwerte, Radar-/Windlegende öffnen/schliessen und Platzbedarf geprüft; Build OK. Echtes Smartphone nicht geprüft; nicht veröffentlicht.
+
 ## Weihnachtsgespann auf der Startseite
 - [x] Goldener Schlitten mit Weihnachtsmann, Rentieren und feinem Schneeflockenschweif; langsamer Hin-/Rückweg auf Handy über dem Wetter und Desktop in der Regionskarte, ohne Änderung an Einbettungen.
 - [x] Redaktion → Inhalte → Weihnachten: eigener Ein-/Ausschalter und Weihnachtsjahr; 2026 eingeschaltet, nur 24.–26. Dezember Schweizer Zeit; nächstes Jahr ausdrücklich aktivierbar.

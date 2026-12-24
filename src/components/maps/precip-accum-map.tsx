@@ -18,7 +18,7 @@ import { LAKE, LAKE_FULL, SWITZERLAND, THURGAU, OUTSIDE_MASK, OUTSIDE_CH_MASK, R
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { History, ChartNoAxesCombined, MapPin, Snowflake, Plus, Minus, Info } from "lucide-react";
+import { History, ChartNoAxesCombined, MapPin, Snowflake, Droplets, Plus, Minus, Info } from "lucide-react";
 
 
 // Gleiche Karte wie Radar, aber näher auf den Oberthurgau gezoomt.
@@ -404,25 +404,27 @@ function PrecipAccumMapInner({ values, gridLat, gridLon, mode, hours, sourceLabe
           </Popover>}
 
           {/* Schlanker Legenden-Streifen (Radar-Stil) */}
-          <div data-map-legend className="sums-legend pointer-events-none absolute bottom-2 left-1/2 z-[500] flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-2 rounded-2xl bg-white/90 px-3 py-1.5 shadow-md ring-1 ring-black/5 backdrop-blur-md">
-            <div className="w-52 sm:w-64">
+          <div data-map-legend aria-label={mode === "snow" ? "Neuschneelegende" : "Regensummenlegende"} className="sums-legend map-legend-glass pointer-events-none absolute bottom-3 left-1/2 z-[500] -translate-x-1/2">
+            <span className="sums-legend-title">
+              {mode === "snow" ? <Snowflake aria-hidden="true" /> : <Droplets aria-hidden="true" />}
+              <span>{mode === "snow" ? "Neuschnee" : "Regen"} ({unit})</span>
+            </span>
+            <div className="sums-legend-scale">
               <div
-                className="h-2 rounded-full"
-                style={{ backgroundImage: `linear-gradient(to right, ${classes.map((c, i) => `rgb(${c.rgb.join(",")}) ${(i * 100) / classes.length}% ${((i + 1) * 100) / classes.length}%`).join(", ")})` }}
+                className="map-legend-colour-bar"
+                style={{ backgroundImage: `linear-gradient(to right, ${classes.map((c, i) => `rgb(${c.rgb.join(",")}) ${(i * 100) / (classes.length - 1)}%`).join(", ")})` }}
               />
-              <div className="relative mt-0.5 h-3">
-                {classes.map((c, i) => (
+              <div className="sums-legend-labels">
+                {classes.map((c) => (
                   <span
                     key={c.min}
-                    className={`absolute top-0 text-[9px] tabular-nums text-neutral-500 ${i === 0 ? "" : "-translate-x-1/2"}`}
-                    style={{ left: `${(i * 100) / classes.length}%` }}
+                    className="tabular-nums"
                   >
                     {c.label}
                   </span>
                 ))}
               </div>
             </div>
-            <span className="text-[9px] font-semibold text-neutral-500">{unit}</span>
           </div>
         </div>
         <SourceFooter {...(!compactInfo && updatedLabel ? { updated: updatedLabel } : {})} map data={compactInfo ? (dataLabel.includes("eigene") ? "eigene Stationen, MeteoSchweiz" : "MeteoSchweiz") : dataLabel}>
