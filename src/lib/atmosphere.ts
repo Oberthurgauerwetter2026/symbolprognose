@@ -143,6 +143,9 @@ export const THETA_STOPS = [[-10,[90,20,150]],[-4,[45,70,220]],[0,[0,150,245]],[
 export const thetaRgb = (t: number) => ramp(THETA_STOPS, t);
 export const airTempRgb = (t: number) => ramp(TEMP_STOPS, t);
 export const speedRgb = (kmh: number) => ramp(SPEED_STOPS, kmh);
+/** Wind speed colours for moving particles on a dark sky: same order as the wind scale, but bright from the weakest wind on. */
+export const FLOW_SPEED_STOPS = [[0,[170,226,236]],[15,[90,222,214]],[30,[110,232,120]],[50,[244,228,70]],[75,[255,160,50]],[100,[255,86,70]],[140,[242,96,224]],[200,[252,220,255]]] as const;
+export const flowSpeedRgb = (kmh: number) => ramp(FLOW_SPEED_STOPS, kmh);
 /** Relative humidity in % to colour: brown dry, blue moist. */
 export const humidityRgb = (rh: number) => ramp(HUMIDITY_STOPS, rh);
 const COMPASS = ['N','NO','O','SO','S','SW','W','NW'];

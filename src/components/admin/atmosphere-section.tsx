@@ -1,14 +1,14 @@
 import { createContext, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { atPressure, thetaW, type AirHour } from '@/lib/atmosphere';
+import { atPressure, flowSpeedRgb, thetaW, type AirHour } from '@/lib/atmosphere';
 import { airProfile, pressureAtHeight } from '@/lib/convection';
-import { lowInversions } from '@/lib/atmosphere-contours';
+import { blendClose, inversionMask, refineColumns, refinePositions } from '@/lib/atmosphere-contours';
 import { buildAirFlowField, FULL_WINDOW, panRouteWindow, sectionLabels, zoomRouteWindow, type RouteWindow } from '@/lib/atmosphere-section';
 import type { Sample } from '@/lib/snowcast';
 import { WindFlow } from '@/components/snowcast/wind-flow';
 import { Barb, ChartPlain, fitHeight } from './atmosphere-charts';
-import { CloudLayer, FieldImage, HUM_TONE, IsoLines, TEMP_TONE, THETA_TONE, WIND_TONE } from './atmosphere-iso';
+import { CloudLayer, FieldImage, HUM_TONE, InversionBand, IsoLines, TEMP_TONE, THETA_TONE, WIND_TONE } from './atmosphere-iso';
 import { ProbeLayer } from './atmosphere-probe';
 
 export type SpatialMode = 'temp' | 'wind' | 'flow' | 'moist' | 'theta' | 'low';
@@ -16,6 +16,8 @@ export type SpatialMode = 'temp' | 'wind' | 'flow' | 'moist' | 'theta' | 'low';
 export const AirZoom = createContext<{ win: RouteWindow; set: (fn: (w: RouteWindow) => RouteWindow) => void }>({ win: FULL_WINDOW, set: () => {} });
 const W = 960, H = 430, L = 65, R = 66, T = 25, B = 65;
 const BARBS = [950, 925, 850, 800, 700, 600, 500];
+/** Drawn columns per model column: the fields curve through the sparse route points instead of standing as one block each. */
+const FINE = 4;
 const LABEL = { theta: 'θw', temp: 'Temperatur', wind: 'Wind', flow: 'Wind · Strömung', low: 'Untere Schichten', moist: 'Wolken & Feuchte' } as const;
 
 /** Same route, instant and zoom window in every spatial product; 6000 m focus (3000 m for low) with fixed m/hPa axes. */
@@ -48,16 +50,25 @@ export function SpatialSection({ columns, samples, marks, terrain, mode }: { col
   const data = useMemo(() => {
     const heights = Array.from({ length: rows + 1 }, (_, i) => i / rows * top);
     const profiles = columns.map(h => h ? airProfile(h) : []);
-    if (mode === 'flow') return { heights, profiles, temp: [] as (number | null)[][], value: [] as (number | null)[][], cloud: null };
+    if (mode === 'flow') return { heights, profiles, temp: [] as (number | null)[][], value: [] as (number | null)[][], cloud: null, inversion: null };
     const grid = (pick: (a: NonNullable<ReturnType<typeof atPressure>>) => number | null) => profiles.map(profile => heights.map(z => {
       const p = pressureAtHeight(profile, Math.max(z, profile[0]?.z ?? 0)), a = p === null ? null : atPressure(profile, p);
       return a ? pick(a) : null;
     }));
-    const temp = grid(a => a.t);
-    const value = mode === 'wind' ? grid(a => a.ws) : damp ? grid(a => a.rh) : mode === 'theta' ? grid(a => { const v = thetaW(a.t, a.rh, a.p); return v === null ? null : v - 273.15; }) : temp;
-    return { heights, profiles, temp, value, cloud: damp ? grid(a => a.cc ?? 0) : null };
-  }, [columns, mode, top, damp, rows]);
+    // Humidity and cloud of route places standing much closer than the usual spacing merge, so one narrow column does not stand out as a pillar.
+    const kms = samples.map(s => s.km), sigma = 0.4 * (kms.at(-1)! - kms[0]!) / Math.max(1, kms.length - 1);
+    const soft = (g: (number | null)[][]) => blendClose(g, kms, sigma);
+    const temp = refineColumns(grid(a => a.t), FINE);
+    const value = mode === 'wind' ? refineColumns(grid(a => a.ws), FINE) : damp ? refineColumns(soft(grid(a => a.rh)), FINE) : mode === 'theta' ? refineColumns(grid(a => { const v = thetaW(a.t, a.rh, a.p); return v === null ? null : v - 273.15; }), FINE) : temp;
+    // The model has no cloud value between the ground and its lowest pressure level: the lowest value reaches down, as in the time view, so fog is not cut off above the valley floor.
+    const cloud = damp ? refineColumns(soft(profiles.map(profile => { const low = profile.find(l => l.cc != null); return heights.map(z => {
+      const p = pressureAtHeight(profile, Math.max(z, profile[0]?.z ?? 0)), a = p === null ? null : atPressure(profile, p);
+      return a ? a.cc ?? (low && a.z <= low.z ? low.cc ?? 0 : 0) : null;
+    }); })), FINE) : null;
+    return { heights, profiles, temp, value, cloud, inversion: mode === 'low' ? inversionMask(temp) : null };
+  }, [columns, samples, mode, top, damp, rows]);
   const xs = useMemo(() => samples.map(s => L + (s.km - km0) / spanKm * plotW), [samples, km0, spanKm, plotW]);
+  const fx = useMemo(() => refinePositions(xs, FINE), [xs]);
   const ys = useMemo(() => data.heights.map(z => HH - B - z / top * plotH), [data.heights, top, HH, plotH]);
   const scale = plain ? 0.6 : 1.5, font = plain ? 18 : 13, tone = mode === 'wind' ? WIND_TONE : damp ? HUM_TONE : mode === 'theta' ? THETA_TONE : TEMP_TONE;
   const surface = useMemo(() => terrain?.length ? terrain : samples.flatMap((s, i) => { const z = columns[i]?.surface?.z; return z == null ? [] : [{ km: s.km, z }]; }), [terrain, samples, columns]);
@@ -93,18 +104,17 @@ export function SpatialSection({ columns, samples, marks, terrain, mode }: { col
     <svg role="img" aria-label={`Strecken-Höhenschnitt: ${LABEL[mode]}`} data-testid={`air-spatial-${mode}`} viewBox={`0 0 ${W} ${HH}`} className="block h-full w-full">
       <defs>
         <clipPath id={id}><rect x={L} y={T} width={plotW} height={plotH} /></clipPath>
-        <pattern id={`${id}-inv`} width="10" height="10" patternUnits="userSpaceOnUse"><path d="M0 10L10 0" stroke="#fde047" strokeWidth="1.1" /></pattern>
         <linearGradient id={`${id}-sky`} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#0b1324" /><stop offset="100%" stopColor="#1e293b" /></linearGradient>
       </defs>
       <g clipPath={`url(#${id})`}>
-        {mode === 'flow' ? <rect x={L} y={T} width={plotW} height={plotH} fill={`url(#${id}-sky)`} /> : <FieldImage xs={xs} ys={ys} grid={data.value} tone={tone} scale={scale} clipX={clipX} smooth={damp} />}
-        {data.cloud ? <CloudLayer xs={xs} ys={ys} grid={data.cloud} scale={scale} clipX={clipX} /> : null}
-        {mode === 'flow' ? null : damp ? <IsoLines xs={xs} ys={ys} grid={data.value} step={10} labelStep={10} levels={[70, 90]} size={font} bold={() => false} halo suffix=" %" />
-          : mode === 'wind' ? <IsoLines xs={xs} ys={ys} grid={data.value} step={10} labelStep={20} size={font} bold={v => v > 0 && v % 50 === 0} halo />
-          : mode === 'theta' ? <IsoLines xs={xs} ys={ys} grid={data.value} step={2} labelStep={plain ? 8 : 4} size={font} bold={() => false} />
-          : <IsoLines xs={xs} ys={ys} grid={data.value} step={5} labelStep={plain ? 10 : 5} size={font} />}
-        {damp ? <IsoLines xs={xs} ys={ys} grid={data.temp} step={mode === 'low' ? 1 : 5} labelStep={mode === 'low' ? 2 : 5} size={font} {...(mode === 'moist' ? { levels: [0], suffix: ' °C', nudge: 2 } : {})} boldTone="#38bdf8" /> : null}
-        {mode === 'low' ? data.profiles.flatMap((p, i) => lowInversions(p).filter(v => v.base < top).map(v => <rect key={`${i}-${v.base}`} data-low-inversion x={mid(i, -1)} y={y(v.top)} width={Math.max(1, mid(i, 1) - mid(i, -1))} height={Math.max(1, y(v.base) - y(v.top))} fill={`url(#${id}-inv)`} />)) : null}
+        {mode === 'flow' ? <rect x={L} y={T} width={plotW} height={plotH} fill={`url(#${id}-sky)`} /> : <FieldImage xs={fx} ys={ys} grid={data.value} tone={tone} scale={scale} clipX={clipX} />}
+        {data.cloud ? <CloudLayer xs={fx} ys={ys} grid={data.cloud} scale={scale} clipX={clipX} smooth={false} /> : null}
+        {mode === 'flow' ? null : damp ? <IsoLines xs={fx} ys={ys} grid={data.value} step={10} labelStep={10} levels={[70, 90]} size={font} bold={() => false} halo suffix=" %" />
+          : mode === 'wind' ? <IsoLines xs={fx} ys={ys} grid={data.value} step={10} labelStep={20} size={font} bold={v => v > 0 && v % 50 === 0} halo />
+          : mode === 'theta' ? <IsoLines xs={fx} ys={ys} grid={data.value} step={2} labelStep={plain ? 8 : 4} size={font} bold={() => false} />
+          : <IsoLines xs={fx} ys={ys} grid={data.value} step={5} labelStep={plain ? 10 : 5} size={font} />}
+        {damp ? <IsoLines xs={fx} ys={ys} grid={data.temp} step={mode === 'low' ? 1 : 5} labelStep={mode === 'low' ? 2 : 5} size={font} {...(mode === 'moist' ? { levels: [0], suffix: ' °C', nudge: 2 } : {})} boldTone="#38bdf8" /> : null}
+        {data.inversion ? <InversionBand xs={fx} ys={ys} grid={data.inversion} scale={scale} clipX={clipX} /> : null}
         {surfaces.map(s => s.d ? s.p === 850 ? <path key={s.p} data-testid="air-spatial-850" d={s.d} fill="none" stroke="#fbbf24" strokeWidth="2" strokeDasharray="8 5" /> : <path key={s.p} data-surface={s.p} d={s.d} fill="none" stroke={damp || isWind ? '#f8fafc' : '#0f172a'} strokeWidth="1" strokeDasharray="3 4" opacity="0.65" /> : null)}
         <g style={mode === 'temp' || mode === 'theta' ? { color: '#0f172a' } : undefined}>
           {mode === 'moist' || mode === 'flow' ? null : columns.map((h, i) => windCols.has(i) && h ? h.levels.filter(l => l.z < top - 120 && l.z > (h.surface?.z ?? 0) + 150 && BARBS.includes(l.p)).map(l => <Barb key={`${i}-${l.p}`} level={l} x={xs[i]!} py={() => y(l.z)} halo={damp || mode === 'wind'} />) : null)}
@@ -119,6 +129,6 @@ export function SpatialSection({ columns, samples, marks, terrain, mode }: { col
       {sectionLabels(marks, total, plotW, plain, win).map(({ mark: m, row, anchor }) => <text key={m.name} x={x(m.km)} y={HH - 38 + row * 22} textAnchor={anchor} fontSize={plain ? 19 : 13} fill="currentColor">{m.name}</text>)}
       <ProbeLayer xs={xs} hours={columns} y={z => y(z)} height={HH - B} right={W - R} mode={mode} fromY={yy => (HH - B - yy) / plotH * top} />
     </svg>
-    {flowField && flowBox ? <div className="pointer-events-none absolute inset-0"><WindFlow field={flowField} left={flowBox.left} top={flowBox.top} width={flowBox.width} height={flowBox.height} /></div> : null}
+    {flowField && flowBox ? <div className="pointer-events-none absolute inset-0"><WindFlow field={flowField} left={flowBox.left} top={flowBox.top} width={flowBox.width} height={flowBox.height} speedTone={flowSpeedRgb} /></div> : null}
   </div>;
 }

@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useId, useMemo } from 'react';
 import { airTempRgb, humidityRgb, speedRgb, thetaRgb } from '@/lib/atmosphere';
 import { bandTone, contourSegments, fieldAt, smoothFieldAt } from '@/lib/atmosphere-contours';
 
@@ -88,6 +88,22 @@ export function IsoOutline({ xs, ys, grid, level, width = 1.2, stroke = '#0f172a
   return d ? <path data-iso-outline={level} d={d} fill="none" stroke={stroke} strokeWidth={width} strokeLinecap="round" opacity={opacity} /> : null;
 }
 /** Model cloud as a soft, natural density field without hard blocky edges. */
-export function CloudLayer({ scale, clipX, ...f }: Field & { scale?: number; clipX?: [number, number] }) {
-  return <g data-testid="air-cloud-field"><FieldImage {...f} tone={CLOUD_TONE} smooth {...(scale ? { scale } : {})} {...(clipX ? { clipX } : {})} /></g>;
+export function CloudLayer({ scale, clipX, smooth = true, ...f }: Field & { scale?: number; clipX?: [number, number]; smooth?: boolean }) {
+  return <g data-testid="air-cloud-field"><FieldImage {...f} tone={CLOUD_TONE} smooth={smooth} {...(scale ? { scale } : {})} {...(clipX ? { clipX } : {})} /></g>;
+}
+
+const INV_TONE = (v: number): readonly number[] | null => { if (v <= 0.6) return null; const t = Math.min(1, (v - 0.6) / 0.4); return [255, 255, 255, Math.round(255 * t * t * (3 - 2 * t))]; };
+/** Hatched inversion layers as one continuous band: `grid` is the strength from `inversionMask`, drawn as a soft mask over crisp hatching instead of one box per column. */
+export function InversionBand({ xs, ys, grid, scale, clipX }: Field & { scale?: number; clipX?: [number, number] }) {
+  const id = useId();
+  if (xs.length < 2 || ys.length < 2 || !grid.some(col => col.some(v => v))) return null;
+  const x0 = Math.max(xs[0]!, clipX?.[0] ?? -Infinity), x1 = Math.min(xs.at(-1)!, clipX?.[1] ?? Infinity), top = Math.min(ys[0]!, ys.at(-1)!), height = Math.abs(ys.at(-1)! - ys[0]!);
+  if (x1 <= x0 || height <= 0) return null;
+  return <g data-low-inversion>
+    <defs>
+      <pattern id={`${id}-hatch`} width="10" height="10" patternUnits="userSpaceOnUse"><path d="M-1 11L11 -1M-1 1L1 -1M9 11L11 9" stroke="#fde047" strokeWidth="1.2" /></pattern>
+      <mask id={`${id}-mask`} maskUnits="userSpaceOnUse" x={x0} y={top} width={x1 - x0} height={height}><FieldImage xs={xs} ys={ys} grid={grid} tone={INV_TONE} {...(scale ? { scale } : {})} {...(clipX ? { clipX } : {})} /></mask>
+    </defs>
+    <rect x={x0} y={top} width={x1 - x0} height={height} fill={`url(#${id}-hatch)`} mask={`url(#${id}-mask)`} />
+  </g>;
 }

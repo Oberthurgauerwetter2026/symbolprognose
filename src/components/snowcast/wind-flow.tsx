@@ -8,6 +8,8 @@ export type FlowField = {
   along: Float32Array;
   /** Lokale Lufttemperatur in °C, unabhängig von der Schneefallgrenze; NaN ohne Daten. */
   temperature: Float32Array;
+  /** Gesamte Windstärke in km/h für die Einfärbung nach Stärke; fehlt beim öffentlichen SnowCast. */
+  speed?: Float32Array;
   /** Geländeoberkante je Spalte in px ab Oberkante und ihre geglättete Neigung (px/px). */
   groundY: Float32Array; slope: Float32Array;
   /** Höhenmeter je Bildschirm-px. */
@@ -17,7 +19,7 @@ export type FlowField = {
 const TRAIL = 26, TICK = 0.04, CALM = 1.5;
 // Schweif von hinten nach vorn: Abstand zum Kopf, Deckkraft, Strichstärke
 const BANDS = [[18, 99, 0.07, 0.7], [10, 18, 0.14, 0.85], [5, 10, 0.27, 1], [0, 5, 0.46, 1.2]] as const;
-type Particle = { x: number; y: number; u: number; temperature: number; age: number; max: number; dying: boolean; acc: number; hx: number[]; hy: number[] };
+type Particle = { x: number; y: number; u: number; temperature: number; speed: number; age: number; max: number; dying: boolean; acc: number; hx: number[]; hy: number[] };
 
 export function sampleFlow(f: FlowField, x: number, y: number, w: number, h: number) {
   const gx = Math.max(0, Math.min(1, x / w)) * (f.nx - 1), gy = Math.max(0, Math.min(1, y / h)) * (f.ny - 1);
@@ -28,16 +30,16 @@ export function sampleFlow(f: FlowField, x: number, y: number, w: number, h: num
     return mix(mix(v(i0, j0), v(i1, j0), fx), mix(v(i0, j1), v(i1, j1), fx), fy);
   };
   const g0 = f.groundY[i0] ?? h, g1 = f.groundY[i1] ?? h, s0 = f.slope[i0] ?? 0, s1 = f.slope[i1] ?? 0;
-  return { along: interpolate(f.along), ground: g0 + (g1 - g0) * fx, slope: s0 + (s1 - s0) * fx, temperature: interpolate(f.temperature) };
+  return { along: interpolate(f.along), ground: g0 + (g1 - g0) * fx, slope: s0 + (s1 - s0) * fx, temperature: interpolate(f.temperature), speed: f.speed ? interpolate(f.speed) : NaN };
 }
 
 /**
  * Windteilchen wie auf der Windkarte: Sie behalten ihren Ort und folgen jedem Bild dem aktuellen Feld,
  * damit ein Zeitwechsel sie nur umlenkt und nie zurückspringen lässt.
  */
-export function WindFlow({ field, left, top, width, height }: { field: FlowField; left: number; top: number; width: number; height: number }) {
-  const canvas = useRef<HTMLCanvasElement>(null), live = useRef(field), still = useRef<(() => void) | null>(null);
-  live.current = field;
+export function WindFlow({ field, left, top, width, height, speedTone }: { field: FlowField; left: number; top: number; width: number; height: number; /** Färbt nach Windstärke statt Temperatur und zeichnet kräftiger; nur für die interne Analyse. */ speedTone?: (kmh: number) => readonly number[] }) {
+  const canvas = useRef<HTMLCanvasElement>(null), live = useRef(field), still = useRef<(() => void) | null>(null), toneRef = useRef(speedTone);
+  live.current = field; toneRef.current = speedTone;
   useEffect(() => {
     const cv = canvas.current; if (!cv || width <= 0 || height <= 0) return;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -53,11 +55,11 @@ export function WindFlow({ field, left, top, width, height }: { field: FlowField
       for (let k = 0; k < 4; k++) {
         p.x = rnd() * width; p.y = rnd() * height;
         const s = sampleFlow(live.current, p.x, p.y, width, height);
-        if (p.y < s.ground - 6 && Number.isFinite(s.along)) { p.u = s.along; p.temperature = s.temperature; return; }
+        if (p.y < s.ground - 6 && Number.isFinite(s.along)) { p.u = s.along; p.temperature = s.temperature; p.speed = s.speed; return; }
       }
       p.u = 0; p.dying = true;
     };
-    const particles = Array.from({ length: count }, () => { const p: Particle = { x: 0, y: 0, u: 0, temperature: NaN, age: 0, max: 0, dying: false, acc: 0, hx: [], hy: [] }; spawn(p); return p; });
+    const particles = Array.from({ length: count }, () => { const p: Particle = { x: 0, y: 0, u: 0, temperature: NaN, speed: NaN, age: 0, max: 0, dying: false, acc: 0, hx: [], hy: [] }; spawn(p); return p; });
     const advance = (dt: number) => {
       const f = live.current, turn = 1 - Math.exp(-dt * 6);
       for (const p of particles) {
@@ -68,6 +70,7 @@ export function WindFlow({ field, left, top, width, height }: { field: FlowField
           else {
             p.u += (s.along - p.u) * turn;
             p.temperature = Number.isFinite(p.temperature) && Number.isFinite(s.temperature) ? p.temperature + (s.temperature - p.temperature) * turn : s.temperature;
+            p.speed = Number.isFinite(p.speed) && Number.isFinite(s.speed) ? p.speed + (s.speed - p.speed) * turn : s.speed;
             if (Math.abs(p.u) < CALM && p.age > 0.4) p.dying = true;
             const { dx, dy } = flowStep(p.u, s.slope, (s.ground - p.y) * f.mPerPx, dt);
             p.x += dx; p.y += dy;
@@ -83,8 +86,9 @@ export function WindFlow({ field, left, top, width, height }: { field: FlowField
     const draw = () => {
       ctx.clearRect(0, 0, width, height);
       for (const p of particles) {
-        if (!Number.isFinite(p.temperature)) continue;
-        const tone = windRgb(p.temperature).join(",");
+        const bySpeed = toneRef.current, strong = bySpeed && Number.isFinite(p.speed);
+        if (!strong && !Number.isFinite(p.temperature)) continue;
+        const tone = (strong ? bySpeed(p.speed) : windRgb(p.temperature)).join(",");
         for (const [d0, d1, alpha, lw] of BANDS) {
           const m = p.hx.length + (p.dying ? 0 : 1), from = m - 1 - d0, to = Math.max(0, m - 1 - d1);
           if (m < 2 || from <= to) continue;
@@ -93,7 +97,7 @@ export function WindFlow({ field, left, top, width, height }: { field: FlowField
             const px = j < p.hx.length ? p.hx[j]! : p.x, py = j < p.hy.length ? p.hy[j]! : p.y;
             if (j === from) ctx.moveTo(px, py); else ctx.lineTo(px, py);
           }
-          ctx.strokeStyle = `rgba(${tone},${alpha})`; ctx.lineWidth = lw; ctx.stroke();
+          ctx.strokeStyle = `rgba(${tone},${strong ? Math.min(1, alpha * 1.9) : alpha})`; ctx.lineWidth = strong ? lw * 1.6 : lw; ctx.stroke();
         }
       }
     };
@@ -112,6 +116,6 @@ export function WindFlow({ field, left, top, width, height }: { field: FlowField
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [width, height]);
-  useEffect(() => { still.current?.(); }, [field]);
+  useEffect(() => { still.current?.(); }, [field, speedTone]);
   return <canvas ref={canvas} data-testid="snowcast-wind" className="pointer-events-none absolute" style={{ left, top, width, height }} aria-hidden />;
 }

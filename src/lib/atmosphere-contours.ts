@@ -85,3 +85,61 @@ export function lowInversions(profile: { z: number; t: number }[], minDT = 0.3):
   if (open && open.dT >= minDT) out.push(open);
   return out;
 }
+
+/** Extra columns between the model columns: a Catmull-Rom curve per row through every model value, clamped to its two neighbours, so the field bends smoothly without a value outside the modelled range. Missing values stay missing. */
+export function refineColumns(grid: Grid, factor: number): Grid {
+  if (factor <= 1 || grid.length < 2) return grid;
+  const out: Grid = [];
+  for (let i = 0; i + 1 < grid.length; i++) {
+    const p1 = grid[i]!, p2 = grid[i + 1]!, p0 = grid[i - 1] ?? p1, p3 = grid[i + 2] ?? p2;
+    for (let k = 0; k < factor; k++) {
+      const t = k / factor;
+      out.push(p1.map((b, j) => {
+        const c = p2[j];
+        if (k === 0 || b == null) return b ?? null;
+        if (c == null) return null;
+        const a = p0[j] ?? b, d = p3[j] ?? c;
+        const v = 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
+        return Math.min(Math.max(b, c), Math.max(Math.min(b, c), v));
+      }));
+    }
+  }
+  out.push([...grid.at(-1)!]);
+  return out;
+}
+/** Pixel positions of the columns `refineColumns` adds, evenly between their two model columns. */
+export function refinePositions(xs: number[], factor: number): number[] {
+  if (factor <= 1 || xs.length < 2) return xs;
+  const out: number[] = [];
+  for (let i = 0; i + 1 < xs.length; i++) for (let k = 0; k < factor; k++) out.push(xs[i]! + (xs[i + 1]! - xs[i]!) * k / factor);
+  out.push(xs.at(-1)!);
+  return out;
+}
+/** Strength 0..1 per row of temps[column][row] (rows rising in height) inside a layer warming with height: 1 from `minDT` in total, fading below it so a weakening inversion thins out instead of ending at a wall. */
+export function inversionMask(temps: Grid, minDT = 0.3): number[][] {
+  return temps.map(col => {
+    const mask = new Array<number>(col.length).fill(0);
+    let from = -1, dT = 0;
+    const close = (to: number) => { if (from >= 0) { const v = Math.min(1, dT / minDT); for (let j = from; j <= to; j++) mask[j] = v; } from = -1; dT = 0; };
+    for (let j = 1; j < col.length; j++) {
+      const a = col[j - 1], b = col[j];
+      if (a != null && b != null && b > a) { if (from < 0) from = j - 1; dT += b - a; } else close(j - 1);
+    }
+    close(col.length - 1);
+    return mask;
+  });
+}
+/** Distance-weighted mean of each column with its neighbours along the route (`pos` in km, Gaussian of width `sigma`): columns standing much closer than `sigma` merge into one soft band, columns further apart keep their own values. Missing values stay missing. */
+export function blendClose(grid: Grid, pos: number[], sigma: number): Grid {
+  if (sigma <= 0) return grid;
+  return grid.map((col, i) => col.map((v, j) => {
+    if (v == null) return null;
+    let sum = 0, weight = 0;
+    for (let k = 0; k < grid.length; k++) {
+      const d = (pos[k]! - pos[i]!) / sigma; if (Math.abs(d) > 3) continue;
+      const o = grid[k]![j]; if (o == null) continue;
+      const w = Math.exp(-0.5 * d * d); sum += o * w; weight += w;
+    }
+    return sum / weight;
+  }));
+}

@@ -71,23 +71,23 @@ export function sectionLabels(marks: {km:number;name:string}[], total: number, w
 /** Build a SnowCast-compatible wind particle field for the visible route window and height range. */
 export function buildAirFlowField(columns: (AirHour | null)[], samples: Sample[], surface: { km: number; z: number }[], km0: number, km1: number, top: number, plotH: number): FlowField | null {
   if (samples.length < 2 || plotH <= 0 || km1 <= km0) return null;
-  const NX = 48, NY = 28, along = new Float32Array(NX * NY), temperature = new Float32Array(NX * NY), groundY = new Float32Array(NX), slope = new Float32Array(NX);
+  const NX = 48, NY = 28, along = new Float32Array(NX * NY), temperature = new Float32Array(NX * NY), speed = new Float32Array(NX * NY), groundY = new Float32Array(NX), slope = new Float32Array(NX);
   const bearings = samples.map((s, i) => {
     const a = samples[Math.max(0, i - 1)]!, b = samples[Math.min(samples.length - 1, i + 1)]!;
     const dLon = (b.lon - a.lon) * Math.cos(((a.lat + b.lat) / 2) * Math.PI / 180), dLat = b.lat - a.lat;
     return (Math.atan2(dLon, dLat) * 180 / Math.PI + 360) % 360;
   });
   const levelsOf = columns.map((h, i) => {
-    if (!h) return [] as { z: number; u: number; t: number }[];
-    const br = bearings[i]!, pts: { z: number; u: number; t: number }[] = [];
-    if (h.surface && h.surface.ws !== null && h.surface.wd !== null) pts.push({ z: h.surface.z, u: sectionWind(h.surface.ws, h.surface.wd, br), t: h.surface.t });
-    for (const l of h.levels) if (l.ws !== null && l.wd !== null) pts.push({ z: l.z, u: sectionWind(l.ws, l.wd, br), t: l.t });
+    if (!h) return [] as { z: number; u: number; t: number; s: number }[];
+    const br = bearings[i]!, pts: { z: number; u: number; t: number; s: number }[] = [];
+    if (h.surface && h.surface.ws !== null && h.surface.wd !== null) pts.push({ z: h.surface.z, u: sectionWind(h.surface.ws, h.surface.wd, br), t: h.surface.t, s: h.surface.ws });
+    for (const l of h.levels) if (l.ws !== null && l.wd !== null) pts.push({ z: l.z, u: sectionWind(l.ws, l.wd, br), t: l.t, s: l.ws });
     return pts.sort((a, b) => a.z - b.z);
   });
-  const atZ = (pts: { z: number; u: number; t: number }[], z: number) => {
-    if (!pts.length) return { u: NaN, t: NaN };
+  const atZ = (pts: { z: number; u: number; t: number; s: number }[], z: number) => {
+    if (!pts.length) return { u: NaN, t: NaN, s: NaN };
     if (z <= pts[0]!.z) return pts[0]!;
-    for (let k = 1; k < pts.length; k++) if (z <= pts[k]!.z) { const a = pts[k - 1]!, b = pts[k]!, f = b.z > a.z ? (z - a.z) / (b.z - a.z) : 0; return { u: a.u + (b.u - a.u) * f, t: a.t + (b.t - a.t) * f }; }
+    for (let k = 1; k < pts.length; k++) if (z <= pts[k]!.z) { const a = pts[k - 1]!, b = pts[k]!, f = b.z > a.z ? (z - a.z) / (b.z - a.z) : 0; return { u: a.u + (b.u - a.u) * f, t: a.t + (b.t - a.t) * f, s: a.s + (b.s - a.s) * f }; }
     return pts.at(-1)!;
   };
   let si = 0, ti = 0;
@@ -103,8 +103,9 @@ export function buildAirFlowField(columns: (AirHour | null)[], samples: Sample[]
       const z = top * (1 - iy / (NY - 1)), a = atZ(levelsOf[si]!, z), b = atZ(levelsOf[si + 1]!, z);
       along[iy * NX + ix] = a.u + (b.u - a.u) * fx;
       temperature[iy * NX + ix] = a.t + (b.t - a.t) * fx;
+      speed[iy * NX + ix] = a.s + (b.s - a.s) * fx;
     }
   }
   for (let ix = 0; ix < NX; ix++) { const l = groundY[Math.max(0, ix - 1)]!, r = groundY[Math.min(NX - 1, ix + 1)]!; slope[ix] = (r - l) / Math.max(1, (ix === 0 || ix === NX - 1 ? 1 : 2) * (plotH / NY)); }
-  return { nx: NX, ny: NY, along, temperature, groundY, slope, mPerPx: top / plotH };
+  return { nx: NX, ny: NY, along, temperature, speed, groundY, slope, mPerPx: top / plotH };
 }

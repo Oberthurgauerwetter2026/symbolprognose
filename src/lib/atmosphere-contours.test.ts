@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { atHeight, contourSegments, lowInversions, bandValue, bandTone, fieldAt } from './atmosphere-contours';
+import { atHeight, contourSegments, lowInversions, bandValue, bandTone, fieldAt, blendClose, inversionMask, refineColumns, refinePositions } from './atmosphere-contours';
 
 describe('Isolinien und untere Schichten', () => {
   it('eine Isolinie schneidet die Zelle dort, wo der Wert linear erreicht wird', () => {
@@ -48,5 +48,33 @@ describe('Isolinien und untere Schichten', () => {
     expect(fieldAt(g, 0, 0.25)).toBe(2.5);
     expect(fieldAt(g, 1.2, 0)).toBeNull();
     expect(fieldAt([[0, null], [20, 30]], 0.5, 0.5)).toBeNull();
+  });
+});
+
+describe('weiche Streckenfelder', () => {
+  it('führt Zwischenspalten durch jeden Modellwert, ohne über die Nachbarwerte hinauszugehen', () => {
+    const fine = refineColumns([[0], [10], [100], [100]], 4);
+    expect(fine).toHaveLength(13);
+    expect([fine[0]![0], fine[4]![0], fine[8]![0], fine[12]![0]]).toEqual([0, 10, 100, 100]);
+    fine.slice(4, 9).forEach(col => { expect(col[0]!).toBeGreaterThanOrEqual(10); expect(col[0]!).toBeLessThanOrEqual(100); });
+    fine.slice(8).forEach(col => expect(col[0]).toBe(100));
+    expect(refinePositions([0, 40, 120], 4)).toEqual([0, 10, 20, 30, 40, 60, 80, 100, 120]);
+  });
+  it('erfindet neben fehlenden Modellwerten nichts', () => {
+    const fine = refineColumns([[5], [null], [7]], 2);
+    expect(fine.map(c => c[0])).toEqual([5, null, null, null, 7]);
+  });
+  it('markiert nur Schichten, die mit der Höhe um mindestens 0.3 K wärmer werden', () => {
+    const mask = inversionMask([[5, 4, 4.5, 6, 3], [5, 4, 4.15, 3, 2], [5, null, 6, 7, 6]]);
+    expect(mask[0]).toEqual([0, 1, 1, 1, 0]);
+    expect(mask[1]![1]).toBeCloseTo(0.5); expect(mask[1]![2]).toBeCloseTo(0.5); expect(mask[1]![3]).toBe(0);
+    expect(mask[2]).toEqual([0, 0, 1, 1, 0]);
+  });
+  it('mischt nur eng beieinanderstehende Streckenpunkte', () => {
+    const [a, b, c] = blendClose([[100], [0], [50]], [0, 2, 60], 10);
+    expect(Math.abs(a![0]! - b![0]!)).toBeLessThan(2);
+    expect(a![0]!).toBeGreaterThan(40); expect(a![0]!).toBeLessThan(60);
+    expect(c![0]!).toBeCloseTo(50, 3);
+    expect(blendClose([[1], [null]], [0, 1], 10)[1]![0]).toBeNull();
   });
 });
