@@ -88,25 +88,21 @@ const SURFACE_VARS = ['surface_pressure','temperature_2m','dew_point_2m','wind_s
 export async function loadAtmosphere(place: { lat: number; lon: number }): Promise<AtmosphereData> {
   return (await loadAtmospherePoints([place]))[0]!;
 }
-/** One selected route, three variable packages; never fetch a model per tile. */
+/** One selected route, one complete variable package; never fetch a model per tile. */
 export async function loadAtmospherePoints(points: { lat: number; lon: number }[]): Promise<AtmosphereData[]> {
   const vars = [...SURFACE_VARS, ...AIR_PRESSURES.flatMap(p => LEVEL_VARS.map(v => `${v}_${p}hPa`))];
   const base = `https://api.open-meteo.com/v1/forecast?latitude=${points.map(p => p.lat.toFixed(4)).join(',')}&longitude=${points.map(p => p.lon.toFixed(4)).join(',')}&models=icon_d2&forecast_hours=52&timeformat=unixtime&timezone=GMT&wind_speed_unit=kmh&hourly=`;
-  const parts = [vars.slice(0,32), vars.slice(32,64), vars.slice(64)];
   type Doc = { elevation?: number; hourly: Record<string, (number|null)[]> };
-  const docs = await Promise.all(parts.map(async v => {
-    const res = await fetch(base+v.join(',')); if(!res.ok) throw new Error(`Höhendaten momentan nicht verfügbar (${res.status}).`);
-    const json = await res.json() as Doc | Doc[];
-    const list = Array.isArray(json) ? json : [json];
-    if (list.length !== points.length) throw new Error('Unvollständige Höhendaten für die Strecke.');
-    return list;
-  }));
+  const res = await fetch(base+vars.join(',')); if(!res.ok) throw new Error(`Höhendaten momentan nicht verfügbar (${res.status}).`);
+  const json = await res.json() as Doc | Doc[];
+  const docs = Array.isArray(json) ? json : [json];
+  if (docs.length !== points.length) throw new Error('Unvollständige Höhendaten für die Strecke.');
   const fetched = Date.now();
   return points.map((_, i) => {
-    const times = docs[0]![i]!.hourly['time'];
-    if (!times || docs.some(d => JSON.stringify(d[i]!.hourly['time']) !== JSON.stringify(times))) throw new Error('Die Höhendaten enthalten unterschiedliche Zeitachsen.');
-    const h = Object.assign({}, ...docs.map(d => d[i]!.hourly)) as Record<string, (number|null)[]>;
-    return { hours: airHours(h, docs[0]?.[i]?.elevation ?? null), fetched };
+    const doc = docs[i]!;
+    const times = docs[0]!.hourly['time'];
+    if (!times || JSON.stringify(doc.hourly['time']) !== JSON.stringify(times)) throw new Error('Die Höhendaten enthalten unterschiedliche Zeitachsen.');
+    return { hours: airHours(doc.hourly, doc.elevation ?? null), fetched };
   });
 }
 /** Hours from the provider's columns; levels below the model ground and incomplete levels are left out. */

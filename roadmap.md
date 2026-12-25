@@ -1,3 +1,7 @@
+## Atmosphärenanalyse: Abruflimit absichern
+- [x] Komplettes Variablenpaket pro Strecke, Einzelort nur in Zeitansicht, zeitlich begrenzter Wetter- und Gelände-Zwischenspeicher; explizite Aktualisierung und Kennzeichnung älterer Daten.
+- [x] 32 Tests und Build OK; Browser auf 1280/402 px: Neuladen ohne Wetter-/Gelände-Doppelabfragen, 429 mit/ohne gespeicherte Daten, Alterskennzeichnung, Stundenwahl, Einzelort-Aktualisierung und Rückkehr geprüft. Open-Meteo-Ausfälle simuliert, echtes Smartphone nicht geprüft; nicht veröffentlicht.
+
 ## Kartenlegenden: Premium Glass
 - [x] Nur Regen-/Neuschneesummen-, Radar- und Windlegenden gestalten; bestehende Farben, Werte und Steuerungen erhalten.
 - [x] 320/402/1280 px im Browser: Regen/Schnee-Umschaltung, unveränderte Skalenwerte, überlappungsfreie Summenwerte, Radar-/Windlegende öffnen/schliessen und Platzbedarf geprüft; Build OK. Echtes Smartphone nicht geprüft; nicht veröffentlicht.

@@ -35,17 +35,19 @@ it('shares surface snowfall and amount with the snow section', () => {
  expect(s.hours[0]!.columns[0]!.precip).toBe(3);
  expect(sectionSnow([{fetched:0,hours:[]}],[{lat:47,lon:9,km:0}]).hours).toEqual([]);
 });
-it('downloads just three packages for multiple points and rejects unequal package times', async () => {
+it('downloads one complete package for multiple points and rejects unequal point times', async () => {
  const hourly:Record<string,(number|null)[]>={time:[0,3600]};
  for(const p of [1000,850,700]) {hourly[`temperature_${p}hPa`]=[10,11];hourly[`relative_humidity_${p}hPa`]=[70,70];hourly[`geopotential_height_${p}hPa`]=[100,200];}
  const fetcher=vi.fn(async()=>new Response(JSON.stringify([{hourly},{hourly}])));
  vi.stubGlobal('fetch',fetcher);
  try {
   const out=await loadAtmospherePoints([{lat:47,lon:9},{lat:48,lon:10}]);
-  expect(out).toHaveLength(2);expect(fetcher).toHaveBeenCalledTimes(3);
+  expect(out).toHaveLength(2);expect(fetcher).toHaveBeenCalledTimes(1);
   expect(String(fetcher.mock.calls[0])).toContain('models=icon_d2');
-  let n=0;vi.stubGlobal('fetch',vi.fn(async()=>{n++;return new Response(JSON.stringify([{hourly:n===2?{...hourly,time:[1,3601]}:hourly}]))}));
-  await expect(loadAtmospherePoints([{lat:47,lon:9}])).rejects.toThrow('unterschiedliche Zeitachsen');
+  expect(String(fetcher.mock.calls[0])).toContain('cloud_cover_200hPa');
+  expect(String(fetcher.mock.calls[0])).toContain('surface_pressure');
+  vi.stubGlobal('fetch',vi.fn(async()=>new Response(JSON.stringify([{hourly},{hourly:{...hourly,time:[1,3601]}}]))));
+  await expect(loadAtmospherePoints([{lat:47,lon:9},{lat:48,lon:10}])).rejects.toThrow('unterschiedliche Zeitachsen');
  } finally {vi.unstubAllGlobals();}
 });
 
