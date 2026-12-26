@@ -1,3 +1,7 @@
+## Feine Höhenabstufung der aktuellen Schneehöhe
+- [ ] Modell-Schneehöhen mit Modellhöhen auf das feine Prognosegelände übertragen; keine aktuelle Schneefallgrenze als Grenze der Altschneedecke.
+- [ ] Fehlende Werte, Nullschnee und begrenzte Höheneinpassung testen; Handy/Desktop prüfen.
+
 ## Eigener Reiter Schneehöhe
 - [x] Zusatzanzeige in Neuschnee zurückgenommen; eigener Reiter ohne Zeitraumwahl, als Direktlink gespeichert.
 - [x] Aktuelle ICON-D2-Gesamtschneehöhe als Farbfläche, MeteoSchweiz-Messstationen und cm-Legende; Fläche als Modell gekennzeichnet.

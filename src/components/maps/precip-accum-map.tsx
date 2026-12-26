@@ -431,7 +431,7 @@ function PrecipAccumMapInner({ values, gridLat, gridLon, mode, hours, sourceLabe
               {updatedLabel && <p>Aktualisiert {updatedLabel}</p>}
               <p>Daten: {dataLabel}</p>
               {sourceLabel && <p>{sourceLabel}</p>}
-              {depth && <p>Gesamte liegende Schneedecke, nicht Neuschnee. Die Farbfläche ist eine Modellabschätzung; die Stationswerte sind Messungen. Fehlende Daten bleiben ungefärbt.</p>}
+              {depth && <p>Gesamte liegende Schneedecke, nicht Neuschnee. Modellwerte werden anhand ihrer Höhen auf das gleiche feine Gelände wie die Neuschneeprognose eingepasst, ohne zusätzliche Schneemengen zu erfinden. Die Farbfläche ist eine Modellabschätzung; die Stationswerte sind Messungen. Fehlende Daten bleiben ungefärbt.</p>}
             </PopoverContent>
           </Popover>}
 
