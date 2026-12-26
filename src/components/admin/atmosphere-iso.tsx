@@ -1,16 +1,17 @@
 import { useId, useMemo } from 'react';
 import { airTempRgb, humidityRgb, speedRgb, thetaRgb } from '@/lib/atmosphere';
 import { bandTone, contourSegments, fieldAt, smoothFieldAt } from '@/lib/atmosphere-contours';
+import type { FogLayer } from '@/lib/atmosphere-contours';
 
 /** Fine colour steps for temperature/θw/wind, and a smooth continuous ramp for humidity and clouds. */
 export const TEMP_TONE = bandTone(airTempRgb, 1), THETA_TONE = bandTone(thetaRgb, 1), WIND_TONE = bandTone(speedRgb, 5), HUM_TONE = (v: number) => humidityRgb(Math.max(0, Math.min(100, v)));
 /** Thin diagonal hatching where the value is below `limit` (chart units). */
 export const hatchTone = (limit: number) => (v: number, x: number, y: number) => v < limit && (x + y) % 7 < 1.1 ? HATCH : null;
 const HATCH = [15, 23, 42, 125] as const;
-/** Organic cloud density: soft mist from 15 % cover rising smoothly to bright opaque cloud decks at 100 %. */
+/** Narrow density transition with crisp contours, without blurring or changing model values. */
 export const CLOUD_TONE = (v: number): readonly [number, number, number, number] | null => {
-  if (v < 15) return null;
-  const t = Math.min(1, (v - 15) / 85), s = t * t * (3 - 2 * t);
+  if (v < 20) return null;
+  const t = Math.min(1, (v - 20) / 25), s = t * t * (3 - 2 * t);
   return [Math.round(218 + 37 * s), Math.round(226 + 29 * s), Math.round(238 + 17 * s), Math.round(s * 235)];
 };
 const lerp = (pos: number[], f: number) => { const i = Math.max(0, Math.min(pos.length - 2, Math.floor(f))); return pos[i]! + (pos[i + 1]! - pos[i]!) * (f - i); };
@@ -89,7 +90,20 @@ export function IsoOutline({ xs, ys, grid, level, width = 1.2, stroke = '#0f172a
 }
 /** Model cloud as a soft, natural density field without hard blocky edges. */
 export function CloudLayer({ scale, clipX, smooth = true, ...f }: Field & { scale?: number; clipX?: [number, number]; smooth?: boolean }) {
-  return <g data-testid="air-cloud-field"><FieldImage {...f} tone={CLOUD_TONE} smooth={smooth} {...(scale ? { scale } : {})} {...(clipX ? { clipX } : {})} /></g>;
+  return <g data-testid="air-cloud-field"><FieldImage {...f} tone={CLOUD_TONE} smooth={smooth} {...(scale ? { scale } : {})} {...(clipX ? { clipX } : {})} /><IsoOutline {...f} level={30} stroke="#f8fafc" width={1.4} opacity={0.9} /><IsoOutline {...f} level={70} stroke="#334155" width={1} opacity={0.65} /></g>;
+}
+
+/** Separate model cloud base/top. Gaps stay gaps; no closed top is drawn when the profile ends wet. */
+export function FogBounds({ xs, layers, y }: { xs: number[]; layers: (FogLayer[] | null)[]; y: (z: number) => number }) {
+  return <g data-testid="air-fog-bounds" pointerEvents="none">{layers.flatMap((column, i) => (column ?? []).flatMap((l, k) => {
+    const next = layers[i + 1]?.[k], joined = next && Math.max(l.base, next.base) <= Math.min(l.top, next.top);
+    return (['base', 'top'] as const).map(edge => {
+      if (edge === 'top' && l.openTop) return null;
+      const xx = xs[i]!, yy = y(l[edge]), stroke = edge === 'base' ? '#67e8f9' : '#ffffff';
+      const d = joined && !(edge === 'top' && next.openTop) ? `M${xx},${yy}L${xs[i + 1]},${y(next[edge])}` : `M${xx - 2},${yy}L${xx + 2},${yy}`;
+      return <g key={`${i}-${k}-${edge}`} data-fog-edge={edge}><title>{edge === 'base' ? 'Nebeluntergrenze' : 'Nebelobergrenze'} · Modellabschätzung</title><path d={d} fill="none" stroke="#0f172a" strokeWidth="4" opacity="0.7" /><path d={d} fill="none" stroke={stroke} strokeWidth="2" strokeDasharray={edge === 'base' ? '5 3' : '9 3'} strokeLinecap="round" /></g>;
+    });
+  }))}</g>;
 }
 
 const INV_TONE = (v: number): readonly number[] | null => { if (v <= 0.6) return null; const t = Math.min(1, (v - 0.6) / 0.4); return [255, 255, 255, Math.round(255 * t * t * (3 - 2 * t))]; };

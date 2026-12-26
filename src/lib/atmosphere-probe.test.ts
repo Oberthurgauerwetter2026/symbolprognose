@@ -19,6 +19,11 @@ describe('shared model probe', () => {
     expect(probeLevel(hour,0)).toBeNull();expect(probeLevel(hour,2000)).toBeNull();expect(probeLevel(null,1000)).toBeNull();
     expect(probeText(null,1000,'temp')).toContain('Keine Modelldaten');
   });
+  it('reads fog layer boundaries in the low-level probe', () => {
+    const h = {time:0,levels:[{p:950,z:400,t:2,rh:100,ws:10,wd:0},{p:900,z:800,t:2,rh:100,ws:10,wd:0},{p:850,z:1200,t:2,rh:80,ws:10,wd:0}]};
+    expect(probeText(h,600,'low')).toContain('im Bodennebel bis 900 m ü. M. (Modell)');
+    expect(probeText(h,1100,'low')).not.toContain('im Bodennebel');
+  });
   it('snaps the location to available model columns', () => {
     expect(nearestProbe([65,200,925],190)).toBe(1);expect(nearestProbe([65,200,925],900)).toBe(2);
   });

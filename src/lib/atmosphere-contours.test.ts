@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { atHeight, contourSegments, lowInversions, bandValue, bandTone, fieldAt, blendClose, inversionMask, refineColumns, refinePositions } from './atmosphere-contours';
+import { atHeight, contourSegments, lowInversions, bandValue, bandTone, fieldAt, blendClose, inversionMask, refineColumns, refinePositions, lowFogLayers, fogSummary } from './atmosphere-contours';
 
 describe('Isolinien und untere Schichten', () => {
   it('eine Isolinie schneidet die Zelle dort, wo der Wert linear erreicht wird', () => {
@@ -76,5 +76,41 @@ describe('weiche Streckenfelder', () => {
     expect(a![0]!).toBeGreaterThan(40); expect(a![0]!).toBeLessThan(60);
     expect(c![0]!).toBeCloseTo(50, 3);
     expect(blendClose([[1], [null]], [0, 1], 10)[1]![0]).toBeNull();
+  });
+});
+
+
+describe('Nebel und Hochnebel: Modellabschätzung', () => {
+  const l = (z: number, rh: number, cc: number | null = null) => ({ z, rh, cc, t: 2 });
+  it('Bodennebel beginnt am Boden und endet am interpolierten Feuchteabfall', () => {
+    const fog = lowFogLayers([l(400, 100), l(800, 100), l(1200, 80), l(2600, 40)]);
+    expect(fog).toEqual([{base:400, top:900, ground:true, openTop:false}]);
+    expect(fogSummary(fog)).toBe('Bodennebel bis 900 m ü. M.');
+  });
+  it('abgehobener Hochnebel hat eine eigene Basis und Obergrenze', () => {
+    expect(lowFogLayers([l(400,80),l(800,100),l(1200,100),l(1600,80),l(2600,40)]))
+      .toEqual([{base:700,top:1300,ground:false,openTop:false}]);
+  });
+  it('90 % Feuchte braucht Modellwolken, trockene Inversionen sind kein Nebel', () => {
+    expect(lowFogLayers([l(400,92,80), l(800,92,80), l(1200,70,0)])?.[0]?.ground).toBe(true);
+    expect(lowFogLayers([l(400,92,0), l(800,92,0), l(1200,70,0)])).toEqual([]);
+    expect(lowFogLayers([{...l(400,50),t:0},{...l(800,50),t:5},l(2600,20)])).toEqual([]);
+  });
+  it('mehrere Feuchteschichten bleiben durch trockene Luft getrennt', () => {
+    const layers = lowFogLayers([l(400,100),l(800,80),l(1200,100),l(1600,80),l(2600,40)]);
+    expect(layers).toHaveLength(2);
+    expect(layers![0]!.top).toBeLessThan(layers![1]!.base);
+  });
+  it('fehlende oder ungeordnete Profile melden unbekannt, nicht trocken', () => {
+    expect(lowFogLayers([])).toBeNull();
+    expect(lowFogLayers([l(400,100),l(800,NaN)])).toBeNull();
+    expect(lowFogLayers([l(800,100),l(400,100)])).toBeNull();
+    expect(fogSummary(null)).toBe('Nebelgrenze nicht bestimmbar');
+  });
+  it('ungeschlossener Deckel und 2500-m-Grenze sind keine ermittelte Obergrenze', () => {
+    const fog = lowFogLayers([l(400,100),l(800,100),l(2800,100)]);
+    expect(fog).toEqual([{base:400,top:2500,ground:true,openTop:true}]);
+    expect(fogSummary(fog)).toContain('mindestens 2500');
+    expect(lowFogLayers([l(400,100),l(800,100)])?.[0]?.openTop).toBe(true);
   });
 });

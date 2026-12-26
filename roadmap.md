@@ -1,3 +1,8 @@
+## Atmosphärenanalyse: Nebelgrenzen und klare Wolken
+- [x] Modellgestützte Nebel-/Hochnebelbasis und -obergrenze in Strecke/Zeit, Details und Ablesepunkt; fehlende/ungeschlossene Schichten kennzeichnen.
+- [x] Wolkenkonturen schärfen und Stockwerke unterscheiden, ohne zusätzliche Modellauflösung vorzutäuschen.
+- [x] 49 Tests grün und Build OK; Browser 1280/402 px mit kontrollierten Modellprofilen: Basis/Obergrenze, Stunde, Streckenzoom, Fadenkreuz, Zeitansicht, Wolkenkonturen/Stockwerke und kein Querüberlauf geprüft. Live-Nebelgrenzen und echtes Smartphone nicht geprüft; nicht veröffentlicht.
+
 ## Atmosphärenanalyse: Abruflimit absichern
 - [x] Komplettes Variablenpaket pro Strecke, Einzelort nur in Zeitansicht, zeitlich begrenzter Wetter- und Gelände-Zwischenspeicher; explizite Aktualisierung und Kennzeichnung älterer Daten.
 - [x] 32 Tests und Build OK; Browser auf 1280/402 px: Neuladen ohne Wetter-/Gelände-Doppelabfragen, 429 mit/ohne gespeicherte Daten, Alterskennzeichnung, Stundenwahl, Einzelort-Aktualisierung und Rückkehr geprüft. Open-Meteo-Ausfälle simuliert, echtes Smartphone nicht geprüft; nicht veröffentlicht.

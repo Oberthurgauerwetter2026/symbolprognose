@@ -18,14 +18,14 @@ import { loadTerrain } from '@/lib/snowcast-data';
 import { AirZoom, SpatialSection } from './atmosphere-section';
 import { probeLevel } from '@/lib/atmosphere-probe';
 import { AirProbe, type AirProbePoint } from './atmosphere-probe';
-import { lowInversions } from '@/lib/atmosphere-contours';
+import { fogSummary, lowFogLayers, lowInversions } from '@/lib/atmosphere-contours';
 
 type Fact = [string, string];
 export type TileId = 'column' | 'wind' | 'moist' | 'temp' | 'low' | 'skewt' | 'snow' | 'hodo' | 'theta';
 const text = (n: number | null | undefined, unit: string, digits = 1) => n == null ? '–' : `${n.toFixed(digits)} ${unit}`;
 const short = (n: number | null | undefined, digits = 0) => n == null ? '–' : n.toFixed(digits);
 function Facts({ items }: { items: Fact[] }) {
-  return <dl className="space-y-1.5">{items.map(([title, value]) => <div key={title} className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 border-b border-border/50 pb-1.5"><dt className="text-muted-foreground">{title}</dt><dd className="text-right font-semibold">{value}</dd></div>)}</dl>;
+  return <dl className="space-y-1.5">{items.map(([title, value]) => <div key={title} className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 border-b border-border/50 pb-1.5"><dt className="min-w-0 text-muted-foreground">{title}</dt><dd className="max-w-[11rem] whitespace-normal text-right font-semibold">{value}</dd></div>)}</dl>;
 }
 function Scale({ label, stops, tone, unit }: { label: string; stops: number[]; tone: (v: number) => number[]; unit: string }) {
   return <div aria-label={label} className="flex flex-wrap gap-x-2 gap-y-1 text-xs">{stops.map(v => <span key={v} className="inline-flex items-center gap-1"><span className="inline-block h-3 w-4 rounded-sm" style={{ background: `rgb(${tone(v).join(',')})` }} />{v} {unit}</span>)}</div>;
@@ -134,13 +134,16 @@ export default function AtmospherePanel({ start }: { start?: TileId }) {
     return () => window.removeEventListener('keydown', key, true);
   }, [at, count]);
   const l850 = picked?.levels.find(l => l.p === 850), tw850 = l850 ? thetaW(l850.t, l850.rh, 850) : null, s = picked?.surface, sb = a?.surfaceParcel, ml = a?.mixed;
-  const inversions = a ? lowInversions(a.profile).filter(v => v.base < LOW_TOP) : [], inv = inversions[0], zeros = picked ? zeroHeights(picked.levels) : [];
+  const inversions = a ? lowInversions(a.profile).filter(v => v.base < LOW_TOP) : [], zeros = picked ? zeroHeights(picked.levels) : [];
+  const fog = a ? lowFogLayers(a.profile) : null;
+  const fogFacts: Fact[] = [['Nebel/Hochnebel', fogSummary(fog)], ...(fog ?? []).flatMap((l, i): Fact[] => [[`Schicht ${i + 1} · Basis`, `${Math.round(l.base / 10) * 10} m ü. M.`], [`Schicht ${i + 1} · Obergrenze`, `${l.openTop ? '≥ ' : ''}${Math.round(l.top / 10) * 10} m ü. M.${l.openTop ? ' · nicht geschlossen' : ''}`], [`Schicht ${i + 1} · Dicke`, `${l.openTop ? '≥ ' : ''}${Math.round((l.top-l.base)/10)*10} m`]]), ['Ableitung', 'Modellabschätzung, keine Sichtweitenmessung']];
   const speed = (ms: number | null | undefined) => ms == null ? '–' : `${ms.toFixed(1)} m/s (${Math.round(ms * 1.944)} kn)`;
   const tile = (id: TileId) => ({ id, open: open === id, onToggle: () => { setAlt(false); setOpen(open === id ? null : id); } });
   const shown = (id: TileId) => open === null || open === id;
   const swap = (label: string) => ({ label: alt ? 'Diagramm' : label, on: alt, toggle: () => setAlt(v => !v) });
   const spatial = (mode: 'temp' | 'wind' | 'flow' | 'moist' | 'low' | 'theta') => section.isPending ? <p role="status">Streckendaten werden geladen …</p> : section.isError ? <p role="alert">{section.error.message}</p> : columns.some(h => h === null) ? <p role="alert">Für diesen Zeitpunkt fehlen Streckendaten.</p> : <SpatialSection columns={columns} samples={samples} marks={marks} {...(terrain.data ? {terrain: terrain.data} : {})} mode={mode} />;
   const probeHour = probePoint ? (view === 'route' ? columns[probePoint.index] : hours[probePoint.index]) : null;
+  const probeFog = probeHour ? lowFogLayers(airProfile(probeHour)) : null;
   const probeValue = probePoint ? probeLevel(probeHour, probePoint.z) : null;
   const probeTheta = probeValue ? thetaW(probeValue.t, probeValue.rh, probeValue.p) : null;
   return <AirProbe.Provider value={{ enabled: probeEnabled, point: probePoint, set: setProbePoint }}><AirZoom.Provider value={{ win: routeWin, set: setRouteWin }}><div tabIndex={-1} onPointerDownCapture={e => e.currentTarget.focus({ preventScroll: true })} className="flex min-h-0 flex-col gap-2 lg:h-full">
@@ -164,7 +167,7 @@ export default function AtmospherePanel({ start }: { start?: TileId }) {
     </div>
     {probeEnabled && probePoint ? <div data-testid="air-probe-summary" className="flex shrink-0 flex-wrap gap-x-3 gap-y-1 rounded-md border border-border bg-card px-3 py-2 text-xs">
       <strong>{view === 'route' ? `${samples[probePoint.index]?.km.toFixed(0) ?? '–'} km ab ${route.points[0]?.name ?? 'Start'}` : probeHour ? airTime(probeHour.time) : '–'} · {Math.round(probePoint.z)} m ü. M.</strong>
-      {probeValue ? <><span>≈ T {text(probeValue.t, '°C')}</span><span>θw {text(probeTheta === null ? null : probeTheta - 273.15, '°C')}</span><span>Wind {text(probeValue.ws, 'km/h')} aus {text(probeValue.wd, '°', 0)}</span><span>Feuchte {text(probeValue.rh, '%')}</span><span>Wolken {text(probeValue.cc, '%')}</span></> : <span>Keine Modelldaten auf dieser Höhe</span>}
+      {probeValue ? <><span>≈ T {text(probeValue.t, '°C')}</span><span>θw {text(probeTheta === null ? null : probeTheta - 273.15, '°C')}</span><span>Wind {text(probeValue.ws, 'km/h')} aus {text(probeValue.wd, '°', 0)}</span><span>Feuchte {text(probeValue.rh, '%')}</span><span>Wolken {text(probeValue.cc, '%')}</span><span>Nebel: {fogSummary(probeFog)} · Modell</span></> : <span>Keine Modelldaten auf dieser Höhe</span>}
     </div> : null}
     {refreshError ? <p role="alert">{refreshError} Vorhandene Daten bleiben sichtbar.</p> : null}
     {active.isPending ? <p role="status">Atmosphäre wird geladen …</p> : active.isError ? <p role="alert">{active.error.message} Bitte später erneut versuchen.</p> : !picked || !a ? <p role="alert">Der Modelllauf deckt die aktuelle Zeit nicht mehr ab. Bitte Daten aktualisieren.</p> : <>
@@ -210,9 +213,9 @@ export default function AtmospherePanel({ start }: { start?: TileId }) {
             <Facts items={[['Niederschlag', text(s?.precip, 'mm')], ['Ausfällbares Wasser', text(a.water, 'mm')], ['HKN Bodenpaket', a.level(sb?.lcl)], ['Feuchte 850 hPa', text(l850?.rh, '%', 0)], ['Taupunkt Boden', text(s?.td, '°C')]]} /></>}>
           {view === 'route' ? spatial('moist') : <TimeHeight hours={hours} index={at} onPick={setIndex} mode="moist" />}
         </Tile> : null}
-        {shown('low') ? <Tile {...tile('low')} title="Untere Schichten" span="lg:col-start-3 lg:row-start-2" note={inv ? `Inversion ${Math.round(inv.base / 10) * 10}–${Math.round(inv.top / 10) * 10} m · +${inv.dT.toFixed(1)} K` : 'keine Inversion'}
-          legend={<><Scale label="Feuchtefarbskala" stops={HUMIDITY_STOPS.slice(0, 6).map(x => x[0])} tone={humidityRgb} unit="%" /><Keys items={[['area', '#f1f5f9', 'Modellwolke (weicher Übergang ab 15 %)'], ['area', '#fde047', 'schraffiert: Inversion (durchgehendes Band)'], ['line', '#f8fafc', '0 °C'], ['line', '#475569', 'Isothermen jedes Grad'], ['area', '#64748b', 'unter Grund']]} /><p>Höhe in m ü. M. bis {LOW_TOP} m · {BARBS}</p></>}
-          side={<Facts items={[...(inversions.length ? inversions.map((v, i): Fact => [`Inversion ${i + 1}`, `${Math.round(v.base / 10) * 10}–${Math.round(v.top / 10) * 10} m · +${v.dT.toFixed(1)} K`]) : [['Inversion', 'keine'] as Fact]), ['Tiefe Wolken', s?.low == null ? '–' : `${okta(s.low)}/8`], ['T / Td Boden', s ? `${s.t.toFixed(1)} / ${s.td.toFixed(1)} °C` : '–'], ...a.profile.slice(1).filter(l => l.z <= LOW_TOP).map((l): Fact => [`${l.p} hPa · ${Math.round(l.z / 10) * 10} m`, `${l.t.toFixed(1)} °C · ${Math.round(l.rh)} %${l.ws === null || l.wd === null ? '' : ` · ${compass(l.wd)} ${Math.round(l.ws)} km/h`}`])]} />}>
+        {shown('low') ? <Tile {...tile('low')} title="Untere Schichten" span="lg:col-start-3 lg:row-start-2" note={`${fogSummary(fog)} · Modell${view === 'route' ? ` bei ${selected.name}` : ''}`}
+          legend={<><Scale label="Feuchtefarbskala" stops={HUMIDITY_STOPS.slice(0, 6).map(x => x[0])} tone={humidityRgb} unit="%" /><Keys items={[['area', '#f1f5f9', 'Modellwolke: klare Konturen bei 30 / 70 %'], ['dash', '#67e8f9', 'Nebeluntergrenze · Modellabschätzung'], ['dash', '#ffffff', 'Nebelobergrenze · nur bei geschlossenem Deckel'], ['area', '#fde047', 'schraffiert: Inversion (durchgehendes Band)'], ['line', '#f8fafc', '0 °C'], ['line', '#475569', 'Isothermen jedes Grad'], ['area', '#64748b', 'unter Grund']]} /><p>Höhe in m ü. M. bis {LOW_TOP} m · {BARBS}</p></>}
+          side={<><p className="mb-2 text-xs text-muted-foreground">{view === 'route' ? `Einzelprofil bei ${selected.name}` : selected.name}</p><Facts items={[...fogFacts, ...(inversions.length ? inversions.map((v, i): Fact => [`Inversion ${i + 1}`, `${Math.round(v.base / 10) * 10}–${Math.round(v.top / 10) * 10} m · +${v.dT.toFixed(1)} K`]) : [['Inversion', 'keine'] as Fact]), ['Tiefe Wolken', s?.low == null ? '–' : `${okta(s.low)}/8`], ['T / Td Boden', s ? `${s.t.toFixed(1)} / ${s.td.toFixed(1)} °C` : '–'], ...a.profile.slice(1).filter(l => l.z <= LOW_TOP).map((l): Fact => [`${l.p} hPa · ${Math.round(l.z / 10) * 10} m`, `${l.t.toFixed(1)} °C · ${Math.round(l.rh)} %${l.ws === null || l.wd === null ? '' : ` · ${compass(l.wd)} ${Math.round(l.ws)} km/h`}`])]} /></>}>
           {view === 'route' ? spatial('low') : <LowSection hours={hours} index={at} onPick={setIndex} />}
         </Tile> : null}
         {shown('skewt') ? <Tile {...tile('skewt')} title="Skew-T" span="lg:col-start-3 lg:row-start-3" note={`CAPE ${short(sb?.cape)} · LI ${short(sb?.lifted, 1)}`} alt={swap('Tabelle')}

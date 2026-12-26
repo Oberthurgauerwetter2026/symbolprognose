@@ -1,10 +1,10 @@
 import { ProbeLayer } from './atmosphere-probe';
 import { useContext, useMemo } from 'react';
 import type { AirHour } from '@/lib/atmosphere';
-import { atHeight, inversionMask } from '@/lib/atmosphere-contours';
+import { atHeight, inversionMask, lowFogLayers } from '@/lib/atmosphere-contours';
 import { airProfile } from '@/lib/convection';
 import { airTime, Barb, ChartPlain, Zoom, fitHeight, useRatio } from './atmosphere-charts';
-import { CloudLayer, FieldImage, HUM_TONE, InversionBand, IsoLines } from './atmosphere-iso';
+import { CloudLayer, FogBounds, FieldImage, HUM_TONE, InversionBand, IsoLines } from './atmosphere-iso';
 
 const W = 960, H = 370, L = 65, R = 35, T = 25, B = 40, STEP = 25;
 /** Upper edge of the low-level view in m above sea level: fog, low stratus and their inversion sit below it. */
@@ -22,12 +22,12 @@ export function LowSection({ hours, index, onPick }: { hours: AirHour[]; index: 
     // Below a column's ground its lowest value is held; the ground band covers it.
     const xs = hours.map(h => x(h.time)), ys = heights.map(y), scale = plain ? 0.65 : 1.5;
     const field = (pick: (a: NonNullable<ReturnType<typeof atHeight>>) => number | null) => profiles.map(p => heights.map(z => { const a = atHeight(p, Math.max(z, p[0]!.z)); return a ? pick(a) : null; }));
-    const cells = <><FieldImage xs={xs} ys={ys} grid={field(a => a.rh)} tone={HUM_TONE} scale={scale} smooth /><CloudLayer xs={xs} ys={ys} grid={field(a => a.cc ?? 0)} scale={scale} /></>;
+    const cells = <><FieldImage xs={xs} ys={ys} grid={field(a => a.rh)} tone={HUM_TONE} scale={scale} smooth /><CloudLayer xs={xs} ys={ys} grid={field(a => a.cc)} scale={scale} smooth={false} /></>;
     const grid = field(a => a.t);
     const inversions = <InversionBand xs={xs} ys={ys} grid={inversionMask(grid)} scale={scale} />;
     const every = plain ? 6 : 3;
     return <>
-      {cells}{inversions}
+      {cells}{inversions}<FogBounds xs={xs} layers={profiles.map(p => lowFogLayers(p))} y={y} />
       <rect x={L} y={y(ground)} width={W - L - R} height={HH - B - y(ground)} fill="#64748b" />
       {heights.filter(z => z % 500 === 0).map(z => <g key={z}><line x1={L} x2={W - R} y1={y(z)} y2={y(z)} stroke="currentColor" opacity="0.18" /><text x={L - 10} y={y(z) + 4} textAnchor="end" fill="currentColor" fontSize={plain ? 20 : 12}>{z}</text></g>)}
       {plain ? null : <text x="10" y="15" fill="currentColor" fontSize="12">m ü. M.</text>}

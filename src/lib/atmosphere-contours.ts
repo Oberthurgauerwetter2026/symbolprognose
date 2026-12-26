@@ -60,6 +60,35 @@ export function smoothFieldAt(grid: Grid, col: number, row: number): number | nu
 }
 
 export type HeightLevel = { z: number; t: number; rh: number; cc?: number | null };
+export type FogLayer = { base: number; top: number; ground: boolean; openTop: boolean };
+/** Model estimate, not visibility: near-saturation (95 % RH), or 90 % RH with >=30 % model cloud. Keep original levels and interpolate threshold crossings; an inversion alone is not fog. */
+export function lowFogLayers(profile: HeightLevel[], ceiling = 2500): FogLayer[] | null {
+  const levels = profile.filter(l => l.z <= ceiling || l === profile.find(p => p.z > ceiling));
+  if (levels.length < 2 || levels.some(l => !Number.isFinite(l.z) || !Number.isFinite(l.rh) || !Number.isFinite(l.t))) return null;
+  const ground = levels[0]!.z;
+  if (ground >= ceiling) return [];
+  const score = (l: HeightLevel) => Math.max(l.rh - 95, Math.min(l.rh - 90, (l.cc ?? 0) - 30));
+  const out: FogLayer[] = [];
+  let base: number | null = score(levels[0]!) >= 0 ? ground : null;
+  const close = (top: number, openTop: boolean) => { if (base !== null && top - base >= 50) out.push({ base, top, ground: base === ground, openTop }); base = null; };
+  for (let i = 1; i < levels.length; i++) {
+    const a = levels[i - 1]!, b = levels[i]!;
+    if (b.z <= a.z) return null;
+    const sa = score(a), sb = score(b), cross = sa === sb ? a.z : a.z + (b.z - a.z) * -sa / (sb - sa);
+    if (sa < 0 && sb >= 0 && cross < ceiling) base = cross;
+    if (sa >= 0 && sb < 0) close(Math.min(cross, ceiling), cross > ceiling);
+    if (b.z >= ceiling) { close(ceiling, true); return out; }
+  }
+  close(levels.at(-1)!.z, true);
+  return out;
+}
+const fogMetres = (z: number) => Math.round(z / 10) * 10;
+export function fogLayerText(l: FogLayer): string {
+  return l.ground ? `Bodennebel bis ${l.openTop ? 'mindestens ' : ''}${fogMetres(l.top)} m ü. M.` : `Hochnebel ${fogMetres(l.base)}–${l.openTop ? '≥' : ''}${fogMetres(l.top)} m ü. M.`;
+}
+export function fogSummary(layers: FogLayer[] | null): string {
+  return layers === null ? 'Nebelgrenze nicht bestimmbar' : layers.length ? layers.map(fogLayerText).join(' · ') : 'kein Nebel im Modell';
+}
 /** Temperature, humidity and cloud cover at a height, linear between the two neighbouring levels; null outside the profile. */
 export function atHeight(profile: HeightLevel[], z: number): { t: number; rh: number; cc: number | null } | null {
   for (let i = 1; i < profile.length; i++) {
