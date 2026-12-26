@@ -1,3 +1,7 @@
+## Umkreisorte beim Hineinzoomen
+- [x] Orte bis 20 km ausserhalb der Region als eigene Beschriftungsliste; Städte ab Zoom 10.5, Dörfer später; weichen in der Ausdünnung allen bisherigen Labels.
+- [x] 5 neue Tests und Build OK; Radar, Schneehöhe, Wind und Messwerte im Browser bei 1280 px: keine Umkreisorte im Standardzoom, Weinfelden/Rorschach/Uzwil ab Zoom 11. Echtes Smartphone nicht geprüft; nicht veröffentlicht.
+
 ## Feine Höhenabstufung der aktuellen Schneehöhe
 - [ ] Modell-Schneehöhen mit Modellhöhen auf das feine Prognosegelände übertragen; keine aktuelle Schneefallgrenze als Grenze der Altschneedecke.
 - [ ] Fehlende Werte, Nullschnee und begrenzte Höheneinpassung testen; Handy/Desktop prüfen.

@@ -1,6 +1,6 @@
 // Orte rund um den Oberthurgau (bis 10 km ausserhalb der Region), aus OSM place=city/town/village/hamlet.
-// Erzeugt mit scripts/build_surrounding_places.py. Nur für die Ortserkennung (lib/place-name.ts, nachgeladen),
-// nie für Kartenbeschriftungen: dort gilt weiterhin allein oberthurgau-places.ts.
+// Erzeugt mit scripts/build_surrounding_places.py. Nur für die Ortserkennung (lib/place-name.ts, nachgeladen);
+// für Kartenbeschriftungen beim Hineinzoomen gilt die separate, weiter gefasste Liste surrounding-map-places.ts.
 // Tier wie dort: Stadt 10.5 · grosses Dorf 11.5 · Dorf 12 · Weiler 13.5
 
 import type { Place } from './oberthurgau-places';

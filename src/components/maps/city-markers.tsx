@@ -1,36 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
 import { Marker, useMap } from "react-leaflet";
 import L from "leaflet";
-import { OBERTHURGAU_PLACES } from "@/data/oberthurgau-places";
-import { REFERENCE_CITIES, REFERENCE_PEAKS } from "@/data/reference-cities";
-import {
-  cityLabelWidth,
-  declutterLabels,
-  peakLabelWidth,
-  PEAK_ANCHOR_X,
-  PEAK_ANCHOR_Y,
-  type DeclutterCandidate,
-} from "./label-declutter";
+import { REFERENCE_CITIES } from "@/data/reference-cities";
+import { PEAK_ANCHOR_X, PEAK_ANCHOR_Y } from "./label-declutter";
+import { buildCityLabels, type Tier } from "./city-labels";
 
 export { REFERENCE_CITIES };
 
 
 const CITY_FONT =
   "system-ui,-apple-system,Segoe UI,Roboto,sans-serif";
-
-type Tier = "large" | "medium" | "local";
-
-type Label = {
-  name: string;
-  lat: number;
-  lon: number;
-  tier: Tier;
-  kind: "city" | "peak";
-  elev?: number;
-  /** Versatz des Namens in CSS-Pixeln (nur Gipfel). */
-  dx?: number;
-  dy?: number;
-};
 
 function cityIcon(name: string, tier: Tier): L.DivIcon {
   const isLarge = tier === "large";
@@ -76,88 +55,13 @@ function useMapZoom(): number {
 
 /**
  * Einheitliche Orts-Label für Karten im Standardfokus.
- * Kombiniert Referenzstädte (gross/medium), Gipfel und die Oberthurgau-Orte
- * und lässt Namen weg, die sonst übereinanderliegen würden.
+ * Kombiniert Referenzstädte (gross/medium), Gipfel, die Oberthurgau-Orte und
+ * beim Hineinzoomen die Orte im weiteren Umkreis bis 20 km, und lässt Namen
+ * weg, die sonst übereinanderliegen würden.
  */
 export function CityMarkers() {
   const z = useMapZoom();
-
-  const labels = useMemo<Label[]>(() => {
-    const seen = new Set<string>();
-    const out: DeclutterCandidate<Label>[] = [];
-
-    const add = (
-      name: string,
-      lat: number,
-      lon: number,
-      tier: Tier,
-      kind: Label["kind"],
-      priority: number,
-      width: number,
-      elev?: number,
-      dx?: number,
-      dy?: number,
-    ) => {
-      if (seen.has(name)) return;
-      seen.add(name);
-      out.push({
-        item: { name, lat, lon, tier, kind, elev, dx, dy },
-        lat,
-        lon,
-        width,
-        priority,
-        anchorX: kind === "peak" ? PEAK_ANCHOR_X + (dx ?? 0) : undefined,
-        anchorY: kind === "peak" ? PEAK_ANCHOR_Y + (dy ?? 0) : undefined,
-      });
-    };
-
-    for (const c of REFERENCE_CITIES) {
-      if (z >= c.minZoom) {
-        add(
-          c.name,
-          c.lat,
-          c.lon,
-          c.tier,
-          "city",
-          c.tier === "large" ? 0 : 1,
-          cityLabelWidth(c.name, c.tier),
-        );
-      }
-    }
-
-    for (const p of REFERENCE_PEAKS) {
-      if (z >= p.minZoom) {
-        add(
-          p.name,
-          p.lat,
-          p.lon,
-          "local",
-          "peak",
-          2,
-          peakLabelWidth(p.name, p.elev),
-          p.elev,
-          p.labelDx,
-          p.labelDy,
-        );
-      }
-    }
-
-    for (const p of OBERTHURGAU_PLACES) {
-      if (z >= (p.minZoom ?? 10.5)) {
-        add(
-          p.name,
-          p.lat,
-          p.lon,
-          "local",
-          "city",
-          3,
-          cityLabelWidth(p.name, "local"),
-        );
-      }
-    }
-
-    return declutterLabels(out, z);
-  }, [z]);
+  const labels = useMemo(() => buildCityLabels(z), [z]);
 
   return (
     <>
