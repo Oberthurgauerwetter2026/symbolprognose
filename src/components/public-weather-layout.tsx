@@ -2,7 +2,7 @@ import { useRef, type ReactNode } from 'react';
 import { useMobileProductFit } from '@/hooks/use-mobile-product-fit';
 import { useDesktopMapFit } from '@/hooks/use-desktop-map-fit';
 import { useClearAppBadge } from '@/hooks/use-clear-app-badge';
-import { ClientOnly, Link, useRouter } from '@tanstack/react-router';
+import { ClientOnly, Link, useRouter, useRouterState } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { PullToRefresh } from '@/components/pull-to-refresh';
 import { hasHomeAnchor, homeReturnSearch, runHomeReturn } from '@/lib/home-return';
@@ -12,6 +12,8 @@ import { HeaderWarningButton } from '@/components/warnings/header-warning-button
 import { HeaderNav } from '@/components/site/header-nav';
 import { BrandLogo } from '@/components/site/brand-logo';
 import { ScrollTopButton } from '@/components/site/scroll-top-button';
+import { ShareButton } from '@/components/share-button';
+import { weatherMapSharePath } from '@/lib/weather-map-share';
 
 export function PublicWeatherLayout({ title, home = false, showNavigation = true, wide = false, mobileFit = false, titleContainerClassName, headerAction, onRefresh, children }: { title?: string; home?: boolean; showNavigation?: boolean; wide?: boolean; mobileFit?: boolean; titleContainerClassName?: string; headerAction?: ReactNode; onRefresh?: () => void; children: ReactNode }) {
   const mainRef = useRef<HTMLElement>(null);
@@ -20,6 +22,10 @@ export function PublicWeatherLayout({ title, home = false, showNavigation = true
   useClearAppBadge();
   const router = useRouter();
   const queryClient = useQueryClient();
+  const sharePath = useRouterState({ select: state => weatherMapSharePath(state.location.pathname, state.location.searchStr) });
+  const shareButton = !home && sharePath && title
+    ? <ShareButton path={sharePath} title={title} copiedMessage="Link zur Kartenansicht kopiert" className="size-11 rounded-full border border-border bg-transparent text-foreground hover:bg-foreground/15 hover:text-foreground" />
+    : null;
   return <div className="weather-blue weather-page min-h-svh bg-background">
     <a href="#inhalt" className="skip-link" onClick={(event) => { event.preventDefault(); mainRef.current?.focus(); }}>Zum Inhalt springen</a>
     {home && <PullToRefresh onRefresh={() => {
@@ -35,8 +41,8 @@ export function PublicWeatherLayout({ title, home = false, showNavigation = true
             <span className="min-w-0 text-left"><span className="block font-display text-xl font-semibold leading-tight">Oberthurgauer Wetter</span><span className="mt-1 block text-sm font-medium text-brand-gold">Dein Wetter. Ganz nah.</span></span>
           </Link></Button>
           {showNavigation && <div className="hidden lg:ml-6 lg:block"><HeaderNav /></div>}
-          <div className="ml-auto hidden shrink-0 lg:flex"><ClientOnly fallback={null}><HeaderWarningButton /></ClientOnly></div>
-          {headerAction && <div className="shrink-0 lg:hidden">{headerAction}</div>}
+          <div className="ml-auto hidden shrink-0 items-center gap-2 lg:flex"><ClientOnly fallback={null}><HeaderWarningButton /></ClientOnly>{shareButton}</div>
+          {(headerAction || shareButton) && <div className="flex shrink-0 items-center gap-2 lg:hidden">{headerAction}{shareButton}</div>}
           <Button asChild variant="ghost" size="icon" className="size-11 shrink-0 rounded-full border border-border text-foreground hover:bg-foreground/15 hover:text-foreground"><Link to="/" search={homeReturnSearch()} viewTransition={false} resetScroll={!hasHomeAnchor()} onClick={event => {
             if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
             // Eigener Übergang statt des Router-Übergangs: aufgenommen wird erst die fertig positionierte Übersicht.
