@@ -6,7 +6,7 @@ import { packDeep } from "./sums-pack";
 import { PAST_WINDOWS } from "./precip-past";
 import { completeWindowSum } from "./sums-coverage";
 import { weightedSnowLineHm, hourlySnowProfile, SNOW_LEVELS } from "./snow-downscale";
-import { SUM_STATIONS, parseSmnCsv, stationWindowSum, type Sample } from "./station-sums";
+import { SUM_STATIONS, latestSnowDepth, parseSmnCsv, stationWindowSum, type Sample } from "./station-sums";
 
 export type StationPoint = {
   id: string;
@@ -18,6 +18,9 @@ export type StationPoint = {
   rain: Record<string, number | null>;
   /** cm Neuschnee je Fenster (null = keine Schneehöhe gemessen) */
   snow: Record<string, number | null>;
+  /** Aktuell gemessene Gesamtschneehöhe in cm, unabhängig vom gewählten Fenster. */
+  currentSnowDepth: number | null;
+  currentSnowDepthAt: string | null;
   /** mch = MeteoSchweiz, own = eigene Weather-Hub-Station */
   source: "mch" | "own";
 };
@@ -113,7 +116,15 @@ async function loadStations(now: number): Promise<StationPoint[]> {
           rain[w] = r.rain;
           snow[w] = r.snow;
         }
-        return { ...st, rain, snow, source: "mch" } as StationPoint;
+        const current = latestSnowDepth(samples, now);
+        return {
+          ...st,
+          rain,
+          snow,
+          currentSnowDepth: current?.cm ?? null,
+          currentSnowDepthAt: current ? new Date(current.at).toISOString() : null,
+          source: "mch",
+        } as StationPoint;
       } catch (e) {
         console.warn(`[past-sums] station ${st.id}: ${(e as Error).message}`);
         return null;

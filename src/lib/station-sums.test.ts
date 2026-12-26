@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 const expect = (v: unknown) => ({ toBe: (e: unknown) => assert.equal(v, e), toBeNull: () => assert.equal(v, null) });
-import { parseSmnCsv, stationWindowSum } from "./station-sums";
+import { latestSnowDepth, parseSmnCsv, stationWindowSum } from "./station-sums";
 
 const H = 3_600_000;
 
@@ -41,5 +41,28 @@ describe("station sums", () => {
     const d = [0, 3, 3, 1, 0];
     const s = d.map((v, i) => ({ t: now - (d.length - 1 - i) * 2 * H, precip: 0, snowDepth: v }));
     expect(stationWindowSum(s, now, 12).snow).toBe(0);
+  });
+
+  it("keeps a fresh measured zero as the current snow depth", () => {
+    const now = 10 * H;
+    const fresh = now - 10 * 60_000;
+    const s = [
+      { t: now - 20 * 60_000, precip: 0, snowDepth: 5 },
+      { t: fresh, precip: 0, snowDepth: 0 },
+    ];
+    expect(latestSnowDepth(s, now)?.cm).toBe(0);
+    expect(latestSnowDepth(s, now)?.at).toBe(fresh);
+  });
+
+  it("accepts an hourly snow depth but never a future or stale value", () => {
+    const now = 10 * H;
+    const hourly = now - 60 * 60_000;
+    const s = [
+      { t: now + 10 * 60_000, precip: 0, snowDepth: 20 },
+      { t: now, precip: 0, snowDepth: null },
+      { t: hourly, precip: 0, snowDepth: 7 },
+    ];
+    expect(latestSnowDepth(s, now)?.cm).toBe(7);
+    expect(latestSnowDepth([{ t: now - 71 * 60_000, precip: 0, snowDepth: 7 }], now)).toBeNull();
   });
 });

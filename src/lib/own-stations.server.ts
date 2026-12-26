@@ -21,6 +21,8 @@ export const OWN_STATIONS: StationDef[] = [
 export type OwnStationPoint = StationDef & {
   rain: Record<string, number | null>;
   snow: Record<string, number | null>;
+  currentSnowDepth: null;
+  currentSnowDepthAt: null;
   source: "own";
 };
 
@@ -43,7 +45,7 @@ async function loadOne(st: StationDef, now: number, fixes: DailyOverride[]): Pro
     rain[w] = stationWindowSum(samples, now, w).rain;
     snow[w] = null;
   }
-  return { ...st, rain, snow, source: "own" };
+  return { ...st, rain, snow, currentSnowDepth: null, currentSnowDepthAt: null, source: "own" };
 }
 
 /** Temperatur und Taupunkt der letzten 8 h je eigener Station als [Zeit, °C, °C]; für den Radar-Datenlauf. */

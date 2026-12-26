@@ -165,9 +165,20 @@ export function PastSumsView({ embed = false }: { embed?: boolean }) {
         const stand = new Date(radar?.t ?? data.generatedAt).toLocaleString("de-CH", { timeZone: "Europe/Zurich", dateStyle: "short", timeStyle: "short" });
         const missing = (mode === "snow" ? radar?.snowMissingHours?.[hours] : radar?.missingHours[hours]) ?? 0;
         const label = [mode === "snow" && useRadar ? "noch liegend" : "", missing ? `${missing} h fehlen` : "", !useRadar ? "Fläche: Modell" : ""].filter(Boolean).join(" · ");
-        const stations = data.stations
-          .map((s) => ({ id: s.id, name: s.name, lat: s.lat, lon: s.lon, value: (mode === "snow" ? s.snow : s.rain)[hours], own: s.source === "own" || s.id.includes("-") }))
-          .filter((s) => s.value !== null) as { id: string; name: string; lat: number; lon: number; value: number; own: boolean }[];
+        const stations = data.stations.flatMap((s) => {
+          const value = (mode === "snow" ? s.snow : s.rain)[hours] ?? null;
+          if (value === null && s.currentSnowDepth === null) return [];
+          return [{
+            id: s.id,
+            name: s.name,
+            lat: s.lat,
+            lon: s.lon,
+            value,
+            own: s.source === "own" || s.id.includes("-"),
+            currentSnowDepth: s.currentSnowDepth,
+            currentSnowDepthAt: s.currentSnowDepthAt,
+          }];
+        });
         return (
         <Suspense fallback={<div className="h-[420px] rounded-lg bg-muted" />}>
           <LazyPrecipAccumMap

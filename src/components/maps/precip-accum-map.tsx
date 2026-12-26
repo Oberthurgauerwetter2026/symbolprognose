@@ -191,18 +191,41 @@ interface Props {
   compactInfo?: boolean;
   updatedLabel?: string;
   endLabel?: string;
-  stations?: { id: string; name: string; lat: number; lon: number; value: number; own?: boolean }[];
+  stations?: AccumStation[];
 }
 
-function stationIcon(name: string, value: number, unit: string, own = false) {
-  void own;
+type AccumStation = {
+  id: string;
+  name: string;
+  lat: number;
+  lon: number;
+  value: number | null;
+  own?: boolean;
+  currentSnowDepth?: number | null;
+  currentSnowDepthAt?: string | null;
+};
+
+function formatPeriodValue(value: number | null, unit: string) {
+  if (value === null) return "keine Daten";
+  return `${value >= 10 ? value.toFixed(0) : value.toFixed(1)} ${unit}`;
+}
+
+function snowDepthTime(value?: string | null) {
+  if (!value || !Number.isFinite(Date.parse(value))) return "";
+  const time = new Date(value).toLocaleTimeString("de-CH", { timeZone: "Europe/Zurich", hour: "2-digit", minute: "2-digit" });
+  return ` · Stand ${time}`;
+}
+
+function stationIcon(station: AccumStation, unit: string) {
   const bg = "#0f172a";
-  const v = value >= 10 ? value.toFixed(0) : value.toFixed(1);
+  const v = station.value === null ? "–" : station.value >= 10 ? station.value.toFixed(0) : station.value.toFixed(1);
+  const depth = station.currentSnowDepth;
+  const snow = depth === null || depth === undefined ? "" : `<div data-testid="station-current-snow-${station.id}" style="margin-top:2px;padding-top:2px;border-top:1px solid rgba(15,23,42,.14);color:#2561a1">Schnee ${Math.round(depth)} cm</div>`;
   return L.divIcon({
     className: "",
     iconSize: [0, 0],
     html: `<div style="transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;pointer-events:auto">
-      <div title="${name}" style="background:#fff;color:${bg};font:600 11px/1.2 system-ui,sans-serif;padding:2px 6px;border-radius:6px;white-space:nowrap;border:1px solid rgba(15,23,42,.15);box-shadow:0 1px 3px rgba(0,0,0,.25)">${v}&nbsp;${unit}</div>
+      <div title="${station.name}" style="background:#fff;color:${bg};font:600 11px/1.2 system-ui,sans-serif;padding:2px 6px;border-radius:6px;white-space:nowrap;border:1px solid rgba(15,23,42,.15);box-shadow:0 1px 3px rgba(0,0,0,.25);text-align:center"><div>${v}&nbsp;${unit}</div>${snow}</div>
       <div style="width:6px;height:6px;border-radius:50%;background:${bg};border:1.5px solid #fff;margin-top:2px"></div>
     </div>`,
   });
@@ -232,6 +255,11 @@ function PrecipAccumMapInner({ values, gridLat, gridLon, mode, hours, sourceLabe
   let pxOver1 = 0;
   for (let i = 0; i < accum.values.length; i++) if (accum.values[i] >= (mode === "snow" ? 0.5 : 1)) pxOver1++;
   const pctWet = ((pxOver1 / accum.values.length) * 100).toFixed(0);
+  const hasCurrentSnow = stations.some((s) => s.currentSnowDepth !== null && s.currentSnowDepth !== undefined);
+  const footerNote = [
+    !clean && !compactInfo && sourceLabel ? sourceLabel : "",
+    !clean && !compactInfo && hasCurrentSnow ? "Stationen: aktuelle Schneehöhe (cm)" : "",
+  ].filter(Boolean).join(" · ");
 
   const mapKeyRef = useRef(`map-${Math.random()}`);
   const cardRef = useRef<HTMLDivElement>(null);
@@ -351,8 +379,16 @@ function PrecipAccumMapInner({ values, gridLat, gridLon, mode, hours, sourceLabe
             )}
             <CityMarkers />
             {showStations && stations.map((s) => (
-              <Marker key={`${s.id}-${mode}-${hours}`} position={[s.lat, s.lon]} icon={stationIcon(s.name, s.value, unit, s.own)} zIndexOffset={1000}>
-                <Tooltip direction="top" offset={[0, -24]}>{`${s.name} (${s.own ? "eigene Station" : "Station MeteoSchweiz"})`}</Tooltip>
+              <Marker key={`${s.id}-${mode}-${hours}`} position={[s.lat, s.lon]} icon={stationIcon(s, unit)} zIndexOffset={1000}>
+                <Tooltip direction="top" offset={[0, -24]}>
+                  <div>
+                    <div>{`${s.name} (${s.own ? "eigene Station" : "Station MeteoSchweiz"})`}</div>
+                    <div>{`${mode === "snow" ? "Neuschnee" : "Regen"} · ${hours} h: ${formatPeriodValue(s.value, unit)}`}</div>
+                    {s.currentSnowDepth !== null && s.currentSnowDepth !== undefined && (
+                      <div>{`Aktuelle Schneehöhe: ${Math.round(s.currentSnowDepth)} cm${snowDepthTime(s.currentSnowDepthAt)}`}</div>
+                    )}
+                  </div>
+                </Tooltip>
               </Marker>
             ))}
             {!clean && <HoverProbe values={accum.values} gridLat={gridLat} gridLon={gridLon} onHover={setHover} />}
@@ -400,6 +436,7 @@ function PrecipAccumMapInner({ values, gridLat, gridLon, mode, hours, sourceLabe
               {updatedLabel && <p>Aktualisiert {updatedLabel}</p>}
               <p>Daten: {dataLabel}</p>
               {sourceLabel && <p>{sourceLabel}</p>}
+              {hasCurrentSnow && <p>Schnee am Ort: aktuelle Gesamthöhe in cm, zusätzlich zum {hours}-h-Wert.</p>}
             </PopoverContent>
           </Popover>}
 
@@ -428,7 +465,7 @@ function PrecipAccumMapInner({ values, gridLat, gridLon, mode, hours, sourceLabe
           </div>
         </div>
         <SourceFooter {...(!compactInfo && updatedLabel ? { updated: updatedLabel } : {})} map data={compactInfo ? (dataLabel.includes("eigene") ? "eigene Stationen, MeteoSchweiz" : "MeteoSchweiz") : dataLabel}>
-          {!compactInfo && sourceLabel ? ` · ${sourceLabel}` : null}
+          {footerNote ? ` · ${footerNote}` : null}
         </SourceFooter>
       </CardContent>
     </Card>

@@ -60,6 +60,19 @@ export function parseSmnCsv(csv: string, stepMin: number): Sample[] {
   return out;
 }
 
+export const CURRENT_SNOW_DEPTH_MAX_AGE = 70 * 60_000;
+
+/** Letzte frische Gesamtschneehöhe; Stundenwerte bleiben bis 70 Minuten gültig. */
+export function latestSnowDepth(samples: Sample[], nowMs: number): { cm: number; at: number } | null {
+  let latest: { cm: number; at: number } | null = null;
+  for (const s of samples) {
+    const depth = s.snowDepth;
+    if (depth === null || !Number.isFinite(depth) || depth < 0 || s.t > nowMs || nowMs - s.t > CURRENT_SNOW_DEPTH_MAX_AGE) continue;
+    if (!latest || s.t > latest.at) latest = { cm: depth, at: s.t };
+  }
+  return latest;
+}
+
 export type StationSum = {
   /** mm; null wenn zu viele Lücken */
   rain: number | null;
