@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { createFileRoute } from "@tanstack/react-router";
 
 import { DashboardLayout } from "@/components/dashboard-layout";
@@ -10,6 +11,7 @@ import { APP_MANIFEST_LINK } from "@/lib/pwa-links";
 import { canonicalLink, ogUrl, logoShareMeta } from '@/lib/seo';
 
 export const Route = createFileRoute("/karten/niederschlag")({
+  validateSearch: z.object({ m: z.string().optional(), p: z.string().optional(), h: z.number().optional(), clean: z.string().optional() }),
   staticData: { sitemap: true },
   ssr: false,
   loader: ({ context }) => {
@@ -21,10 +23,10 @@ export const Route = createFileRoute("/karten/niederschlag")({
     meta: [
       ...logoShareMeta(),
     ogUrl('/karten/niederschlag'),
-      { title: "Niederschlag und Neuschnee: Rückblick & Prognose | Oberthurgauer Wetter" },
-      { name: "description", content: "Niederschlags- und Neuschneesummen im Oberthurgau für 12, 24, 48 und 72 Stunden: Rückblick und ICON-CH1/CH2-Prognose." },
-      { property: "og:title", content: "Niederschlags- und Neuschneesummen Oberthurgau" },
-      { property: "og:description", content: "Niederschlag und modellierter Neuschnee: Rückblick und Prognose für 12 bis 72 Stunden als Farbkarte." },
+      { title: "Niederschlag, Neuschnee und aktuelle Schneehöhe | Oberthurgauer Wetter" },
+      { name: "description", content: "Niederschlags- und Neuschneesummen für 12 bis 72 Stunden sowie aktuelle Schneehöhen als Farbkarte im Oberthurgau." },
+      { property: "og:title", content: "Niederschlag und aktuelle Schneehöhen im Oberthurgau" },
+      { property: "og:description", content: "Regen, Neuschnee und die aktuell liegende Schneedecke als Farbkarte mit Stationsmessungen." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],

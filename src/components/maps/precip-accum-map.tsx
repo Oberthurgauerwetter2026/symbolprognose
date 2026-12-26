@@ -182,7 +182,7 @@ interface Props {
   values: number[];
   gridLat: number[];
   gridLon: number[];
-  mode: "rain" | "snow";
+  mode: "rain" | "snow" | "depth";
   hours: number;
   sourceLabel: string;
   dataLabel?: string;
@@ -201,8 +201,7 @@ type AccumStation = {
   lon: number;
   value: number | null;
   own?: boolean;
-  currentSnowDepth?: number | null;
-  currentSnowDepthAt?: string | null;
+  measuredAt?: string | null;
 };
 
 function formatPeriodValue(value: number | null, unit: string) {
@@ -219,21 +218,22 @@ function snowDepthTime(value?: string | null) {
 function stationIcon(station: AccumStation, unit: string) {
   const bg = "#0f172a";
   const v = station.value === null ? "–" : station.value >= 10 ? station.value.toFixed(0) : station.value.toFixed(1);
-  const depth = unit === "cm" ? station.currentSnowDepth : null;
-  const snow = depth === null || depth === undefined ? "" : `<div data-testid="station-current-snow-${station.id}" style="margin-top:2px;padding-top:2px;border-top:1px solid rgba(15,23,42,.14);color:#2561a1">Schnee ${Math.round(depth)} cm</div>`;
   return L.divIcon({
     className: "",
     iconSize: [0, 0],
     html: `<div style="transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;pointer-events:auto">
-      <div title="${station.name}" style="background:#fff;color:${bg};font:600 11px/1.2 system-ui,sans-serif;padding:2px 6px;border-radius:6px;white-space:nowrap;border:1px solid rgba(15,23,42,.15);box-shadow:0 1px 3px rgba(0,0,0,.25);text-align:center"><div>${v}&nbsp;${unit}</div>${snow}</div>
+      <div title="${station.name}" style="background:#fff;color:${bg};font:600 11px/1.2 system-ui,sans-serif;padding:2px 6px;border-radius:6px;white-space:nowrap;border:1px solid rgba(15,23,42,.15);box-shadow:0 1px 3px rgba(0,0,0,.25);text-align:center"><div>${v}&nbsp;${unit}</div></div>
       <div style="width:6px;height:6px;border-radius:50%;background:${bg};border:1.5px solid #fff;margin-top:2px"></div>
     </div>`,
   });
 }
 
 function PrecipAccumMapInner({ values, gridLat, gridLon, mode, hours, sourceLabel, updatedLabel, endLabel, dataLabel = "eigene Stationen, MeteoSchweiz", forecast = false, clean = false, compactInfo = false, stations = [] }: Props) {
-  const classes = mode === "snow" ? SNOW_CLASSES : ACCUM_CLASSES;
-  const unit = mode === "snow" ? "cm" : "mm";
+  const depth = mode === "depth";
+  const snow = mode !== "rain";
+  const title = depth ? "Schneehöhe" : snow ? "Neuschnee" : "Regen";
+  const classes = snow ? SNOW_CLASSES : ACCUM_CLASSES;
+  const unit = snow ? "cm" : "mm";
   const accum = useMemo(() => {
     let maxMm = 0;
     for (const v of values) if (v > maxMm) maxMm = v;
@@ -253,12 +253,10 @@ function PrecipAccumMapInner({ values, gridLat, gridLon, mode, hours, sourceLabe
   }, [accum, gridLat, gridLon, classes]);
 
   let pxOver1 = 0;
-  for (let i = 0; i < accum.values.length; i++) if (accum.values[i] >= (mode === "snow" ? 0.5 : 1)) pxOver1++;
+  for (let i = 0; i < accum.values.length; i++) if (accum.values[i] >= (snow ? 0.5 : 1)) pxOver1++;
   const pctWet = ((pxOver1 / accum.values.length) * 100).toFixed(0);
-  const hasCurrentSnow = mode === "snow" && stations.some((s) => s.currentSnowDepth !== null && s.currentSnowDepth !== undefined);
   const footerNote = [
     !clean && !compactInfo && sourceLabel ? sourceLabel : "",
-    !clean && !compactInfo && hasCurrentSnow ? "Stationen: aktuelle Schneehöhe (cm)" : "",
   ].filter(Boolean).join(" · ");
 
   const mapKeyRef = useRef(`map-${Math.random()}`);
@@ -270,15 +268,15 @@ function PrecipAccumMapInner({ values, gridLat, gridLon, mode, hours, sourceLabe
         <div className="flex items-center gap-3">
           <span className="inline-flex items-center gap-1.5 rounded-md bg-accent px-2.5 py-1 text-xs font-semibold text-accent-foreground tabular-nums shadow-sm">
             {forecast ? <ChartNoAxesCombined className="size-3.5" /> : <History className="size-3.5" />}
-            {forecast ? `+${hours} h Modell` : `${hours} h Rückblick`}
+            {depth ? "Aktuell · Modell" : forecast ? `+${hours} h Modell` : `${hours} h Rückblick`}
           </span>
           <h2 className="text-base font-semibold tracking-tight text-card-foreground">
-            {forecast ? (mode === "snow" ? "Erwarteter Neuschnee" : "Erwarteter Niederschlag") : mode === "snow" ? "Gefallener Neuschnee" : "Gefallener Niederschlag"}
+            {depth ? "Aktuelle Schneehöhe" : forecast ? (snow ? "Erwarteter Neuschnee" : "Erwarteter Niederschlag") : snow ? "Gefallener Neuschnee" : "Gefallener Niederschlag"}
           </h2>
           {forecast && endLabel && <span className="text-xs font-medium text-muted-foreground">{endLabel}</span>}
         </div>
         <p className="text-xs text-muted-foreground tabular-nums">
-          {accum.hasData ? <>Max <span className="font-semibold text-card-foreground/90">{accum.maxMm.toFixed(1)} {unit}</span> · {pctWet}% der Fläche ≥ {mode === "snow" ? "0.5 cm" : "1 mm"}</> : "Mengen derzeit nicht verfügbar"}
+          {accum.hasData ? <>Max <span className="font-semibold text-card-foreground/90">{accum.maxMm.toFixed(1)} {unit}</span> · {pctWet}% der Fläche ≥ {snow ? "0.5 cm" : "1 mm"}</> : "Mengen derzeit nicht verfügbar"}
         </p>
       </div>}
       {!clean && !compactInfo && mode === "snow" && (
@@ -383,10 +381,7 @@ function PrecipAccumMapInner({ values, gridLat, gridLon, mode, hours, sourceLabe
                 <Tooltip direction="top" offset={[0, -24]}>
                   <div>
                     <div>{`${s.name} (${s.own ? "eigene Station" : "Station MeteoSchweiz"})`}</div>
-                    <div>{`${mode === "snow" ? "Neuschnee" : "Regen"} · ${hours} h: ${formatPeriodValue(s.value, unit)}`}</div>
-                    {mode === "snow" && s.currentSnowDepth !== null && s.currentSnowDepth !== undefined && (
-                      <div>{`Aktuelle Schneehöhe: ${Math.round(s.currentSnowDepth)} cm${snowDepthTime(s.currentSnowDepthAt)}`}</div>
-                    )}
+                    <div>{depth ? `Aktuelle Schneehöhe: ${formatPeriodValue(s.value, unit)}${snowDepthTime(s.measuredAt)}` : `${title} · ${hours} h: ${formatPeriodValue(s.value, unit)}`}</div>
                   </div>
                 </Tooltip>
               </Marker>
@@ -430,21 +425,21 @@ function PrecipAccumMapInner({ values, gridLat, gridLon, mode, hours, sourceLabe
               <Button variant="ghost" size="icon" className="sums-info-control" data-stations={stations.length > 0} aria-label="Karteninformationen" title="Karteninformationen"><Info className="size-5" /></Button>
             </PopoverTrigger>
             <PopoverContent side="right" align="start" className="sums-info-popover space-y-2 text-xs" aria-label="Karteninformationen">
-              <p className="font-semibold">{forecast ? "Prognose" : "Rückblick"} · {hours} h · {mode === "snow" ? "Neuschnee" : "Regen"}</p>
+              <p className="font-semibold">{depth ? "Aktuelle Schneehöhe" : `${forecast ? "Prognose" : "Rückblick"} · ${hours} h · ${title}`}</p>
               {forecast && endLabel && <p>{endLabel}</p>}
-              {accum.hasData && <p>Max {accum.maxMm.toFixed(1)} {unit} · {pctWet}% der Fläche ≥ {mode === "snow" ? "0.5 cm" : "1 mm"}</p>}
+              {accum.hasData && <p>Max {accum.maxMm.toFixed(1)} {unit} · {pctWet}% der Fläche ≥ {snow ? "0.5 cm" : "1 mm"}</p>}
               {updatedLabel && <p>Aktualisiert {updatedLabel}</p>}
               <p>Daten: {dataLabel}</p>
               {sourceLabel && <p>{sourceLabel}</p>}
-              {hasCurrentSnow && <p>Schnee am Ort: aktuelle Gesamthöhe in cm, zusätzlich zum {hours}-h-Wert.</p>}
+              {depth && <p>Gesamte liegende Schneedecke, nicht Neuschnee. Die Farbfläche ist eine Modellabschätzung; die Stationswerte sind Messungen. Fehlende Daten bleiben ungefärbt.</p>}
             </PopoverContent>
           </Popover>}
 
           {/* Schlanker Legenden-Streifen (Radar-Stil) */}
-          <div data-map-legend aria-label={mode === "snow" ? "Neuschneelegende" : "Regensummenlegende"} className="sums-legend map-legend-glass pointer-events-none absolute bottom-3 left-1/2 z-[500] -translate-x-1/2">
+          <div data-map-legend aria-label={depth ? "Schneehöhenlegende" : snow ? "Neuschneelegende" : "Regensummenlegende"} className="sums-legend map-legend-glass pointer-events-none absolute bottom-3 left-1/2 z-[500] -translate-x-1/2">
             <span className="sums-legend-title">
-              {mode === "snow" ? <Snowflake aria-hidden="true" /> : <Droplets aria-hidden="true" />}
-              <span>{mode === "snow" ? "Neuschnee" : "Regen"} ({unit})</span>
+              {snow ? <Snowflake aria-hidden="true" /> : <Droplets aria-hidden="true" />}
+              <span>{title} ({unit})</span>
             </span>
             <div className="sums-legend-scale">
               <div
@@ -464,7 +459,7 @@ function PrecipAccumMapInner({ values, gridLat, gridLon, mode, hours, sourceLabe
             </div>
           </div>
         </div>
-        <SourceFooter {...(!compactInfo && updatedLabel ? { updated: updatedLabel } : {})} map data={compactInfo ? (dataLabel.includes("eigene") ? "eigene Stationen, MeteoSchweiz" : "MeteoSchweiz") : dataLabel}>
+        <SourceFooter {...(!compactInfo && updatedLabel ? { updated: updatedLabel } : {})} map data={depth ? "DWD ICON-D2 / Open-Meteo, MeteoSchweiz" : compactInfo ? (dataLabel.includes("eigene") ? "eigene Stationen, MeteoSchweiz" : "MeteoSchweiz") : dataLabel}>
           {footerNote ? ` · ${footerNote}` : null}
         </SourceFooter>
       </CardContent>

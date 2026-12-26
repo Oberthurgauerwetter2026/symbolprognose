@@ -1,3 +1,5 @@
+import { useNavigate, useSearch } from "@tanstack/react-router";
+import { CurrentSnowDepthView } from "./current-snow-depth-view";
 import { hasStoredAdminLogin } from "@/components/admin/use-admin-session";
 import { blendStations } from "@/lib/station-blend";
 import { downscaleSnow, downscaleSnowProfile, DEM_FINE } from "@/lib/snow-downscale";
@@ -19,7 +21,14 @@ export function PastSumsView({ embed = false }: { embed?: boolean }) {
     queryFn: async () => new Int16Array(await (await fetch("/terrain-elev-840x400.bin")).arrayBuffer()),
     staleTime: Infinity,
   });
-  const [mode, setMode] = useState<"rain" | "snow">("rain");
+  const [embedMode, setEmbedMode] = useState<"rain" | "snow">("rain");
+  const search = useSearch({ strict: false });
+  const navigate = useNavigate({ from: "/karten/niederschlag" });
+  const mode = embed ? embedMode : search.m === "snow" || search.m === "depth" ? search.m : "rain";
+  const setMode = (value: "rain" | "snow" | "depth") => {
+    if (embed) { if (value !== "depth") setEmbedMode(value); return; }
+    void navigate({ to: "/karten/niederschlag", search: prev => ({ ...prev, m: value }), replace: true, resetScroll: false });
+  };
   const [period, setPeriod] = useState<"past" | "future">("past");
   const [clean, setClean] = useState(false);
   // Grafik-Download nur für die angemeldete Redaktion auf diesem Gerät.
@@ -30,7 +39,7 @@ export function PastSumsView({ embed = false }: { embed?: boolean }) {
     const q = new URLSearchParams(window.location.search);
     const h = Number(q.get("h"));
     if ((PAST_WINDOWS as readonly number[]).includes(h)) setHours(h as PastWindow);
-    if (q.get("m") === "snow" || q.get("m") === "rain") setMode(q.get("m") as "rain" | "snow");
+    if (embed && (q.get("m") === "snow" || q.get("m") === "rain")) setEmbedMode(q.get("m") as "rain" | "snow");
     if (q.get("clean") === "1") setClean(true);
     if (q.get("p") === "future" || q.get("p") === "past") setPeriod(q.get("p") as "past" | "future");
   }, []);
@@ -94,17 +103,18 @@ export function PastSumsView({ embed = false }: { embed?: boolean }) {
   return (
     <div data-sums-view className={cn("space-y-3", !embed && !clean && "sums-optimized")}>
       {!clean && <>
-      <div data-sums-controls className="space-y-4 pb-1">
-        <div className="grid w-full max-w-sm grid-cols-2 gap-1 rounded-lg bg-card p-1 ring-1 ring-border/50" role="group" aria-label="Zeitrichtung">
+      <div data-sums-controls data-snow-depth={mode === "depth"} className="space-y-4 pb-1">
+        {mode !== "depth" && <div className="grid w-full max-w-sm grid-cols-2 gap-1 rounded-lg bg-card p-1 ring-1 ring-border/50" role="group" aria-label="Zeitrichtung">
           <Button variant="ghost" aria-pressed={period === "past"} className={btn(period === "past")} onClick={() => setPeriod("past")}><History />Gefallen</Button>
           <Button variant="ghost" aria-pressed={period === "future"} className={btn(period === "future")} onClick={() => setPeriod("future")}><ChartNoAxesCombined />Prognose</Button>
-        </div>
-        <div className="grid w-full max-w-sm grid-cols-2 gap-1 rounded-lg bg-card p-1 ring-1 ring-border/50" role="group" aria-label="Anzeige">
+        </div>}
+        <div className={cn("grid w-full gap-1 rounded-lg bg-card p-1 ring-1 ring-border/50", embed ? "max-w-sm grid-cols-2" : "grid-cols-3")} role="group" aria-label="Anzeige">
           <Button variant="ghost" aria-pressed={mode === "rain"} className={btn(mode === "rain")} onClick={() => setMode("rain")}><Droplets />Regen <span className="text-xs opacity-75">mm</span></Button>
           <Button variant="ghost" aria-pressed={mode === "snow"} className={btn(mode === "snow")} onClick={() => setMode("snow")}><Snowflake />Neuschnee <span className="text-xs opacity-75">cm</span></Button>
+          {!embed && <Button variant="ghost" aria-pressed={mode === "depth"} className={btn(mode === "depth")} onClick={() => setMode("depth")}><Snowflake />Schneehöhe</Button>}
         </div>
       </div>
-      <div data-sums-period className="flex items-end justify-between gap-3 border-t border-border/60 pt-3">
+      {mode !== "depth" && <div data-sums-period className="flex items-end justify-between gap-3 border-t border-border/60 pt-3">
         <div className="min-w-0 space-y-2">
           <div className="text-xs font-medium text-muted-foreground"> {period === "future" ? "Nächste Stunden" : "Letzte Stunden"}</div>
           <div className="grid grid-cols-4 gap-1 rounded-lg bg-card p-1 ring-1 ring-border/50" role="group" aria-label="Zeitraum">
@@ -123,12 +133,12 @@ export function PastSumsView({ embed = false }: { embed?: boolean }) {
         {!embed && internal && data && (
           <Button variant="ghost" size="icon" className="mb-1 shrink-0 text-muted-foreground hover:bg-muted hover:text-foreground" aria-label={busy ? "Grafik wird erstellt" : "Grafik herunterladen"} title="Grafik herunterladen" disabled={busy} onClick={savePng}><Download className={busy ? "animate-pulse" : undefined} /></Button>
         )}
-      </div>
+      </div>}
       </>}
-      {isLoading && <div className="h-[420px] rounded-lg bg-muted animate-pulse" />}
-      {error && <div className="text-sm text-destructive">Summen konnten nicht geladen werden.</div>}
+      {mode !== "depth" && isLoading && <div className="h-[420px] rounded-lg bg-muted animate-pulse" />}
+      {mode !== "depth" && error && <div className="text-sm text-destructive">Summen konnten nicht geladen werden.</div>}
       <div ref={mapRef}>
-      {data && (() => {
+      {mode === "depth" ? <CurrentSnowDepthView clean={clean} compactInfo={!embed && !clean} /> : data && (() => {
         if (period === "future") {
           const f = data.forecast;
           if (!f) return <div className="text-sm text-muted-foreground">Prognose derzeit nicht verfügbar.</div>;
@@ -167,8 +177,7 @@ export function PastSumsView({ embed = false }: { embed?: boolean }) {
         const label = [mode === "snow" && useRadar ? "noch liegend" : "", missing ? `${missing} h fehlen` : "", !useRadar ? "Fläche: Modell" : ""].filter(Boolean).join(" · ");
         const stations = data.stations.flatMap((s) => {
           const value = (mode === "snow" ? s.snow : s.rain)[hours] ?? null;
-          const currentSnowDepth = mode === "snow" ? s.currentSnowDepth : null;
-          if (value === null && currentSnowDepth === null) return [];
+          if (value === null) return [];
           return [{
             id: s.id,
             name: s.name,
@@ -176,8 +185,6 @@ export function PastSumsView({ embed = false }: { embed?: boolean }) {
             lon: s.lon,
             value,
             own: s.source === "own" || s.id.includes("-"),
-            currentSnowDepth,
-            currentSnowDepthAt: mode === "snow" ? s.currentSnowDepthAt : null,
           }];
         });
         return (

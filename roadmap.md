@@ -1,3 +1,8 @@
+## Eigener Reiter Schneehöhe
+- [x] Zusatzanzeige in Neuschnee zurückgenommen; eigener Reiter ohne Zeitraumwahl, als Direktlink gespeichert.
+- [x] Aktuelle ICON-D2-Gesamtschneehöhe als Farbfläche, MeteoSchweiz-Messstationen und cm-Legende; Fläche als Modell gekennzeichnet.
+- [x] 11 Tests und Build OK; Computer mit echten Daten, Handy mit kontrolliertem Schneefeld geprüft (Farbfläche, Hinweis, Neuladen, Regen/Neuschnee und kein Querüberlauf). Echtes Handy nicht geprüft; nicht veröffentlicht.
+
 ## Atmosphärenanalyse: Nebelgrenzen und klare Wolken
 - [x] Modellgestützte Nebel-/Hochnebelbasis und -obergrenze in Strecke/Zeit, Details und Ablesepunkt; fehlende/ungeschlossene Schichten kennzeichnen.
 - [x] Wolkenkonturen schärfen und Stockwerke unterscheiden, ohne zusätzliche Modellauflösung vorzutäuschen.
