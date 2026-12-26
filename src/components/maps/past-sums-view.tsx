@@ -167,7 +167,8 @@ export function PastSumsView({ embed = false }: { embed?: boolean }) {
         const label = [mode === "snow" && useRadar ? "noch liegend" : "", missing ? `${missing} h fehlen` : "", !useRadar ? "Fläche: Modell" : ""].filter(Boolean).join(" · ");
         const stations = data.stations.flatMap((s) => {
           const value = (mode === "snow" ? s.snow : s.rain)[hours] ?? null;
-          if (value === null && s.currentSnowDepth === null) return [];
+          const currentSnowDepth = mode === "snow" ? s.currentSnowDepth : null;
+          if (value === null && currentSnowDepth === null) return [];
           return [{
             id: s.id,
             name: s.name,
@@ -175,8 +176,8 @@ export function PastSumsView({ embed = false }: { embed?: boolean }) {
             lon: s.lon,
             value,
             own: s.source === "own" || s.id.includes("-"),
-            currentSnowDepth: s.currentSnowDepth,
-            currentSnowDepthAt: s.currentSnowDepthAt,
+            currentSnowDepth,
+            currentSnowDepthAt: mode === "snow" ? s.currentSnowDepthAt : null,
           }];
         });
         return (

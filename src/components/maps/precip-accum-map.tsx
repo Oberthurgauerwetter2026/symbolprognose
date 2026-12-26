@@ -219,7 +219,7 @@ function snowDepthTime(value?: string | null) {
 function stationIcon(station: AccumStation, unit: string) {
   const bg = "#0f172a";
   const v = station.value === null ? "–" : station.value >= 10 ? station.value.toFixed(0) : station.value.toFixed(1);
-  const depth = station.currentSnowDepth;
+  const depth = unit === "cm" ? station.currentSnowDepth : null;
   const snow = depth === null || depth === undefined ? "" : `<div data-testid="station-current-snow-${station.id}" style="margin-top:2px;padding-top:2px;border-top:1px solid rgba(15,23,42,.14);color:#2561a1">Schnee ${Math.round(depth)} cm</div>`;
   return L.divIcon({
     className: "",
@@ -255,7 +255,7 @@ function PrecipAccumMapInner({ values, gridLat, gridLon, mode, hours, sourceLabe
   let pxOver1 = 0;
   for (let i = 0; i < accum.values.length; i++) if (accum.values[i] >= (mode === "snow" ? 0.5 : 1)) pxOver1++;
   const pctWet = ((pxOver1 / accum.values.length) * 100).toFixed(0);
-  const hasCurrentSnow = stations.some((s) => s.currentSnowDepth !== null && s.currentSnowDepth !== undefined);
+  const hasCurrentSnow = mode === "snow" && stations.some((s) => s.currentSnowDepth !== null && s.currentSnowDepth !== undefined);
   const footerNote = [
     !clean && !compactInfo && sourceLabel ? sourceLabel : "",
     !clean && !compactInfo && hasCurrentSnow ? "Stationen: aktuelle Schneehöhe (cm)" : "",
@@ -384,7 +384,7 @@ function PrecipAccumMapInner({ values, gridLat, gridLon, mode, hours, sourceLabe
                   <div>
                     <div>{`${s.name} (${s.own ? "eigene Station" : "Station MeteoSchweiz"})`}</div>
                     <div>{`${mode === "snow" ? "Neuschnee" : "Regen"} · ${hours} h: ${formatPeriodValue(s.value, unit)}`}</div>
-                    {s.currentSnowDepth !== null && s.currentSnowDepth !== undefined && (
+                    {mode === "snow" && s.currentSnowDepth !== null && s.currentSnowDepth !== undefined && (
                       <div>{`Aktuelle Schneehöhe: ${Math.round(s.currentSnowDepth)} cm${snowDepthTime(s.currentSnowDepthAt)}`}</div>
                     )}
                   </div>
