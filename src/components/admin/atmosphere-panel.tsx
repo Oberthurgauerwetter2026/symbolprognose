@@ -160,7 +160,6 @@ export default function AtmospherePanel({ start }: { start?: TileId }) {
       </div>
       <div className="flex items-center gap-1 rounded-md bg-accent/10 p-1">
         <button type="button" aria-pressed={probeEnabled} title="Fadenkreuz zum Ablesen der Werte ein- oder ausschalten" onClick={() => { setProbeEnabled(v => !v); setProbePoint(null); }} className={cn(pill(probeEnabled), 'inline-flex items-center gap-1.5')}><Crosshair className="size-4" />Fadenkreuz</button>
-        <button type="button" onClick={() => { setNow(Date.now()); setIndex(0); }} className={pill(false)}>Jetzt</button>
         <button type="button" aria-label="Daten aktualisieren" disabled={active.isFetching || refreshing} onClick={() => void refresh()} className={cn(pill(false), 'inline-flex items-center px-2 disabled:opacity-50')}><RefreshCw className={cn('size-4', refreshing && 'animate-spin')} /></button>
       </div>
       <span data-testid="atmosphere-data-status" className="text-xs text-muted-foreground">ICON-D2 · Open-Meteo{profile ? ` · abgerufen ${airTime(profile.fetched)}` : ''}{profile && now-profile.fetched > 45*60000 ? ' · letzter verfügbarer Datenstand' : ''}{count && hours.at(-1)!.time < now + 47 * 3600000 ? ` · reicht bis ${airTime(hours.at(-1)!.time)}` : ''}</span>
@@ -234,6 +233,7 @@ export default function AtmospherePanel({ start }: { start?: TileId }) {
             <Button size="icon" variant="ghost" aria-label="Eine Stunde zurück" onClick={() => step(-1)}><SkipBack className="size-4" /></Button>
             <Button size="icon" aria-label={playing ? 'Anhalten' : 'Abspielen'} onClick={() => setPlaying(v => !v)}>{playing ? <Pause className="size-4" /> : <Play className="size-4" />}</Button>
             <Button size="icon" variant="ghost" aria-label="Eine Stunde vor" onClick={() => step(1)}><SkipForward className="size-4" /></Button>
+            <Button size="sm" variant="secondary" onClick={() => { setNow(Date.now()); setIndex(0); }}>Jetzt</Button>
           </div>
           <Choice label="Abspieltempo" value={pace} options={PACES} onChange={setPace} />
         </div>
