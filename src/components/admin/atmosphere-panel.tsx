@@ -8,6 +8,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { airProfile, bulkShear, heightAtPressure, helicity, liftParcel, mixedParcel, precipitableWater, stormMotion, surfaceParcel } from '@/lib/convection';
 import { getLayerStations, getSunStations } from '@/lib/current-conditions.functions';
 import { Button } from '@/components/ui/button';
+import { FilmstripTimeline } from '@/components/maps/filmstrip-timeline';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { cn } from '@/lib/utils';
 import { airTime, ChartPlain, DECKS, HODOGRAPH_BANDS, Hodograph, LevelTable, SkewT, Sounding, TimeHeight } from './atmosphere-charts';
 import { WindLevels } from './wind-levels';
@@ -85,6 +87,7 @@ function Tile({ id, title, note, span, open, onToggle, alt, side, legend, childr
 /** `start` opens one product enlarged from the beginning (embed view); it can still be closed back to the overview. */
 export default function AtmospherePanel({ start }: { start?: TileId }) {
   const queryClient = useQueryClient();
+  const isMobile = useIsMobile();
   const [place, setPlace] = useState<string>('guettingen'), [index, setIndex] = useState(0), [now, setNow] = useState(() => Date.now()), [open, setOpen] = useState<TileId | null>(start ?? null), [alt, setAlt] = useState(false), [playing, setPlaying] = useState(false), [pace, setPace] = useState(500);
   const [probeEnabled, setProbeEnabled] = useState(false), [probePoint, setProbePoint] = useState<AirProbePoint | null>(null);
   const [view, setView] = useState<'route' | 'time'>('route'), [routeId, setRouteId] = useState('schweiz'), [routeWin, setRouteWin] = useState<RouteWindow>(FULL_WINDOW);
@@ -117,13 +120,14 @@ export default function AtmospherePanel({ start }: { start?: TileId }) {
   const snowData = useMemo(() => sectionSnow(section.data ?? [], samples), [section.data, samples]);
   const a = useMemo(() => picked ? analyse(picked) : null, [picked]);
   const count = hours.length;
+  const timelineFrames = useMemo(() => hours.map(h => ({ ms: h.time })), [hours]);
   useEffect(() => { if (!playing || count < 2) return; const id = setInterval(() => setIndex(i => (Math.min(i, count - 1) + 1) % count), pace); return () => clearInterval(id); }, [playing, pace, count]);
   const step = (by: number) => { setPlaying(false); setIndex((at + by + count) % count); };
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
       const target = e.target;
-      if (target instanceof HTMLElement && (target.isContentEditable || target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) return;
+      if (target instanceof HTMLElement && (target.isContentEditable || target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.closest('[role="slider"]'))) return;
       const next = airArrowStep(e.key, at, count);
       if (next === null) return;
       e.preventDefault();
@@ -225,21 +229,28 @@ export default function AtmospherePanel({ start }: { start?: TileId }) {
         </Tile> : null}
       </div>
       <section aria-label="Zeitsteuerung" aria-keyshortcuts="ArrowLeft ArrowRight" data-testid="air-timebar" className="sticky bottom-2 z-20 shrink-0 rounded-lg border border-border bg-card/95 px-3 py-2 shadow-lg backdrop-blur lg:static">
-        <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
-          <div className="flex items-center gap-1">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex shrink-0 items-center gap-1">
             <Button size="icon" variant="ghost" aria-label="Eine Stunde zurück" onClick={() => step(-1)}><SkipBack className="size-4" /></Button>
             <Button size="icon" aria-label={playing ? 'Anhalten' : 'Abspielen'} onClick={() => setPlaying(v => !v)}>{playing ? <Pause className="size-4" /> : <Play className="size-4" />}</Button>
             <Button size="icon" variant="ghost" aria-label="Eine Stunde vor" onClick={() => step(1)}><SkipForward className="size-4" /></Button>
           </div>
-          <div className="min-w-0">
-            <div className="flex items-center justify-between gap-3 text-sm">
-              <span data-testid="air-time-label" className="truncate font-semibold">{at === 0 ? `Jetzt · ${airTime(picked.time)}` : `${airTime(picked.time)} · +${Math.round((picked.time - hours[0]!.time) / 3600000)} h`}</span>
-              <div className="shrink-0"><Choice label="Abspieltempo" value={pace} options={PACES} onChange={setPace} /></div>
-            </div>
-            <input aria-label="Zeitpunkt" className="mt-1 block w-full" type="range" min="0" max={count - 1} step="1" value={at} onChange={e => { setPlaying(false); setIndex(Number(e.target.value)); }} />
-            <div aria-hidden className="relative h-4 text-[11px] text-muted-foreground">{hours.map((h, i) => i % 12 === 0 && i < count - 9 ? <span key={h.time} className="absolute -translate-x-1/2 first:translate-x-0" style={{ left: `${i / (count - 1) * 100}%` }}>{i === 0 ? 'Jetzt' : `+${i} h`}</span> : null)}<span className="absolute right-0">+{count - 1} h</span></div>
-          </div>
+          <Choice label="Abspieltempo" value={pace} options={PACES} onChange={setPace} />
         </div>
+        <FilmstripTimeline
+          frames={timelineFrames}
+          idx={at}
+          isMobile={isMobile}
+          playing={playing}
+          color="var(--brand-blue)"
+          bandMode="forecast-only"
+          snapLabel
+          compact
+          ariaLabel="Zeitpunkt"
+          formatBubble={d => d.getTime() === hours[0]!.time ? `Jetzt · ${airTime(d.getTime())}` : `${airTime(d.getTime())} · +${Math.round((d.getTime() - hours[0]!.time) / 3600000)} h`}
+          onChange={i => { setPlaying(false); setIndex(i); }}
+          onScrubMs={ms => { if (ms !== null) setPlaying(false); }}
+        />
       </section>
     </>}
   </div></AirZoom.Provider></AirProbe.Provider>;
