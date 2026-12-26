@@ -751,6 +751,34 @@ html:has(.weather-page) [data-weather-filmstrip] > div:first-child span:first-ch
   box-shadow: inset 0 0 0 1px var(--weather-control-border);
 }
 html:has(.weather-page) [data-weather-filmstrip] > div:first-child span:last-child { border-top-color: var(--weather-control-bg) !important; }
+/* The editorial atmosphere timeline has its own black palette; public maps stay unchanged. */
+[data-testid="air-timebar"] {
+  --air-time-surface: #000000;
+  --air-time-track: #101114;
+  --air-time-border: #34363c;
+  --air-time-text: #f4f4f5;
+  --air-time-muted: #d4d4d8;
+  --card: var(--air-time-surface);
+  --foreground: var(--air-time-text);
+  --border: var(--air-time-border);
+  --accent: #27272a;
+  --accent-foreground: var(--air-time-text);
+  --primary: var(--brand-blue);
+  --primary-foreground: #ffffff;
+  background: var(--air-time-surface);
+  color: var(--air-time-text);
+  border-color: var(--air-time-border);
+}
+[data-testid="air-timebar"] [role="group"] { background: var(--air-time-track); }
+[data-testid="air-timebar"] [data-weather-filmstrip] [role="slider"] {
+  background: var(--air-time-track);
+  border-color: var(--air-time-border);
+  --tw-ring-color: var(--brand-blue);
+}
+[data-testid="air-timebar"] [data-weather-filmstrip] [role="slider"]:active { background: var(--accent); }
+[data-testid="air-timebar"] [data-weather-filmstrip] [class*="text-neutral-"] { color: var(--air-time-muted); }
+[data-testid="air-timebar"] [data-weather-filmstrip] [class*="bg-neutral-900"],
+[data-testid="air-timebar"] [data-weather-filmstrip] [class*="bg-neutral-950"] { background-color: var(--air-time-text); }
 .weather-product-image, .weather-warning-preview, .weather-station-preview { position: relative; aspect-ratio: 1.45; overflow: hidden; }
 .weather-product-image img { width: 100%; height: 100%; object-fit: cover; object-position: center; }
 .weather-play { position: absolute; inset: 0; display: grid; place-items: center; color: var(--accent-foreground); }
