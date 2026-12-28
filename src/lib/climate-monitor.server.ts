@@ -1,6 +1,7 @@
 import { SERIES_STATIONS } from './station-series.server';
 import { climateReport, stationNorm, type ClimateDay, type ClimateNorm, type ClimateReport, type TempNorm } from './climate-monitor';
 import { regionBalance, stationBalance, stationMonthBalance, type RegionBalance, type StationBalance } from './climate-region';
+import type { ClimateYearPoint, ClimateYearsData, ClimateYearsSeries } from './climate-years';
 import { zurichDay } from './station-extremes';
 import normData from '@/data/climate-norm-guettingen.json';
 
@@ -24,6 +25,20 @@ async function tempNorms(sb: Admin, ids: string[]): Promise<Map<string, TempNorm
 /** Letzter abgeschlossener Zürcher Kalendertag; der laufende Tag bleibt draussen. */
 const lastCompleteDay = () => zurichDay(Date.parse(`${zurichDay(Date.now())}T12:00:00Z`) - 86_400_000);
 const yearSpan = (year: number, lastDay: string) => ({ from: `${year}-01-01`, to: `${year}-12-31` < lastDay ? `${year}-12-31` : lastDay });
+const PAGE = 1000;
+const YEARS_CACHE_TTL_MS = 15 * 60_000;
+let yearsCache: { lastDay: string; at: number; data: ClimateYearsData } | null = null;
+
+async function readAllPages<T>(page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>, maxPages: number): Promise<T[]> {
+  const all: T[] = [];
+  for (let at = 0; at < maxPages; at++) {
+    const { data, error } = await page(at * PAGE, at * PAGE + PAGE - 1);
+    if (error) throw new Error(error.message);
+    all.push(...(data ?? []));
+    if ((data ?? []).length < PAGE) break;
+  }
+  return all;
+}
 
 /** Tageswerte einer Station; korrigierte Tagessummen der Redaktion ersetzen die Messung, ohne Messzeile zählt die Korrektur als reiner Regentag. */
 async function stationDays(sb: Admin, id: string, from: string, to: string): Promise<ClimateDay[]> {
@@ -103,6 +118,87 @@ export async function loadClimateRegion(year: number | undefined): Promise<Clima
     return { failed: false, year: picked, years, running: reports[0]?.r.running ?? false, through, stations, missing, region: regionBalance(stations), months, norm: normInfo(temps.size > 0, [...temps.values()].some(t => (t.rainMonths ?? null) !== null)) };
   } catch (error) {
     console.warn('[climate-region]', error instanceof Error ? error.message : error);
+    return empty;
+  }
+}
+
+/** Mehrjahresvergleich ab dem ersten verfügbaren Messjahr: Region (Median je Jahr) sowie jede Station einzeln. */
+export async function loadClimateYears(): Promise<ClimateYearsData> {
+  const lastDay = lastCompleteDay();
+  if (yearsCache && yearsCache.lastDay === lastDay && Date.now() - yearsCache.at < YEARS_CACHE_TTL_MS) return yearsCache.data;
+  const empty: ClimateYearsData = { failed: true, through: null, region: [], stations: [] };
+  try {
+    const { supabaseAdmin: sb } = await import('@/integrations/supabase/client.server');
+    const ids = SERIES_STATIONS.map(s => s.id);
+    const [temps, overrides, dailyPerStation] = await Promise.all([
+      tempNorms(sb, ids),
+      readAllPages<{ station_id: string; day: string; rain_sum: number }>((a, b) => sb.from('rain_daily_overrides').select('station_id,day,rain_sum').in('station_id', ids).lte('day', lastDay).order('station_id').order('day').range(a, b), 12),
+      Promise.all(SERIES_STATIONS.map(s => readAllPages<{ day: string; temp_avg: number | null; temp_min: number | null; temp_max: number | null; rain_sum: number | null }>((a, b) => sb.from('readings_daily').select('day,temp_avg,temp_min,temp_max,rain_sum').eq('station_id', s.id).lte('day', lastDay).order('day').range(a, b), 12))),
+    ]);
+    const fixesByStation = new Map<string, Map<string, number>>();
+    for (const o of overrides) {
+      let map = fixesByStation.get(o.station_id);
+      if (!map) { map = new Map(); fixesByStation.set(o.station_id, map); }
+      map.set(String(o.day).slice(0, 10), o.rain_sum);
+    }
+    let firstYear = Infinity;
+    const lastYear = Number(lastDay.slice(0, 4));
+    const stationByYear = SERIES_STATIONS.map((s, idx) => {
+      const fixes = new Map(fixesByStation.get(s.id) ?? []);
+      const byYear = new Map<number, ClimateDay[]>();
+      const push = (row: ClimateDay) => {
+        const y = Number(row.day.slice(0, 4));
+        if (!Number.isInteger(y) || y < 1900 || y > lastYear) return;
+        if (y < firstYear) firstYear = y;
+        let list = byYear.get(y);
+        if (!list) { list = []; byYear.set(y, list); }
+        list.push(row);
+      };
+      for (const r of dailyPerStation[idx] ?? []) {
+        const day = String(r.day).slice(0, 10), fixed = fixes.get(day);
+        fixes.delete(day);
+        push({ day, tavg: r.temp_avg, tmin: r.temp_min, tmax: r.temp_max, rain: fixed ?? r.rain_sum, gust: null, tminAt: null, tmaxAt: null, gustAt: null });
+      }
+      for (const [day, rain] of fixes) push({ day, tavg: null, tmin: null, tmax: null, rain, gust: null, tminAt: null, tmaxAt: null, gustAt: null });
+      return { def: s, norm: stationNorm(NORM, temps.get(s.id) ?? null), byYear };
+    });
+    if (!Number.isFinite(firstYear) || firstYear > lastYear) return { failed: false, through: null, region: [], stations: [] };
+    const years = Array.from({ length: lastYear - firstYear + 1 }, (_, i) => firstYear + i);
+    const region: ClimateYearPoint[] = [];
+    const stationSeries: ClimateYearsSeries[] = SERIES_STATIONS.map(s => ({ id: s.id, name: s.name, years: [] }));
+    for (const y of years) {
+      const running = lastDay.startsWith(`${y}-`) && lastDay < `${y}-12-31`;
+      const balances: StationBalance[] = [];
+      let yearThrough: string | null = null;
+      stationByYear.forEach((entry, idx) => {
+        const rows = entry.byYear.get(y) ?? [];
+        const r = climateReport(rows, y, lastDay, entry.norm);
+        const hasData = r.tempDays > 0 || r.rainDays > 0;
+        const b = stationBalance(entry.def, r);
+        if (hasData) {
+          balances.push(b);
+          if (r.through && (!yearThrough || r.through > yearThrough)) yearThrough = r.through;
+        }
+        stationSeries[idx]!.years.push({
+          year: y, running, through: r.through,
+          tempDev: b.tempDev, meanTemp: b.meanTemp, tempNorm: b.tempNorm,
+          rainRatio: b.rainRatio, rainSum: b.rainSum, rainNorm: b.rainNorm,
+          stations: hasData ? 1 : 0, tempStations: b.tempDev !== null ? 1 : 0, rainStations: b.rainRatio !== null ? 1 : 0,
+        });
+      });
+      const rb = regionBalance(balances);
+      region.push({
+        year: y, running, through: yearThrough,
+        tempDev: rb.tempDev, meanTemp: rb.meanTemp, tempNorm: rb.tempNorm,
+        rainRatio: rb.rainRatio, rainSum: rb.rainSum, rainNorm: rb.rainNorm,
+        stations: balances.length, tempStations: rb.tempStations, rainStations: rb.rainStations,
+      });
+    }
+    const data: ClimateYearsData = { failed: false, through: lastDay, region, stations: stationSeries };
+    yearsCache = { lastDay, at: Date.now(), data };
+    return data;
+  } catch (error) {
+    console.warn('[climate-years]', error instanceof Error ? error.message : error);
     return empty;
   }
 }

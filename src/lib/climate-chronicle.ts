@@ -35,3 +35,14 @@ export function selectChronicleMonth(running: boolean, months: ChronicleMonth[],
   }
   return running ? [...months].reverse().find(chronicleMonthSelectable)?.month ?? null : null;
 }
+
+/**
+ * Jahreskarte anzeigen bei ausdrücklicher Jahreswahl, in abgeschlossenen Jahren ohne Monatswahl
+ * sowie im laufenden Jahr solange noch kein Monat abgeschlossen und auswertbar ist (z. B. im Januar).
+ */
+export function chronicleAnnualView(running: boolean, months: ChronicleMonth[], requested?: number | 'jahr'): boolean {
+  if (requested === 'jahr') return true;
+  const month = selectChronicleMonth(running, months, requested);
+  if (month !== null) return false;
+  return !running || !months.some(chronicleMonthSelectable);
+}

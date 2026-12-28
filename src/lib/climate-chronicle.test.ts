@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { adjacentChronicleMonth, chronicleMonthSelectable, returnChronicleMonth, selectChronicleMonth, type ChronicleMonth } from './climate-chronicle';
+import { adjacentChronicleMonth, chronicleAnnualView, chronicleMonthSelectable, returnChronicleMonth, selectChronicleMonth, type ChronicleMonth } from './climate-chronicle';
 
 const month = (n: number, finished = true, tempDev: number | null = 1): ChronicleMonth => ({ month: n, finished, region: { tempDev, rainRatio: null } });
 
@@ -50,5 +50,13 @@ describe('Klimamonitor Monatschronik', () => {
   });
   it('zeigt ohne abgeschlossenen Monat keine Monatskarte', () => {
     assert.equal(selectChronicleMonth(true, [month(0, false, null)]), null);
+  });
+  it('wechselt im Januar eines neuen Jahres automatisch auf die laufende Jahresansicht', () => {
+    const januaryOnly = [month(0, false, null), month(1, false, null)];
+    assert.equal(chronicleAnnualView(true, januaryOnly), true);
+    assert.equal(chronicleAnnualView(true, [month(0), month(1, false)]), false);
+    assert.equal(chronicleAnnualView(true, [month(0), month(1, false)], 'jahr'), true);
+    assert.equal(chronicleAnnualView(false, [month(0), month(11)]), true);
+    assert.equal(chronicleAnnualView(false, [month(0), month(11)], 0), false);
   });
 });

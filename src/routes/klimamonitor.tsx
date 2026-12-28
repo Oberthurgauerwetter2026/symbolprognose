@@ -5,8 +5,9 @@ import { useQuery } from '@tanstack/react-query';
 import { PublicWeatherLayout } from '@/components/public-weather-layout';
 import { ClimateMonitor } from '@/components/climate/climate-monitor';
 import { ClimateHead, ClimateOverview } from '@/components/climate/climate-overview';
-import { climateQuery, climateRegionQuery } from '@/lib/climate-monitor.functions';
-import { selectChronicleMonth } from '@/lib/climate-chronicle';
+import { ClimateYearsComparison } from '@/components/climate/climate-years';
+import { climateQuery, climateRegionQuery, climateYearsQuery } from '@/lib/climate-monitor.functions';
+import { chronicleAnnualView, selectChronicleMonth } from '@/lib/climate-chronicle';
 import { regionSummary } from '@/lib/climate-region';
 import { CLIMATE_MONITOR_RELEASE, recordsPreview, recordsPublic } from '@/lib/station-records-release';
 import { hasStoredAdminLogin } from '@/components/admin/use-admin-session';
@@ -50,9 +51,10 @@ function ClimatePage() {
   const open = recordsPublic(Date.now(), CLIMATE_MONITOR_RELEASE) || search.preview === true || internal === true;
   // Eine Jahresabfrage liefert zugleich alle Monatskarten; die Monatswahl benötigt keinen neuen Datenlauf.
   const region = useQuery({ ...climateRegionQuery(search.y), enabled: open, placeholderData: prev => prev });
+  const yearsComparison = useQuery({ ...climateYearsQuery(), enabled: open });
   const year = region.data?.year ?? null;
   const month = region.data ? selectChronicleMonth(region.data.running, region.data.months, search.m) : null;
-  const annual = search.m === 'jahr' || (region.data?.running === false && month === null);
+  const annual = region.data ? chronicleAnnualView(region.data.running, region.data.months, search.m) : search.m === 'jahr';
   const detailsOpen = search.v === 'station';
   const [chartsOpen, setChartsOpen] = useState(false);
   // Die regionale Jahresbilanz bleibt sichtbar; Stationsdetails laden erst beim Aufklappen.
@@ -80,6 +82,7 @@ function ClimatePage() {
             <ClimateHead years={region.data?.years ?? []} year={year} onYear={y => show({ y })} />
             <ClimateOverview data={region.data} month={month} annual={annual} pending={region.isPending} failed={region.isError || region.data?.failed === true} selected={st}
               onMonth={m => show({ m })} onStation={detail} onRetry={() => { void region.refetch(); }} />
+            <ClimateYearsComparison data={yearsComparison.data} pending={yearsComparison.isPending} selectedYear={year} onYear={y => show({ y })} />
 
             <section id="klima-jahresbilanz" aria-label="Jahresbilanz" className="mt-8 scroll-mt-4 border-t border-white/35 pt-6">
               <div className="rounded-lg border-l-4 border-white/50 bg-card px-4 py-5 shadow-md sm:px-6 sm:py-6">
