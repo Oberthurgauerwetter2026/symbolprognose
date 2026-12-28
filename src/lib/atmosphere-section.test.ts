@@ -75,4 +75,15 @@ it('builds a SnowCast-compatible wind flow field over the visible route window',
   expect(smoothFieldAt([[0, 100], [0, 100]], 0.5, 0.5)).toBeCloseTo(50);
   expect(smoothFieldAt([[0, 100], [0, 100]], -1, 0)).toBeNull();
 });
+it('glättet die Geländeneigung der Windströmung, ohne das echte Geländeprofil zu verändern', () => {
+  const cols = [{ time: 0, levels }, { time: 0, levels }];
+  const samples = [{ lat: 47.5, lon: 9.0, km: 0 }, { lat: 47.5, lon: 9.5, km: 40 }];
+  const jagged = [{ km: 0, z: 500 }, { km: 19, z: 500 }, { km: 20, z: 1400 }, { km: 21, z: 500 }, { km: 40, z: 500 }];
+  const f = buildAirFlowField(cols, samples, jagged, 0, 40, 6000, 300, 800)!;
+  // Exact groundY keeps the sharp peak at 20 km (~230 px from top)
+  const mid = Math.round((f.nx - 1) / 2);
+  expect(f.groundY[mid]!).toBeLessThan(250);
+  // Smoothed slope stays gentle instead of spiking at the narrow ridge
+  expect(Math.max(...Array.from(f.slope, Math.abs))).toBeLessThan(0.6);
+});
 function routeMarksForTest(points:{name?:string}[]){return points.map((p,i)=>({km:i*1000/(points.length-1),name:p.name??''}));}

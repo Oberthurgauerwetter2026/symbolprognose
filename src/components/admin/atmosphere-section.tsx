@@ -58,13 +58,13 @@ export function SpatialSection({ columns, samples, marks, terrain, mode }: { col
     // Humidity and cloud of route places standing much closer than the usual spacing merge, so one narrow column does not stand out as a pillar.
     const kms = samples.map(s => s.km), sigma = 0.4 * (kms.at(-1)! - kms[0]!) / Math.max(1, kms.length - 1);
     const soft = (g: (number | null)[][]) => blendClose(g, kms, sigma);
-    const temp = refineColumns(grid(a => a.t), FINE);
-    const value = mode === 'wind' ? refineColumns(grid(a => a.ws), FINE) : damp ? refineColumns(soft(grid(a => a.rh)), FINE) : mode === 'theta' ? refineColumns(grid(a => { const v = thetaW(a.t, a.rh, a.p); return v === null ? null : v - 273.15; }), FINE) : temp;
+    const temp = refineColumns(grid(a => a.t), FINE, kms);
+    const value = mode === 'wind' ? refineColumns(grid(a => a.ws), FINE, kms) : damp ? refineColumns(soft(grid(a => a.rh)), FINE, kms) : mode === 'theta' ? refineColumns(grid(a => { const v = thetaW(a.t, a.rh, a.p); return v === null ? null : v - 273.15; }), FINE, kms) : temp;
     // The model has no cloud value between the ground and its lowest pressure level: the lowest value reaches down, as in the time view, so fog is not cut off above the valley floor.
-    const cloud = damp ? refineColumns(profiles.map(profile => { const low = profile.find(l => l.cc != null); return heights.map(z => {
+    const cloud = damp ? refineColumns(soft(profiles.map(profile => { const low = profile.find(l => l.cc != null); return heights.map(z => {
       const p = pressureAtHeight(profile, Math.max(z, profile[0]?.z ?? 0)), a = p === null ? null : atPressure(profile, p);
       return a ? a.cc ?? (low && a.z <= low.z ? low.cc ?? 0 : 0) : null;
-    }); }), FINE) : null;
+    }); })), FINE, kms) : null;
     return { heights, profiles, temp, value, cloud, inversion: mode === 'low' ? inversionMask(temp) : null };
   }, [columns, samples, mode, top, damp, rows]);
   const xs = useMemo(() => samples.map(s => L + (s.km - km0) / spanKm * plotW), [samples, km0, spanKm, plotW]);
@@ -86,7 +86,7 @@ export function SpatialSection({ columns, samples, marks, terrain, mode }: { col
   // Exact pixel rect of the SVG plot box for the live WindFlow canvas overlay.
   const k = size.w > 0 && size.h > 0 ? Math.min(size.w / W, size.h / HH) : 0;
   const flowBox = k > 0 ? { left: (size.w - W * k) / 2 + L * k, top: (size.h - HH * k) / 2 + T * k, width: plotW * k, height: plotH * k } : null;
-  const flowField = useMemo(() => mode === 'flow' && flowBox ? buildAirFlowField(columns, samples, surface, km0, km1, top, flowBox.height) : null, [mode, columns, samples, surface, km0, km1, top, flowBox?.height]);
+  const flowField = useMemo(() => mode === 'flow' && flowBox ? buildAirFlowField(columns, samples, surface, km0, km1, top, flowBox.height, flowBox.width) : null, [mode, columns, samples, surface, km0, km1, top, flowBox?.height, flowBox?.width]);
   const windCols = new Set<number>(); let lastCol = -Infinity;
   xs.forEach((xx, i) => { if (xx >= L + 14 && xx <= W - R - 14 && xx - lastCol >= (plain ? 66 : 48)) { windCols.add(i); lastCol = xx; } });
   const mid = (i: number, side: -1 | 1) => { const a = xs[i]!, b = xs[i + side]; return b === undefined ? a : (a + b) / 2; };

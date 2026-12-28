@@ -64,6 +64,12 @@ describe('weiche Streckenfelder', () => {
     const fine = refineColumns([[5], [null], [7]], 2);
     expect(fine.map(c => c[0])).toEqual([5, null, null, null, 7]);
   });
+  it('bleibt bei ungleichen Kilometerabständen auf einer linearen Rampe knickfrei', () => {
+    const kms = [0, 100, 105, 110, 210];
+    const fine = refineColumns(kms.map(k => [k]), 4, kms);
+    const fKms = refinePositions(kms, 4);
+    fine.forEach((col, i) => expect(col[0]!).toBeCloseTo(fKms[i]!, 5));
+  });
   it('markiert nur Schichten, die mit der Höhe um mindestens 0.3 K wärmer werden', () => {
     const mask = inversionMask([[5, 4, 4.5, 6, 3], [5, 4, 4.15, 3, 2], [5, null, 6, 7, 6]]);
     expect(mask[0]).toEqual([0, 1, 1, 1, 0]);

@@ -115,20 +115,36 @@ export function lowInversions(profile: { z: number; t: number }[], minDT = 0.3):
   return out;
 }
 
-/** Extra columns between the model columns: a Catmull-Rom curve per row through every model value, clamped to its two neighbours, so the field bends smoothly without a value outside the modelled range. Missing values stay missing. */
-export function refineColumns(grid: Grid, factor: number): Grid {
+/** Extra columns between the model columns: a monotone cubic Hermite curve (Fritsch–Carlson) in real distance coordinates `pos` (uniform index spacing when omitted), passing through every model value without overshoot or kinks at uneven route spacing. Missing values stay missing. */
+export function refineColumns(grid: Grid, factor: number, pos?: number[]): Grid {
   if (factor <= 1 || grid.length < 2) return grid;
+  const x = (i: number) => pos?.[i] ?? i;
+  const tangent = (i: number, j: number): number => {
+    const v = grid[i]![j]!;
+    const hasL = i > 0 && grid[i - 1]![j] != null && x(i) > x(i - 1);
+    const hasR = i + 1 < grid.length && grid[i + 1]![j] != null && x(i + 1) > x(i);
+    if (!hasL && !hasR) return 0;
+    const hL = hasL ? x(i) - x(i - 1) : 0, dL = hasL ? (v - grid[i - 1]![j]!) / hL : 0;
+    const hR = hasR ? x(i + 1) - x(i) : 0, dR = hasR ? (grid[i + 1]![j]! - v) / hR : 0;
+    if (!hasL) return dR;
+    if (!hasR) return dL;
+    if (dL * dR <= 0) return 0;
+    const w1 = 2 * hR + hL, w2 = hR + 2 * hL;
+    return (w1 + w2) / (w1 / dL + w2 / dR);
+  };
   const out: Grid = [];
   for (let i = 0; i + 1 < grid.length; i++) {
-    const p1 = grid[i]!, p2 = grid[i + 1]!, p0 = grid[i - 1] ?? p1, p3 = grid[i + 2] ?? p2;
+    const p1 = grid[i]!, p2 = grid[i + 1]!, h = x(i + 1) - x(i);
     for (let k = 0; k < factor; k++) {
       const t = k / factor;
+      const t2 = t * t, t3 = t2 * t;
+      const h00 = 2 * t3 - 3 * t2 + 1, h10 = t3 - 2 * t2 + t, h01 = -2 * t3 + 3 * t2, h11 = t3 - t2;
       out.push(p1.map((b, j) => {
         const c = p2[j];
         if (k === 0 || b == null) return b ?? null;
         if (c == null) return null;
-        const a = p0[j] ?? b, d = p3[j] ?? c;
-        const v = 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
+        if (h <= 0) return b + (c - b) * t;
+        const v = h00 * b + h10 * h * tangent(i, j) + h01 * c + h11 * h * tangent(i + 1, j);
         return Math.min(Math.max(b, c), Math.max(Math.min(b, c), v));
       }));
     }

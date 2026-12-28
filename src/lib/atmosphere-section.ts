@@ -69,9 +69,9 @@ export function sectionLabels(marks: {km:number;name:string}[], total: number, w
 }
 
 /** Build a SnowCast-compatible wind particle field for the visible route window and height range. */
-export function buildAirFlowField(columns: (AirHour | null)[], samples: Sample[], surface: { km: number; z: number }[], km0: number, km1: number, top: number, plotH: number): FlowField | null {
+export function buildAirFlowField(columns: (AirHour | null)[], samples: Sample[], surface: { km: number; z: number }[], km0: number, km1: number, top: number, plotH: number, plotW = plotH * 2.4): FlowField | null {
   if (samples.length < 2 || plotH <= 0 || km1 <= km0) return null;
-  const NX = 48, NY = 28, along = new Float32Array(NX * NY), temperature = new Float32Array(NX * NY), speed = new Float32Array(NX * NY), groundY = new Float32Array(NX), slope = new Float32Array(NX);
+  const NX = 64, NY = 36, along = new Float32Array(NX * NY), temperature = new Float32Array(NX * NY), speed = new Float32Array(NX * NY), groundY = new Float32Array(NX), slope = new Float32Array(NX);
   const bearings = samples.map((s, i) => {
     const a = samples[Math.max(0, i - 1)]!, b = samples[Math.min(samples.length - 1, i + 1)]!;
     const dLon = (b.lon - a.lon) * Math.cos(((a.lat + b.lat) / 2) * Math.PI / 180), dLat = b.lat - a.lat;
@@ -106,6 +106,19 @@ export function buildAirFlowField(columns: (AirHour | null)[], samples: Sample[]
       speed[iy * NX + ix] = a.s + (b.s - a.s) * fx;
     }
   }
-  for (let ix = 0; ix < NX; ix++) { const l = groundY[Math.max(0, ix - 1)]!, r = groundY[Math.min(NX - 1, ix + 1)]!; slope[ix] = (r - l) / Math.max(1, (ix === 0 || ix === NX - 1 ? 1 : 2) * (plotH / NY)); }
+  // Smooth terrain only for particle deflection slope; exact groundY keeps collision aligned with the drawn relief.
+  const smoothY = new Float32Array(NX), sigma = 2.5, dxPx = Math.max(1, plotW / (NX - 1));
+  for (let ix = 0; ix < NX; ix++) {
+    let sum = 0, weight = 0;
+    for (let k = Math.max(0, ix - 6); k <= Math.min(NX - 1, ix + 6); k++) {
+      const d = (k - ix) / sigma, w = Math.exp(-0.5 * d * d);
+      sum += groundY[k]! * w; weight += w;
+    }
+    smoothY[ix] = sum / weight;
+  }
+  for (let ix = 0; ix < NX; ix++) {
+    const l = Math.max(0, ix - 1), r = Math.min(NX - 1, ix + 1);
+    slope[ix] = (smoothY[r]! - smoothY[l]!) / Math.max(1, (r - l) * dxPx);
+  }
   return { nx: NX, ny: NY, along, temperature, speed, groundY, slope, mPerPx: top / plotH };
 }

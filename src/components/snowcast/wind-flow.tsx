@@ -47,19 +47,22 @@ export function WindFlow({ field, left, top, width, height, speedTone }: { field
     const ctx = cv.getContext("2d"); if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.lineCap = "round"; ctx.lineJoin = "round";
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const count = Math.max(25, Math.min(220, Math.round((width * height) / 1900)));
+    const dense = Boolean(toneRef.current);
+    const count = dense ? Math.max(55, Math.min(300, Math.round((width * height) / 1100))) : Math.max(25, Math.min(220, Math.round((width * height) / 1900)));
+    const calmLimit = dense ? 0.5 : CALM;
     let seed = 1;
     const rnd = () => (reduced ? hash01(seed++ * 7 + 3) : Math.random());
-    const spawn = (p: Particle) => {
+    const spawn = (p: Particle, slot?: number) => {
       p.hx.length = 0; p.hy.length = 0; p.dying = false; p.age = 0; p.acc = 0; p.max = 4 + rnd() * 4;
-      for (let k = 0; k < 4; k++) {
-        p.x = rnd() * width; p.y = rnd() * height;
+      for (let k = 0; k < (dense ? 8 : 4); k++) {
+        p.x = dense && slot !== undefined && k === 0 ? ((slot + rnd()) / count) * width : rnd() * width;
+        p.y = rnd() * height;
         const s = sampleFlow(live.current, p.x, p.y, width, height);
         if (p.y < s.ground - 6 && Number.isFinite(s.along)) { p.u = s.along; p.temperature = s.temperature; p.speed = s.speed; return; }
       }
       p.u = 0; p.dying = true;
     };
-    const particles = Array.from({ length: count }, () => { const p: Particle = { x: 0, y: 0, u: 0, temperature: NaN, speed: NaN, age: 0, max: 0, dying: false, acc: 0, hx: [], hy: [] }; spawn(p); return p; });
+    const particles = Array.from({ length: count }, (_, idx) => { const p: Particle = { x: 0, y: 0, u: 0, temperature: NaN, speed: NaN, age: 0, max: 0, dying: false, acc: 0, hx: [], hy: [] }; spawn(p, idx); return p; });
     const advance = (dt: number) => {
       const f = live.current, turn = 1 - Math.exp(-dt * 6);
       for (const p of particles) {
@@ -71,7 +74,7 @@ export function WindFlow({ field, left, top, width, height, speedTone }: { field
             p.u += (s.along - p.u) * turn;
             p.temperature = Number.isFinite(p.temperature) && Number.isFinite(s.temperature) ? p.temperature + (s.temperature - p.temperature) * turn : s.temperature;
             p.speed = Number.isFinite(p.speed) && Number.isFinite(s.speed) ? p.speed + (s.speed - p.speed) * turn : s.speed;
-            if (Math.abs(p.u) < CALM && p.age > 0.4) p.dying = true;
+            if (Math.abs(p.u) < calmLimit && p.age > 0.4) p.dying = true;
             const { dx, dy } = flowStep(p.u, s.slope, (s.ground - p.y) * f.mPerPx, dt);
             p.x += dx; p.y += dy;
           }
@@ -89,6 +92,7 @@ export function WindFlow({ field, left, top, width, height, speedTone }: { field
         const bySpeed = toneRef.current, strong = bySpeed && Number.isFinite(p.speed);
         if (!strong && !Number.isFinite(p.temperature)) continue;
         const tone = (strong ? bySpeed(p.speed) : windRgb(p.temperature)).join(",");
+        const fadeIn = strong && !reduced ? Math.min(1, p.age / 0.5) : 1;
         for (const [d0, d1, alpha, lw] of BANDS) {
           const m = p.hx.length + (p.dying ? 0 : 1), from = m - 1 - d0, to = Math.max(0, m - 1 - d1);
           if (m < 2 || from <= to) continue;
@@ -97,13 +101,13 @@ export function WindFlow({ field, left, top, width, height, speedTone }: { field
             const px = j < p.hx.length ? p.hx[j]! : p.x, py = j < p.hy.length ? p.hy[j]! : p.y;
             if (j === from) ctx.moveTo(px, py); else ctx.lineTo(px, py);
           }
-          ctx.strokeStyle = `rgba(${tone},${strong ? Math.min(1, alpha * 1.9) : alpha})`; ctx.lineWidth = strong ? lw * 1.6 : lw; ctx.stroke();
+          ctx.strokeStyle = `rgba(${tone},${strong ? Math.min(1, alpha * 1.9) * fadeIn : alpha})`; ctx.lineWidth = strong ? lw * 1.6 : lw; ctx.stroke();
         }
       }
     };
     if (reduced) {
       // Standbild: kurze feste Stromlinien, die nur dem Zeitwechsel folgen
-      still.current = () => { seed = 1; for (const p of particles) spawn(p); for (let k = 0; k < TRAIL; k++) advance(TICK); draw(); };
+      still.current = () => { seed = 1; particles.forEach((p, idx) => spawn(p, idx)); for (let k = 0; k < TRAIL; k++) advance(TICK); draw(); };
       still.current();
       return () => { still.current = null; };
     }
