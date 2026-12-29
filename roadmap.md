@@ -1,6 +1,6 @@
 ## Klimamonitor: Karten und historische Balken trennen
 - [x] Obere Jahreswahl und historische Direktlinks auf ab 2013 begrenzen; ältere Balken nur im Diagramm auswählen und einordnen.
-- [ ] Auswahltests und Browserprüfung für Kartenjahre sowie Güttingen ab 1977, Computer/Handy.
+- [x] 21 Auswahl-/Vergleichstests und Build OK; echte Daten auf 1280/402 px: obere Wahl ab 2013, alter Direktlink begrenzt, Farbflächen 2014, Güttingen 1977/1978 per Klick/Pfeiltaste ohne Kartenwechsel. 2013 bleibt wegen nur zwei vollständigen Stationen ohne Jahresfarbfläche; nicht veröffentlicht.
 
 ## Umkreisorte beim Hineinzoomen
 - [x] Orte bis 20 km ausserhalb der Region als eigene Beschriftungsliste; Städte ab Zoom 10.5, Dörfer später; weichen in der Ausdünnung allen bisherigen Labels.
