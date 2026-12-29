@@ -7,7 +7,7 @@ import { ClimateMonitor } from '@/components/climate/climate-monitor';
 import { ClimateHead, ClimateOverview } from '@/components/climate/climate-overview';
 import { ClimateYearsComparison } from '@/components/climate/climate-years';
 import { climateQuery, climateRegionQuery, climateYearsQuery } from '@/lib/climate-monitor.functions';
-import { chronicleAnnualView, selectChronicleMonth } from '@/lib/climate-chronicle';
+import { chronicleAnnualView, regionalClimateYear, regionalClimateYears, selectChronicleMonth } from '@/lib/climate-chronicle';
 import { regionSummary } from '@/lib/climate-region';
 import { CLIMATE_MONITOR_RELEASE, recordsPreview, recordsPublic } from '@/lib/station-records-release';
 import { hasStoredAdminLogin } from '@/components/admin/use-admin-session';
@@ -18,7 +18,7 @@ type Search = { st?: string; y?: number; m?: number | 'jahr'; v?: 'station'; pre
 function parseSearch(raw: Record<string, unknown>): Search {
   const s: Search = {};
   if (typeof raw['st'] === 'string' && /^[0-9a-f-]{36}$/.test(raw['st'])) s.st = raw['st'];
-  const y = Number(raw['y']); if (Number.isInteger(y) && y >= 1900 && y <= 2200) s.y = y;
+  const y = Number(raw['y']); if (Number.isInteger(y) && y >= 1900 && y <= 2200) s.y = regionalClimateYear(y);
   if (raw['m'] === 'jahr') s.m = 'jahr';
   else { const m = Number(raw['m']); if (Number.isInteger(m) && m >= 0 && m <= 11) s.m = m; }
   if (raw['v'] === 'station') s.v = 'station';
@@ -63,7 +63,7 @@ function ClimatePage() {
   const show = (patch: { st?: string; y?: number; m?: number | null; details?: boolean }) => {
     void navigate({ to: '.', replace: true, resetScroll: false, search: prev => {
       const next: Search = { ...prev };
-      if (patch.y !== undefined) { next.y = patch.y; delete next.m; }
+      if (patch.y !== undefined) { next.y = regionalClimateYear(patch.y); delete next.m; }
       if (patch.m !== undefined) { if (patch.m === null) next.m = 'jahr'; else next.m = patch.m; }
       if (patch.st !== undefined) next.st = patch.st;
       if (patch.details !== undefined) { if (patch.details) next.v = 'station'; else delete next.v; }
@@ -79,7 +79,7 @@ function ClimatePage() {
     <div id="klima-kopf" className="mx-auto max-w-6xl scroll-mt-4 px-3 py-4 sm:px-8 sm:py-6">
       {open
         ? <>
-            <ClimateHead years={region.data?.years ?? []} year={year} onYear={y => show({ y })} />
+            <ClimateHead years={regionalClimateYears(region.data?.years ?? [])} year={year} onYear={y => show({ y })} />
             <ClimateOverview data={region.data} month={month} annual={annual} pending={region.isPending} failed={region.isError || region.data?.failed === true} selected={st}
               onMonth={m => show({ m })} onStation={detail} onRetry={() => { void region.refetch(); }} />
             <ClimateYearsComparison data={yearsComparison.data} pending={yearsComparison.isPending} selectedYear={year} onYear={y => show({ y })} />

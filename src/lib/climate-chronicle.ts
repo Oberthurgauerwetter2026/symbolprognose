@@ -1,3 +1,12 @@
+/** Ältere Einzelstationsreihen gehören nur ins Vergleichsdiagramm, nicht in Regionskarten. */
+export const FIRST_REGIONAL_CLIMATE_YEAR = 2013;
+export function regionalClimateYears(years: number[]): number[] {
+  return years.filter(year => year >= FIRST_REGIONAL_CLIMATE_YEAR);
+}
+export function regionalClimateYear(year: number): number {
+  return Math.max(FIRST_REGIONAL_CLIMATE_YEAR, year);
+}
+
 /** Auswahl der Monatschronik: nur abgeschlossene, auswertbare Monate öffnen eine Monatskarte. */
 export interface ChronicleMonth {
   month: number;

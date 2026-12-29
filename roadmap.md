@@ -1,3 +1,7 @@
+## Klimamonitor: Karten und historische Balken trennen
+- [x] Obere Jahreswahl und historische Direktlinks auf ab 2013 begrenzen; ältere Balken nur im Diagramm auswählen und einordnen.
+- [ ] Auswahltests und Browserprüfung für Kartenjahre sowie Güttingen ab 1977, Computer/Handy.
+
 ## Umkreisorte beim Hineinzoomen
 - [x] Orte bis 20 km ausserhalb der Region als eigene Beschriftungsliste; Städte ab Zoom 10.5, Dörfer später; weichen in der Ausdünnung allen bisherigen Labels.
 - [x] 5 neue Tests und Build OK; Radar, Schneehöhe, Wind und Messwerte im Browser bei 1280 px: keine Umkreisorte im Standardzoom, Weinfelden/Rorschach/Uzwil ab Zoom 11. Echtes Smartphone nicht geprüft; nicht veröffentlicht.

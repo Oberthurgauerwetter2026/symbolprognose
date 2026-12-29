@@ -3,6 +3,7 @@ import { CalendarRange, CloudRain, Thermometer } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { recentYearWindow, regionCoverageNote, showYearLabel, summarizeYearInSeries, yearLabelStride, yearPointSelectable, type ClimateYearPoint, type ClimateYearsData } from '@/lib/climate-years';
 import { dateCH, num, signed } from './climate-monitor';
+import { FIRST_REGIONAL_CLIMATE_YEAR } from '@/lib/climate-chronicle';
 
 type Kind = 'temp' | 'rain';
 const HATCH = 'repeating-linear-gradient(135deg, rgba(255,255,255,0.28) 0 3px, transparent 3px 6px)';
@@ -69,6 +70,12 @@ export function ClimateYearsComparison({ data, pending, selectedYear, onYear }: 
 }) {
   const [scope, setScope] = useState<'region' | string>('region');
   const [span, setSpan] = useState<'all' | 'recent'>('recent');
+  const [historicalSelection, setHistoricalSelection] = useState<{ year: number; mapYear: number | null } | null>(null);
+  const comparisonYear = historicalSelection && historicalSelection.mapYear === selectedYear ? historicalSelection.year : selectedYear;
+  const selectYear = (year: number) => {
+    if (year < FIRST_REGIONAL_CLIMATE_YEAR) setHistoricalSelection({ year, mapYear: selectedYear });
+    else { setHistoricalSelection(null); onYear(year); }
+  };
   if (pending && !data) {
     return <section aria-label="Jahre im Vergleich" className="mt-6" data-testid="climate-years-comparison">
       <h2 className="flex items-center gap-2 px-1 text-xl font-semibold tracking-tight"><CalendarRange className="size-5 shrink-0 text-muted-foreground" aria-hidden />Jahre im Vergleich</h2>
@@ -85,7 +92,7 @@ export function ClimateYearsComparison({ data, pending, selectedYear, onYear }: 
   const scopeName = station ? station.name : 'Region';
   const firstYear = allPoints[0]?.year;
   // Die Einordnung gilt immer für die ganze Reihe, auch wenn nur die letzten Jahre sichtbar sind.
-  const summary = selectedYear !== null ? summarizeYearInSeries(allPoints, selectedYear, scopeName) : null;
+  const summary = comparisonYear !== null ? summarizeYearInSeries(allPoints, comparisonYear, scopeName) : null;
   const hasRunning = points.some(p => p.running);
   const coverage = station ? null : regionCoverageNote(data.region);
 
@@ -117,8 +124,8 @@ export function ClimateYearsComparison({ data, pending, selectedYear, onYear }: 
 
     <div className="mt-4 rounded-lg bg-card px-3 py-5 shadow-md sm:p-5">
       <div className="grid divide-y divide-white/15 md:grid-cols-2 md:divide-x md:divide-y-0">
-        <YearChart points={points} selectedYear={selectedYear} kind="temp" stride={stride} onSelect={onYear} />
-        <YearChart points={points} selectedYear={selectedYear} kind="rain" stride={stride} onSelect={onYear} />
+        <YearChart points={points} selectedYear={comparisonYear} kind="temp" stride={stride} onSelect={selectYear} />
+        <YearChart points={points} selectedYear={comparisonYear} kind="rain" stride={stride} onSelect={selectYear} />
       </div>
 
       {summary && (summary.tempLine || summary.rainLine) && <div className="mt-5 border-t border-white/10 pt-4" data-testid="climate-years-summary">
@@ -131,7 +138,8 @@ export function ClimateYearsComparison({ data, pending, selectedYear, onYear }: 
         </ul>
       </div>}
 
-      {(hasRunning || coverage) && <div className="mt-3 space-y-1 border-t border-white/10 pt-3 text-[11px] leading-relaxed text-muted-foreground">
+      {(hasRunning || coverage || station) && <div className="mt-3 space-y-1 border-t border-white/10 pt-3 text-[11px] leading-relaxed text-muted-foreground">
+        {station && <p>Jahre vor 2013 gelten nur für diese Einzelstation im Diagramm; die Regionskarten oben bleiben unverändert.</p>}
         {hasRunning && <p>* Laufendes Jahr gestrichelt dargestellt: Zwischenstand, nicht direkt mit abgeschlossenen Volljahren vergleichbar.</p>}
         {coverage && <p>{coverage}</p>}
       </div>}
