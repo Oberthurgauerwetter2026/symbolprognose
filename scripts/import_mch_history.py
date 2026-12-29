@@ -1,19 +1,23 @@
-"""Einmaliger Nachtrag der Tageswerte von Guettingen und Sitterdorf-Bischofszell aus den offiziellen
-10-Minuten-Reihen der MeteoSchweiz (Open Data, ogd-smn). Gerechnet wird genau wie die Datenbankfunktion
-aggregate_daily: Schweizer Kalendertag, Mittel/Min/Max mit Zeitpunkt, Wind in m/s, Regen als Summe.
-Geschrieben werden nur Tage ohne Zeile oder ohne Temperatur; vollstaendige Zeilen bleiben unberuehrt.
+"""Nachtrag der taeglichen Tageswerte von Guettingen und Sitterdorf-Bischofszell ab 1977 aus den
+offiziellen taeglichen Open-Data-Reihen der MeteoSchweiz (ogd-smn, d_historical).
+
+Die taeglichen Reihen liefern Mittel/Min/Max der Temperatur, Niederschlag, Feuchte, Druck, Wind
+und Windrichtung bereits fertig je Kalendertag - genau die Groessen, die die Klimaberechnung benoetigt.
+Bestehende Messzeilen (etwa die aus den 10-Minuten-Reihen gerechneten Tage ab 2013) bleiben unberuehrt;
+geschrieben werden nur Tage, die noch gar keine Zeile haben. Tage ohne Temperatur und ohne Niederschlag
+entfallen, Tage mit nur einer der beiden Groessen werden mit der vorhandenen geschrieben.
 
     python scripts/import_mch_history.py            (Probelauf, schreibt nichts)
     python scripts/import_mch_history.py --write    (braucht SUPABASE_URL und SUPABASE_SERVICE_ROLE_KEY)
 """
-import csv, io, json, math, os, sys, urllib.request
+import csv, io, json, os, sys, urllib.request
 from collections import defaultdict
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 STATIONS = {"gut": "11111111-1111-4111-8111-111111111111", "biz": "22222222-2222-4222-8222-222222222222"}
-FILES = ["t_historical_2010-2019", "t_historical_2020-2029", "t_recent"]
-FIRST_DAY = "2013-01-01"
+FILE = "d_historical"
+FIRST_DAY = "1977-01-01"
 ZURICH = ZoneInfo("Europe/Zurich")
 BASE = "https://data.geo.admin.ch/ch.meteoschweiz.ogd-smn"
 
@@ -30,36 +34,22 @@ def read(code, name):
 
 
 def daily(code, last_day):
-    """{day: row} aus allen 10-Minuten-Zeilen; spaetere Dateien ersetzen denselben Messzeitpunkt nicht doppelt."""
-    days, seen = defaultdict(list), set()
-    for name in FILES:
-        for r in csv.DictReader(read(code, name), delimiter=";"):
-            s = r["reference_timestamp"]
-            t = datetime(int(s[6:10]), int(s[3:5]), int(s[0:2]), int(s[11:13]), int(s[14:16]), tzinfo=timezone.utc)
-            if t in seen: continue
-            seen.add(t)
-            day = t.astimezone(ZURICH).date().isoformat()
-            if not FIRST_DAY <= day <= last_day: continue
-            wind, gust = num(r.get("fu3010z0")), num(r.get("fu3010z1"))
-            days[day].append((t, num(r.get("tre200s0")), num(r.get("tde200s0")), num(r.get("ure200s0")), num(r.get("prestas0")),
-                              None if wind is None else wind / 3.6, None if gust is None else gust / 3.6, num(r.get("dkl010z0")), num(r.get("rre150z0"))))
+    """{day: row} aus der taeglichen MeteoSchweiz-Reihe; Wind von km/h in m/s, sonst unveraendert."""
     out = {}
-    for day, rows in days.items():
-        rows.sort(key=lambda x: x[0])
-        col = lambda i: [(x[0], x[i]) for x in rows if x[i] is not None]
-        avg = lambda i: (sum(v for _, v in col(i)) / len(col(i))) if col(i) else None
-        temp, gust, dirs = col(1), col(6), col(7)
-        tmin = min(temp, key=lambda p: (p[1], p[0])) if temp else None
-        tmax = min(temp, key=lambda p: (-p[1], p[0])) if temp else None
-        gmax = min(gust, key=lambda p: (-p[1], p[0])) if gust else None
-        iso = lambda p: p[0].isoformat().replace("+00:00", "Z") if p else None
-        out[day] = {
-            "station_id": STATIONS[code], "day": day, "temp_avg": avg(1), "temp_min": tmin[1] if tmin else None, "temp_min_at": iso(tmin),
-            "temp_max": tmax[1] if tmax else None, "temp_max_at": iso(tmax), "dew_point_avg": avg(2), "humidity_avg": avg(3), "pressure_avg": avg(4),
-            "wind_avg": avg(5), "wind_max_gust": gmax[1] if gmax else None, "wind_max_gust_at": iso(gmax),
-            "wind_dir_avg": math.degrees(math.atan2(sum(math.sin(math.radians(v)) for _, v in dirs) / len(dirs), sum(math.cos(math.radians(v)) for _, v in dirs) / len(dirs))) if dirs else None,
-            "rain_sum": sum(x[8] or 0 for x in rows),
+    for r in csv.DictReader(read(code, FILE), delimiter=";"):
+        s = r["reference_timestamp"]
+        day = f"{s[6:10]}-{s[3:5]}-{s[0:2]}"
+        if not FIRST_DAY <= day <= last_day: continue
+        row = {
+            "station_id": STATIONS[code], "day": day,
+            "temp_avg": num(r.get("tre200d0")), "temp_min": num(r.get("tre200dn")), "temp_max": num(r.get("tre200dx")),
+            "humidity_avg": num(r.get("ure200d0")), "pressure_avg": num(r.get("prestad0")),
+            "wind_avg": None if (w := num(r.get("fu3010d0"))) is None else w / 3.6,
+            "wind_max_gust": None if (g := num(r.get("fu3010d1"))) is None else g / 3.6,
+            "wind_dir_avg": num(r.get("dkl010d0")), "rain_sum": num(r.get("rre150d0")),
         }
+        if row["temp_avg"] is None and row["rain_sum"] is None: continue
+        out[day] = row
     return out
 
 
@@ -73,11 +63,11 @@ def api(path, method="GET", body=None, prefer=None):
         return json.loads(text) if text else None
 
 
-def complete_days(station_id):
-    """Tage, die schon eine Zeile mit Temperatur haben."""
+def existing_days(station_id):
+    """Tage, die schon eine Zeile haben; bestehende Messwerte werden nie ueberschrieben."""
     done, at = set(), 0
     while True:
-        rows = api(f"readings_daily?select=day&station_id=eq.{station_id}&temp_avg=not.is.null&order=day&offset={at}&limit=1000")
+        rows = api(f"readings_daily?select=day&station_id=eq.{station_id}&order=day&offset={at}&limit=1000")
         done.update(r["day"] for r in rows)
         if len(rows) < 1000: return done
         at += 1000
@@ -92,10 +82,11 @@ if __name__ == "__main__":
         for day, r in rows.items(): years[day[:4]].append(r)
         for y in sorted(years):
             t = [r["temp_avg"] for r in years[y] if r["temp_avg"] is not None]
-            print(code, y, "Tage", len(years[y]), "mit Temperatur", len(t), "Mittel", round(sum(t) / len(t), 2) if t else None, "Regen", round(sum(r["rain_sum"] for r in years[y])))
+            rain = [r["rain_sum"] for r in years[y] if r["rain_sum"] is not None]
+            print(code, y, "Tage", len(years[y]), "mit Temperatur", len(t), "Mittel", round(sum(t) / len(t), 2) if t else None, "Regen", round(sum(rain), 1) if rain else None)
         if not write: continue
-        done = complete_days(station_id)
-        todo = [rows[d] for d in sorted(rows) if d not in done and rows[d]["temp_avg"] is not None]
+        done = existing_days(station_id)
+        todo = [rows[d] for d in sorted(rows) if d not in done]
         for at in range(0, len(todo), 500):
             api("readings_daily?on_conflict=station_id,day", "POST", todo[at:at + 500], "resolution=merge-duplicates,return=minimal")
         print(code, "geschrieben", len(todo), "unveraendert", len(done))

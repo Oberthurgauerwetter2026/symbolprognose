@@ -1,6 +1,6 @@
 import { SERIES_STATIONS } from './station-series.server';
 import { climateReport, stationNorm, type ClimateDay, type ClimateNorm, type ClimateReport, type TempNorm } from './climate-monitor';
-import { regionBalance, stationBalance, stationMonthBalance, type RegionBalance, type StationBalance } from './climate-region';
+import { REGION_MIN_STATIONS, regionBalance, stationBalance, stationMonthBalance, type RegionBalance, type StationBalance } from './climate-region';
 import type { ClimateYearPoint, ClimateYearsData, ClimateYearsSeries } from './climate-years';
 import { zurichDay } from './station-extremes';
 import normData from '@/data/climate-norm-guettingen.json';
@@ -132,8 +132,8 @@ export async function loadClimateYears(): Promise<ClimateYearsData> {
     const ids = SERIES_STATIONS.map(s => s.id);
     const [temps, overrides, dailyPerStation] = await Promise.all([
       tempNorms(sb, ids),
-      readAllPages<{ station_id: string; day: string; rain_sum: number }>((a, b) => sb.from('rain_daily_overrides').select('station_id,day,rain_sum').in('station_id', ids).lte('day', lastDay).order('station_id').order('day').range(a, b), 12),
-      Promise.all(SERIES_STATIONS.map(s => readAllPages<{ day: string; temp_avg: number | null; temp_min: number | null; temp_max: number | null; rain_sum: number | null }>((a, b) => sb.from('readings_daily').select('day,temp_avg,temp_min,temp_max,rain_sum').eq('station_id', s.id).lte('day', lastDay).order('day').range(a, b), 12))),
+      readAllPages<{ station_id: string; day: string; rain_sum: number }>((a, b) => sb.from('rain_daily_overrides').select('station_id,day,rain_sum').in('station_id', ids).lte('day', lastDay).order('station_id').order('day').range(a, b), 60),
+      Promise.all(SERIES_STATIONS.map(s => readAllPages<{ day: string; temp_avg: number | null; temp_min: number | null; temp_max: number | null; rain_sum: number | null }>((a, b) => sb.from('readings_daily').select('day,temp_avg,temp_min,temp_max,rain_sum').eq('station_id', s.id).lte('day', lastDay).order('day').range(a, b), 60))),
     ]);
     const fixesByStation = new Map<string, Map<string, number>>();
     for (const o of overrides) {
@@ -194,7 +194,11 @@ export async function loadClimateYears(): Promise<ClimateYearsData> {
         stations: balances.length, tempStations: rb.tempStations, rainStations: rb.rainStations,
       });
     }
-    const data: ClimateYearsData = { failed: false, through: lastDay, region, stations: stationSeries };
+    // Die Regionswertung beginnt erst mit dem eigenen Messnetz; die älteren Einzelstationen
+    // (Güttingen ab 1977, Sitterdorf-Bischofszell beim Niederschlag ebenfalls) bleiben als eigene Reihen erhalten.
+    const firstRegionYear = region.find(p => p.stations >= REGION_MIN_STATIONS)?.year;
+    const regionPoints = firstRegionYear === undefined ? [] : region.filter(p => p.year >= firstRegionYear);
+    const data: ClimateYearsData = { failed: false, through: lastDay, region: regionPoints, stations: stationSeries };
     yearsCache = { lastDay, at: Date.now(), data };
     return data;
   } catch (error) {

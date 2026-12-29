@@ -32,6 +32,25 @@ export function yearPointSelectable(point: ClimateYearPoint | undefined): boolea
   return point !== undefined && (point.tempDev !== null || point.rainRatio !== null);
 }
 
+/** Achsenbeschriftung: bei kurzen Reihen jedes Jahr, bei langen nur noch jedes fünfte oder zehnte. */
+export function yearLabelStride(count: number): number {
+  return count <= 20 ? 1 : count <= 40 ? 5 : 10;
+}
+
+/** Sichtbarer Ausschnitt einer Jahresreihe; bei langen Reihen auf Wunsch nur die letzten Jahre. */
+export function recentYearWindow<T>(points: T[], span: 'all' | 'recent', limit = 20): T[] {
+  return span === 'recent' && points.length > limit ? points.slice(-limit) : points;
+}
+
+/**
+ * Unter den Balken beschriftete Jahre: bei kurzen Reihen jedes, bei langen nur die vollen Zehner-
+ * oder Fünferschritte. Das letzte Jahr bleibt bei langen Reihen ohne Zahl, weil seine Beschriftung
+ * über den rechten Rand laufen würde; es ist ohnehin als laufendes Jahr markiert.
+ */
+export function showYearLabel(year: number, stride: number, lastYear: number | null): boolean {
+  return stride <= 1 || (year !== lastYear && year % stride === 0);
+}
+
 export interface YearComparisonSummary {
   year: number;
   running: boolean;

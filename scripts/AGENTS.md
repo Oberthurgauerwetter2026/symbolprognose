@@ -28,3 +28,4 @@
 - AROME has no importer, dispatch, cron target or symbol-model request; its retired public trigger returns 410 without side effects, because the user removed the model. ICON model paths stay unchanged.
 
 - The `resolve` job pins a newly announced run only once Open-Meteo's `last_run_availability_time` is at least `RUN_SETTLE_MIN` (default 20) minutes old (`_model_runs.settled_meta`, tested); until then the previous run stays pinned and is served from the shard caches, because the metadata switch precedes the data on some servers by minutes and shards fetched in that gap never matched the pinned run.
+- import_mch_history.py backfills Güttingen and Sitterdorf-Bischofszell from the official MeteoSwiss daily ogd-smn series (d_historical) starting 1977-01-01 and writes only days that have no row yet, because the 10-minute temperature files stop in 2010 and existing measured rows must never be overwritten.
