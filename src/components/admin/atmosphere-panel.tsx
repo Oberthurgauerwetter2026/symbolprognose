@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Crosshair, List, Maximize2, Minimize2, Pause, Play, RefreshCw, SkipBack, SkipForward } from 'lucide-react';
-import { AIR_PLACES, airTempRgb, thetaRgb, FLOW_SPEED_STOPS, flowSpeedRgb, HUMIDITY_STOPS, SPEED_STOPS, airArrowStep, airObservations, compass, dewpoint, airFromNow, humidityRgb, okta, speedRgb, thetaE, thetaW, zeroHeights, type AirHour } from '@/lib/atmosphere';
+import { AIR_PLACES, airTempRgb, thetaRgb, FLOW_SPEED_STOPS, flowSpeedRgb, HUMIDITY_STOPS, SPEED_STOPS, airArrowStep, airObservations, compass, dewpoint, airFromNow, humidityRgb, okta, speedRgb, thetaE, zeroHeights, type AirHour } from '@/lib/atmosphere';
 import { airCacheKey, cachedAtmosphere } from '@/lib/atmosphere-cache';
 import { cachedLoad, deviceStore, TERRAIN_CACHE } from '@/lib/snowcast-cache';
 import { useQueryClient } from '@tanstack/react-query';
@@ -137,7 +137,7 @@ export default function AtmospherePanel({ start }: { start?: TileId }) {
     window.addEventListener('keydown', key, true);
     return () => window.removeEventListener('keydown', key, true);
   }, [at, count]);
-  const l850 = picked?.levels.find(l => l.p === 850), tw850 = l850 ? thetaW(l850.t, l850.rh, 850) : null, s = picked?.surface, sb = a?.surfaceParcel, ml = a?.mixed;
+  const l850 = picked?.levels.find(l => l.p === 850), te850 = l850 ? thetaE(l850.t, l850.rh, 850) : null, s = picked?.surface, sb = a?.surfaceParcel, ml = a?.mixed;
   const inversions = a ? lowInversions(a.profile).filter(v => v.base < LOW_TOP) : [], zeros = picked ? zeroHeights(picked.levels) : [];
   const fog = a ? lowFogLayers(a.profile) : null;
   const fogFacts: Fact[] = [['Nebel/Hochnebel', fogSummary(fog)], ...(fog ?? []).flatMap((l, i): Fact[] => [[`Schicht ${i + 1} · Basis`, `${Math.round(l.base / 10) * 10} m ü. M.`], [`Schicht ${i + 1} · Obergrenze`, `${l.openTop ? '≥ ' : ''}${Math.round(l.top / 10) * 10} m ü. M.${l.openTop ? ' · nicht geschlossen' : ''}`], [`Schicht ${i + 1} · Dicke`, `${l.openTop ? '≥ ' : ''}${Math.round((l.top-l.base)/10)*10} m`]]), ['Ableitung', 'Modellabschätzung, keine Sichtweitenmessung']];
@@ -149,7 +149,7 @@ export default function AtmospherePanel({ start }: { start?: TileId }) {
   const probeHour = probePoint ? (view === 'route' ? columns[probePoint.index] : hours[probePoint.index]) : null;
   const probeFog = probeHour ? lowFogLayers(airProfile(probeHour)) : null;
   const probeValue = probePoint ? probeLevel(probeHour, probePoint.z) : null;
-  const probeTheta = probeValue ? thetaW(probeValue.t, probeValue.rh, probeValue.p) : null;
+  const probeTheta = probeValue ? thetaE(probeValue.t, probeValue.rh, probeValue.p) : null;
   return <AirProbe.Provider value={{ enabled: probeEnabled, point: probePoint, set: setProbePoint }}><AirZoom.Provider value={{ win: routeWin, set: setRouteWin }}><div tabIndex={-1} onPointerDownCapture={e => e.currentTarget.focus({ preventScroll: true })} className="flex min-h-0 flex-col gap-2 lg:h-full">
     <div className="flex flex-wrap items-center gap-2">
       <Choice label="Ansicht" value={view} options={VIEWS} onChange={v => { setProbePoint(null); setRouteWin(FULL_WINDOW); setView(v); setPlaying(false); }} />
@@ -170,18 +170,18 @@ export default function AtmospherePanel({ start }: { start?: TileId }) {
     </div>
     {probeEnabled && probePoint ? <div data-testid="air-probe-summary" className="flex shrink-0 flex-wrap gap-x-3 gap-y-1 rounded-md border border-border bg-card px-3 py-2 text-xs">
       <strong>{view === 'route' ? `${samples[probePoint.index]?.km.toFixed(0) ?? '–'} km ab ${route.points[0]?.name ?? 'Start'}` : probeHour ? airTime(probeHour.time) : '–'} · {Math.round(probePoint.z)} m ü. M.</strong>
-      {probeValue ? <><span>≈ T {text(probeValue.t, '°C')}</span><span>θw {text(probeTheta === null ? null : probeTheta - 273.15, '°C')}</span><span>Wind {text(probeValue.ws, 'km/h')} aus {text(probeValue.wd, '°', 0)}</span><span>Feuchte {text(probeValue.rh, '%')}</span><span>Wolken {text(probeValue.cc, '%')}</span><span>Nebel: {fogSummary(probeFog)} · Modell</span></> : <span>Keine Modelldaten auf dieser Höhe</span>}
+      {probeValue ? <><span>≈ T {text(probeValue.t, '°C')}</span><span>θe {text(probeTheta === null ? null : probeTheta - 273.15, '°C')}</span><span>Wind {text(probeValue.ws, 'km/h')} aus {text(probeValue.wd, '°', 0)}</span><span>Feuchte {text(probeValue.rh, '%')}</span><span>Wolken {text(probeValue.cc, '%')}</span><span>Nebel: {fogSummary(probeFog)} · Modell</span></> : <span>Keine Modelldaten auf dieser Höhe</span>}
     </div> : null}
     {refreshError ? <p role="alert">{refreshError} Vorhandene Daten bleiben sichtbar.</p> : null}
     {active.isPending ? <p role="status">Atmosphäre wird geladen …</p> : active.isError ? <p role="alert">{active.error.message} Bitte später erneut versuchen.</p> : !picked || !a ? <p role="alert">Der Modelllauf deckt die aktuelle Zeit nicht mehr ab. Bitte Daten aktualisieren.</p> : <>
       <div data-testid="air-tiles" className="grid min-h-0 flex-1 gap-2 lg:grid-cols-3 lg:grid-rows-[repeat(3,minmax(0,1fr))]">
-        {shown('temp') ? <Tile {...tile('temp')} title="Temperatur" span="lg:col-start-1 lg:row-start-1" note={`850 hPa ${short(l850?.t, 1)} °C${tw850 === null ? '' : ` · θw ${(tw850 - 273.15).toFixed(1)} °C`}`} alt={swap('Profil')}
+        {shown('temp') ? <Tile {...tile('temp')} title="Temperatur" span="lg:col-start-1 lg:row-start-1" note={`850 hPa ${short(l850?.t, 1)} °C${te850 === null ? '' : ` · θe ${(te850 - 273.15).toFixed(1)} °C`}`} alt={swap('Profil')}
           legend={<><Scale label="Temperaturfarbskala" stops={[-40, -20, -10, 0, 10, 20]} tone={airTempRgb} unit="°C" /><Keys items={[['line', '#f8fafc', '0 °C'], ['line', '#475569', 'Isothermen alle 5 K, Farbstufen je 1 K'], ['dash', 'currentColor', '850 hPa'], ['area', '#94a3b8', 'schraffiert: Spread unter 2 K']]} /><p>{BARBS}</p></>}
           side={<><Facts items={airMass(picked)} /></>}>
           {open === 'temp' && alt ? <Sounding hour={picked} /> : view === 'route' ? spatial('temp') : <TimeHeight hours={hours} index={at} onPick={setIndex} mode="temp" />}
         </Tile> : null}
-        {shown('theta') ? <Tile {...tile('theta')} title="θw · Pseudopotentialtemperatur" span="lg:col-start-1 lg:row-start-2" note={tw850 === null ? '' : `850 hPa ${(tw850 - 273.15).toFixed(1)} °C`}
-          legend={<><Scale label="θw-Farbskala" stops={[-4, 0, 4, 8, 12, 16, 20, 24]} tone={thetaRgb} unit="°C" /><Keys items={[['line', '#475569', 'θw alle 2 K, Farbstufen je 1 K'], ['dash', view === 'route' ? '#fbbf24' : 'currentColor', '850 hPa']]} /><p>{BARBS}</p></>}
+        {shown('theta') ? <Tile {...tile('theta')} title="θe · Pseudopotentialtemperatur" span="lg:col-start-1 lg:row-start-2" note={te850 === null ? '' : `850 hPa ${(te850 - 273.15).toFixed(1)} °C`}
+          legend={<><Scale label="θe-Farbskala (Theta-ps)" stops={[-9, 3, 15, 27, 39, 51, 63, 75]} tone={thetaRgb} unit="°C" /><Keys items={[['line', '#475569', 'θe alle 3 °C (Farbstufen & Linien)'], ['dash', '#fbbf24', '850 hPa']]} /><p>{BARBS}</p></>}
           side={<><Facts items={airMass(picked)} />{view === 'route' ? <p className="text-muted-foreground">{route.label}</p> : null}</>}>
           {view === 'route' ? spatial('theta') : <TimeHeight hours={hours} index={at} onPick={setIndex} mode="theta" />}
         </Tile> : null}
@@ -257,6 +257,6 @@ export default function AtmospherePanel({ start }: { start?: TileId }) {
 }
 
 function airMass(hour: AirHour): Fact[] {
-  const l = hour.levels.find(x => x.p === 850), w = l ? thetaW(l.t, l.rh, 850) : null;
-  return [['T 850 hPa', text(l?.t, '°C')], ['θe 850 hPa', text(l ? thetaE(l.t, l.rh, 850) : null, 'K')], ['θw 850 hPa', text(w === null ? null : w - 273.15, '°C')], ['Nullgradgrenzen', zeroHeights(hour.levels).map(z => `${Math.round(z)} m`).join(' · ') || 'keine']];
+  const l = hour.levels.find(x => x.p === 850), te = l ? thetaE(l.t, l.rh, 850) : null;
+  return [['T 850 hPa', text(l?.t, '°C')], ['θe 850 hPa', text(te === null ? null : te - 273.15, '°C')], ['Nullgradgrenzen', zeroHeights(hour.levels).map(z => `${Math.round(z)} m`).join(' · ') || 'keine']];
 }

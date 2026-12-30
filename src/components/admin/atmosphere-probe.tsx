@@ -24,7 +24,7 @@ export function ProbeLayer({ xs, hours, y, height, mode, fromY, onPick, right = 
       <rect x="68" y="27" width={right - 72} height="28" rx="4" fill="#0f172a" opacity="0.92" />
       <text data-testid="air-probe-value" x="78" y="47" fontSize="18" fill="#fff">{label}</text>
     </g> : null}
-    <rect data-testid="air-probe-hit" x="65" y="25" width={right - 65} height={height - 25} fill="transparent" tabIndex={0} role="button" aria-label={`${({temp:'Temperatur',theta:'θw',wind:'Wind',flow:'Wind · Strömung',moist:'Feuchte',low:'Untere Schichten'} as Record<string, string>)[mode] ?? mode}: Ablesepunkt setzen; Umschalt und Pfeiltasten bewegen, Escape löscht`} style={{ cursor: 'crosshair' }} onClick={e => pick(e, true)} onMouseMove={e => { if (e.buttons === 0) pick(e); }} onKeyDown={e => {
+    <rect data-testid="air-probe-hit" x="65" y="25" width={right - 65} height={height - 25} fill="transparent" tabIndex={0} role="button" aria-label={`${({temp:'Temperatur',theta:'θe',wind:'Wind',flow:'Wind · Strömung',moist:'Feuchte',low:'Untere Schichten'} as Record<string, string>)[mode] ?? mode}: Ablesepunkt setzen; Umschalt und Pfeiltasten bewegen, Escape löscht`} style={{ cursor: 'crosshair' }} onClick={e => pick(e, true)} onMouseMove={e => { if (e.buttons === 0) pick(e); }} onKeyDown={e => {
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); probe.set(null); return; }
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); const z = fromY((height + 25) / 2, i); if (z !== null) probe.set({ index: i, z }); return; }
       if (!e.shiftKey || !e.key.startsWith('Arrow')) return;

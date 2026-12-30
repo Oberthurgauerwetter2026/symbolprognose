@@ -110,19 +110,19 @@ export function TimeHeight({ hours, index, onPick, mode = 'temp' }: { hours: Air
     const rows = 80, edges = Array.from({ length: rows + 1 }, (_, j) => 1000 * Math.exp(-j / rows * SPAN));
     const field = (pick: (a: NonNullable<ReturnType<typeof atPressure>>) => number | null) => ({ xs: hours.map(h => x(h.time)), ys: edges.map(py), grid: hours.map(h => edges.map(p => { const a = atPressure(h.levels, p); return a ? pick(a) : null; })) });
     const temps = field(a => a.t), size = plain ? 17 : 12, scale = plain ? 0.65 : 1.5, warm = mode === 'temp' || mode === 'theta';
-    // Hatched where the spread is below 2 K; θw as its own field in °C.
+    // Hatched where the spread is below 2 K; Theta-ps (θe) as its own field in °C.
     const spread = mode === 'temp' ? field(a => { const td = dewpoint(a.t, a.rh); return td === null ? null : a.t - td; }) : null;
-    const theta = mode === 'theta' ? field(a => { const v = thetaW(a.t, a.rh, a.p); return v === null ? null : v - 273.15; }) : null;
+    const theta = mode === 'theta' ? field(a => { const v = thetaE(a.t, a.rh, a.p); return v === null ? null : v - 273.15; }) : null;
     // Wind and humidity are banded bitmaps whose steps lie exactly on the labelled contour lines.
     const winds = mode === 'wind' ? field(a => a.ws) : null, damp = mode === 'moist' ? field(a => a.rh) : null;
     const shade = spread ? <><FieldImage {...temps} tone={TEMP_TONE} scale={scale} /><FieldImage {...spread} tone={DRY_HATCH} scale={scale} /></> : theta ? <FieldImage {...theta} tone={THETA_TONE} scale={scale} /> : winds ? <FieldImage {...winds} tone={WIND_TONE} scale={scale} /> : damp ? <FieldImage {...damp} tone={HUM_TONE} scale={scale} smooth /> : null;
     // Humidity lines lie above the cloud bodies so their labels stay readable.
-    const lines = theta ? <IsoLines {...theta} step={2} labelStep={plain ? 8 : 4} size={size} bold={() => false} /> : winds ? <IsoLines {...winds} step={10} labelStep={20} size={size} bold={v => v > 0 && v % 50 === 0} halo /> : damp ? <IsoLines {...damp} step={10} labelStep={10} levels={[70, 90]} size={size} bold={() => false} halo suffix=" %" /> : null;
+    const lines = theta ? <IsoLines {...theta} step={3} labelStep={plain ? 6 : 3} size={size} bold={() => false} /> : winds ? <IsoLines {...winds} step={10} labelStep={20} size={size} bold={v => v > 0 && v % 50 === 0} halo /> : damp ? <IsoLines {...damp} step={10} labelStep={10} levels={[70, 90]} size={size} bold={() => false} halo suffix=" %" /> : null;
     // Isotherms every 5 K with labels (zero line bold), from the same log-pressure rows as the colour field.
     const isotherms = mode === 'temp' ? <IsoLines {...temps} step={5} labelStep={plain ? 10 : 5} size={size} /> : mode === 'moist' ? <IsoLines {...temps} step={5} labelStep={5} levels={[0]} size={size} boldTone="#38bdf8" suffix=" °C" nudge={2} /> : null;
     const wettest = Math.max(1, ...hours.map(h => h.surface?.precip ?? 0));
     return <>
-      {shade}{mode === 'moist' ? <g data-testid="air-clouds">{cloudBodies(hours, x, py)}</g> : null}{lines}<Grid py={py} plain={plain} />{warm ? <line data-testid={mode === 'temp' ? 'air-850' : 'air-850-theta'} x1={L} x2={W - R} y1={py(850)} y2={py(850)} stroke="#0f172a" strokeWidth="1.4" strokeDasharray="10 6" opacity="0.8" /> : null}{isotherms}
+      {shade}{mode === 'moist' ? <g data-testid="air-clouds">{cloudBodies(hours, x, py)}</g> : null}{lines}<Grid py={py} plain={plain} />{mode === 'theta' ? <g><line x1={L} x2={W - R} y1={py(850)} y2={py(850)} stroke="#0f172a" strokeWidth="4.2" strokeDasharray="10 5" opacity="0.85" /><line data-testid="air-850-theta" x1={L} x2={W - R} y1={py(850)} y2={py(850)} stroke="#fbbf24" strokeWidth="2.2" strokeDasharray="10 5" /></g> : mode === 'temp' ? <line data-testid="air-850" x1={L} x2={W - R} y1={py(850)} y2={py(850)} stroke="#0f172a" strokeWidth="1.4" strokeDasharray="10 6" opacity="0.8" /> : null}{isotherms}
       {hours.map(h => h.time % ((warm && plain ? 6 : cfg.every) * 3600000) === 0 && x(h.time) > L + 26 ? <g key={`b${h.time}`} style={warm ? { color: '#0f172a' } : undefined}>{h.levels.filter(l => (cfg.barbs as readonly number[]).includes(l.p)).map(l => <Barb key={l.p} level={l} x={x(h.time)} py={py} halo={mode === 'wind'} />)}</g> : null)}
       {hours.map((h, i) => i % (plain ? 12 : 6) === 0 ? <text key={`t${h.time}`} x={x(h.time)} y={HH - 12} textAnchor={plain && i === 0 ? 'start' : 'middle'} fontSize={plain ? 20 : 12} fill="currentColor">{i === 0 ? 'Jetzt' : airTime(h.time)}</text> : null)}
       {strip ? <g data-testid="air-cloud-decks">

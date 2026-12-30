@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { atPressure, flowSpeedRgb, thetaW, type AirHour } from '@/lib/atmosphere';
+import { atPressure, flowSpeedRgb, thetaE, type AirHour } from '@/lib/atmosphere';
 import { airProfile, pressureAtHeight } from '@/lib/convection';
 import { blendClose, inversionMask, lowFogLayers, refineColumns, refinePositions } from '@/lib/atmosphere-contours';
 import { buildAirFlowField, FULL_WINDOW, panRouteWindow, sectionLabels, zoomRouteWindow, type RouteWindow } from '@/lib/atmosphere-section';
@@ -18,7 +18,7 @@ const W = 960, H = 430, L = 65, R = 66, T = 25, B = 65;
 const BARBS = [950, 925, 850, 800, 700, 600, 500];
 /** Drawn columns per model column: the fields curve through the sparse route points instead of standing as one block each. */
 const FINE = 4;
-const LABEL = { theta: 'θw', temp: 'Temperatur', wind: 'Wind', flow: 'Wind · Strömung', low: 'Untere Schichten', moist: 'Wolken & Feuchte' } as const;
+const LABEL = { theta: 'θe', temp: 'Temperatur', wind: 'Wind', flow: 'Wind · Strömung', low: 'Untere Schichten', moist: 'Wolken & Feuchte' } as const;
 
 /** Same route, instant and zoom window in every spatial product; 6000 m focus (3000 m for low) with fixed m/hPa axes. */
 export function SpatialSection({ columns, samples, marks, terrain, mode }: { columns: (AirHour | null)[]; samples: Sample[]; marks: { km: number; name: string }[]; terrain?: { km: number; z: number }[]; mode: SpatialMode }) {
@@ -59,7 +59,7 @@ export function SpatialSection({ columns, samples, marks, terrain, mode }: { col
     const kms = samples.map(s => s.km), sigma = 0.4 * (kms.at(-1)! - kms[0]!) / Math.max(1, kms.length - 1);
     const soft = (g: (number | null)[][]) => blendClose(g, kms, sigma);
     const temp = refineColumns(grid(a => a.t), FINE, kms);
-    const value = mode === 'wind' ? refineColumns(grid(a => a.ws), FINE, kms) : damp ? refineColumns(soft(grid(a => a.rh)), FINE, kms) : mode === 'theta' ? refineColumns(grid(a => { const v = thetaW(a.t, a.rh, a.p); return v === null ? null : v - 273.15; }), FINE, kms) : temp;
+    const value = mode === 'wind' ? refineColumns(grid(a => a.ws), FINE, kms) : damp ? refineColumns(soft(grid(a => a.rh)), FINE, kms) : mode === 'theta' ? refineColumns(grid(a => { const v = thetaE(a.t, a.rh, a.p); return v === null ? null : v - 273.15; }), FINE, kms) : temp;
     // The model has no cloud value between the ground and its lowest pressure level: the lowest value reaches down, as in the time view, so fog is not cut off above the valley floor.
     const cloud = damp ? refineColumns(soft(profiles.map(profile => { const low = profile.find(l => l.cc != null); return heights.map(z => {
       const p = pressureAtHeight(profile, Math.max(z, profile[0]?.z ?? 0)), a = p === null ? null : atPressure(profile, p);
@@ -111,12 +111,12 @@ export function SpatialSection({ columns, samples, marks, terrain, mode }: { col
         {data.cloud ? <CloudLayer xs={fx} ys={ys} grid={data.cloud} scale={scale} clipX={clipX} smooth={false} /> : null}
         {mode === 'flow' ? null : damp ? <IsoLines xs={fx} ys={ys} grid={data.value} step={10} labelStep={10} levels={[70, 90]} size={font} bold={() => false} halo suffix=" %" />
           : mode === 'wind' ? <IsoLines xs={fx} ys={ys} grid={data.value} step={10} labelStep={20} size={font} bold={v => v > 0 && v % 50 === 0} halo />
-          : mode === 'theta' ? <IsoLines xs={fx} ys={ys} grid={data.value} step={2} labelStep={plain ? 8 : 4} size={font} bold={() => false} />
+          : mode === 'theta' ? <IsoLines xs={fx} ys={ys} grid={data.value} step={3} labelStep={plain ? 6 : 3} size={font} bold={() => false} />
           : <IsoLines xs={fx} ys={ys} grid={data.value} step={5} labelStep={plain ? 10 : 5} size={font} />}
         {damp ? <IsoLines xs={fx} ys={ys} grid={data.temp} step={mode === 'low' ? 1 : 5} labelStep={mode === 'low' ? 2 : 5} size={font} {...(mode === 'moist' ? { levels: [0], suffix: ' °C', nudge: 2 } : {})} boldTone="#38bdf8" /> : null}
         {mode === 'low' ? <FogBounds xs={xs} layers={data.profiles.map(p => lowFogLayers(p))} y={y} /> : null}
         {data.inversion ? <InversionBand xs={fx} ys={ys} grid={data.inversion} scale={scale} clipX={clipX} /> : null}
-        {surfaces.map(s => s.d ? s.p === 850 ? <path key={s.p} data-testid="air-spatial-850" d={s.d} fill="none" stroke="#fbbf24" strokeWidth="2" strokeDasharray="8 5" /> : <path key={s.p} data-surface={s.p} d={s.d} fill="none" stroke={damp || isWind ? '#f8fafc' : '#0f172a'} strokeWidth={mode === 'moist' && (s.p === 800 || s.p === 400) ? 2 : 1} strokeDasharray="3 4" opacity="0.65" /> : null)}
+        {surfaces.map(s => s.d ? s.p === 850 ? <g key={s.p}>{mode === 'theta' ? <path d={s.d} fill="none" stroke="#0f172a" strokeWidth="4.4" strokeDasharray="10 5" opacity="0.85" /> : null}<path data-testid="air-spatial-850" d={s.d} fill="none" stroke="#fbbf24" strokeWidth={mode === 'theta' ? 2.4 : 2} strokeDasharray={mode === 'theta' ? '10 5' : '8 5'} /></g> : <path key={s.p} data-surface={s.p} d={s.d} fill="none" stroke={damp || isWind ? '#f8fafc' : '#0f172a'} strokeWidth={mode === 'moist' && (s.p === 800 || s.p === 400) ? 2 : 1} strokeDasharray="3 4" opacity="0.65" /> : null)}
         <g style={mode === 'temp' || mode === 'theta' ? { color: '#0f172a' } : undefined}>
           {mode === 'moist' || mode === 'flow' ? null : columns.map((h, i) => windCols.has(i) && h ? h.levels.filter(l => l.z < top - 120 && l.z > (h.surface?.z ?? 0) + 150 && BARBS.includes(l.p)).map(l => <Barb key={`${i}-${l.p}`} level={l} x={xs[i]!} py={() => y(l.z)} halo={damp || mode === 'wind'} />) : null)}
         </g>

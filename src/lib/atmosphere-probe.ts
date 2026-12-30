@@ -1,4 +1,4 @@
-import { atPressure, compass, thetaW, type AirHour } from './atmosphere';
+import { atPressure, compass, thetaE, type AirHour } from './atmosphere';
 import { airProfile, pressureAtHeight } from './convection';
 import { fogLayerText, lowFogLayers } from './atmosphere-contours';
 /** Probe only within the real model column, never below terrain or above available levels. */
@@ -11,8 +11,8 @@ export function probeText(hour: AirHour | null | undefined, z: number, mode: str
   const a = probeLevel(hour, z);
   if (!a) return 'Keine Modelldaten auf dieser Höhe';
   const n = (v: number | null, unit: string) => v === null ? '–' : `${v.toFixed(1)} ${unit}`;
-  const theta = thetaW(a.t, a.rh, a.p);
-  const value = mode === 'theta' ? `θw ${n(theta === null ? null : theta - 273.15, '°C')}` : mode === 'wind' || mode === 'flow' ? `${n(a.ws, 'km/h')} aus ${a.wd === null ? '–' : `${compass(a.wd)} (${Math.round(a.wd)}°)`}` : mode === 'moist' || mode === 'low' ? `${n(a.rh, '%')} · Wolken ${n(a.cc ?? null, '%')}` : `T ${n(a.t, '°C')}`;
+  const theta = thetaE(a.t, a.rh, a.p);
+  const value = mode === 'theta' ? `θe ${n(theta === null ? null : theta - 273.15, '°C')}` : mode === 'wind' || mode === 'flow' ? `${n(a.ws, 'km/h')} aus ${a.wd === null ? '–' : `${compass(a.wd)} (${Math.round(a.wd)}°)`}` : mode === 'moist' || mode === 'low' ? `${n(a.rh, '%')} · Wolken ${n(a.cc ?? null, '%')}` : `T ${n(a.t, '°C')}`;
   const fog = mode === 'low' && hour ? lowFogLayers(airProfile(hour))?.find(l => z >= l.base && z <= l.top) : null;
   return `≈ ${value}${fog ? ` · im ${fogLayerText(fog)} (Modell)` : ''} · ${Math.round(z)} m · ${Math.round(a.p)} hPa`;
 }

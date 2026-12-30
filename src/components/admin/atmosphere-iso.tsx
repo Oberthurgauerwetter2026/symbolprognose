@@ -3,8 +3,8 @@ import { airTempRgb, humidityRgb, speedRgb, thetaRgb } from '@/lib/atmosphere';
 import { bandTone, contourSegments, fieldAt, smoothFieldAt } from '@/lib/atmosphere-contours';
 import type { FogLayer } from '@/lib/atmosphere-contours';
 
-/** Fine colour steps for temperature/θw/wind, and a smooth continuous ramp for humidity and clouds. */
-export const TEMP_TONE = bandTone(airTempRgb, 1), THETA_TONE = bandTone(thetaRgb, 1), WIND_TONE = bandTone(speedRgb, 5), HUM_TONE = (v: number) => humidityRgb(Math.max(0, Math.min(100, v)));
+/** Fine colour steps for temperature/θe/wind, and a smooth continuous ramp for humidity and clouds. */
+export const TEMP_TONE = bandTone(airTempRgb, 1), THETA_TONE = bandTone(thetaRgb, 3), WIND_TONE = bandTone(speedRgb, 5), HUM_TONE = (v: number) => humidityRgb(Math.max(0, Math.min(100, v)));
 /** Thin diagonal hatching where the value is below `limit` (chart units). */
 export const hatchTone = (limit: number) => (v: number, x: number, y: number) => v < limit && (x + y) % 7 < 1.1 ? HATCH : null;
 const HATCH = [15, 23, 42, 125] as const;

@@ -138,8 +138,8 @@ export const HUMIDITY_STOPS = [[10,[150,96,52]],[35,[196,160,110]],[55,[120,128,
 /** Wind speed in km/h to colour. */
 /** Classic chart colours for the temperature section (violet cold, green around freezing, red warm). */
 export const TEMP_STOPS = [[-65,[60,0,75]],[-50,[150,0,150]],[-40,[250,0,250]],[-30,[140,0,225]],[-20,[60,25,225]],[-15,[0,95,255]],[-10,[0,200,255]],[-5,[0,215,130]],[0,[135,230,45]],[5,[255,235,45]],[10,[255,170,35]],[15,[255,100,35]],[20,[220,35,35]],[30,[150,0,60]]] as const;
-/** θw in °C: polar violet/blue, temperate green/yellow, subtropical red — spread over the range air masses really take. */
-export const THETA_STOPS = [[-10,[90,20,150]],[-4,[45,70,220]],[0,[0,150,245]],[4,[0,200,200]],[8,[40,190,90]],[12,[190,220,50]],[16,[255,205,40]],[20,[250,130,35]],[24,[220,45,40]],[30,[140,0,70]]] as const;
+/** Theta-ps (θe) in °C (−9 to +81 °C, 3 °C steps like wetter3): magenta/violet cold, blue/cyan cool, green mild, yellow/orange/red warm. */
+export const THETA_STOPS = [[-9,[130,0,120]],[-3,[215,0,215]],[0,[175,0,240]],[6,[110,0,235]],[12,[15,45,245]],[18,[0,130,255]],[24,[0,220,255]],[30,[0,215,165]],[36,[0,210,75]],[42,[135,235,20]],[45,[255,245,0]],[51,[255,195,0]],[57,[255,125,0]],[63,[240,55,0]],[69,[195,15,25]],[75,[150,0,55]],[81,[215,35,145]]] as const;
 export const thetaRgb = (t: number) => ramp(THETA_STOPS, t);
 export const airTempRgb = (t: number) => ramp(TEMP_STOPS, t);
 export const speedRgb = (kmh: number) => ramp(SPEED_STOPS, kmh);

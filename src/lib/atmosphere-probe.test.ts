@@ -8,6 +8,8 @@ describe('shared model probe', () => {
     expect(probeText(hour,1500,'temp')).toContain('0.0 °C');
     expect(probeText(hour,1500,'wind')).toContain('40.0 km/h');
     expect(probeText(hour,1500,'moist')).toContain('100.0 %');
+    expect(probeText(hour,1500,'theta')).toContain('θe 25.9 °C');
+    expect(probeText(hour,1500,'theta')).not.toContain('θw');
   });
   it('reports wind origin in compass and degrees in both wind products', () => {
     for (const mode of ['wind', 'flow']) {
