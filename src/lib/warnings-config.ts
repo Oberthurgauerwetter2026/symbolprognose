@@ -208,7 +208,7 @@ export const TEMPLATES: Record<HazardId, Record<WarnLevel, Template>> = {
       description:
         "Gewitter mit Starkregen, kleinem Hagel und Windböen.{v: Erwartete Böenspitzen {v} km/h.}",
       impact:
-        "Kurzzeitig Starkregen, nasse Fahrbahnen und eingeschränkte Sicht. Örtlich kleiner Hagel und einzelne kräftige Böen.",
+        "Kurzzeitig Starkregen, nasse Fahrbahnen und eingeschränkte Sicht. Kleiner Hagel und einzelne kräftige Böen.",
       advice: "Lose Gegenstände sichern. Fahrweise anpassen.",
     },
     2: {
@@ -220,27 +220,27 @@ export const TEMPLATES: Record<HazardId, Record<WarnLevel, Template>> = {
       description:
         "Schwere Gewitter mit Starkregen, Hagel und Sturmböen.{v: Erwartete Böenspitzen {v} km/h.}",
       impact:
-        "Überflutungen, Hagelschäden und umstürzende Bäume möglich. Örtlich Unterbrüche bei Strom und Verkehr.",
+        "Überflutungen, Hagelschäden und umstürzende Bäume möglich. Unterbrüche bei Strom und Verkehr.",
       advice: "Im Gebäude bleiben. Fenster und Türen schliessen.",
     },
   },
   regen: {
     1: {
       description: "Mässiger Regen.{v: Erwartete Mengen {v} mm{h: in {h}}.}",
-      impact: "Nasse Fahrbahnen, örtlich stehendes Wasser.",
+      impact: "Nasse Fahrbahnen, stehendes Wasser.",
       advice: "Geschwindigkeit anpassen. Abläufe freihalten.",
     },
     2: {
       description: "Starker Regen.{v: Erwartete Mengen {v} mm{h: in {h}}.}",
       impact:
-        "Örtlich Überflutungen von Unterführungen und Kellern. Kleinere Gewässer können anschwellen.",
+        "Überflutungen von Unterführungen und Kellern. Kleinere Gewässer können anschwellen.",
       advice: "Uferbereiche meiden. Gefährdete Räume sichern.",
     },
     3: {
       description: "Sehr ergiebiger Dauerregen.{v: Erwartete Mengen {v} mm{h: in {h}}.}",
       impact:
-        "Überschwemmungen und Hochwasser an Bächen und Flüssen möglich. Örtlich Hangrutsche und Verkehrsbehinderungen.",
-      advice: "Uferbereiche und Hanglagen meiden. Anweisungen der Einsatzkräfte befolgen.",
+        "Überschwemmungen und Hochwasser an Bächen und Flüssen möglich. Verkehrsbehinderungen.",
+      advice: "Uferbereiche meiden. Anweisungen der Einsatzkräfte befolgen.",
     },
   },
   schnee: {
@@ -251,28 +251,28 @@ export const TEMPLATES: Record<HazardId, Record<WarnLevel, Template>> = {
     },
     2: {
       description: "Starker Schneefall.{v: Erwarteter Neuschnee {v} cm{h: in {h}}.}",
-      impact: "Behinderungen im Strassen- und Bahnverkehr. Örtlich Schneebruch an Bäumen.",
-      advice: "Fahrten nach Möglichkeit verschieben. Nicht unter schneebeladenen Bäumen parkieren.",
+      impact: "Behinderungen im Strassen- und Bahnverkehr. Schneebruch an Bäumen.",
+      advice: "Mehr Zeit für Fahrten einplanen.",
     },
     3: {
       description:
         "Intensiver Schneefall.{v: Erwarteter Neuschnee {v} cm{h: in {h}}.}",
       impact:
         "Verbreitet Verkehrsbehinderungen, einzelne Strassen unpassierbar. Schneebruch und Stromausfälle möglich.",
-      advice: "Auf nicht nötige Fahrten verzichten. Vorräte und Notbeleuchtung bereithalten.",
+      advice: "Auf nicht nötige Fahrten verzichten.",
     },
   },
   glaette: {
     1: {
       description:
         "Glätte durch gefrierende Nässe.{v: Erwartete Temperaturen {v} °C.}",
-      impact: "Rutschgefahr auf Trottoirs, Gehwegen und Nebenstrassen.",
+      impact: "Rutschgefahr auf Strassen und Gehwegen.",
       advice: "Rutschfestes Schuhwerk tragen. Bremswege anpassen.",
     },
     2: {
       description: "Verbreitet Glatteis.{v: Erwartete Temperaturen {v} °C.}",
       impact: "Erhöhte Unfall- und Sturzgefahr, Verspätungen im öffentlichen Verkehr.",
-      advice: "Fahrten nach Möglichkeit verschieben. Gehwege salzen oder splitten.",
+      advice: "Bremswege unbedingt anpassen.",
     },
     3: {
       description:
@@ -290,7 +290,7 @@ export const TEMPLATES: Record<HazardId, Record<WarnLevel, Template>> = {
     2: {
       description: "{d:Hauptwindrichtung: {d}. }{v:Erwartete Böenspitzen {v} km/h.}",
       impact:
-        "Örtlich Astbruch und Behinderungen auf exponierten Strecken. Auf dem See hoher Wellengang.",
+        "Astbruch und Behinderungen auf exponierten Strecken. Auf dem See hoher Wellengang.",
       advice: "Wald und Alleen meiden. Lose Gegenstände sichern.",
     },
     3: {
@@ -302,13 +302,13 @@ export const TEMPLATES: Record<HazardId, Record<WarnLevel, Template>> = {
   frost: {
     1: {
       description: "Leichter Frost.{v: Erwartete Tiefstwerte {v} °C.}",
-      impact: "Empfindliche Pflanzen und ungeschützte Leitungen können Schaden nehmen.",
-      advice: "Kübelpflanzen einräumen oder abdecken. Aussenwasserhähne entleeren.",
+      impact: "Empfindliche Pflanzen können Schaden nehmen.",
+      advice: "Kübelpflanzen einräumen oder abdecken.",
     },
     2: {
       description: "Mässiger Frost, Reifglätte.{v: Erwartete Tiefstwerte {v} °C.}",
-      impact: "Kulturen im Freien gefährdet, am Morgen Reifglätte auf Strassen.",
-      advice: "Frostschutzmassnahmen treffen. Am Morgen mit Glätte rechnen.",
+      impact: "Kulturen im Freien gefährdet.",
+      advice: "Frostschutzmassnahmen treffen.",
     },
     3: {
       description: "Strenger Frost.{v: Erwartete Tiefstwerte {v} °C.}",
