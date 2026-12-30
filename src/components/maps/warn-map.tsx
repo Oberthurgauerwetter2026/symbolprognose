@@ -40,14 +40,14 @@ const LAKE = lakeData as unknown as FeatureCollection;
 const THURGAU = thurgauData as unknown as FeatureCollection;
 const SWITZERLAND = switzerlandData as unknown as FeatureCollection;
 
-/** Only separates existing wind text; never adds a value or changes stored wording. */
+/** Only separates existing quantity text; never adds a value or changes stored wording. */
 function WarningDescription({ warning, compact = false }: { warning: WarningDTO; compact?: boolean }) {
   const text = warning.advisory
     ? (warning.description ?? "").replace(/^Vorinformation\s*[:–-]?\s*/i, "").trim()
     : (warning.description ?? "").trim();
   if (!text) return null;
-  const parts = warning.hazard === "wind"
-    ? text.split(/\s*(?=Erwartete Böenspitzen\b)/).filter(Boolean)
+  const parts = ["wind", "regen", "schnee", "frost"].includes(warning.hazard)
+    ? text.split(/\s*(?=Erwartete (?:Böenspitzen|Mengen|Tiefstwerte)\b|Erwarteter Neuschnee\b)/).filter(Boolean)
     : [text];
   return (
     <div className={compact ? "space-y-2" : "space-y-3"}>

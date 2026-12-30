@@ -1,3 +1,7 @@
+## Warnkarte: Absätze auch für Regen, Schnee und Tiefstwerte
+- [x] Bestehende Mengen-/Tiefstwertangaben mit Abstand getrennt, auch bei Vorinformation; keine Werte ergänzt.
+- [x] Alle drei Textarten auf 402/1280 px mit/ohne Werte in simulierten Vorinformationstexten geprüft; Build OK. Keine echten Warntexte geändert, nicht veröffentlicht.
+
 ## Warnkarte: keine Selbst-Links, getrennte Windangaben
 - [x] Selbst-Links entfernt und bestehende Böenspitzen mit Abstand unter der Hauptwindrichtung angezeigt; gespeicherte Texte unverändert.
 - [x] App-Warnkarte mit echter Wind-Vorinformation auf 402/1280 px und interaktive Vorschau geprüft; ohne Böenspitzen keine leere Zeile (simulierte Antwort). Build OK. Nicht veröffentlicht; echtes Smartphone nicht geprüft.
