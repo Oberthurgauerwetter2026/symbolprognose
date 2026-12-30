@@ -121,9 +121,7 @@ function genTexts(
   windDirection = "",
 ) {
   const tpl = advisory ? ADVISORY_TEMPLATES[hazard][level] : TEMPLATES[hazard][level];
-  const description = advisory
-    ? tpl.description
-    : fillTemplate(tpl.description, value, durationHours, windDirection);
+  const description = fillTemplate(tpl.description, value, durationHours, windDirection);
   return {
     title: warningTitle(hazard, level, advisory),
     description,

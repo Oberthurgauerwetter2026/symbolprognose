@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  ADVISORY_TEMPLATES,
   TEMPLATES,
   extractWindDirection,
   fillTemplate,
@@ -31,6 +32,22 @@ describe("warnings-config description templates", () => {
     expect(fillTemplate(TEMPLATES.regen[1].description, "20–35", 12)).toBe(
       "Mässiger Regen. Erwartete Mengen 20–35 mm in 12 Stunden.",
     );
+  });
+
+  it("adds entered values to advisory descriptions too", () => {
+    expect(fillTemplate(ADVISORY_TEMPLATES.wind[2].description)).toBe(
+      "Deutlich erhöhte Böen möglich.",
+    );
+    expect(fillTemplate(ADVISORY_TEMPLATES.wind[2].description, "80 bis 110")).toBe(
+      "Deutlich erhöhte Böen möglich. Erwartete Böenspitzen 80 bis 110 km/h.",
+    );
+    expect(fillTemplate(ADVISORY_TEMPLATES.regen[1].description, "20–35", 12)).toBe(
+      "Erhöhte Regenneigung. Erwartete Mengen 20–35 mm in 12 Stunden.",
+    );
+    for (const hazard of ["gewitter", "schnee", "glaette", "frost"] as HazardId[]) {
+      expect(fillTemplate(ADVISORY_TEMPLATES[hazard][1].description)).not.toContain("Erwartete");
+      expect(fillTemplate(ADVISORY_TEMPLATES[hazard][1].description, "10", 12)).toContain("10");
+    }
   });
 
   it("uses Hauptwindrichtung instead of generic text for wind", () => {

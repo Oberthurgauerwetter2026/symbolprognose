@@ -1,6 +1,6 @@
 /* Service Worker nur für Wetterwarn-Push (kein App-Caching). */
 /* Versionskennung: bei Änderung erneuert sich der Worker sofort. */
-const SW_VERSION = "2026-11-30-1";
+const SW_VERSION = "2026-12-30-1";
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) =>
@@ -12,7 +12,7 @@ self.addEventListener("activate", (event) =>
   ),
 );
 
-const FALLBACK_URL = "https://www.oberthurgauerwetter.ch/warnkarte/";
+const FALLBACK_URL = "https://www.oberthurgauerwetter.ch/karten/warnungen";
 
 self.addEventListener("push", (event) => {
   let payload = {};

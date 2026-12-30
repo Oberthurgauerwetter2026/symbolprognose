@@ -321,108 +321,109 @@ export const TEMPLATES: Record<HazardId, Record<WarnLevel, Template>> = {
 
 /**
  * Vorinformationen: Texte weisen auf ein mögliches Ereignis hin,
- * nicht auf eine bereits feststehende Gefahr. Auswirkungen und Verhaltenshinweise
- * bleiben bewusst leer, da sie bei einer reinen Möglichkeitsaussage nicht sinnvoll sind.
+ * nicht auf eine bereits feststehende Gefahr. Ein eingetragener Messwert ergänzt
+ * auch hier den «Erwartete …»-Satz. Auswirkungen und Verhaltenshinweise bleiben
+ * bewusst leer, da sie bei einer reinen Möglichkeitsaussage nicht sinnvoll sind.
  */
 export const ADVISORY_TEMPLATES: Record<HazardId, Record<WarnLevel, Template>> = {
   gewitter: {
     1: {
-      description: "Erhöhte Schauer- und Gewitterneigung.",
+      description: "Erhöhte Schauer- und Gewitterneigung.{v: Erwartete Böenspitzen {v} km/h.}",
       impact: "",
       advice: "",
     },
     2: {
-      description: "Deutlich erhöhte Gewitterneigung.",
+      description: "Deutlich erhöhte Gewitterneigung.{v: Erwartete Böenspitzen {v} km/h.}",
       impact: "",
       advice: "",
     },
     3: {
-      description: "Hohe Wahrscheinlichkeit für starke Gewitter.",
+      description: "Hohe Wahrscheinlichkeit für starke Gewitter.{v: Erwartete Böenspitzen {v} km/h.}",
       impact: "",
       advice: "",
     },
   },
   regen: {
     1: {
-      description: "Erhöhte Regenneigung.",
+      description: "Erhöhte Regenneigung.{v: Erwartete Mengen {v} mm{h: in {h}}.}",
       impact: "",
       advice: "",
     },
     2: {
-      description: "Deutlich erhöhte Niederschlagsneigung.",
+      description: "Deutlich erhöhte Niederschlagsneigung.{v: Erwartete Mengen {v} mm{h: in {h}}.}",
       impact: "",
       advice: "",
     },
     3: {
-      description: "Hohe Wahrscheinlichkeit für kräftigen Regen.",
+      description: "Hohe Wahrscheinlichkeit für kräftigen Regen.{v: Erwartete Mengen {v} mm{h: in {h}}.}",
       impact: "",
       advice: "",
     },
   },
   wind: {
     1: {
-      description: "Erhöhte Windböen möglich.",
+      description: "Erhöhte Windböen möglich.{v: Erwartete Böenspitzen {v} km/h.}",
       impact: "",
       advice: "",
     },
     2: {
-      description: "Deutlich erhöhte Böen möglich.",
+      description: "Deutlich erhöhte Böen möglich.{v: Erwartete Böenspitzen {v} km/h.}",
       impact: "",
       advice: "",
     },
     3: {
-      description: "Hohe Wahrscheinlichkeit für stürmische Böen.",
+      description: "Hohe Wahrscheinlichkeit für stürmische Böen.{v: Erwartete Böenspitzen {v} km/h.}",
       impact: "",
       advice: "",
     },
   },
   schnee: {
     1: {
-      description: "Erhöhte Schneefallneigung.",
+      description: "Erhöhte Schneefallneigung.{v: Erwarteter Neuschnee {v} cm{h: in {h}}.}",
       impact: "",
       advice: "",
     },
     2: {
-      description: "Deutlich erhöhte Schneefallneigung.",
+      description: "Deutlich erhöhte Schneefallneigung.{v: Erwarteter Neuschnee {v} cm{h: in {h}}.}",
       impact: "",
       advice: "",
     },
     3: {
-      description: "Hohe Wahrscheinlichkeit für kräftigen Schneefall.",
+      description: "Hohe Wahrscheinlichkeit für kräftigen Schneefall.{v: Erwarteter Neuschnee {v} cm{h: in {h}}.}",
       impact: "",
       advice: "",
     },
   },
   glaette: {
     1: {
-      description: "Erhöhte Glättegefahr.",
+      description: "Erhöhte Glättegefahr.{v: Erwartete Temperaturen {v} °C.}",
       impact: "",
       advice: "",
     },
     2: {
-      description: "Deutlich erhöhte Glättegefahr.",
+      description: "Deutlich erhöhte Glättegefahr.{v: Erwartete Temperaturen {v} °C.}",
       impact: "",
       advice: "",
     },
     3: {
-      description: "Hohe Wahrscheinlichkeit für grössere Vereisung.",
+      description: "Hohe Wahrscheinlichkeit für grössere Vereisung.{v: Erwartete Temperaturen {v} °C.}",
       impact: "",
       advice: "",
     },
   },
   frost: {
     1: {
-      description: "Frost möglich.",
+      description: "Frost möglich.{v: Erwartete Tiefstwerte {v} °C.}",
       impact: "",
       advice: "",
     },
     2: {
-      description: "Deutlich frostige Bedingungen möglich.",
+      description: "Deutlich frostige Bedingungen möglich.{v: Erwartete Tiefstwerte {v} °C.}",
       impact: "",
       advice: "",
     },
     3: {
-      description: "Hohe Wahrscheinlichkeit für strengen Frost.",
+      description: "Hohe Wahrscheinlichkeit für strengen Frost.{v: Erwartete Tiefstwerte {v} °C.}",
       impact: "",
       advice: "",
     },
@@ -771,5 +772,5 @@ export function suggestLevel(
 }
 
 
-/** Öffentliche WordPress-Seite mit der eingebetteten Warnkarte. */
-export const WP_WARN_URL = "https://www.oberthurgauerwetter.ch/warnkarte/";
+/** Öffentliche Warnkarte der App; das alte eigenständige /warnkarte bleibt bestehen. */
+export const WP_WARN_URL = "https://www.oberthurgauerwetter.ch/karten/warnungen";

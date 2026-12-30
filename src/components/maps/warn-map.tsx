@@ -295,12 +295,12 @@ const TALL_MAP = "@lg:h-[clamp(600px,calc(100svh_-_250px),880px)]";
 const TALL_PANEL = "@lg:min-h-[clamp(600px,calc(100svh_-_250px),880px)]";
 
 function WarnMapInner({ bare = false, snapshot = false, tall = false, mobileSheet = false, className }: WarnMapProps) {
-  /** Widget-Modus: nur Karte, jeder Klick führt auf die WP-Warnseite. */
+  /** Widget-Modus: nur Karte, jeder Klick führt auf die App-Warnkarte. */
   const widgetMode = snapshot;
   /** Kompaktes Embed-Layout ohne Banner/Push, aber mit Region-Klick und Panel. */
   const embedMode = bare || snapshot;
   /**
-   * Links auf die WordPress-Warnseite: im Widget das ganze Fenster wechseln,
+   * Links auf die App-Warnkarte: im Widget das ganze Fenster wechseln,
    * auf der Website in einem neuen Tab. Im normalen Embed bleibt es reiner Text.
    */
   const wpLinkProps = widgetMode
@@ -987,7 +987,7 @@ function WarnMapInner({ bare = false, snapshot = false, tall = false, mobileShee
             {!widgetMode && <DockZoomControl />}
           </MapContainer>
 
-          {/* Widget: gesamte Karte verlinkt auf die WP-Warnseite */}
+          {/* Widget: gesamte Karte verlinkt auf die App-Warnkarte */}
           {widgetMode && wpLinkProps && (
             <a
               {...wpLinkProps}

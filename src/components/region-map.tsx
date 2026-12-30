@@ -79,11 +79,11 @@ import { regionIdForPoint, warningsForRegion } from "@/lib/warnings-lookup";
 import { LEVELS, WP_WARN_URL, type WarnLevel } from "@/lib/warnings-config";
 import type { WarningDTO } from "@/lib/warnings.functions";
 
-/** Öffnet die WP-Warnseite: im Embed im übergeordneten Fenster, sonst neuer Tab. */
+/** Öffnet die App-Warnkarte: im Embed im übergeordneten Fenster, sonst neuer Tab. */
 function openWarnPage() {
   if (typeof window === "undefined") return;
   const embedded = window.self !== window.top;
-  // Seiten der App bleiben in der App; nur Einbettungen führen weiter zur bisherigen Webseite.
+  // Seiten der App bleiben in der App; Einbettungen öffnen die öffentliche App-Warnkarte.
   if (!embedded && !window.location.pathname.startsWith("/embed")) {
     window.location.assign("/karten/warnungen");
     return;

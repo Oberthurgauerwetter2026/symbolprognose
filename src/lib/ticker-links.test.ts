@@ -15,8 +15,8 @@ test("Radar und Satellit öffnen die eigenen Karten (die früheren WordPress-Sei
 test("Wetterbericht bleibt auf der passenden WordPress-Seite", () => {
   assert.equal(destination("wetterbericht"), "https://www.oberthurgauerwetter.ch/wetterbericht/");
 });
-test("Warnungen bleiben auf der WordPress-Warnkarte", () => {
-  assert.equal(destination("warnungen"), "https://www.oberthurgauerwetter.ch/warnkarte/");
+test("Warnungen öffnen die Warnkarte der App", () => {
+  assert.equal(destination("warnungen"), "https://www.oberthurgauerwetter.ch/karten/warnungen");
 });
 test("alle Stationskarten öffnen die eigene Live-Messwertekarte in der gewählten Ansicht", () => {
   for (const [id, stat] of [["temp-current", "current"], ["gust-today", "gust"], ["rain-today", "rain"], ["temp-min", "min"], ["temp-max", "max"]]) {

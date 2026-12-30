@@ -261,7 +261,7 @@ export function PushOptIn({
       setFramed(true);
     }
     setEnv(detectPushEnv());
-    setPageUrl(`${SITE_URL}/warnkarte`);
+    setPageUrl(`${SITE_URL}/karten/warnungen`);
     if (typeof Notification !== "undefined") setBlocked(Notification.permission === "denied");
     navigator.serviceWorker?.getRegistration("/push-sw.js").then(async (reg) => {
       const sub = await reg?.pushManager.getSubscription();
