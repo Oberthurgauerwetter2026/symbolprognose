@@ -1,3 +1,7 @@
+## Warnprüfung: ruhige Symbolübersicht
+- [x] Gefahren gebündelt, Warnkarten-Symbole und aufklappbare Modell-/Messdetails; Beurteilung unverändert.
+- [x] 25 Tests grün; Browser 402/1280 px mit simulierter Anmeldung und Modelldaten: 12 Hinweise in 3 Symbolkarten, Details per Tastatur, Datengrundlage, Neu prüfen und kein Querüberlauf. Build OK; echte Anmeldung/Live-Lage und echtes Handy nicht geprüft, nicht veröffentlicht.
+
 ## Warnkarte: Absätze auch für Regen, Schnee und Tiefstwerte
 - [x] Bestehende Mengen-/Tiefstwertangaben mit Abstand getrennt, auch bei Vorinformation; keine Werte ergänzt.
 - [x] Alle drei Textarten auf 402/1280 px mit/ohne Werte in simulierten Vorinformationstexten geprüft; Build OK. Keine echten Warntexte geändert, nicht veröffentlicht.
