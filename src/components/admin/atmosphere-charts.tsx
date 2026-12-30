@@ -13,6 +13,8 @@ const y = (p: number) => H - B - Math.log(1000 / p) / SPAN * (H - T - B);
 const ticks = [1000, 925, 850, 700, 600, 500, 400, 300, 200];
 export const airTime = (n: number) => new Intl.DateTimeFormat('de-CH', { timeZone: 'Europe/Zurich', weekday: 'short', hour: '2-digit', minute: '2-digit' }).format(n);
 export type SectionMode = 'temp' | 'wind' | 'moist' | 'theta';
+/** A section longer than the 48 h of ICON-D2 (ICON-EU): half as many time labels and barbs, so none overlap. */
+export const longRange = (hours: AirHour[]) => hours.length > 1 && hours.at(-1)!.time - hours[0]!.time > 52 * 3600000;
 const DRY_HATCH = hatchTone(2);
 
 /** True inside an overview tile: charts fit their tile, use larger thinned labels and keep the zoom buttons out of the way. */
@@ -76,6 +78,7 @@ export function TimeHeight({ hours, index, onPick, mode = 'temp' }: { hours: Air
   // The drawing height follows the tile, so the section fills it instead of keeping one fixed shape.
   const [box, ratio] = useRatio((H + strip) / W), HH = fitHeight(W * ratio - strip, 230, 2048), rain = HH + decks + 28;
   const py = (p: number) => HH - B - Math.log(1000 / p) / SPAN * (HH - T - B);
+  const long = longRange(hours), thin = long ? 2 : 1;
   // Everything that does not depend on the selected hour is drawn once, so playback only moves the cursor.
   const still = useMemo(() => {
     const rows = 80, edges = Array.from({ length: rows + 1 }, (_, j) => 1000 * Math.exp(-j / rows * SPAN));
@@ -96,8 +99,8 @@ export function TimeHeight({ hours, index, onPick, mode = 'temp' }: { hours: Air
     const wettest = Math.max(1, ...hours.map(h => h.surface?.precip ?? 0));
     return <>
       {shade}{clouds ? <g data-testid="air-clouds"><CloudLayer {...clouds} zs={edges.map(standardHeight)} scale={scale} /></g> : null}{lines}<Grid py={py} plain={plain} />{mode === 'theta' ? <g><line x1={L} x2={W - R} y1={py(850)} y2={py(850)} stroke="#0f172a" strokeWidth="4.2" strokeDasharray="10 5" opacity="0.85" /><line data-testid="air-850-theta" x1={L} x2={W - R} y1={py(850)} y2={py(850)} stroke="#fbbf24" strokeWidth="2.2" strokeDasharray="10 5" /></g> : mode === 'temp' ? <line data-testid="air-850" x1={L} x2={W - R} y1={py(850)} y2={py(850)} stroke="#0f172a" strokeWidth="1.4" strokeDasharray="10 6" opacity="0.8" /> : null}{isotherms}
-      {hours.map(h => h.time % ((warm && plain ? 6 : cfg.every) * 3600000) === 0 && x(h.time) > L + 26 ? <g key={`b${h.time}`} style={warm ? { color: '#0f172a' } : undefined}>{h.levels.filter(l => (cfg.barbs as readonly number[]).includes(l.p)).map(l => <Barb key={l.p} level={l} x={x(h.time)} py={py} halo={mode === 'wind'} />)}</g> : null)}
-      {hours.map((h, i) => i % (plain ? 12 : 6) === 0 ? <text key={`t${h.time}`} x={x(h.time)} y={HH - 12} textAnchor={plain && i === 0 ? 'start' : 'middle'} fontSize={plain ? 20 : 12} fill="currentColor">{i === 0 ? 'Jetzt' : airTime(h.time)}</text> : null)}
+      {hours.map(h => h.time % ((warm && plain ? 6 : cfg.every) * thin * 3600000) === 0 && x(h.time) > L + 26 ? <g key={`b${h.time}`} style={warm ? { color: '#0f172a' } : undefined}>{h.levels.filter(l => (cfg.barbs as readonly number[]).includes(l.p)).map(l => <Barb key={l.p} level={l} x={x(h.time)} py={py} halo={mode === 'wind'} />)}</g> : null)}
+      {hours.map((h, i) => i % ((plain ? 12 : 6) * thin) === 0 ? <text key={`t${h.time}`} x={x(h.time)} y={HH - 12} textAnchor={plain && i === 0 ? 'start' : 'middle'} fontSize={plain ? 20 : 12} fill="currentColor">{i === 0 ? 'Jetzt' : airTime(h.time)}</text> : null)}
       {strip ? <g data-testid="air-cloud-decks">
         {[800, 400].map(p => <g key={p}><line x1={L} x2={W - R} y1={py(p)} y2={py(p)} stroke="#0f172a" strokeWidth="3" strokeDasharray="8 5" opacity="0.4" /><line x1={L} x2={W - R} y1={py(p)} y2={py(p)} stroke="currentColor" strokeWidth="1" strokeDasharray="8 5" opacity="0.7" /></g>)}
         {DECKS.map(d => <text key={d.key} x={L + 8} y={py(d.to) + 15} fontSize={plain ? 17 : 12} fontWeight="600" fill="white" stroke="#0f172a" strokeWidth="3" paintOrder="stroke">{d.label}</text>)}
@@ -115,7 +118,7 @@ export function TimeHeight({ hours, index, onPick, mode = 'temp' }: { hours: Air
     // eslint-disable-next-line react-hooks/exhaustive-deps -- geometry helpers derive from hours and mode only
   }, [hours, mode, plain, HH]);
   const cx = x(hours[index]!.time);
-  return <Zoom><div ref={box} className="h-full w-full"><svg role="img" aria-label={cfg.label} data-section={mode} viewBox={`0 0 ${W} ${HH + strip}`} className="block h-full w-full">
+  return <Zoom><div ref={box} className="h-full w-full"><svg role="img" aria-label={long ? cfg.label.replace('48 Stunden', '5 Tage') : cfg.label} data-section={mode} viewBox={`0 0 ${W} ${HH + strip}`} className="block h-full w-full">
     {still}
     <line data-testid="air-cursor" x1={cx} x2={cx} y1={T} y2={strip ? HH + decks - 4 : HH - B} stroke="currentColor" strokeWidth="2" />
     {strip ? DECKS.map((d, k) => { const n = okta(hours[index]!.surface?.[d.key] ?? null); return <text key={d.key} data-okta-now={d.key} x={W - R + 4} y={HH + 8 + k * DECK + 15} fontSize={plain ? 15 : 11} fontWeight="600" fill="currentColor">{n === null ? '–' : `${n}/8`}</text>; }) : null}

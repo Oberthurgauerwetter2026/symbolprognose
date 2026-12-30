@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Crosshair, List, Maximize2, Minimize2, Pause, Play, RefreshCw, SkipBack, SkipForward } from 'lucide-react';
-import { AIR_PLACES, airTempRgb, thetaRgb, FLOW_SPEED_STOPS, flowSpeedRgb, HUMIDITY_STOPS, SPEED_STOPS, airArrowStep, airObservations, compass, dewpoint, airFromNow, humidityRgb, okta, speedRgb, thetaE, zeroHeights, type AirHour } from '@/lib/atmosphere';
+import { AIR_MODELS, AIR_PLACES, type AirModel, airTempRgb, thetaRgb, FLOW_SPEED_STOPS, flowSpeedRgb, HUMIDITY_STOPS, SPEED_STOPS, airArrowStep, airObservations, compass, dewpoint, airFromNow, humidityRgb, okta, speedRgb, thetaE, zeroHeights, type AirHour } from '@/lib/atmosphere';
 import { airCacheKey, cachedAtmosphere } from '@/lib/atmosphere-cache';
 import { cachedLoad, deviceStore, TERRAIN_CACHE } from '@/lib/snowcast-cache';
 import { useQueryClient } from '@tanstack/react-query';
@@ -42,6 +42,7 @@ function Choice<T extends string | number>({ label, value, options, onChange }: 
   </div>;
 }
 const VIEWS = [{ value: 'route', label: 'Strecke', title: 'Strecke · ein Zeitpunkt' }, { value: 'time', label: 'Zeitverlauf', title: 'Zeit · ein Ort' }] as const;
+const MODEL_CHOICES = (Object.keys(AIR_MODELS) as AirModel[]).map(id => ({ value: id, label: `${AIR_MODELS[id].label} · ${AIR_MODELS[id].range}` }));
 const PACES = [{ value: 900, label: 'langsam' }, { value: 500, label: 'normal' }, { value: 220, label: 'schnell' }] as const;
 const ROUTE_CHOICES = AIR_ROUTES.map(r => ({ value: r.id, label: r.label.split(':')[0]!.trim(), title: r.label }));
 const PLACE_CHOICES = AIR_PLACES.map(p => ({ value: p.id as string, label: p.name as string }));
@@ -91,13 +92,15 @@ export default function AtmospherePanel({ start }: { start?: TileId }) {
   const [place, setPlace] = useState<string>('guettingen'), [index, setIndex] = useState(0), [now, setNow] = useState(() => Date.now()), [open, setOpen] = useState<TileId | null>(start ?? null), [alt, setAlt] = useState(false), [playing, setPlaying] = useState(false), [pace, setPace] = useState(500);
   const [probeEnabled, setProbeEnabled] = useState(false), [probePoint, setProbePoint] = useState<AirProbePoint | null>(null);
   const [view, setView] = useState<'route' | 'time'>('route'), [routeId, setRouteId] = useState('schweiz'), [routeWin, setRouteWin] = useState<RouteWindow>(FULL_WINDOW);
+  const [model, setModel] = useState<AirModel>('icon_d2');
+  const run = AIR_MODELS[model];
   const route = AIR_ROUTES.find(r => r.id === routeId) ?? AIR_ROUTES[0]!;
   const samples = useMemo(() => airSamples(route.points), [route]);
   const marks = useMemo(() => routeMarks(route.points), [route]);
-  const section = useQuery({ queryKey: ['admin', 'air-section', routeId], queryFn: () => cachedAtmosphere(deviceStore(), samples), enabled: view === 'route', staleTime: 45 * 60000, retry: false });
+  const section = useQuery({ queryKey: ['admin', 'air-section', model, routeId], queryFn: () => cachedAtmosphere(deviceStore(), samples, false, model), enabled: view === 'route', staleTime: 45 * 60000, retry: false });
   const terrain = useQuery({ queryKey: ['admin', 'air-terrain', routeId], queryFn: () => cachedLoad(deviceStore(), TERRAIN_CACHE, airCacheKey(route.points), () => loadTerrain(route.points)), enabled: view === 'route', staleTime: Infinity, retry: false });
   const selected = AIR_PLACES.find(p => p.id === place) ?? AIR_PLACES[0];
-  const q = useQuery({ queryKey: ['admin', 'atmosphere', place], queryFn: async () => (await cachedAtmosphere(deviceStore(), [selected]))[0]!, enabled: view !== 'route', staleTime: 45 * 60000, retry: false });
+  const q = useQuery({ queryKey: ['admin', 'atmosphere', model, place], queryFn: async () => (await cachedAtmosphere(deviceStore(), [selected], false, model))[0]!, enabled: view !== 'route', staleTime: 45 * 60000, retry: false });
   const nearest = samples.reduce((best, p, i) => Math.hypot(p.lat-selected.lat, (p.lon-selected.lon)*Math.cos(selected.lat*Math.PI/180)) < Math.hypot(samples[best]!.lat-selected.lat, (samples[best]!.lon-selected.lon)*Math.cos(selected.lat*Math.PI/180)) ? i : best, 0);
   const active = view === 'route' ? section : q;
   const profile = view === 'route' ? section.data?.[nearest] : q.data;
@@ -105,9 +108,9 @@ export default function AtmospherePanel({ start }: { start?: TileId }) {
   const refresh = async () => {
     setRefreshing(true); setRefreshError(null); void measurements.refetch();
     try {
-      const data = await cachedAtmosphere(deviceStore(), view === 'route' ? samples : [selected], true);
-      if (view === 'route') queryClient.setQueryData(['admin', 'air-section', routeId], data);
-      else queryClient.setQueryData(['admin', 'atmosphere', place], data[0]!);
+      const data = await cachedAtmosphere(deviceStore(), view === 'route' ? samples : [selected], true, model);
+      if (view === 'route') queryClient.setQueryData(['admin', 'air-section', model, routeId], data);
+      else queryClient.setQueryData(['admin', 'atmosphere', model, place], data[0]!);
     } catch (err) { setRefreshError(err instanceof Error ? err.message : 'Höhendaten momentan nicht verfügbar.'); }
     finally { setRefreshing(false); }
   };
@@ -115,9 +118,9 @@ export default function AtmospherePanel({ start }: { start?: TileId }) {
   useEffect(() => { if (!open) return; const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(null); }; window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key); }, [open]);
   const measurements = useQuery({ queryKey: ['admin', 'atmosphere-observations'], queryFn: async () => { const [column, names] = await Promise.all([getLayerStations(), getSunStations()]); return { stations: column.stations, names }; }, staleTime: 5 * 60000, refetchInterval: 5 * 60000, retry: false });
   const observed = airObservations(measurements.data?.stations ?? [], selected, now);
-  const hours = useMemo(() => airFromNow(profile?.hours ?? [], now), [profile, now]), at = Math.min(index, hours.length - 1), picked = hours[at];
+  const hours = useMemo(() => airFromNow(profile?.hours ?? [], now, run.horizon), [profile, now, run.horizon]), at = Math.min(index, hours.length - 1), picked = hours[at];
   const columns = useMemo(() => sectionAt(section.data ?? [], picked?.time ?? now), [section.data, picked?.time, now]);
-  const snowData = useMemo(() => sectionSnow(section.data ?? [], samples), [section.data, samples]);
+  const snowData = useMemo(() => sectionSnow(section.data ?? [], samples, run.label), [section.data, samples, run.label]);
   const a = useMemo(() => picked ? analyse(picked) : null, [picked]);
   const count = hours.length;
   const timelineFrames = useMemo(() => hours.map(h => ({ ms: h.time })), [hours]);
@@ -152,6 +155,7 @@ export default function AtmospherePanel({ start }: { start?: TileId }) {
   const probeTheta = probeValue ? thetaE(probeValue.t, probeValue.rh, probeValue.p) : null;
   return <AirProbe.Provider value={{ enabled: probeEnabled, point: probePoint, set: setProbePoint }}><AirZoom.Provider value={{ win: routeWin, set: setRouteWin }}><div tabIndex={-1} onPointerDownCapture={e => e.currentTarget.focus({ preventScroll: true })} className="flex min-h-0 flex-col gap-2 lg:h-full">
     <div className="flex flex-wrap items-center gap-2">
+      <Choice label="Wettermodell" value={model} options={MODEL_CHOICES} onChange={v => { setProbePoint(null); setPlaying(false); setModel(v); }} />
       <Choice label="Ansicht" value={view} options={VIEWS} onChange={v => { setProbePoint(null); setRouteWin(FULL_WINDOW); setView(v); setPlaying(false); }} />
       {view === 'route' ? <Choice label="Analysestrecke" value={routeId} options={ROUTE_CHOICES} onChange={v => { setProbePoint(null); setRouteWin(FULL_WINDOW); setRouteId(v); setPlaying(false); }} /> : null}
       <div className="flex min-w-0 max-w-full items-center gap-2">
@@ -162,7 +166,7 @@ export default function AtmospherePanel({ start }: { start?: TileId }) {
         <button type="button" aria-pressed={probeEnabled} title="Fadenkreuz zum Ablesen der Werte ein- oder ausschalten" onClick={() => { setProbeEnabled(v => !v); setProbePoint(null); }} className={cn(pill(probeEnabled), 'inline-flex items-center gap-1.5')}><Crosshair className="size-4" />Fadenkreuz</button>
         <button type="button" aria-label="Daten aktualisieren" disabled={active.isFetching || refreshing} onClick={() => void refresh()} className={cn(pill(false), 'inline-flex items-center px-2 disabled:opacity-50')}><RefreshCw className={cn('size-4', refreshing && 'animate-spin')} /></button>
       </div>
-      <span data-testid="atmosphere-data-status" className="text-xs text-muted-foreground">ICON-D2 · Open-Meteo{profile ? ` · abgerufen ${airTime(profile.fetched)}` : ''}{profile && now-profile.fetched > 45*60000 ? ' · letzter verfügbarer Datenstand' : ''}{count && hours.at(-1)!.time < now + 47 * 3600000 ? ` · reicht bis ${airTime(hours.at(-1)!.time)}` : ''}</span>
+      <span data-testid="atmosphere-data-status" className="text-xs text-muted-foreground">{run.label} · Open-Meteo{profile ? ` · abgerufen ${airTime(profile.fetched)}` : ''}{profile && now-profile.fetched > 45*60000 ? ' · letzter verfügbarer Datenstand' : ''}{count && hours.at(-1)!.time < now + (run.horizon - 1) * 3600000 ? ` · reicht bis ${airTime(hours.at(-1)!.time)}` : ''}</span>
       <details className="relative ml-auto text-xs">
         <summary className="cursor-pointer text-muted-foreground">{measurements.isPending ? 'Messungen …' : observed.length ? `Messungen: ${observed.length} Stationen · vor ${Math.floor((now - observed[0]!.station.t) / 60000)} Min.` : 'Keine aktuellen Messungen'}</summary>
         {observed.length ? <ul className="absolute right-0 z-30 mt-1 max-h-80 w-[min(30rem,90vw)] space-y-2 overflow-y-auto rounded-lg border border-border bg-card p-3 shadow-lg">{observed.map(({ station: st, distance }) => <li key={st.id} className="border-b border-border/50 pb-2"><strong>{measurements.data?.names.find(n => n.id === st.id)?.name ?? `${st.lat.toFixed(3)} / ${st.lon.toFixed(3)}`}</strong> · {Math.round(st.altitude)} m · {distance.toFixed(1)} km<br />{airTime(st.t)} · T {text(st.temperature, '°C')} · Td {text(dewpoint(st.temperature!, st.humidity), '°C')} · {Math.round(st.humidity)} %</li>)}</ul> : null}
@@ -188,9 +192,9 @@ export default function AtmospherePanel({ start }: { start?: TileId }) {
         {shown('snow') ? <Tile {...tile('snow')} title="Schneefallgrenze" span="lg:col-start-1 lg:row-start-3" note={zeros.length ? `0 °C ${Math.round(zeros[0]! / 10) * 10} m` : ''}
           legend={<><Keys items={[['line', '#f4faff', 'Schneefallgrenze'], ['dash', '#5fd4c8', 'Nullgradgrenze'], ['area', '#bfe3f7', 'Übergangsbereich Schnee/Regen']]} /><p>Schnitt entlang der Strecke, mit Stationsabgleich wie auf der öffentlichen Seite</p></>}
           side={<Facts items={[['Nullgradgrenzen', zeros.map(z => `${Math.round(z)} m`).join(' · ') || 'keine'], ['T 850 hPa', text(l850?.t, '°C')], ['Niederschlag', text(s?.precip, 'mm')], ['T / Td Boden', s ? `${s.t.toFixed(1)} / ${s.td.toFixed(1)} °C` : '–']]} />}>
-          <SnowSection time={picked.time} now={now} choose={view !== 'route' && open === 'snow'} {...(view === 'route' ? {points: route.points, data: snowData, ...(terrain.data ? {terrain: terrain.data} : {})} : {})} />
+          <SnowSection time={picked.time} now={now} model={model} choose={view !== 'route' && open === 'snow'} {...(view === 'route' ? {points: route.points, data: snowData, ...(terrain.data ? {terrain: terrain.data} : {})} : {})} />
         </Tile> : null}
-        {shown('wind') ? <Tile {...tile('wind')} title={view === 'route' ? 'Wind · Strecke' : 'Wind · 48 h'} span="lg:col-start-2 lg:row-start-1"
+        {shown('wind') ? <Tile {...tile('wind')} title={view === 'route' ? 'Wind · Strecke' : `Wind · ${run.range}`} span="lg:col-start-2 lg:row-start-1"
           legend={<><Scale label="Windfarbskala" stops={SPEED_STOPS.slice(0, 7).map(x => x[0])} tone={speedRgb} unit="km/h" /><Keys items={[['line', '#f8fafc', 'Isotachen alle 10 km/h, fett 50 / 100 km/h']]} /><p>{view === 'route' ? `Windfiedern in Kartenorientierung: N oben · O rechts · Schaft zur Windherkunft. ${BARBS}` : BARBS}</p></>}
           side={<><Facts items={[['Böen am Boden', text(s?.gust, 'km/h', 0)], ['Stärkster Wind', a.strongest ? `${Math.round(a.strongest.ws!)} km/h · ${a.strongest.p} hPa` : '–'], ['Scherung 0–1 km', speed(a.shear1)], ['Scherung 0–6 km', speed(a.shear6)]]} /></>}>
           {view === 'route' ? spatial('wind') : <TimeHeight hours={hours} index={at} onPick={setIndex} mode="wind" />}
@@ -223,7 +227,7 @@ export default function AtmospherePanel({ start }: { start?: TileId }) {
         </Tile> : null}
         {shown('skewt') ? <Tile {...tile('skewt')} title="Skew-T" span="lg:col-start-3 lg:row-start-3" note={`CAPE ${short(sb?.cape)} · LI ${short(sb?.lifted, 1)}`} alt={swap('Tabelle')}
           legend={<><Keys items={[['line', '#fb7185', 'Temperatur'], ['line', '#38bdf8', 'Taupunkt'], ['dash', '#fbbf24', 'Gehobenes Bodenpaket'], ['area', '#f43f5e', 'CAPE'], ['area', '#38bdf8', 'CIN'], ['area', '#fde047', 'Inversion'], ['line', '#f59e0b', 'Trockenadiabaten'], ['dash', '#22c55e', 'Feuchtadiabaten'], ['dash', '#2dd4bf', 'Mischungsverhältnis 1 · 2 · 4 · 7 · 10 · 16 g/kg'], ['area', '#64748b', 'unter Grund']]} /><p>HKN · NFK · GGN, Höhen in m ü. M. · {BARBS}</p></>}
-          side={<Facts items={[['CAPE Boden', text(sb?.cape, 'J/kg', 0)], ['CIN Boden', sb?.cin == null ? '–' : text(sb.cin, 'J/kg', 0)], ['CAPE ML 50 hPa', text(ml?.cape, 'J/kg', 0)], ['CAPE ICON-D2', text(s?.cape, 'J/kg', 0)], ['Lifted Index', text(sb?.lifted, 'K')], ['HKN', a.level(sb?.lcl)], ['NFK', a.level(sb?.lfc)], ['GGN', a.level(sb?.el)], ['Ausfällbares Wasser', text(a.water, 'mm')], ...airMass(picked).slice(1)]} />}>
+          side={<Facts items={[['CAPE Boden', text(sb?.cape, 'J/kg', 0)], ['CIN Boden', sb?.cin == null ? '–' : text(sb.cin, 'J/kg', 0)], ['CAPE ML 50 hPa', text(ml?.cape, 'J/kg', 0)], [`CAPE ${run.label}`, text(s?.cape, 'J/kg', 0)], ['Lifted Index', text(sb?.lifted, 'K')], ['HKN', a.level(sb?.lcl)], ['NFK', a.level(sb?.lfc)], ['GGN', a.level(sb?.el)], ['Ausfällbares Wasser', text(a.water, 'mm')], ...airMass(picked).slice(1)]} />}>
           {open === 'skewt' && alt ? <div className="h-full overflow-auto"><LevelTable hour={picked} /></div> : <SkewT profile={a.profile} parcel={sb ?? null} />}
         </Tile> : null}
       </div>

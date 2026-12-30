@@ -24,7 +24,7 @@ export function sectionAt(data: AtmosphereData[], time: number): (AirHour | null
 }
 
 /** Snow uses the same downloaded model fields, not an extra route forecast. */
-export function sectionSnow(data: AtmosphereData[], samples: Sample[]): SectionData {
+export function sectionSnow(data: AtmosphereData[], samples: Sample[], model = 'ICON-D2'): SectionData {
   const hours = (data[0]?.hours ?? []).flatMap(h => {
     const columns = samples.flatMap((sample,i) => {
       const a=data[i]?.hours.find(a=>a.time===h.time), s=a?.surface;
@@ -33,7 +33,7 @@ export function sectionSnow(data: AtmosphereData[], samples: Sample[]): SectionD
     });
     return columns.length===samples.length?[{time:new Date(h.time).toISOString(),columns}]:[];
   });
-  return {hours,upperModel:'ICON-D2',surfaceModel:'ICON-D2'};
+  return {hours,upperModel:model,surfaceModel:model};
 }
 
 /** Normalized horizontal route window [0..1] shared across spatial tiles for synchronized zooming. */

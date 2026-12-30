@@ -7,6 +7,7 @@ import { airSamples } from '@/lib/atmosphere-section';
 import { PRESET_ROUTES, analyseColumn, columnStepKm, haversineKm, sampleStops } from '@/lib/snowcast';
 import { SECTION_CACHE, TERRAIN_CACHE, cachedLoad, deviceStore } from '@/lib/snowcast-cache';
 import { loadSection, loadTerrain, type SectionData } from '@/lib/snowcast-data';
+import type { AirModel } from '@/lib/atmosphere';
 import { applyObserved } from '@/lib/snowcast-observed';
 import { getLayerStations } from '@/lib/current-conditions.functions';
 import { autoTop, blendHour, forecastFromNow, hourPreview, sectionTimeAt } from '@/lib/snowcast-view';
@@ -14,13 +15,15 @@ import { autoTop, blendHour, forecastFromNow, hourPreview, sectionTimeAt } from 
 const LAYERS: ProfileLayers = { temp: true, iso: true, wind: true, precip: true, freezing: true, band: true, inv: true, cool: true };
 
 /** The public snow-line section (expert view) at the analysis' shared time; same data, cache and measured correction as /schneefallgrenze. */
-export function SnowSection({ time, now, choose, points: supplied, data, terrain: suppliedTerrain }: { time: number; now: number; points?: LatLon[]; data?: SectionData; terrain?: {km:number;z:number}[]; /** Show the route choice (opened tile). */ choose: boolean }) {
+export function SnowSection({ time, now, choose, model, points: supplied, data, terrain: suppliedTerrain }: { time: number; now: number; points?: LatLon[]; data?: SectionData; terrain?: {km:number;z:number}[]; /** Show the route choice (opened tile). */ choose: boolean; model: AirModel }) {
   const [routeId, setRouteId] = useState(PRESET_ROUTES[0]!.id), [cursor, setCursor] = useState<Cursor | null>(null);
   const points = supplied ?? (PRESET_ROUTES.find(r => r.id === routeId) ?? PRESET_ROUTES[0]!).points;
   const samples = useMemo(() => supplied ? airSamples(points) : sampleStops(points, columnStepKm(points)), [points, supplied]);
   const marks = useMemo(() => { let acc = 0; return points.map((p, i) => { if (i) acc += haversineKm(points[i - 1]!, p); return { km: acc, name: p.name ?? `P${i + 1}`, via: p.via === true }; }).filter(m => !m.via).map(({ km, name }) => ({ km, name })); }, [points]);
   const key = samples.map(s => `${s.lat.toFixed(3)},${s.lon.toFixed(3)}`).join(';');
-  const q = useQuery({ queryKey: ['snowcast', key], queryFn: () => cachedLoad(deviceStore(), SECTION_CACHE, key, () => loadSection(samples)), enabled: !supplied, staleTime: 15 * 60000, placeholderData: keepPreviousData, retry: false });
+  // D2 shares key and cache with the public page; other models are stored apart.
+  const modelKey = model === 'icon_d2' ? key : `${model}|${key}`;
+  const q = useQuery({ queryKey: ['snowcast', modelKey], queryFn: () => cachedLoad(deviceStore(), SECTION_CACHE, modelKey, () => loadSection(samples, model)), enabled: !supplied, staleTime: 15 * 60000, placeholderData: keepPreviousData, retry: false });
   const terrain = useQuery({ queryKey: ['snowcast-terrain', key], queryFn: () => cachedLoad(deviceStore(), TERRAIN_CACHE, key, () => loadTerrain(points)), enabled: !supplied, staleTime: Infinity, retry: 1 });
   const loadStations = useServerFn(getLayerStations);
   const stations = useQuery({ queryKey: ['overview-layer-stations'], queryFn: () => loadStations(), staleTime: 5 * 60000, refetchInterval: 5 * 60000, retry: 1 });

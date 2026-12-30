@@ -10,6 +10,8 @@ export type CacheRule = {
   staleMs: number;
   /** Höchstzahl Einträge dieses Namensraums; die ältesten fallen weg. */
   max: number;
+  /** Platzdeckel dieses Namensraums in Zeichen, damit andere Speicherungen (z. B. Berichtsentwurf) Raum behalten. */
+  maxChars?: number;
 };
 
 /** Modellstunden: 45 min ohne neue Abfrage, bei gesperrter Abfrage bis 6 h alt. */
@@ -46,6 +48,11 @@ export function writeCached<T>(store: CacheStore, rule: CacheRule, key: string, 
     const others = entries(store, rule.prefix).filter((e) => e.key !== rule.prefix + key);
     for (const e of others.slice(0, Math.max(0, others.length - (rule.max - 1)))) store.removeItem(e.key);
     const rest = others.slice(Math.max(0, others.length - (rule.max - 1)));
+    if (rule.maxChars) {
+      const size = (k: string) => store.getItem(k)?.length ?? 0;
+      let used = rest.reduce((sum, e) => sum + size(e.key), text.length);
+      while (used > rule.maxChars && rest.length) { const oldest = rest.shift()!; used -= size(oldest.key); store.removeItem(oldest.key); }
+    }
     // Ist der Speicher voll, weichen ältere Einträge; reicht das nicht, bleibt es bei der direkten Abfrage.
     for (;;) {
       try { store.setItem(rule.prefix + key, text); return; }

@@ -12,6 +12,12 @@ export const AIR_PLACES = [
   { id: 'weinfelden', name: 'Weinfelden', lat: 47.5667, lon: 9.1067 },
   { id: 'stgallen', name: 'St. Gallen', lat: 47.4245, lon: 9.3767 },
 ] as const;
+/** Models of the analysis: `horizon` = hours shown from now, `request` = hours asked for so the whole run arrives. */
+export const AIR_MODELS = {
+  icon_d2: { label: 'ICON-D2', range: '48 h', horizon: 48, request: 52 },
+  icon_eu: { label: 'ICON-EU', range: '5 Tage', horizon: 120, request: 121 },
+} as const;
+export type AirModel = keyof typeof AIR_MODELS;
 export const AIR_PRESSURES = [1000, 975, 950, 925, 900, 850, 800, 700, 600, 500, 400, 300, 250, 200];
 export function dewpoint(t: number, rh: number): number | null {
   if (!Number.isFinite(t) || !Number.isFinite(rh) || rh <= 0 || rh > 100) return null;
@@ -52,8 +58,8 @@ export function atPressure(levels: AirLevel[], p: number): AirLevel | null {
   return null;
 }
 /** No past hours; interpolated now only when the model brackets the current time. */
-export function airFromNow(hours: AirHour[], now: number): AirHour[] {
-  const future = hours.filter(h => h.time > now && h.time <= now + 48*3600000);
+export function airFromNow(hours: AirHour[], now: number, horizon = 48): AirHour[] {
+  const future = hours.filter(h => h.time > now && h.time <= now + horizon*3600000);
   const lo = hours.filter(h => h.time <= now).at(-1), hi = hours.find(h => h.time >= now);
   if (!lo || !hi) return [];
   if (lo.time === now) return [lo, ...future];
@@ -85,13 +91,13 @@ export function zeroHeights(levels: AirLevel[]): number[] {
 }
 const LEVEL_VARS = ['temperature','relative_humidity','geopotential_height','wind_speed','wind_direction','cloud_cover'];
 const SURFACE_VARS = ['surface_pressure','temperature_2m','dew_point_2m','wind_speed_10m','wind_direction_10m','wind_gusts_10m','precipitation','snowfall','cape','convective_inhibition','cloud_cover_low','cloud_cover_mid','cloud_cover_high'];
-export async function loadAtmosphere(place: { lat: number; lon: number }): Promise<AtmosphereData> {
-  return (await loadAtmospherePoints([place]))[0]!;
+export async function loadAtmosphere(place: { lat: number; lon: number }, model: AirModel = 'icon_d2'): Promise<AtmosphereData> {
+  return (await loadAtmospherePoints([place], model))[0]!;
 }
 /** One selected route, one complete variable package; never fetch a model per tile. */
-export async function loadAtmospherePoints(points: { lat: number; lon: number }[]): Promise<AtmosphereData[]> {
+export async function loadAtmospherePoints(points: { lat: number; lon: number }[], model: AirModel = 'icon_d2'): Promise<AtmosphereData[]> {
   const vars = [...SURFACE_VARS, ...AIR_PRESSURES.flatMap(p => LEVEL_VARS.map(v => `${v}_${p}hPa`))];
-  const base = `https://api.open-meteo.com/v1/forecast?latitude=${points.map(p => p.lat.toFixed(4)).join(',')}&longitude=${points.map(p => p.lon.toFixed(4)).join(',')}&models=icon_d2&forecast_hours=52&timeformat=unixtime&timezone=GMT&wind_speed_unit=kmh&hourly=`;
+  const base = `https://api.open-meteo.com/v1/forecast?latitude=${points.map(p => p.lat.toFixed(4)).join(',')}&longitude=${points.map(p => p.lon.toFixed(4)).join(',')}&models=${model}&forecast_hours=${AIR_MODELS[model].request}&timeformat=unixtime&timezone=GMT&wind_speed_unit=kmh&hourly=`;
   type Doc = { elevation?: number; hourly: Record<string, (number|null)[]> };
   const res = await fetch(base+vars.join(',')); if(!res.ok) throw new Error(`Höhendaten momentan nicht verfügbar (${res.status}).`);
   const json = await res.json() as Doc | Doc[];
@@ -114,7 +120,7 @@ export function airHours(h: Record<string, (number|null)[]>, elevation: number |
     const levels = AIR_PRESSURES.flatMap((p):AirLevel[] => {
       const t=at(`temperature_${p}hPa`,i),rh=at(`relative_humidity_${p}hPa`,i),z=at(`geopotential_height_${p}hPa`,i);
       if(t===null||rh===null||z===null||dewpoint(t,rh)===null) return [];
-      // ICON-D2 surface pressure excludes underground model levels.
+      // The model's surface pressure excludes underground model levels.
       if(ps!==null&&p>ps) return [];
       return [{p,t,rh,z,ws:at(`wind_speed_${p}hPa`,i),wd:at(`wind_direction_${p}hPa`,i),cc:at(`cloud_cover_${p}hPa`,i)}];
     });

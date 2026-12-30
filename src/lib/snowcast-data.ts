@@ -15,17 +15,19 @@ async function getJson(url: string) {
   return (Array.isArray(j) ? j : [j]) as Array<{ hourly: Record<string, (number | null)[]> & { time: string[] } }>;
 }
 
-export async function loadSection(samples: Sample[], hours = 48): Promise<SectionData> {
+/** ICON-D2 for the public page; the internal analysis may also ask for ICON-EU (longer range, coarser grid). */
+export async function loadSection(samples: Sample[], model: "icon_d2" | "icon_eu" = "icon_d2"): Promise<SectionData> {
+  const eu = model === "icon_eu", hours = eu ? 121 : 48, label = eu ? "ICON-EU (DWD, 7 km)" : "ICON-D2 (DWD, 2,2 km)";
   const lat = samples.map((s) => s.lat.toFixed(4)).join(",");
   const lon = samples.map((s) => s.lon.toFixed(4)).join(",");
   // In zwei Paketen (grosse Anfragen lehnt Open-Meteo ab); temperature_500hPa liefert ICON-D2 dort nicht.
-  const vars = PRESSURE_LEVELS.flatMap((p) => UPPER.map((v) => `${v}_${p}hPa`)).filter((v) => v !== "temperature_500hPa");
+  const vars = PRESSURE_LEVELS.flatMap((p) => UPPER.map((v) => `${v}_${p}hPa`)).filter((v) => eu || v !== "temperature_500hPa");
   const half = Math.ceil(vars.length / 2);
   const common = `latitude=${lat}&longitude=${lon}&forecast_hours=${hours}&timezone=Europe%2FZurich&wind_speed_unit=kmh`;
   const [upper, surf, elev] = await Promise.all([
-    Promise.all([vars.slice(0, half), vars.slice(half)].map((v) => getJson(`${BASE}?${common}&models=icon_d2&hourly=${v.join(",")}`)))
+    Promise.all([vars.slice(0, half), vars.slice(half)].map((v) => getJson(`${BASE}?${common}&models=${model}&hourly=${v.join(",")}`)))
       .then(([a, b]) => a!.map((loc, i) => ({ hourly: { ...loc.hourly, ...b![i]!.hourly } }))),
-    getJson(`${BASE}?${common}&models=icon_d2&hourly=temperature_2m,relative_humidity_2m,precipitation,snowfall`).catch(() => null),
+    getJson(`${BASE}?${common}&models=${model}&hourly=temperature_2m,relative_humidity_2m,precipitation,snowfall`).catch(() => null),
     fetch(`https://api.open-meteo.com/v1/elevation?latitude=${lat}&longitude=${lon}`).then((r) => r.json() as Promise<{ elevation: number[] }>),
   ]);
   const times = upper[0]?.hourly.time ?? [];
@@ -46,8 +48,10 @@ export async function loadSection(samples: Sample[], hours = 48): Promise<Sectio
       return { sample, ground, t2, rh2, precip: s?.["precipitation"]?.[h] ?? null, snow: s?.["snowfall"]?.[h] ?? null, levels };
     }),
   }));
+  // The run ends before the requested range: drop the empty hours instead of showing blank columns.
+  while (out.length && out.at(-1)!.columns.every((c) => c.levels.length === 0)) out.pop();
   if (!out.length || out.every((h) => h.columns.every((c) => c.levels.length < 3))) throw new Error("Für diese Strecke liefert das Modell keine Höhendaten.");
-  return { hours: out, upperModel: "ICON-D2 (DWD, 2,2 km)", surfaceModel: surf ? "ICON-D2 (DWD, 2,2 km)" : "–" };
+  return { hours: out, upperModel: label, surfaceModel: surf ? label : "–" };
 }
 
 /** Feines Geländeprofil der Strecke (nur für die Zeichnung; die Modellsäulen bleiben unverändert). */
