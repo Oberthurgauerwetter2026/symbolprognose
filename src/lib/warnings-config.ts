@@ -206,13 +206,13 @@ export const TEMPLATES: Record<HazardId, Record<WarnLevel, Template>> = {
   gewitter: {
     1: {
       description:
-        "Örtlich Gewitter mit kurzzeitigem Starkregen, kleinem Hagel und Windböen.{v: Erwartete Böenspitzen {v} km/h.}",
+        "Gewitter mit Starkregen, kleinem Hagel und Windböen.{v: Erwartete Böenspitzen {v} km/h.}",
       impact:
         "Kurzzeitig Starkregen, nasse Fahrbahnen und eingeschränkte Sicht. Örtlich kleiner Hagel und einzelne kräftige Böen.",
       advice: "Lose Gegenstände sichern. Fahrweise anpassen.",
     },
     2: {
-      description: "Kräftige Gewitter mit Starkregen und Hagel.{v: Erwartete Böenspitzen {v} km/h.}",
+      description: "Starke Gewitter mit Starkregen, Hagel und starken Böen.{v: Erwartete Böenspitzen {v} km/h.}",
       impact: "Lokale Überflutungen, Astbruch und Hagelschäden möglich.",
       advice: "Aufenthalt im Freien meiden. Fahrzeuge nach Möglichkeit gedeckt abstellen.",
     },
@@ -231,7 +231,7 @@ export const TEMPLATES: Record<HazardId, Record<WarnLevel, Template>> = {
       advice: "Geschwindigkeit anpassen. Abläufe freihalten.",
     },
     2: {
-      description: "Kräftiger Regen.{v: Erwartete Mengen {v} mm{h: in {h}}.}",
+      description: "Starker Regen.{v: Erwartete Mengen {v} mm{h: in {h}}.}",
       impact:
         "Örtlich Überflutungen von Unterführungen und Kellern. Kleinere Gewässer können anschwellen.",
       advice: "Uferbereiche meiden. Gefährdete Räume sichern.",
@@ -250,13 +250,13 @@ export const TEMPLATES: Record<HazardId, Record<WarnLevel, Template>> = {
       advice: "Wintergerechte Ausrüstung verwenden. Mehr Zeit für Fahrten einplanen.",
     },
     2: {
-      description: "Kräftiger Schneefall.{v: Erwarteter Neuschnee {v} cm{h: in {h}}.}",
+      description: "Starker Schneefall.{v: Erwarteter Neuschnee {v} cm{h: in {h}}.}",
       impact: "Behinderungen im Strassen- und Bahnverkehr. Örtlich Schneebruch an Bäumen.",
       advice: "Fahrten nach Möglichkeit verschieben. Nicht unter schneebeladenen Bäumen parkieren.",
     },
     3: {
       description:
-        "Intensiver Schneefall, teils mit Verwehungen.{v: Erwarteter Neuschnee {v} cm{h: in {h}}.}",
+        "Intensiver Schneefall.{v: Erwarteter Neuschnee {v} cm{h: in {h}}.}",
       impact:
         "Verbreitet Verkehrsbehinderungen, einzelne Strassen unpassierbar. Schneebruch und Stromausfälle möglich.",
       advice: "Auf nicht nötige Fahrten verzichten. Vorräte und Notbeleuchtung bereithalten.",
@@ -265,7 +265,7 @@ export const TEMPLATES: Record<HazardId, Record<WarnLevel, Template>> = {
   glaette: {
     1: {
       description:
-        "Örtlich Glätte durch gefrierende Nässe, vor allem auf Brücken und in Senken.{v: Erwartete Temperaturen {v} °C.}",
+        "Glätte durch gefrierende Nässe.{v: Erwartete Temperaturen {v} °C.}",
       impact: "Rutschgefahr auf Trottoirs, Gehwegen und Nebenstrassen.",
       advice: "Rutschfestes Schuhwerk tragen. Bremswege anpassen.",
     },
@@ -283,18 +283,18 @@ export const TEMPLATES: Record<HazardId, Record<WarnLevel, Template>> = {
   },
   wind: {
     1: {
-      description: "Kräftige Windböen.{v: Erwartete Böenspitzen {v} km/h.}",
+      description: "{d:Hauptwindrichtung: {d}. }{v:Erwartete Böenspitzen {v} km/h.}",
       impact: "Lose Gegenstände können verweht werden. Auf dem See Wellengang.",
       advice: "Gartenmöbel und Sonnenschirme sichern. Auf dem Wasser vorsichtig sein.",
     },
     2: {
-      description: "Starke bis stürmische Windböen.{v: Erwartete Böenspitzen {v} km/h.}",
+      description: "{d:Hauptwindrichtung: {d}. }{v:Erwartete Böenspitzen {v} km/h.}",
       impact:
         "Örtlich Astbruch und Behinderungen auf exponierten Strecken. Auf dem See hoher Wellengang.",
       advice: "Wald und Alleen meiden. Lose Gegenstände sichern.",
     },
     3: {
-      description: "Sturm- bis Orkanböen.{v: Erwartete Böenspitzen {v} km/h.}",
+      description: "{d:Hauptwindrichtung: {d}. }{v:Erwartete Böenspitzen {v} km/h.}",
       impact: "Umstürzende Bäume, Dachschäden und Verkehrsunterbrüche möglich.",
       advice: "Aufenthalt im Freien meiden. Fenster und Läden schliessen.",
     },
@@ -306,7 +306,7 @@ export const TEMPLATES: Record<HazardId, Record<WarnLevel, Template>> = {
       advice: "Kübelpflanzen einräumen oder abdecken. Aussenwasserhähne entleeren.",
     },
     2: {
-      description: "Mässiger Frost, örtlich Reifglätte.{v: Erwartete Tiefstwerte {v} °C.}",
+      description: "Mässiger Frost, Reifglätte.{v: Erwartete Tiefstwerte {v} °C.}",
       impact: "Kulturen im Freien gefährdet, am Morgen Reifglätte auf Strassen.",
       advice: "Frostschutzmassnahmen treffen. Am Morgen mit Glätte rechnen.",
     },
@@ -447,6 +447,24 @@ export function formatDurationLabel(hours: number | null | undefined): string {
   return h === 1 ? "1 Stunde" : `${h} Stunden`;
 }
 
+/** Auswahl der Hauptwindrichtung für Windwarnungen. */
+export const WIND_DIRECTIONS = [
+  "Nord",
+  "Nordost (Bise)",
+  "Ost",
+  "Südost",
+  "Süd (Föhn)",
+  "Südwest",
+  "West",
+  "Nordwest",
+] as const;
+
+/** Liest eine gespeicherte Hauptwindrichtung aus der Beschreibung zurück. */
+export function extractWindDirection(description: string): string {
+  const m = /^Hauptwindrichtung:\s*([^.]+)\./.exec(description.trim());
+  return m?.[1]?.trim() ?? "";
+}
+
 /** Ersetzt verschachtelte `{v: …}`- und `{h: …}`-Blöcke inkl. `{v}`/`{h}`-Tokens. */
 function renderBlocks(text: string, vals: Record<string, string>): string {
   let out = "";
@@ -459,13 +477,14 @@ function renderBlocks(text: string, vals: Record<string, string>): string {
     }
     out += text.slice(i, open);
     const rest = text.slice(open);
-    const token = /^\{(v|h)\}/.exec(rest);
+    const token = /^\{(v|h|d)\}/.exec(rest);
     if (token) {
-      out += vals[token[1]] ?? "";
+      const key = token[1];
+      out += key ? (vals[key] ?? "") : "";
       i = open + token[0].length;
       continue;
     }
-    const block = /^\{(v|h):/.exec(rest);
+    const block = /^\{(v|h|d):/.exec(rest);
     if (!block) {
       out += "{";
       i = open + 1;
@@ -479,21 +498,24 @@ function renderBlocks(text: string, vals: Record<string, string>): string {
       j++;
     }
     const inner = text.slice(open + block[0].length, depth === 0 ? j - 1 : j);
-    out += vals[block[1]] ? renderBlocks(inner, vals) : "";
+    const bKey = block[1];
+    out += bKey && vals[bKey] ? renderBlocks(inner, vals) : "";
     i = j;
   }
   return out;
 }
 
-/** Vorlage mit Messwert und (optional) Dauer füllen. */
+/** Vorlage mit Messwert, (optional) Dauer und Hauptwindrichtung füllen. */
 export function fillTemplate(
   text: string,
   value?: string | null,
   durationHours?: number | null,
+  windDirection?: string | null,
 ): string {
   const v = (value ?? "").trim();
   const h = formatDurationLabel(durationHours);
-  return renderBlocks(text, { v, h })
+  const d = (windDirection ?? "").trim();
+  return renderBlocks(text, { v, h, d })
     .replace(/\s{2,}/g, " ")
     .replace(/\s+\./g, ".")
     .trim();

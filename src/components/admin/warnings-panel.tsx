@@ -7,6 +7,8 @@ import {
   REGION_GROUPS,
   TEMPLATES,
   ADVISORY_TEMPLATES,
+  WIND_DIRECTIONS,
+  extractWindDirection,
   templateImpact,
   fillTemplate,
 
@@ -97,6 +99,7 @@ interface FormState {
   validTo: string;
   valueFrom: string;
   valueTo: string;
+  windDirection: string;
   title: string;
   description: string;
   impact: string;
@@ -115,11 +118,12 @@ function genTexts(
   value: string,
   durationHours?: number | null,
   advisory = false,
+  windDirection = "",
 ) {
   const tpl = advisory ? ADVISORY_TEMPLATES[hazard][level] : TEMPLATES[hazard][level];
   const description = advisory
     ? tpl.description
-    : fillTemplate(tpl.description, value, durationHours);
+    : fillTemplate(tpl.description, value, durationHours, windDirection);
   return {
     title: warningTitle(hazard, level, advisory),
     description,
@@ -139,6 +143,7 @@ function emptyForm(): FormState {
     validTo: nowLocal(6),
     valueFrom: "",
     valueTo: "",
+    windDirection: "",
     title: t.title,
     description: t.description,
     impact: t.impact,
@@ -208,6 +213,7 @@ export function WarnAdminPanel({ password }: { password: string }) {
     valueTo: string,
     force = false,
     advisory = form.advisory,
+    windDirection = form.windDirection,
   ) => {
     const t = genTexts(
       hazard,
@@ -215,6 +221,7 @@ export function WarnAdminPanel({ password }: { password: string }) {
       combineValue(valueFrom, valueTo),
       hoursBetween(form.validFrom, form.validTo),
       advisory,
+      windDirection,
     );
     const useTpl = force || !textIsManual;
     setLastTpl(t);
@@ -224,6 +231,7 @@ export function WarnAdminPanel({ password }: { password: string }) {
       level,
       valueFrom,
       valueTo,
+      windDirection,
       advisory,
       title: useTpl ? t.title : f.title,
       description: useTpl ? t.description : f.description,
@@ -240,6 +248,7 @@ export function WarnAdminPanel({ password }: { password: string }) {
       combineValue(form.valueFrom, form.valueTo),
       hoursBetween(form.validFrom, form.validTo),
       form.advisory,
+      form.windDirection,
     );
     if (t.description === form.description && t.title === form.title) return;
     setLastTpl(t);
@@ -326,6 +335,7 @@ export function WarnAdminPanel({ password }: { password: string }) {
       const p = (n: number) => String(n).padStart(2, "0");
       return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
     };
+    const dir = w.hazard === "wind" ? extractWindDirection(w.description) : "";
     setLastTpl(
       genTexts(
         w.hazard as HazardId,
@@ -333,6 +343,7 @@ export function WarnAdminPanel({ password }: { password: string }) {
         combineValue(splitValue(w.value).from, splitValue(w.value).to),
         hoursBetween(toLocal(w.validFrom), toLocal(w.validTo)),
         w.advisory,
+        dir,
       ),
     );
 
@@ -344,6 +355,7 @@ export function WarnAdminPanel({ password }: { password: string }) {
       validTo: toLocal(w.validTo),
       valueFrom: splitValue(w.value).from,
       valueTo: splitValue(w.value).to,
+      windDirection: dir,
       title: w.title,
       description: w.description,
       impact: w.impact,
@@ -627,6 +639,39 @@ export function WarnAdminPanel({ password }: { password: string }) {
                 className="mt-1.5 w-full rounded-md border border-input bg-background px-3 py-2.5 text-base"
               />
             </label>
+            {form.hazard === "wind" && !form.advisory && (
+              <div className="sm:col-span-2">
+                <p className="mb-2 text-sm font-semibold">Hauptwindrichtung</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {WIND_DIRECTIONS.map((dir) => {
+                    const on = form.windDirection === dir;
+                    return (
+                      <button
+                        key={dir}
+                        type="button"
+                        onClick={() =>
+                          applyTemplate(
+                            form.hazard,
+                            form.level,
+                            form.valueFrom,
+                            form.valueTo,
+                            false,
+                            form.advisory,
+                            on ? "" : dir,
+                          )
+                        }
+                        className={
+                          "rounded-md border px-3 py-2 text-sm font-medium " +
+                          (on ? "border-foreground bg-foreground text-background" : "border-border bg-background")
+                        }
+                      >
+                        {dir}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
             <label className="text-sm font-semibold">
               Beschreibung
               <textarea
