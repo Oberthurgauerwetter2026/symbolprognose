@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Crosshair, List, Maximize2, Minimize2, Pause, Play, RefreshCw, SkipBack, SkipForward } from 'lucide-react';
 import { AIR_MODELS, AIR_PLACES, type AirModel, airTempRgb, thetaRgb, FLOW_SPEED_STOPS, flowSpeedRgb, HUMIDITY_STOPS, SPEED_STOPS, airArrowStep, airObservations, compass, dewpoint, airFromNow, humidityRgb, okta, speedRgb, thetaE, zeroHeights, type AirHour } from '@/lib/atmosphere';
@@ -21,6 +21,7 @@ import { AirZoom, SpatialSection } from './atmosphere-section';
 import { probeLevel } from '@/lib/atmosphere-probe';
 import { AirProbe, type AirProbePoint } from './atmosphere-probe';
 import { fogSummary, lowFogLayers, lowInversions } from '@/lib/atmosphere-contours';
+import { atmosphereDays } from './atmosphere-days';
 
 type Fact = [string, string];
 export type TileId = 'column' | 'wind' | 'moist' | 'temp' | 'low' | 'skewt' | 'snow' | 'hodo' | 'theta';
@@ -124,6 +125,17 @@ export default function AtmospherePanel({ start }: { start?: TileId }) {
   const a = useMemo(() => picked ? analyse(picked) : null, [picked]);
   const count = hours.length;
   const timelineFrames = useMemo(() => hours.map(h => ({ ms: h.time })), [hours]);
+  const days = useMemo(() => atmosphereDays(hours, now), [hours, now]);
+  const selectedDay = days.find(d => at >= d.start && at <= d.end)?.key;
+  const dayStrip = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (model !== 'icon_eu') return;
+    const strip = dayStrip.current, activeDay = strip?.querySelector<HTMLButtonElement>('[aria-pressed="true"]');
+    if (!strip || !activeDay) return;
+    const left = activeDay.offsetLeft;
+    if (left < strip.scrollLeft) strip.scrollTo({ left });
+    else if (left + activeDay.offsetWidth > strip.scrollLeft + strip.clientWidth) strip.scrollTo({ left: left + activeDay.offsetWidth - strip.clientWidth });
+  }, [model, selectedDay]);
   useEffect(() => { if (!playing || count < 2) return; const id = setInterval(() => setIndex(i => (Math.min(i, count - 1) + 1) % count), pace); return () => clearInterval(id); }, [playing, pace, count]);
   const step = (by: number) => { setPlaying(false); setIndex((at + by + count) % count); };
   useEffect(() => {
@@ -241,6 +253,9 @@ export default function AtmospherePanel({ start }: { start?: TileId }) {
           </div>
           <Choice label="Abspieltempo" value={pace} options={PACES} onChange={setPace} />
         </div>
+        {model === 'icon_eu' ? <div ref={dayStrip} role="group" aria-label="Prognosetag" className="relative mt-2 flex min-w-0 max-w-full gap-1 overflow-x-auto rounded-md bg-accent/10 p-1">
+          {days.map(day => <button key={day.key} type="button" aria-pressed={day.key === selectedDay} className={pill(day.key === selectedDay)} onClick={() => { setPlaying(false); setIndex(day.start); }}>{day.label}</button>)}
+        </div> : null}
         <FilmstripTimeline
           frames={timelineFrames}
           idx={at}

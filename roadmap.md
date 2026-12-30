@@ -1,3 +1,7 @@
+## Atmosphärenanalyse: ICON-EU-Tagesauswahl
+- [x] Direktwahl verfügbarer Tage über dem gemeinsamen Stundenfilmstreifen; ICON-D2 unverändert.
+- [x] Drei Tests zu Schweizer Tagesgrenzen, Zeitumstellung und fehlenden Tagen grün; Browser 463/1280 px mit simulierten Modelldaten: Tageswahl, Stunden, Mitternachtswechsel, Strecke/Zeit, Tastatur und ICON-D2 geprüft. Build OK; nicht veröffentlicht.
+
 ## Warnkarte: zeitlich nächste Warnung zuerst
 - [x] Warnkartenlisten nach Beginn sortieren, bei gleichem Beginn höhere Stufe zuerst; gemeinsame Daten und Push-Versand unverändert.
 - [x] Fünf Sortierungstests grün; Browser 402/1280 px mit drei simulierten Warnungen: laufender Wind vor Regen vor späterem Schnee trotz höherer Stufen, Gefahrenfilter und Rückkehr geprüft. Build OK; keine echten Warnungen geändert, Push-Reihenfolge unverändert, nicht veröffentlicht.
