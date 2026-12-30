@@ -1,3 +1,7 @@
+## Warnkarte: zeitlich nächste Warnung zuerst
+- [x] Warnkartenlisten nach Beginn sortieren, bei gleichem Beginn höhere Stufe zuerst; gemeinsame Daten und Push-Versand unverändert.
+- [x] Fünf Sortierungstests grün; Browser 402/1280 px mit drei simulierten Warnungen: laufender Wind vor Regen vor späterem Schnee trotz höherer Stufen, Gefahrenfilter und Rückkehr geprüft. Build OK; keine echten Warnungen geändert, Push-Reihenfolge unverändert, nicht veröffentlicht.
+
 ## Warnprüfung: ruhige Symbolübersicht
 - [x] Gefahren gebündelt, Warnkarten-Symbole und aufklappbare Modell-/Messdetails; Beurteilung unverändert.
 - [x] 25 Tests grün; Browser 402/1280 px mit simulierter Anmeldung und Modelldaten: 12 Hinweise in 3 Symbolkarten, Details per Tastatur, Datengrundlage, Neu prüfen und kein Querüberlauf. Build OK; echte Anmeldung/Live-Lage und echtes Handy nicht geprüft, nicht veröffentlicht.

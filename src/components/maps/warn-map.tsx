@@ -30,6 +30,7 @@ import {
 } from "@/lib/warnings-config";
 import { type WarningDTO } from "@/lib/warnings.functions";
 import { warningsQuery } from "@/lib/map-queries";
+import { chronologicalWarnings } from "./warning-order";
 import { WarningSubscriptionPanel } from "@/components/warnings/warning-subscription-panel";
 import { Button } from "@/components/ui/button";
 import { PushOptIn } from "@/components/warnings/push-opt-in";
@@ -382,7 +383,7 @@ function WarnMapInner({ bare = false, snapshot = false, tall = false, mobileShee
   useWarningsRealtime();
 
 
-  const warnings: WarningDTO[] = query.data?.warnings ?? [];
+  const warnings = useMemo(() => chronologicalWarnings(query.data?.warnings ?? []), [query.data?.warnings]);
 
   /** Zeitpunkt des letzten erfolgreichen Datenabrufs (Europe/Zurich). */
   const updatedLabel = useMemo(() => {
