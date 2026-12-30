@@ -22,7 +22,7 @@ export function LowSection({ hours, index, onPick }: { hours: AirHour[]; index: 
     // Below a column's ground its lowest value is held; the ground band covers it.
     const xs = hours.map(h => x(h.time)), ys = heights.map(y), scale = plain ? 0.65 : 1.5;
     const field = (pick: (a: NonNullable<ReturnType<typeof atHeight>>) => number | null) => profiles.map(p => heights.map(z => { const a = atHeight(p, Math.max(z, p[0]!.z)); return a ? pick(a) : null; }));
-    const cells = <><FieldImage xs={xs} ys={ys} grid={field(a => a.rh)} tone={HUM_TONE} scale={scale} smooth /><CloudLayer xs={xs} ys={ys} grid={field(a => a.cc)} scale={scale} smooth={false} /></>;
+    const cells = <><FieldImage xs={xs} ys={ys} grid={field(a => a.rh)} tone={HUM_TONE} scale={scale} smooth /><CloudLayer xs={xs} ys={ys} zs={heights} grid={field(a => a.cc)} scale={scale} /></>;
     const grid = field(a => a.t);
     const inversions = <InversionBand xs={xs} ys={ys} grid={inversionMask(grid)} scale={scale} />;
     const every = plain ? 6 : 3;

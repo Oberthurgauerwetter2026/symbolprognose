@@ -1,25 +1,20 @@
 import { useId, useMemo } from 'react';
 import { airTempRgb, humidityRgb, speedRgb, thetaRgb } from '@/lib/atmosphere';
+import { cloudEdges, shadeClouds, thinAtHeight, type EdgeLine } from '@/lib/atmosphere-cloud';
 import { bandTone, contourSegments, fieldAt, smoothFieldAt } from '@/lib/atmosphere-contours';
 import type { FogLayer } from '@/lib/atmosphere-contours';
 
-/** Fine colour steps for temperature/θe/wind, and a smooth continuous ramp for humidity and clouds. */
+/** Fine colour steps for temperature/θe/wind, and a smooth continuous ramp for humidity. */
 export const TEMP_TONE = bandTone(airTempRgb, 1), THETA_TONE = bandTone(thetaRgb, 3), WIND_TONE = bandTone(speedRgb, 5), HUM_TONE = (v: number) => humidityRgb(Math.max(0, Math.min(100, v)));
 /** Thin diagonal hatching where the value is below `limit` (chart units). */
 export const hatchTone = (limit: number) => (v: number, x: number, y: number) => v < limit && (x + y) % 7 < 1.1 ? HATCH : null;
 const HATCH = [15, 23, 42, 125] as const;
-/** Narrow density transition with crisp contours, without blurring or changing model values. */
-export const CLOUD_TONE = (v: number): readonly [number, number, number, number] | null => {
-  if (v < 20) return null;
-  const t = Math.min(1, (v - 20) / 25), s = t * t * (3 - 2 * t);
-  return [Math.round(218 + 37 * s), Math.round(226 + 29 * s), Math.round(238 + 17 * s), Math.round(s * 235)];
-};
 const lerp = (pos: number[], f: number) => { const i = Math.max(0, Math.min(pos.length - 2, Math.floor(f))); return pos[i]! + (pos[i + 1]! - pos[i]!) * (f - i); };
 
 const minus = (v: number) => `${v < 0 ? '−' : ''}${Math.abs(v)}`;
 type Field = { xs: number[]; ys: number[]; grid: (number | null)[][] };
 /** Contour lines of a time-height field with labels; `xs`/`ys` are the pixel positions of the grid columns and rows. Lines every `step`, or only at `levels`; `bold` lines (default: zero) are drawn strong in `boldTone`, `halo` gives thin lines a light core on a dark edge for fields with dark and bright colours. */
-export function IsoLines({ xs, ys, grid, step, labelStep, size, levels, bold = v => v === 0, boldTone = '#f8fafc', halo = false, suffix = '', nudge = 0 }: Field & { step: number; labelStep: number; size: number; levels?: number[]; bold?: (v: number) => boolean; boldTone?: string; halo?: boolean; suffix?: string; nudge?: number }) {
+export function IsoLines({ xs, ys, grid, step, labelStep, size, levels, bold = v => v === 0, boldTone = '#f8fafc', halo = false, suffix = '', nudge = 0, dash }: Field & { dash?: string; step: number; labelStep: number; size: number; levels?: number[]; bold?: (v: number) => boolean; boldTone?: string; halo?: boolean; suffix?: string; nudge?: number }) {
   const flat = grid.flat().filter((v): v is number => v !== null);
   if (!flat.length || xs.length < 2 || ys.length < 2) return null;
   const lo = Math.ceil(Math.min(...flat) / step), hi = Math.floor(Math.max(...flat) / step);
@@ -36,7 +31,7 @@ export function IsoLines({ xs, ys, grid, step, labelStep, size, levels, bold = v
     }) : [];
     return <g key={v} data-iso={v}>
       {bold(v) ? <><path d={d} fill="none" stroke="#0f172a" strokeWidth="4" strokeLinecap="round" opacity="0.55" /><path d={d} fill="none" stroke={boldTone} strokeWidth="2.2" strokeLinecap="round" /></>
-        : halo ? <><path d={d} fill="none" stroke="#0f172a" strokeWidth={labelled ? 2.6 : 2} strokeLinecap="round" opacity="0.5" /><path d={d} fill="none" stroke="#f8fafc" strokeWidth={labelled ? 1.1 : 0.7} strokeLinecap="round" opacity={labelled ? 0.95 : 0.7} /></>
+        : halo ? <><path d={d} fill="none" stroke="#0f172a" strokeWidth={labelled ? 2.6 : 2} strokeLinecap="round" strokeDasharray={dash} opacity="0.5" /><path d={d} fill="none" stroke="#f8fafc" strokeWidth={labelled ? 1.1 : 0.7} strokeLinecap="round" strokeDasharray={dash} opacity={labelled ? 0.95 : 0.7} /></>
         : <path d={d} fill="none" stroke="#0f172a" strokeWidth={labelled ? 1.1 : 0.7} opacity={labelled ? 0.7 : 0.4} />}
       {labels.map(([lx, ly], i) => <text key={i} x={lx} y={ly + size * 0.35} textAnchor="middle" fontSize={size} fontWeight="600" fill="white" stroke="#0f172a" strokeWidth={size * 0.28} paintOrder="stroke">{`${minus(Math.round(v * 10) / 10)}${suffix}`}</text>)}
     </g>;
@@ -82,15 +77,40 @@ export function FieldImage({ xs, ys, grid, tone, opacity = 1, scale = 2, clipX, 
   return href ? <image data-testid="air-field" href={href} x={x0} y={top} width={width} height={height} preserveAspectRatio="none" opacity={opacity} /> : null;
 }
 
-/** One unlabelled contour, e.g. the edge of a cloud. */
-export function IsoOutline({ xs, ys, grid, level, width = 1.2, stroke = '#0f172a', opacity = 0.85 }: Field & { level: number; width?: number; stroke?: string; opacity?: number }) {
-  if (xs.length < 2 || ys.length < 2) return null;
-  const d = contourSegments(grid, level).map(([a, b, c, e]) => `M${lerp(xs, a).toFixed(1)},${lerp(ys, b).toFixed(1)}L${lerp(xs, c).toFixed(1)},${lerp(ys, e).toFixed(1)}`).join('');
-  return d ? <path data-iso-outline={level} d={d} fill="none" stroke={stroke} strokeWidth={width} strokeLinecap="round" opacity={opacity} /> : null;
-}
-/** Model cloud as a soft, natural density field without hard blocky edges. */
-export function CloudLayer({ scale, clipX, smooth = true, ...f }: Field & { scale?: number; clipX?: [number, number]; smooth?: boolean }) {
-  return <g data-testid="air-cloud-field"><FieldImage {...f} tone={CLOUD_TONE} smooth={smooth} {...(scale ? { scale } : {})} {...(clipX ? { clipX } : {})} /><IsoOutline {...f} level={30} stroke="#f8fafc" width={1.4} opacity={0.9} /><IsoOutline {...f} level={70} stroke="#334155" width={1} opacity={0.65} /></g>;
+/**
+ * Model cloud as lit, translucent bodies (see `shadeClouds`): opacity follows cover, light from the upper left gives depth,
+ * and tops and bases at 4/8 are drawn as lines. `zs` is the height in m of every grid row, rows rising.
+ */
+export function CloudLayer({ xs, ys, grid, zs, scale = 1.5, clipX }: Field & { zs: number[]; scale?: number; clipX?: [number, number] }) {
+  const gx0 = xs[0] ?? 0, gx1 = xs.at(-1) ?? 0, x0 = clipX ? Math.max(gx0, clipX[0]) : gx0, x1 = clipX ? Math.min(gx1, clipX[1]) : gx1;
+  const ya = ys[0] ?? 0, yb = ys.at(-1) ?? 0, top = Math.min(ya, yb), width = x1 - x0, height = Math.abs(yb - ya);
+  const href = useMemo(() => {
+    if (typeof document === 'undefined' || xs.length < 2 || ys.length < 2 || width <= 0 || height <= 0) return null;
+    // Cloud edges stay crisp even in the small overview tiles.
+    const sampling = Math.min(Math.max(1, scale), Math.sqrt(1000000 / (width * height)));
+    const w = Math.round(width * sampling), h = Math.round(height * sampling), cv = document.createElement('canvas');
+    cv.width = w; cv.height = h;
+    const ctx = cv.getContext('2d'); if (!ctx) return null;
+    const cols = indices(xs, w, x0, x1), rows = indices(ya < yb ? ys : [...ys].reverse(), h), last = ys.length - 1;
+    const cover = new Float32Array(w * h).fill(Number.NaN), thin = new Float32Array(h);
+    for (let py = 0; py < h; py++) {
+      const fr = ya < yb ? rows[py]! : last - rows[py]!;
+      thin[py] = thinAtHeight(lerp(zs, fr));
+      for (let px = 0; px < w; px++) { const v = fieldAt(grid, cols[px]!, fr); if (v !== null) cover[py * w + px] = v; }
+    }
+    ctx.putImageData(new ImageData(shadeClouds(cover, thin, w, h, 0.14 * h), w, h), 0, 0);
+    return cv.toDataURL();
+  }, [grid, zs, xs, ys, scale, x0, x1, width, height, ya, yb]);
+  const edges = useMemo(() => cloudEdges(grid, xs, ys), [grid, xs, ys]);
+  const path = (lines: EdgeLine[]) => lines.map(([a, b, c, d]) => `M${a.toFixed(1)},${b.toFixed(1)}L${c.toFixed(1)},${d.toFixed(1)}`).join('');
+  return <g data-testid="air-cloud-field">
+    {href ? <image data-testid="air-cloud-volume" href={href} x={x0} y={top} width={width} height={height} preserveAspectRatio="none" /> : null}
+    {([['top', edges.top, '#ffffff'], ['base', edges.base, '#a5c8f5']] as const).map(([kind, lines, stroke]) => lines.length ? <g key={kind} data-cloud-edge={kind} fill="none" strokeLinecap="round">
+      <title>{kind === 'top' ? 'Wolkenobergrenze (4/8)' : 'Wolkenuntergrenze (4/8)'}</title>
+      <path d={path(lines)} stroke="#0f172a" strokeWidth="3.4" opacity="0.55" />
+      <path d={path(lines)} stroke={stroke} strokeWidth="1.5" />
+    </g> : null)}
+  </g>;
 }
 
 /** Separate model cloud base/top. Gaps stay gaps; no closed top is drawn when the profile ends wet. */

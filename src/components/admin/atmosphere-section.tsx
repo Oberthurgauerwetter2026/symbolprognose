@@ -108,15 +108,15 @@ export function SpatialSection({ columns, samples, marks, terrain, mode }: { col
       </defs>
       <g clipPath={`url(#${id})`}>
         {mode === 'flow' ? <rect x={L} y={T} width={plotW} height={plotH} fill={`url(#${id}-sky)`} /> : <FieldImage xs={fx} ys={ys} grid={data.value} tone={tone} scale={scale} clipX={clipX} />}
-        {data.cloud ? <CloudLayer xs={fx} ys={ys} grid={data.cloud} scale={scale} clipX={clipX} smooth={false} /> : null}
-        {mode === 'flow' ? null : damp ? <IsoLines xs={fx} ys={ys} grid={data.value} step={10} labelStep={10} levels={[70, 90]} size={font} bold={() => false} halo suffix=" %" />
+        {data.cloud ? <CloudLayer xs={fx} ys={ys} zs={data.heights} grid={data.cloud} scale={scale} clipX={clipX} /> : null}
+        {mode === 'flow' ? null : damp ? <IsoLines xs={fx} ys={ys} grid={data.value} step={10} labelStep={10} levels={[70, 90]} size={font} bold={() => false} halo suffix=" %" dash="1 4" />
           : mode === 'wind' ? <IsoLines xs={fx} ys={ys} grid={data.value} step={10} labelStep={20} size={font} bold={v => v > 0 && v % 50 === 0} halo />
           : mode === 'theta' ? <IsoLines xs={fx} ys={ys} grid={data.value} step={3} labelStep={plain ? 6 : 3} size={font} bold={() => false} />
           : <IsoLines xs={fx} ys={ys} grid={data.value} step={5} labelStep={plain ? 10 : 5} size={font} />}
         {damp ? <IsoLines xs={fx} ys={ys} grid={data.temp} step={mode === 'low' ? 1 : 5} labelStep={mode === 'low' ? 2 : 5} size={font} {...(mode === 'moist' ? { levels: [0], suffix: ' °C', nudge: 2 } : {})} boldTone="#38bdf8" /> : null}
         {mode === 'low' ? <FogBounds xs={xs} layers={data.profiles.map(p => lowFogLayers(p))} y={y} /> : null}
         {data.inversion ? <InversionBand xs={fx} ys={ys} grid={data.inversion} scale={scale} clipX={clipX} /> : null}
-        {surfaces.map(s => s.d ? s.p === 850 ? <g key={s.p}>{mode === 'theta' ? <path d={s.d} fill="none" stroke="#0f172a" strokeWidth="4.4" strokeDasharray="10 5" opacity="0.85" /> : null}<path data-testid="air-spatial-850" d={s.d} fill="none" stroke="#fbbf24" strokeWidth={mode === 'theta' ? 2.4 : 2} strokeDasharray={mode === 'theta' ? '10 5' : '8 5'} /></g> : <path key={s.p} data-surface={s.p} d={s.d} fill="none" stroke={damp || isWind ? '#f8fafc' : '#0f172a'} strokeWidth={mode === 'moist' && (s.p === 800 || s.p === 400) ? 2 : 1} strokeDasharray="3 4" opacity="0.65" /> : null)}
+        {surfaces.map(s => s.d ? s.p === 850 ? <g key={s.p}>{mode === 'theta' || damp ? <path d={s.d} fill="none" stroke="#0f172a" strokeWidth="4.4" strokeDasharray={mode === 'theta' ? '10 5' : '8 5'} opacity={mode === 'theta' ? 0.85 : 0.6} /> : null}<path data-testid="air-spatial-850" d={s.d} fill="none" stroke="#fbbf24" strokeWidth={mode === 'theta' ? 2.4 : 2} strokeDasharray={mode === 'theta' ? '10 5' : '8 5'} /></g> : <g key={s.p}>{damp ? <path d={s.d} fill="none" stroke="#0f172a" strokeWidth="3" strokeDasharray="3 4" opacity="0.45" /> : null}<path data-surface={s.p} d={s.d} fill="none" stroke={damp || isWind ? '#f8fafc' : '#0f172a'} strokeWidth={mode === 'moist' && (s.p === 800 || s.p === 400) ? 2 : 1} strokeDasharray="3 4" opacity="0.65" /></g> : null)}
         <g style={mode === 'temp' || mode === 'theta' ? { color: '#0f172a' } : undefined}>
           {mode === 'moist' || mode === 'flow' ? null : columns.map((h, i) => windCols.has(i) && h ? h.levels.filter(l => l.z < top - 120 && l.z > (h.surface?.z ?? 0) + 150 && BARBS.includes(l.p)).map(l => <Barb key={`${i}-${l.p}`} level={l} x={xs[i]!} py={() => y(l.z)} halo={damp || mode === 'wind'} />) : null)}
         </g>
