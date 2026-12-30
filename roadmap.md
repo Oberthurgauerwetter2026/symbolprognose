@@ -1,3 +1,7 @@
+## Warnkarte: keine Selbst-Links, getrennte Windangaben
+- [x] Selbst-Links entfernt und bestehende Böenspitzen mit Abstand unter der Hauptwindrichtung angezeigt; gespeicherte Texte unverändert.
+- [x] App-Warnkarte mit echter Wind-Vorinformation auf 402/1280 px und interaktive Vorschau geprüft; ohne Böenspitzen keine leere Zeile (simulierte Antwort). Build OK. Nicht veröffentlicht; echtes Smartphone nicht geprüft.
+
 ## Klimamonitor: Karten und historische Balken trennen
 - [x] Obere Jahreswahl und historische Direktlinks auf ab 2013 begrenzen; ältere Balken nur im Diagramm auswählen und einordnen.
 - [x] 21 Auswahl-/Vergleichstests und Build OK; echte Daten auf 1280/402 px: obere Wahl ab 2013, alter Direktlink begrenzt, Farbflächen 2014, Güttingen 1977/1978 per Klick/Pfeiltaste ohne Kartenwechsel. 2013 bleibt wegen nur zwei vollständigen Stationen ohne Jahresfarbfläche; nicht veröffentlicht.

@@ -40,6 +40,26 @@ const LAKE = lakeData as unknown as FeatureCollection;
 const THURGAU = thurgauData as unknown as FeatureCollection;
 const SWITZERLAND = switzerlandData as unknown as FeatureCollection;
 
+/** Only separates existing wind text; never adds a value or changes stored wording. */
+function WarningDescription({ warning, compact = false }: { warning: WarningDTO; compact?: boolean }) {
+  const text = warning.advisory
+    ? (warning.description ?? "").replace(/^Vorinformation\s*[:–-]?\s*/i, "").trim()
+    : (warning.description ?? "").trim();
+  if (!text) return null;
+  const parts = warning.hazard === "wind"
+    ? text.split(/\s*(?=Erwartete Böenspitzen\b)/).filter(Boolean)
+    : [text];
+  return (
+    <div className={compact ? "space-y-2" : "space-y-3"}>
+      {parts.map((part, index) => (
+        <p key={index} className={compact ? "text-[13px] leading-snug text-foreground" : "text-base leading-relaxed text-foreground"}>
+          {part}
+        </p>
+      ))}
+    </div>
+  );
+}
+
 /* --------------------------- Geometrie-Hilfen -------------------------- */
 
 function ringsOf(f: Feature): number[][][] {
@@ -299,15 +319,10 @@ function WarnMapInner({ bare = false, snapshot = false, tall = false, mobileShee
   const widgetMode = snapshot;
   /** Kompaktes Embed-Layout ohne Banner/Push, aber mit Region-Klick und Panel. */
   const embedMode = bare || snapshot;
-  /**
-   * Links auf die App-Warnkarte: im Widget das ganze Fenster wechseln,
-   * auf der Website in einem neuen Tab. Im normalen Embed bleibt es reiner Text.
-   */
+  /** Only the preview widget links out; the warning map itself never links to itself. */
   const wpLinkProps = widgetMode
     ? { href: WP_WARN_URL, target: "_top" as const, rel: "noopener" }
-    : bare
-      ? undefined
-      : { href: WP_WARN_URL, target: "_blank" as const, rel: "noopener" };
+    : undefined;
 
   const [hazard, setHazard] = useState<HazardId | "alle">("alle");
   const [selected, setSelected] = useState<string | null>(null);
@@ -632,11 +647,7 @@ function WarnMapInner({ bare = false, snapshot = false, tall = false, mobileShee
                             {formatRange(w.validFrom, w.validTo)}
                           </p>
 
-                          <p className="text-base leading-relaxed text-foreground">
-                            {w.advisory
-                              ? (w.description ?? "").replace(/^Vorinformation\s*[:–-]?\s*/i, "").trim()
-                              : w.description}
-                          </p>
+                          <WarningDescription warning={w} />
 
                           {w.peakPhase && (
                             <p className="text-base leading-relaxed text-foreground">
@@ -685,9 +696,6 @@ function WarnMapInner({ bare = false, snapshot = false, tall = false, mobileShee
           (w.advisory ? raw.replace(/^vorinformation\s*[:–-]?\s*/i, "").trim() : raw)
             .replace(/\s*\(Stufe \d\)\s*$/i, "")
             .trim() || h.label;
-        const description = w.advisory
-          ? (w.description ?? "").replace(/^Vorinformation\s*[:–-]?\s*/i, "").trim()
-          : w.description;
         return (
           <li key={w.id} data-warn-sheet-item className="space-y-1 py-2 first:pt-0 last:pb-0">
             <div className="flex items-center gap-2">
@@ -712,7 +720,7 @@ function WarnMapInner({ bare = false, snapshot = false, tall = false, mobileShee
               {w.test ? "Test · " : ""}
               {formatRange(w.validFrom, w.validTo)}
             </p>
-            {description && <p className="text-[13px] leading-snug text-foreground">{description}</p>}
+            <WarningDescription warning={w} compact />
             {w.peakPhase && (
               <p className="text-[13px] leading-snug text-foreground">
                 <span className="font-semibold">Stärkste Phase: </span>
@@ -1154,9 +1162,8 @@ function WarnMapInner({ bare = false, snapshot = false, tall = false, mobileShee
                       const lv = LEVELS[w.level as 1 | 2 | 3];
                       return (
                         <li key={w.id}>
-                          <a
-                            {...wpLinkProps}
-                            className="flex items-start gap-2 rounded-lg px-2 py-1.5 hover:underline"
+                          <div
+                            className="flex items-start gap-2 rounded-lg px-2 py-1.5"
                             style={{ background: lv.color, color: lv.textOnColor }}
                           >
                             {Icon && <Icon className="mt-0.5 h-5 w-5 shrink-0" />}
@@ -1165,7 +1172,7 @@ function WarnMapInner({ bare = false, snapshot = false, tall = false, mobileShee
                               {w.advisory ? " · Vorinformation" : ""}
                               {w.test ? " · Test" : ""}
                             </span>
-                          </a>
+                          </div>
                         </li>
                       );
                     })}
