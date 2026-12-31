@@ -5,6 +5,7 @@ import { Share2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { AnnouncementConfetti } from '@/components/site/announcement-confetti';
 import { ANNOUNCEMENT_SEEN_KEY, announcementId, announcementTitle, shouldShowAnnouncement, INSTALLATION_TITLE, INSTALLATION_BODY, WARNING_INFO_TITLE, WARNING_INFO_BODY, type Announcement } from '@/lib/announcement';
 import { announcementQuery } from '@/lib/site-content.functions';
 import { SITE_URL } from '@/lib/site-url';
@@ -63,12 +64,15 @@ export function AnnouncementPopup() {
     } finally { sharePending.current = false; setSharing(false); }
   }
   return <Dialog open onOpenChange={next => { if (!next) close(); }}>
-    <DialogContent className="weather-detail max-h-[85svh] w-[calc(100%-2rem)] overflow-y-auto rounded-lg bg-card text-card-foreground sm:max-w-lg">
-      <DialogHeader>
-        <DialogTitle className="pr-6 text-left font-display text-xl">{announcementTitle(data)}</DialogTitle>
-        <DialogDescription className="sr-only">Mitteilung von Oberthurgauer Wetter</DialogDescription>
-      </DialogHeader>
-      <AnnouncementBody content={data} onClose={close} onShare={() => void share(data)} sharing={sharing} />
+    <DialogContent className="weather-detail isolate max-h-[85svh] w-[calc(100%-2rem)] overflow-x-hidden overflow-y-auto rounded-lg bg-card text-card-foreground sm:max-w-lg">
+      {data.confetti && <AnnouncementConfetti />}
+      <div className="relative z-10 space-y-4">
+        <DialogHeader>
+          <DialogTitle className="pr-6 text-left font-display text-xl">{announcementTitle(data)}</DialogTitle>
+          <DialogDescription className="sr-only">Mitteilung von Oberthurgauer Wetter</DialogDescription>
+        </DialogHeader>
+        <AnnouncementBody content={data} onClose={close} onShare={() => void share(data)} sharing={sharing} />
+      </div>
     </DialogContent>
   </Dialog>;
 }

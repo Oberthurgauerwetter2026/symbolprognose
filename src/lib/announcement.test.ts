@@ -1,10 +1,32 @@
 import { describe, expect, it } from 'vitest';
-import { announcementId, announcementLive, announcementSchema, installationAnnouncement, warningInfoAnnouncement, shouldShowAnnouncement, storedAnnouncement, type Announcement } from './announcement';
+import { announcementId, announcementLive, announcementSchema, installationAnnouncement, newYearAnnouncement, warningInfoAnnouncement, shouldShowAnnouncement, storedAnnouncement, type Announcement } from './announcement';
 
-const base: Announcement = { active: true, title: 'Neue Webseite', body: 'Viel Spass!', from: '2026-12-01T06:00:00.000Z', until: '2026-12-08T06:00:00.000Z', share: true, installation: false, warningInfo: false };
+const base: Announcement = { active: true, title: 'Neue Webseite', body: 'Viel Spass!', from: '2026-12-01T06:00:00.000Z', until: '2026-12-08T06:00:00.000Z', share: true, installation: false, warningInfo: false, confetti: false };
 const at = (iso: string) => Date.parse(iso);
 
 describe('Mitteilung auf der Startseite', () => {
+  it('übernimmt bestehende Mitteilungen ohne Konfetti unverändert', () => {
+    const { confetti, ...legacy } = base;
+    expect(storedAnnouncement(legacy)).toEqual(base);
+    expect(confetti).toBe(false);
+  });
+
+  it('setzt die Neujahrsvorlage mit Konfetti, ohne Zeitraum oder Freigabe zu ändern', () => {
+    const current = { ...base, active: false, share: false };
+    const result = newYearAnnouncement(current);
+    expect(result.title).toBe('Frohes neues Jahr!');
+    expect(result.body).toContain('gesundes, glückliches');
+    expect(result.confetti).toBe(true);
+    expect(result.active).toBe(false);
+    expect(result.share).toBe(false);
+    expect(result.from).toBe(current.from);
+    expect(result.until).toBe(current.until);
+  });
+
+  it('zeigt eine Mitteilung wegen Konfetti allein nicht erneut', () => {
+    expect(announcementId({ ...base, confetti: true })).toBe(announcementId(base));
+  });
+
   it('lässt den Warnungshinweis bei bestehenden Mitteilungen ausgeschaltet', () => {
     const { warningInfo, ...legacy } = base;
     expect(storedAnnouncement(legacy).warningInfo).toBe(false);

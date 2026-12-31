@@ -1034,3 +1034,16 @@ main:focus { outline: none; }
 @keyframes christmas-snow { 0% { opacity: 0; translate: 5px -5px; } 20% { opacity: .85; } 100% { opacity: 0; translate: -14px var(--flake-drift); } }
 @keyframes christmas-gallop { 0%, 100% { transform: rotate(-9deg); } 50% { transform: rotate(11deg); } }
 @media (prefers-reduced-motion: reduce) { .christmas-flight * { animation: none !important; } .christmas-flight-track { transform: translateX(calc(50% - var(--team-width) / 2)); } }
+
+/* Kurzer Konfettiregen nur im Mitteilungs-Pop-up und dessen Redaktionsvorschau. */
+.announcement-confetti { position: absolute; inset: 0; z-index: 20; overflow: hidden; pointer-events: none; }
+.announcement-confetti-track { position: absolute; top: 0; bottom: 0; width: 9px; animation-name: announcement-confetti-fall; animation-timing-function: linear; animation-iteration-count: 1; animation-fill-mode: both; will-change: transform; }
+.announcement-confetti-piece { display: block; width: 7px; height: 12px; box-shadow: 0 1px 2px rgb(0 0 0 / 16%); }
+.announcement-confetti-track:nth-child(3n) .announcement-confetti-piece { width: 9px; height: 9px; }
+@keyframes announcement-confetti-fall {
+  0% { transform: translate3d(0, -15%, 0) rotate(0deg); opacity: 0; }
+  8% { opacity: 0.9; }
+  88% { opacity: 0.9; }
+  100% { transform: translate3d(var(--confetti-drift), 110%, 0) rotate(var(--confetti-spin)); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .announcement-confetti { display: none; } }

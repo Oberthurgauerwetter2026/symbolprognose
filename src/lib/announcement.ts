@@ -15,11 +15,20 @@ export const announcementSchema = z.object({
   share: z.boolean(),
   installation: z.boolean().default(false),
   warningInfo: z.boolean().default(false),
+  confetti: z.boolean().default(false),
 }).refine(a => !a.active || a.title !== '' || a.body !== '' || a.installation || a.warningInfo, 'Titel oder Text fehlt')
   .refine(a => !a.from || !a.until || Date.parse(a.until) > Date.parse(a.from), 'Das Ende muss nach dem Beginn liegen');
 export type Announcement = z.infer<typeof announcementSchema>;
 
-export const EMPTY_ANNOUNCEMENT: Announcement = { active: false, title: '', body: '', from: '', until: '', share: true, installation: false, warningInfo: false };
+export const EMPTY_ANNOUNCEMENT: Announcement = { active: false, title: '', body: '', from: '', until: '', share: true, installation: false, warningInfo: false, confetti: false };
+
+export const NEW_YEAR_TITLE = 'Frohes neues Jahr!';
+export const NEW_YEAR_BODY = 'Wir wünschen dir und deinen Liebsten ein gesundes, glückliches und friedliches neues Jahr!\n\nDanke für dein Vertrauen in Oberthurgauer Wetter. Wir freuen uns auf ein weiteres Jahr mit dir.';
+
+/** Veränderbare Neujahrsvorlage; Zeitraum, Freigabe und übrige Einstellungen bleiben erhalten. */
+export function newYearAnnouncement(current: Announcement): Announcement {
+  return { ...current, title: NEW_YEAR_TITLE, body: NEW_YEAR_BODY, confetti: true };
+}
 
 export const INSTALLATION_TITLE = 'App auf dem Smartphone installieren';
 export const INSTALLATION_BODY = 'iPhone (Safari): Auf das Teilen-Symbol (Viereck mit Pfeil) tippen und «Zum Home-Bildschirm» wählen.\n\nAndroid (Chrome): Über die drei Punkte «App installieren» oder «Zum Startbildschirm hinzufügen» wählen.\n\nDanach öffnest du das Wetter direkt über das App-Symbol.';

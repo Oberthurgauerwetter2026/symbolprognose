@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { Check, Save } from 'lucide-react';
+import { Check, PartyPopper, Save } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
+import { AnnouncementConfetti } from '@/components/site/announcement-confetti';
 import { AnnouncementBody } from '@/components/site/announcement-popup';
-import { announcementLive, announcementSchema, announcementTitle, installationAnnouncement, warningInfoAnnouncement, type Announcement } from '@/lib/announcement';
+import { announcementLive, announcementSchema, announcementTitle, installationAnnouncement, newYearAnnouncement, warningInfoAnnouncement, type Announcement } from '@/lib/announcement';
 import { announcementQuery, saveAnnouncement } from '@/lib/site-content.functions';
 
 /** UTC-Zeitpunkt ⇄ Eingabefeld in der Ortszeit des Geräts. */
@@ -54,6 +55,10 @@ export default function AnnouncementEditor({ password }: { password: string }) {
       <div className="flex items-center gap-3"><Switch id="announcement-warning-info" checked={content.warningInfo} onCheckedChange={(enabled) => change(warningInfoAnnouncement(content, enabled))} /><Label htmlFor="announcement-warning-info">Hinweis zu Wetterwarnungen zusätzlich anzeigen</Label></div>
       <p className="text-sm text-muted-foreground">Vorbereitete Mitteilung zur Warnungsanmeldung auf Android und iPhone, mit Link zur Warnkarte. Dein eigener Text bleibt erhalten; der Zusatz erscheint erst nach dem Einschalten und Speichern innerhalb des gewählten Zeitraums.</p>
     </div>
+    <div className="space-y-2">
+      <Button type="button" variant="outline" onClick={() => change(newYearAnnouncement(content))}><PartyPopper aria-hidden />Neujahrsgruss als Vorlage</Button>
+      <p className="text-sm text-muted-foreground">Setzt einen veränderbaren Neujahrstext und schaltet Konfettiregen ein. Dein Zeitraum und die Freigabe bleiben erhalten; veröffentlicht wird erst mit «Speichern».</p>
+    </div>
     <div className="flex items-center gap-3"><Switch id="announcement-active" checked={content.active} onCheckedChange={(active) => change({ active })} /><Label htmlFor="announcement-active">Mitteilung eingeschaltet</Label></div>
     <div className="space-y-1"><Label htmlFor="announcement-title">Titel</Label><Input id="announcement-title" maxLength={120} value={content.title} onChange={(e) => change({ title: e.target.value })} /></div>
     <div className="space-y-1"><Label htmlFor="announcement-body">Text (Leerzeile = neuer Absatz)</Label><Textarea id="announcement-body" rows={7} maxLength={1500} value={content.body} onChange={(e) => change({ body: e.target.value })} /></div>
@@ -62,12 +67,19 @@ export default function AnnouncementEditor({ password }: { password: string }) {
       <div className="space-y-1"><Label htmlFor="announcement-until">Anzeigen bis (leer = ohne Ende)</Label><Input id="announcement-until" type="datetime-local" value={toLocalInput(content.until)} onChange={(e) => change({ until: fromLocalInput(e.target.value) })} /></div>
     </div>
     <div className="flex items-center gap-3"><Switch id="announcement-share" checked={content.share} onCheckedChange={(share) => change({ share })} /><Label htmlFor="announcement-share">Teilen-Knopf anzeigen</Label></div>
+    <div className="space-y-2">
+      <div className="flex items-center gap-3"><Switch id="announcement-confetti" checked={content.confetti} onCheckedChange={(confetti) => change({ confetti })} /><Label htmlFor="announcement-confetti">Konfettiregen im Pop-up</Label></div>
+      <p className="text-sm text-muted-foreground">Buntes Konfetti fällt beim Öffnen kurz durch das Fenster. Bei der Geräteeinstellung für reduzierte Bewegung bleibt es ausgeschaltet.</p>
+    </div>
     <p role="status" className="text-sm text-muted-foreground">{status}</p>
     <section aria-label="Vorschau" className="space-y-2">
       <h3 className="text-sm font-semibold">Vorschau</h3>
-      <div className="weather-detail mx-auto grid max-w-lg gap-4 rounded-lg border border-border bg-card p-6 text-card-foreground shadow-lg">
-        <p className="font-display text-xl font-semibold">{announcementTitle({ ...content, title: content.title.trim(), body: content.body.trim() })}</p>
-        <AnnouncementBody content={{ ...content, body: content.body.trim() }} />
+      <div className="weather-detail relative isolate mx-auto grid max-w-lg gap-4 overflow-hidden rounded-lg border border-border bg-card p-6 text-card-foreground shadow-lg">
+        {content.confetti && <AnnouncementConfetti />}
+        <div className="relative z-10 space-y-4">
+          <p className="font-display text-xl font-semibold">{announcementTitle({ ...content, title: content.title.trim(), body: content.body.trim() })}</p>
+          <AnnouncementBody content={{ ...content, body: content.body.trim() }} />
+        </div>
       </div>
     </section>
     <div className="flex flex-wrap gap-3">
