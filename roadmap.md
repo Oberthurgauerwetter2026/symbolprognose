@@ -1,3 +1,7 @@
+## Warn-Push: Direktlink zur eigenen Warnregion
+- [x] Pro Abo erste betroffene abonnierte Gemeinde und ausgelöste Warnung im Link; bereits offene Warnkarte wechselt dorthin; Einbettungen unverändert.
+- [x] 19 Tests grün; Browser 402/1280 px mit einer vorhandenen Warnung: Gemeinde, markierte Zielwarnung, Sichtbarkeit und Schliessen geprüft. Keine Warntexte oder Abos geändert; nicht veröffentlicht.
+
 ## Lokalprognose: aktuelle Warnungen zuerst
 - [x] Warn-Pop-ups und lokale Warnanzeigen nach Beginn sortieren; laufende und zuerst beginnende Warnungen oben, bei gleichem Beginn höhere Stufe zuerst.
 - [x] Browser 402/1280 px mit drei kontrollierten Warnungen: laufende Windwarnung (Stufe 1) vor Regen (2) und späterem Schnee (3); 9 Sortierungs-/Warnband-Tests grün, Build OK. Keine echten Warnungen geändert, nicht veröffentlicht.

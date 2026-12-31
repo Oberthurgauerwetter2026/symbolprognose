@@ -1,6 +1,6 @@
 /* Service Worker nur für Wetterwarn-Push (kein App-Caching). */
 /* Versionskennung: bei Änderung erneuert sich der Worker sofort. */
-const SW_VERSION = "2026-12-30-1";
+const SW_VERSION = "2026-12-31-1";
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) =>
@@ -65,11 +65,17 @@ self.addEventListener("notificationclick", (event) => {
   event.waitUntil(
     (async () => {
       if (wasWarning) await clearWarningCount();
+      const target = new URL(url, self.location.origin);
       const list = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
       for (const client of list) {
-        if (client.url.includes(url) && "focus" in client) return client.focus();
+        const current = new URL(client.url);
+        if (wasWarning && current.origin === target.origin && current.pathname === target.pathname) {
+          if (client.url !== target.href && "navigate" in client) await client.navigate(target.href);
+          if ("focus" in client) return client.focus();
+        }
+        if (!wasWarning && client.url.includes(url) && "focus" in client) return client.focus();
       }
-      return self.clients.openWindow(url);
+      return self.clients.openWindow(target.href);
     })(),
   );
 });

@@ -12,6 +12,7 @@ import {
   type HazardId,
   type WarnLevel,
 } from "@/lib/warnings-config";
+import { subscribedWarningRegion, warningPushUrl } from "@/lib/warning-push-link";
 
 interface SubRow {
   endpoint: string;
@@ -147,7 +148,7 @@ export async function notifyWarning(warningId: string): Promise<number> {
     const ok = await sendPush(s, {
       title,
       body,
-      url: WP_WARN_URL,
+      url: warningPushUrl(WP_WARN_URL, warning.id, subscribedWarningRegion(s, regionIds)),
       tag: warning.id,
       ...(icon ? { icon } : {}),
       // Zahl am App-Symbol installierter Apps (push-sw.js); nur Warnungen setzen sie.

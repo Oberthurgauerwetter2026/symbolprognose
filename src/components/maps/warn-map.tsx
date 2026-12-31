@@ -299,6 +299,9 @@ export interface WarnMapProps {
   tall?: boolean;
   /** App-Warnseite auf dem Handy: Details als Pop-Fenster über der Karte statt als Liste darunter. */
   mobileSheet?: boolean;
+  /** Direktlink aus einer Warn-Push-Meldung. */
+  initialRegionId?: string | null;
+  focusWarningId?: string | null;
   className?: string;
 }
 
@@ -315,7 +318,7 @@ function usePhone(): boolean {
 const TALL_MAP = "@lg:h-[clamp(600px,calc(100svh_-_250px),880px)]";
 const TALL_PANEL = "@lg:min-h-[clamp(600px,calc(100svh_-_250px),880px)]";
 
-function WarnMapInner({ bare = false, snapshot = false, tall = false, mobileSheet = false, className }: WarnMapProps) {
+function WarnMapInner({ bare = false, snapshot = false, tall = false, mobileSheet = false, initialRegionId = null, focusWarningId = null, className }: WarnMapProps) {
   /** Widget-Modus: nur Karte, jeder Klick führt auf die App-Warnkarte. */
   const widgetMode = snapshot;
   /** Kompaktes Embed-Layout ohne Banner/Push, aber mit Region-Klick und Panel. */
@@ -327,6 +330,11 @@ function WarnMapInner({ bare = false, snapshot = false, tall = false, mobileShee
 
   const [hazard, setHazard] = useState<HazardId | "alle">("alle");
   const [selected, setSelected] = useState<string | null>(null);
+  const handledDeepLink = useRef<string | null>(null);
+  const deepLinkRegion = initialRegionId && REGION_META.some((region) => region.id === initialRegionId)
+    ? initialRegionId
+    : null;
+  const deepLinkKey = initialRegionId || focusWarningId ? `${initialRegionId ?? ""}|${focusWarningId ?? ""}` : null;
   const [legendOpen, setLegendOpen] = useState(false);
   const [subscribeOpen, setSubscribeOpen] = useState(false);
   const [subscriptionRevision, setSubscriptionRevision] = useState(0);
@@ -455,6 +463,35 @@ function WarnMapInner({ bare = false, snapshot = false, tall = false, mobileShee
     );
   }, [warnings, selected, hazard]);
 
+  /** Ein Push-Direktlink wird genau einmal angewendet; Schliessen oder eine andere Wahl bleibt möglich. */
+  useEffect(() => {
+    if (!deepLinkKey || handledDeepLink.current === deepLinkKey) return;
+    if (deepLinkRegion) {
+      setSelected(deepLinkRegion);
+      setSubscribeOpen(false);
+      setSubscribeTarget(null);
+      handledDeepLink.current = deepLinkKey;
+      return;
+    }
+    if (!focusWarningId || warnings.length === 0) return;
+    const target = warnings.find((warning) => warning.id === focusWarningId);
+    const regionId = target?.regionIds.find((id) => REGION_META.some((region) => region.id === id));
+    if (regionId) setSelected(regionId);
+    handledDeepLink.current = deepLinkKey;
+  }, [deepLinkKey, deepLinkRegion, focusWarningId, warnings]);
+
+  const targetWarningId = focusWarningId && selectedWarnings.some((warning) => warning.id === focusWarningId)
+    ? focusWarningId
+    : null;
+
+  useEffect(() => {
+    if (!targetWarningId) return;
+    const frame = requestAnimationFrame(() => {
+      document.getElementById(`warnung-${targetWarningId}`)?.scrollIntoView({ block: "nearest" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [targetWarningId, sheetMode]);
+
 
   useEffect(() => {
     const layer = geoRef.current;
@@ -563,7 +600,15 @@ function WarnMapInner({ bare = false, snapshot = false, tall = false, mobileShee
                     const adviceText =
                       cut >= 0 ? impactRaw.slice(cut + "Empfohlenes Verhalten:".length).trim() : "";
                     return (
-                      <li key={w.id} className="overflow-hidden rounded-lg border border-border">
+                      <li
+                        key={w.id}
+                        id={`warnung-${w.id}`}
+                        data-warning-id={w.id}
+                        className={cn(
+                          "overflow-hidden rounded-lg border border-border",
+                          targetWarningId === w.id && "ring-2 ring-accent",
+                        )}
+                      >
                         {wpLinkProps ? (
                           <a
                             {...wpLinkProps}
@@ -698,7 +743,16 @@ function WarnMapInner({ bare = false, snapshot = false, tall = false, mobileShee
             .replace(/\s*\(Stufe \d\)\s*$/i, "")
             .trim() || h.label;
         return (
-          <li key={w.id} data-warn-sheet-item className="space-y-1 py-2 first:pt-0 last:pb-0">
+          <li
+            key={w.id}
+            id={`warnung-${w.id}`}
+            data-warning-id={w.id}
+            data-warn-sheet-item
+            className={cn(
+              "space-y-1 py-2 first:pt-0 last:pb-0",
+              targetWarningId === w.id && "rounded-md ring-1 ring-accent",
+            )}
+          >
             <div className="flex items-center gap-2">
               <span
                 className="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold leading-none"

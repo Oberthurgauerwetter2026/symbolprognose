@@ -12,6 +12,14 @@ import { APP_MANIFEST_LINK } from "@/lib/pwa-links";
 
 export const Route = createFileRoute("/karten/warnungen")({
   staticData: { sitemap: true },
+  validateSearch: (search: Record<string, unknown>): { gemeinde?: string; warnung?: string } => {
+    const gemeinde = search["gemeinde"];
+    const warnung = search["warnung"];
+    return {
+      ...(typeof gemeinde === "string" && gemeinde ? { gemeinde } : {}),
+      ...(typeof warnung === "string" && warnung ? { warnung } : {}),
+    };
+  },
   ssr: false,
   loader: ({ context }) => {
     context.queryClient.prefetchQuery(warningsQuery(true));
@@ -38,6 +46,7 @@ export const Route = createFileRoute("/karten/warnungen")({
 
 function KartenWarnungenPage() {
   const def = getMap("warnungen");
+  const { gemeinde, warnung } = Route.useSearch();
   // Wer die Warnkarte öffnet, hat die aktiven Warnungen gesehen: Punkt und Zahl auf der Startseite verschwinden.
   const { data } = useQuery(warningsQuery(true));
   useEffect(() => {
@@ -47,7 +56,7 @@ function KartenWarnungenPage() {
     <DashboardLayout title={def.label}>
       <div className="mx-auto w-full max-w-6xl px-4 py-3 sm:py-6">
         <MapTabs active="warnungen" />
-        <__WarnSuspense fallback={null}><LazyWarnMap tall mobileSheet /></__WarnSuspense>
+        <__WarnSuspense fallback={null}><LazyWarnMap tall mobileSheet initialRegionId={gemeinde ?? null} focusWarningId={warnung ?? null} /></__WarnSuspense>
       </div>
     </DashboardLayout>
   );
