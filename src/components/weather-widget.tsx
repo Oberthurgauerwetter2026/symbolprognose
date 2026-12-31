@@ -38,6 +38,7 @@ import { ScrollEdgeShadows } from "@/components/ui/scroll-edge-shadows";
 import { ChevronDown, ChevronUp, MapPin, Sun, Snowflake, Droplet, Sunrise, Sunset, Star } from "lucide-react";
 import { useActiveWarnings } from "@/hooks/use-warnings";
 import { regionIdForPoint, warningsForRegion } from "@/lib/warnings-lookup";
+import { chronologicalWarnings } from "@/components/maps/warning-order";
 import { WarningBadge } from "@/components/warnings/warning-badge";
 import { formatRange } from "@/lib/warnings-config";
 import type { WarningDTO } from "@/lib/warnings.functions";
@@ -367,7 +368,7 @@ function WeatherWidgetInner({
   const localWarnings = useMemo(() => {
     if (!location) return [];
     const rid = regionIdForPoint(location.latitude, location.longitude);
-    return warningsForRegion(allWarnings, rid);
+    return chronologicalWarnings(warningsForRegion(allWarnings, rid));
   }, [allWarnings, location]);
 
   // App-Ansicht: Warnungen als Knopf beim Ort und als Bänder über den Stunden; Einbettungen behalten den Kasten.

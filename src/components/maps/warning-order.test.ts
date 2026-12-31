@@ -4,8 +4,8 @@ import { chronologicalWarnings } from "./warning-order";
 const warning = (id: string, validFrom: string, level = 1) => ({ id, validFrom, level });
 const ids = (items: ReturnType<typeof warning>[]) => chronologicalWarnings(items).map(w => w.id);
 
-describe("Warnkarte: zeitliche Reihenfolge", () => {
-  it("zeigt laufende und zuerst beginnende Warnungen vor späteren, unabhängig von der Stufe", () => {
+describe("Warnkarte und Lokalprognose: zeitliche Reihenfolge", () => {
+  it("zeigt laufende und zuerst beginnende Warnungen auch in der Lokalprognose vor späteren, unabhängig von der Stufe", () => {
     expect(ids([
       warning("morgen", "2026-12-31T12:00:00Z", 3),
       warning("heute", "2026-12-30T20:00:00Z", 2),

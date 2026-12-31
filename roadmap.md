@@ -1,3 +1,7 @@
+## Lokalprognose: aktuelle Warnungen zuerst
+- [x] Warn-Pop-ups und lokale Warnanzeigen nach Beginn sortieren; laufende und zuerst beginnende Warnungen oben, bei gleichem Beginn höhere Stufe zuerst.
+- [x] Browser 402/1280 px mit drei kontrollierten Warnungen: laufende Windwarnung (Stufe 1) vor Regen (2) und späterem Schnee (3); 9 Sortierungs-/Warnband-Tests grün, Build OK. Keine echten Warnungen geändert, nicht veröffentlicht.
+
 ## Atmosphärenanalyse: Schneefallgrenzen-Darstellung
 - [x] Interne Tropfen/Flocken und Phasengrenzen hervorheben, Nass-/Trockenränder nach innen ausblenden; öffentliche Darstellung und Modellwerte unverändert.
 - [x] Browser 1280/390 px mit simulierten Niederschlags-/Trockenabschnitten: Tropfen/Flocken, Grenzen, ICON-D2/ICON-EU, Stundenwechsel und Zeitansicht geprüft; öffentliche Schneefallgrenze ohne neue Darstellung. 47 bestehende Tests grün, Build OK; echte Wetterlage nicht geprüft, nicht veröffentlicht.
