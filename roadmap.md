@@ -1,3 +1,7 @@
+## Atmosphärenanalyse: Schneefallgrenzen-Darstellung
+- [x] Interne Tropfen/Flocken und Phasengrenzen hervorheben, Nass-/Trockenränder nach innen ausblenden; öffentliche Darstellung und Modellwerte unverändert.
+- [x] Browser 1280/390 px mit simulierten Niederschlags-/Trockenabschnitten: Tropfen/Flocken, Grenzen, ICON-D2/ICON-EU, Stundenwechsel und Zeitansicht geprüft; öffentliche Schneefallgrenze ohne neue Darstellung. 47 bestehende Tests grün, Build OK; echte Wetterlage nicht geprüft, nicht veröffentlicht.
+
 ## Atmosphärenanalyse: ICON-EU-Tagesauswahl
 - [x] Direktwahl verfügbarer Tage über dem gemeinsamen Stundenfilmstreifen; ICON-D2 unverändert.
 - [x] Drei Tests zu Schweizer Tagesgrenzen, Zeitumstellung und fehlenden Tagen grün; Browser 463/1280 px mit simulierten Modelldaten: Tageswahl, Stunden, Mitternachtswechsel, Strecke/Zeit, Tastatur und ICON-D2 geprüft. Build OK; nicht veröffentlicht.

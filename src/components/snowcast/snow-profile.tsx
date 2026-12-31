@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import { useAnalyses } from "@/components/snowcast/section-chart";
 import { WindFlow, type FlowField } from "@/components/snowcast/wind-flow";
 import { nearbySnowcastPlace, snowcastPeaks } from "@/lib/snowcast-places";
@@ -43,11 +43,12 @@ function runs<T>(vals: (T | null)[]): { i: number; v: T }[][] {
   return out.filter((r) => r.length > 0);
 }
 
-export function SnowProfile({ hour, marks, terrain, layers: chosen, cursor, onCursor, top, fill = false, simple = false, height }: {
+export function SnowProfile({ hour, marks, terrain, layers: chosen, cursor, onCursor, top, fill = false, simple = false, height, analysis = false }: {
   hour: SectionHour; marks: Mark[]; terrain: { km: number; z: number }[] | null; layers: ProfileLayers;
-  cursor: Cursor | null; onCursor: (c: Cursor | null) => void; /** Obere Grenze der Höhenachse in m. */ top: number; fill?: boolean; /** Vereinfachte Standardansicht. */ simple?: boolean; /** Feste Höhe in px (Handy: Grafik samt Zeitleiste passt auf den Bildschirm). */ height?: number | null;
+  cursor: Cursor | null; onCursor: (c: Cursor | null) => void; /** Obere Grenze der Höhenachse in m. */ top: number; fill?: boolean; /** Vereinfachte Standardansicht. */ simple?: boolean; /** Feste Höhe in px (Handy: Grafik samt Zeitleiste passt auf den Bildschirm). */ height?: number | null; /** Clearer symbols and inward-faded wet edges, opt-in for the atmosphere analysis only. */ analysis?: boolean;
 }) {
   const layers = simple ? SIMPLE : chosen;
+  const wetMaskId = `sc-analysis-wet-${useId().replace(/:/g, "")}`;
   const wrap = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), field = useRef<HTMLCanvasElement | null>(null);
   const [size, setSize] = useState({ w: 900, h: 468 });
   useEffect(() => {
@@ -175,6 +176,8 @@ export function SnowProfile({ hour, marks, terrain, layers: chosen, cursor, onCu
     }
   });
   const wetClip = wetRuns.map((s) => ({ x: cell0(s[0]!.i), w: cell1(s.at(-1)!.i) - cell0(s[0]!.i) }));
+  // Fade only inside the existing wet extent: never put precipitation in a dry column.
+  const wetEdges = wetRuns.map((s, j) => ({ ...wetClip[j]!, left: s[0]!.i > 0, right: s.at(-1)!.i < last }));
 
   // Niederschlagsabkühlung: Abstand zwischen der Grenze nach Lufttemperatur und der gerechneten Schneefallgrenze
   const dl = cols.map((c) => dryLine(c.levels, c.ground));
@@ -289,6 +292,17 @@ export function SnowProfile({ hour, marks, terrain, layers: chosen, cursor, onCu
           <clipPath id="sc-ground"><path d={ground} /></clipPath>
           <clipPath id="sc-plot"><rect x={l} y={t} width={pw} height={ph} /></clipPath>
           <clipPath id="sc-wet">{wetClip.map((c, j) => <rect key={j} x={c.x} y={t} width={c.w} height={ph} />)}</clipPath>
+          {analysis && <>
+            {wetEdges.map((c, j) => { const edge = Math.min(30, c.w / 3) / c.w; return <linearGradient key={j} id={`${wetMaskId}-${j}`}>
+              <stop offset="0" stopColor="white" stopOpacity={c.left ? 0 : 1} />
+              <stop offset={edge} stopColor="white" />
+              <stop offset={1 - edge} stopColor="white" />
+              <stop offset="1" stopColor="white" stopOpacity={c.right ? 0 : 1} />
+            </linearGradient>; })}
+            <mask id={wetMaskId} maskUnits="userSpaceOnUse" x={l} y={t} width={pw} height={ph} style={{ maskType: "alpha" }}>
+              {wetEdges.map((c, j) => <rect key={j} x={c.x} y={t} width={c.w} height={ph} fill={`url(#${wetMaskId}-${j})`} />)}
+            </mask>
+          </>}
         </defs>
         {ticks.map((z) => <g key={z}>
           <line x1={l} x2={W - r} y1={y(z)} y2={y(z)} stroke={SC.white} strokeOpacity={0.07} />
@@ -301,25 +315,41 @@ export function SnowProfile({ hour, marks, terrain, layers: chosen, cursor, onCu
             {paths.map((d, j) => <path key={j} d={d} fill="none" stroke={SC.white} strokeOpacity={0.24} strokeWidth={0.8} />)}
             {label && <text x={label.x} y={label.y - 4} fontSize={11} fontWeight={600} fill={SC.white} fillOpacity={0.85} textAnchor="middle" {...halo}>{v > 0 ? "+" : ""}{v}°</text>}
           </g>)}
-          <g filter="url(#sc-soft)">{veils.map((v) => <path key={v.k} d={v.d} fill={v.fill} fillOpacity={0.3} />)}</g>
+          <g mask={analysis ? `url(#${wetMaskId})` : undefined}><g filter="url(#sc-soft)">{veils.map((v) => <path key={v.k} d={v.d} fill={v.fill} fillOpacity={analysis ? 0.42 : 0.3} />)}</g></g>
           {layers.band && band && <path d={band} fill="url(#sc-band)" />}
-          {layers.freezing && freezing.map((d, j) => <path key={j} d={d} fill="none" stroke={SC.teal} strokeWidth={1.4} strokeDasharray="6 5" strokeLinecap="round" />)}
+          {analysis && layers.band && <g data-testid="snow-phase-boundaries" fill="none" stroke={SC.white} strokeWidth={1.2} strokeOpacity={0.7} strokeDasharray="3 4">
+            {[...line(an.map(a => a.snowHigh)), ...line(an.map(a => a.snowLow))].map((d, j) => <path key={j} d={d} />)}
+          </g>}
+          {layers.freezing && freezing.map((d, j) => <g key={j}>
+            {analysis && <path d={d} fill="none" stroke={SC.ink} strokeWidth={4.2} strokeOpacity={0.7} strokeDasharray="6 5" />}
+            <path d={d} fill="none" stroke={SC.teal} strokeWidth={analysis ? 2 : 1.4} strokeDasharray="6 5" strokeLinecap="round" />
+          </g>)}
           {showCool && <g clipPath="url(#sc-wet)">
             {line(dl).map((d, j) => <path key={j} d={d} fill="none" stroke={DRYLINE} strokeOpacity={0.8} strokeWidth={1.1} strokeDasharray="1.5 4" strokeLinecap="round" />)}
             {cols.map((_, i) => (gap[i]! >= 80 && i !== coolMax && i % 2 === coolMax % 2 ? <path key={i} d={`M${cx(i).toFixed(1)},${(y(dl[i]!) + 3).toFixed(1)} V${(y(an[i]!.snowLine!) - 5).toFixed(1)} m-2.6,-3.4 l2.6,3.4 l2.6,-3.4`} fill="none" stroke={DRYLINE} strokeOpacity={0.45} strokeWidth={1} strokeLinecap="round" strokeLinejoin="round" /> : null))}
           </g>}
           {/* Ohne Niederschlag ist es nur die mögliche Schneefallgrenze: gestrichelt; wo es nass ist, leuchtend durchgezogen */}
           {snow.map((d, j) => <path key={`p${j}`} d={d} fill="none" stroke={SC.white} strokeOpacity={simple ? 0.9 : 0.75} strokeWidth={simple ? 2.2 : 1.6} strokeDasharray="7 6" strokeLinecap="round" />)}
-          <g clipPath="url(#sc-wet)">{snow.map((d, j) => <g key={j}>
+          <g clipPath="url(#sc-wet)" mask={analysis ? `url(#${wetMaskId})` : undefined}>{snow.map((d, j) => <g key={j}>
             <path d={d} fill="none" stroke={SC.ice} strokeOpacity={0.6} strokeWidth={9} filter="url(#sc-glow)" />
-            <path d={d} fill="none" stroke={SC.white} strokeWidth={simple ? 3.6 : 2.8} strokeLinecap="round" strokeLinejoin="round" />
+            {analysis && <path d={d} fill="none" stroke={SC.ink} strokeOpacity={0.65} strokeWidth={5.5} />}
+            <path d={d} fill="none" stroke={SC.white} strokeWidth={simple ? 3.6 : analysis ? 3.2 : 2.8} strokeLinecap="round" strokeLinejoin="round" />
           </g>)}</g>
           {/* Teilchen nur an Stützpunkten mit gerechnetem Niederschlag; Grösse, Deckkraft und Tempo streuen für Tiefe */}
+          <g data-testid={analysis ? "snow-analysis-particles" : undefined} mask={analysis ? `url(#${wetMaskId})` : undefined}>
           {particles.map((p) => <g key={p.k} transform={`translate(${p.px.toFixed(1)},${p.py.toFixed(1)})`} opacity={p.o.toFixed(2)} style={{ "--sc-drift": `${p.drift}px` } as CSSProperties}>
-            {p.flake
+            {analysis ? p.flake
+              ? <g className="sc-flake" style={{ animationDelay: `${p.delay}s`, animationDuration: `${(5.2 - p.s * 1.5).toFixed(2)}s` }}>
+                <path d="M0,-3.4 V3.4 M-2.94,-1.7 L2.94,1.7 M-2.94,1.7 L2.94,-1.7" transform={`scale(${(0.9 + p.s * 0.25).toFixed(2)})`} stroke={SC.white} strokeWidth={1.2} strokeLinecap="round" style={{ filter: `drop-shadow(0 1px 1px ${SC.ink})` }} />
+              </g>
+              : <g className="sc-drop" style={{ animationDelay: `${p.delay / 2}s`, animationDuration: `${(2.3 - p.s * 0.5).toFixed(2)}s` }}>
+                <path d="M0,-4.2 C-0.9,-2.3 -2.1,-0.6 -2.1,1 A2.1,2.1 0 0 0 2.1,1 C2.1,-0.6 0.9,-2.3 0,-4.2Z" transform={`rotate(9) scale(${(0.9 + p.s * 0.25).toFixed(2)})`} fill={SC.drop} stroke={SC.ink} strokeWidth={0.65} />
+              </g>
+              : p.flake
               ? <circle r={1.4 * p.s + 0.45} fill={SC.white} stroke={SC.ice} strokeWidth={0.3} className="sc-flake" style={{ animationDelay: `${p.delay}s`, animationDuration: `${(5.2 - p.s * 1.5).toFixed(2)}s` }} />
               : <g transform="rotate(9)"><line y1={-3.4 * p.s - 1} y2={3.4 * p.s + 1} stroke={SC.drop} strokeWidth={0.95 + p.s * 0.55} strokeLinecap="round" className="sc-drop" style={{ animationDelay: `${p.delay / 2}s`, animationDuration: `${(2.3 - p.s * 0.5).toFixed(2)}s` }} /></g>}
           </g>)}
+          </g>
           {!simple && windCols.map((c) => rows.map((z) => {
             const w = windAt(c.levels, z, tol); if (!w || z < c.ground + 180) return null;
             const len = 11 + (Math.min(w.ws, 100) / 100) * 15, arrow = `M0,${len / 2} L0,${-len / 2} M-3.4,${-len / 2 + 4.6} L0,${-len / 2} L3.4,${-len / 2 + 4.6}`;
