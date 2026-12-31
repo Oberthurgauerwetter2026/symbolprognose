@@ -606,7 +606,8 @@ export function formatRange(from: string, to: string): string {
   const d = (x: string) => {
     const p = zurichParts(x);
     if (!p) return x;
-    return `${p2(p.day)}.${p2(p.month)}. ${p2(p.hour)}:${p2(p.minute)}`;
+    const weekday = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"][p.weekday];
+    return `${weekday} ${p2(p.day)}.${p2(p.month)}. ${p2(p.hour)}:${p2(p.minute)}`;
   };
   return `${d(from)} – ${d(to)} Uhr`;
 }

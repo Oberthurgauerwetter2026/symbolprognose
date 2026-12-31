@@ -4,9 +4,33 @@ import {
   TEMPLATES,
   extractWindDirection,
   fillTemplate,
+  formatRange,
   type HazardId,
   type WarnLevel,
 } from "./warnings-config";
+
+describe("warning validity weekdays", () => {
+  it("shows the weekday for both ends, including a year change", () => {
+    expect(formatRange("2026-12-31T10:00:00Z", "2027-01-01T05:00:00Z")).toBe(
+      "Do 31.12. 11:00 – Fr 01.01. 06:00 Uhr",
+    );
+  });
+
+  it("uses the Swiss weekday after midnight rather than the UTC day", () => {
+    expect(formatRange("2026-12-31T23:15:00Z", "2027-01-01T02:00:00Z")).toBe(
+      "Fr 01.01. 00:15 – Fr 01.01. 03:00 Uhr",
+    );
+  });
+
+  it("retains Swiss daylight-saving time and invalid-input fallback", () => {
+    expect(formatRange("2026-07-05T22:30:00Z", "2026-07-06T04:00:00Z")).toBe(
+      "Mo 06.07. 00:30 – Mo 06.07. 06:00 Uhr",
+    );
+    expect(formatRange("unbekannt", "2027-01-01T02:00:00Z")).toBe(
+      "unbekannt – Fr 01.01. 03:00 Uhr",
+    );
+  });
+});
 
 describe("warnings-config description templates", () => {
   it("omits 'örtlich' across all hazard descriptions", () => {
