@@ -1,3 +1,7 @@
+## Ticker: vergangene Böen und übersichtliche Kartenauswahl
+- [ ] Vergangene Böen 12/24/48/72 h ergänzen; wartet auf die Auswahl Messwerte oder vergangene Modellkarte.
+- [x] Aufklappbare Themen, ausgewählte Karten mit Sortierpfeilen und eindeutiger erster Vorschau; 31 Tests und Browser 1280/402 px mit nachgebildeter Anmeldung grün. Keine echten Meldungen gespeichert.
+
 ## Satellitenbild: schnell öffnen ohne Stocken
 - [x] Bilder zentral vorladen (parallel zum Radar-Import) und als ein Bild je Zeitschritt anzeigen; Rückfall auf direkte Abfrage, zuerst das neuste Bild; Handy-Wiedergabe startet auch im Rückfall.
 - [x] 4 Import- und 9 Karten-Tests grün; echte EUMETSAT-Bilder lokal geholt; Browser 402/1280/1920 px und Startseiten-Kachel geprüft. Erster echter Importlauf und iPhone nicht geprüft; nicht veröffentlicht.

@@ -77,7 +77,17 @@ export function articleRef(link: string | null | undefined): { kind: TickerArtic
 /** Live-Vorschau: Bild-URL oder einbettbare Seite. */
 export const productPreview = (p: TickerProduct) =>
   p.image ? { kind: "image" as const, src: p.image } : p.embed ? { kind: "frame" as const, src: p.embed } : null;
-export const productGroups = () => [...new Set(TICKER_PRODUCTS.map((p) => p.group))];
+export const productGroups = () => [...new Set(["Karten", "Messwerte", "Stärkste Böen", ...TICKER_PRODUCTS.map((p) => p.group)])];
+
+/** Anhang-Reihenfolge bestimmt auch das kleine Vorschaubild; Grenzen bleiben unverändert. */
+export function moveTickerProduct(ids: string[], id: string, direction: -1 | 1): string[] {
+  const index = ids.indexOf(id), target = index + direction;
+  if (index < 0 || target < 0 || target >= ids.length) return ids;
+  const next = [...ids];
+  next.splice(index, 1);
+  next.splice(target, 0, id);
+  return next;
+}
 
 export const productById = (id: string | null | undefined) =>
   TICKER_PRODUCTS.find((p) => p.id === (LEGACY[id ?? ""] ?? id)) ?? null;

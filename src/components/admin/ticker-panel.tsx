@@ -8,7 +8,8 @@ import { creditLine } from "@/lib/photo-submit";
 import { shrinkImage } from "@/lib/image-shrink";
 import { createTickerPost, deleteTickerPost, updateTickerPost } from "@/lib/ticker.functions";
 import { articleCardsQuery, newsCardsQuery } from "@/lib/site-content.functions";
-import { MAX_BODY, TICKER_PRODUCTS, articleLink, articleRef, productById, productGroups, productUrl, visiblePosts } from "@/lib/ticker";
+import { MAX_BODY, articleLink, articleRef, productById, productUrl, visiblePosts } from "@/lib/ticker";
+import { TickerProductPicker } from "./ticker-product-picker";
 import { ProductPreview, TickerTilePreview } from "@/components/ticker/ticker-view";
 import { tickerQuery } from "@/lib/ticker-query";
 import { PhotoPushOptIn } from "@/components/ticker/photo-push-opt-in";
@@ -25,7 +26,6 @@ export function TickerPanel({ password, active = true }: { password: string; act
   const body = text.trim() ? `${title.trim()}\n${text.trim()}` : title.trim();
   const [picked, setPicked] = useState<string[]>([]);
   const product = picked.join(",") || null;
-  const toggle = (id: string) => setPicked((l) => l.includes(id) ? l.filter((x) => x !== id) : [...l, id]);
   const [value, setValue] = useState("");
   const [link, setLink] = useState("");
   // Beitrag aus News oder Wissenswertes: steckt im Link der Meldung, Titel und Titelbild kommen vom Beitrag selbst.
@@ -110,19 +110,7 @@ export function TickerPanel({ password, active = true }: { password: string; act
         </div>
         <div>
           <div className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">Karten anhängen (mehrere möglich)</div>
-          <div className="space-y-3">
-            {productGroups().map((g) => (
-              <div key={g}>
-                <div className="mb-1 text-[12px] text-muted-foreground">{g}</div>
-                <div className="flex flex-wrap gap-1.5">
-                  {TICKER_PRODUCTS.filter((x) => x.group === g).map((x) => (
-                    <button type="button" key={x.id} onClick={() => toggle(x.id)}
-                      className={`rounded-full border px-3 py-1 text-sm transition-colors ${picked.includes(x.id) ? "border-accent bg-accent text-accent-foreground" : "border-border bg-background"}`}>{x.label.startsWith(g) ? x.label.slice(g.length).trim() : x.label}</button>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
+          <TickerProductPicker picked={picked} onChange={setPicked} />
           {picked.map((id) => { const p = productById(id); return p && (
             <div key={id} className="mt-3">
               <ProductPreview product={p} />

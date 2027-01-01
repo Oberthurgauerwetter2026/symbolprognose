@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { firstTickerProduct, visiblePosts } from "./ticker";
+import { firstTickerProduct, visiblePosts, moveTickerProduct } from "./ticker";
 import { widgetSplit, WIDGET_VISIBLE } from "./ticker";
 import { articleLink, articleRef } from "./ticker";
 describe("articleRef", () => {
@@ -18,6 +18,20 @@ describe("articleRef", () => {
   });
 });
 const now = Date.parse("2026-11-13T20:00:00Z");
+describe("Anhang-Reihenfolge", () => {
+  it("verschiebt Karten und übernimmt die erste als Vorschaubild", () => {
+    const moved = moveTickerProduct(["radar", "wind-max", "bodendruck"], "wind-max", -1);
+    assert.deepEqual(moved, ["wind-max", "radar", "bodendruck"]);
+    assert.equal(firstTickerProduct(moved.join(","))?.id, "wind-max");
+    assert.deepEqual(moveTickerProduct(moved, "wind-max", 1), ["radar", "wind-max", "bodendruck"]);
+  });
+  it("belässt Karten an den Grenzen und unbekannte Karten unverändert", () => {
+    const ids = ["radar", "wind-max"];
+    assert.deepEqual(moveTickerProduct(ids, "radar", -1), ids);
+    assert.deepEqual(moveTickerProduct(ids, "wind-max", 1), ids);
+    assert.deepEqual(moveTickerProduct(ids, "unbekannt", 1), ids);
+  });
+});
 describe("firstTickerProduct", () => {
   it("wählt für das kleine Vorschaubild die erste Karte in der beigefügten Reihenfolge", () => {
     assert.equal(firstTickerProduct("wind-max,radar,bodendruck")?.id, "wind-max");
