@@ -1,3 +1,7 @@
+## Lokalprognose: Wochentage im Stundenverlauf
+- [x] Sichtbarer Wochentag in der Überschrift und Tageskürzel beim Tageswechsel; Prognose und Einbettungen unverändert.
+- [x] Browser 402/1280 px: Mitternachtswechsel vorwärts/rückwärts, Tageswahl und Tastaturfokus geprüft; vier bestehende Tageszuordnungs-Tests grün, Build OK. Echtes iPhone nicht geprüft; nicht veröffentlicht.
+
 ## Ticker-Karten: Hintergrund im Seitenblau
 - [x] Eigene Ticker-Karten mit blauer Aussenfläche, See und Quellenzeile; Windsee, direkte Einbettungen und Bilddateien unverändert.
 - [x] Browser 402/1280 px: Windmaximum, Warnungen und Regionskarte mit blauer Quellenzeile; Relief und See geprüft. Direkte Vorschauen und /embed/region ohne Ticker-Tönung; noch nicht veröffentlicht.

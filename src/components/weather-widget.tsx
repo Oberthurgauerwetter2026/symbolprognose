@@ -12,6 +12,7 @@ import {
 
   weatherLabel,
   weekdayLong,
+  weekdayShort,
   
   windDirectionLabel,
   type GeoLocation,
@@ -1356,7 +1357,7 @@ function DetailPanel({
       <div className="px-4 py-3 bg-[color-mix(in_oklab,var(--accent)_18%,white)] border-b border-accent/20 flex items-center justify-between gap-3 flex-wrap">
         <span className="text-base font-bold text-zinc-900 font-[family-name:var(--font-display)]">
           {appView
-            ? "Stundenverlauf"
+            ? `Stundenverlauf · ${weekdayLong(selectedDay.date)}`
             : selectedDayIdx === 0
             ? "Heute"
             : selectedDayIdx === 1
@@ -1524,10 +1525,13 @@ function DetailPanel({
                     )}
                     <div
                       data-local-hour-time
-                      className={`flex h-5 items-center justify-center text-sm font-bold tabular-nums ${
+                      className={`flex h-5 items-center justify-center gap-1 whitespace-nowrap text-sm font-bold tabular-nums ${
                         isCurrent ? "text-accent" : "text-zinc-900"
                       }`}
                     >
+                      {appView && isDayStart && (
+                        <span className="text-[10px]" title={weekdayLong(t)}>{weekdayShort(t)}</span>
+                      )}
                       {String(t.getHours()).padStart(2, "0")}:00
                     </div>
                     <div
