@@ -31,13 +31,19 @@ export function ProductPreview({ product, className = "" }: { product: TickerPro
   if (!v) return null;
   return (
     <a href={productUrl(product)} target="_blank" rel="noopener" aria-label={`${product.label} öffnen`}
-      className={`group relative mt-3 block overflow-hidden rounded-2xl bg-ticker-foreground/10 shadow-ticker-preview ring-1 ring-ticker-foreground/20 ${className}`}>
+      className={`ticker-product-preview group relative mt-3 block overflow-hidden rounded-2xl shadow-ticker-preview ring-1 ring-ticker-foreground/20 ${className}`}>
       {!loaded && <span aria-hidden className="ticker-shimmer absolute inset-0 z-10" />}
       {v.kind === "image" ? (
         <img src={v.src} alt={product.label} loading="lazy" decoding="async" onLoad={() => setLoaded(true)} className={`block h-auto w-full transition-opacity duration-500 ${loaded ? "opacity-100" : "opacity-0"}`} />
       ) : (
         <div className="relative aspect-[4/3] w-full">
-          <iframe src={v.src} title={product.label} tabIndex={-1} loading="lazy" onLoad={() => setLoaded(true)}
+          <iframe src={v.src} title={product.label} tabIndex={-1} loading="lazy" onLoad={(event) => {
+            try {
+              // Opt in only inside this same-origin ticker frame; direct embeds stay unchanged.
+              event.currentTarget.contentDocument?.documentElement.classList.add("ticker-preview", "app-map-tint");
+            } catch { /* External products keep their own appearance. */ }
+            setLoaded(true);
+          }}
             className={`pointer-events-none absolute inset-0 h-full w-full border-0 transition-opacity duration-500 ${loaded ? "opacity-100" : "opacity-0"}`} />
         </div>
       )}

@@ -1,3 +1,7 @@
+## Ticker-Karten: Hintergrund im Seitenblau
+- [x] Eigene Ticker-Karten mit blauer Aussenfläche, See und Quellenzeile; Windsee, direkte Einbettungen und Bilddateien unverändert.
+- [x] Browser 402/1280 px: Windmaximum, Warnungen und Regionskarte mit blauer Quellenzeile; Relief und See geprüft. Direkte Vorschauen und /embed/region ohne Ticker-Tönung; noch nicht veröffentlicht.
+
 ## Windkarte und Ticker: stärkste Böen nächste 24 Stunden
 - [x] Farbfläche und Ablesewerte auf dasselbe Maximum bringen, Farbintensität vereinheitlichen und veraltete Farbflächen verhindern.
 - [x] Vier Maximalwert-Tests und 15 Ticker-Linktests grün; Browser 402/1280 px: reine Ticker-Vorschau, interaktive Vorschau und grosse Karte mit 85-km/h-Testmaximum, Zoom, Legende, Stundenwechsel und neuer Prognose für dieselben Stunden geprüft. Echte Winddaten zusätzlich geöffnet; noch nicht veröffentlicht.

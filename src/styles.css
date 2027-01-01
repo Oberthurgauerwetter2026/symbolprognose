@@ -431,6 +431,21 @@ html.embed body {
   overflow: hidden;
 }
 
+/* Applied by ProductPreview to its own same-origin iframe only, never to a
+   directly opened preview or the protected external region embed. */
+.ticker-product-preview { background: var(--brand-blue); }
+html.ticker-preview,
+html.ticker-preview body { background: var(--brand-blue); }
+html.ticker-preview .ticker-map-only,
+html.ticker-preview .ticker-map-only :has(.leaflet-container) {
+  background: var(--brand-blue);
+}
+html.ticker-preview [data-source-footer] {
+  background: var(--brand-blue);
+  color: color-mix(in srgb, white 85%, var(--brand-blue));
+}
+html.ticker-preview [aria-busy="true"] { background: var(--brand-blue); }
+
 
 
 
