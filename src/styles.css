@@ -491,6 +491,12 @@ html:has(.weather-page) body { background-color: var(--brand-blue); }
 html:has(.weather-page)::view-transition { background-color: var(--brand-blue); }
 .weather-main { background: var(--brand-blue); background: linear-gradient(0deg, var(--brand-blue) 0%, var(--brand-blue-deep) 100%); --wx-fog: #e3e9f2; --wx-fog-edge: rgba(8,20,40,0.55); }
 .weather-header { background-color: var(--brand-blue); }
+/* Keep small brand text on its own unscaled raster layer on mobile WebKit,
+   separate from the animated logo and the page's glass/transition layers. */
+@media (width < 64rem) {
+  .weather-header { isolation: isolate; }
+  .weather-brand-title { transform: translateZ(0); backface-visibility: hidden; }
+}
 /* Keine Orts-Box: die Handy-Startseite dunkelt ihr Seitenblau fliessend mit dem Sonnenstand ab (--home-night, 0 % Tag bis 100 % Nacht). */
 @media (width < 64rem) {
   html:has(.home-current-surface[data-home-sky]) {
