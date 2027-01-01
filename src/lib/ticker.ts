@@ -92,3 +92,8 @@ export function widgetSplit<T>(posts: T[]): { shown: T[]; rest: T[] } {
 export function productIds(raw: string | null | undefined): string[] {
   return [...new Set((raw ?? "").split(",").map((s) => s.trim()).filter((id) => !!productById(id)))];
 }
+
+/** Nur die erste beigefügte Karte erhält ein Vorschaubild; Reihenfolge bleibt erhalten. */
+export function firstTickerProduct(raw: string | null | undefined): TickerProduct | null {
+  return productById(productIds(raw)[0]);
+}

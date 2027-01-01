@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { visiblePosts } from "./ticker";
+import { firstTickerProduct, visiblePosts } from "./ticker";
 import { widgetSplit, WIDGET_VISIBLE } from "./ticker";
 import { articleLink, articleRef } from "./ticker";
 describe("articleRef", () => {
@@ -18,6 +18,17 @@ describe("articleRef", () => {
   });
 });
 const now = Date.parse("2026-11-13T20:00:00Z");
+describe("firstTickerProduct", () => {
+  it("zeigt bei mehreren Karten ausschliesslich die erste in der beigefügten Reihenfolge", () => {
+    assert.equal(firstTickerProduct("wind-max,radar,bodendruck")?.id, "wind-max");
+    assert.equal(firstTickerProduct("radar,wind-max,bodendruck")?.id, "radar");
+  });
+  it("überspringt unbekannte IDs und erhält alte Kartenkennungen", () => {
+    assert.equal(firstTickerProduct("unknown,regensumme,wind")?.id, "rain-past-24");
+    assert.equal(firstTickerProduct(null), null);
+    assert.equal(firstTickerProduct(""), null);
+  });
+});
 const at = (h: number) => ({ created_at: new Date(now - h * 3600_000).toISOString() });
 describe("widgetSplit", () => {
   it("zeigt im Widget nur die neuesten drei Meldungen", () => {

@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { LikeButton } from "@/components/likes";
 import { ChevronDown, ArrowUpRight, Info, Camera, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { productById, productIds, productPreview, productUrl, widgetSplit, WIDGET_VISIBLE, type TickerArticle, type TickerProduct } from "@/lib/ticker";
+import { firstTickerProduct, productById, productIds, productPreview, productUrl, widgetSplit, WIDGET_VISIBLE, type TickerArticle, type TickerProduct } from "@/lib/ticker";
 import type { TickerPost } from "@/lib/ticker.functions";
 
 const time = (iso: string) =>
@@ -55,7 +55,11 @@ export function ProductPreview({ product, className = "" }: { product: TickerPro
 }
 
 function ProductChip({ post }: { post: TickerPost }) {
-  return <>{productIds(post.product).map((id) => <OneProduct key={id} id={id} post={post} />)}</>;
+  const first = firstTickerProduct(post.product);
+  return <>
+    {first && <ProductPreview key={first.id} product={first} />}
+    {productIds(post.product).map((id) => <OneProduct key={id} id={id} post={post} />)}
+  </>;
 }
 
 function OneProduct({ id, post }: { id: string; post: TickerPost }) {
@@ -63,7 +67,6 @@ function OneProduct({ id, post }: { id: string; post: TickerPost }) {
   if (!p) return null;
   return (
     <div className="mt-2">
-    <ProductPreview product={p} />
     <a href={productUrl(p)} target="_blank" rel="noopener"
       className="mt-2 flex items-center justify-between gap-3 rounded-xl bg-ticker-foreground/10 px-3 py-2 text-sm transition-colors hover:bg-ticker-foreground/15">
       <span className="min-w-0">
@@ -77,7 +80,7 @@ function OneProduct({ id, post }: { id: string; post: TickerPost }) {
 }
 
 function Thumb({ post }: { post: TickerPost }) {
-  const p = productById(productIds(post.product)[0]);
+  const p = firstTickerProduct(post.product);
   const v = p ? productPreview(p) : null;
   if (post.image && post.video) return <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-ticker-foreground/15 text-ticker-foreground/80" aria-label="Video"><Play className="h-4 w-4 fill-current" /></span>;
   const src = post.image ?? post.article?.cover ?? (v?.kind === "image" ? v.src : null);
