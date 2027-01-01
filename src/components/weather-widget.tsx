@@ -1204,6 +1204,8 @@ function DetailPanel({
   const slotRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const userScrolling = useRef(false);
   const handledTargetTick = useRef(0);
+  const visibleDayIdxRef = useRef(selectedDayIdx);
+  useEffect(() => { visibleDayIdxRef.current = selectedDayIdx; }, [selectedDayIdx]);
 
   const selectedDay = days[selectedDayIdx];
 
@@ -1271,7 +1273,12 @@ function DetailPanel({
     const scroller = scrollerRef.current;
     if (!scroller) return;
     let animationFrame = 0;
-    let currentDayIdx = selectedDayIdx;
+    let cachedSlots: { iso: string; left: number }[] = [];
+    let positionsDirty = true;
+    const invalidatePositions = () => { positionsDirty = true; };
+    const resizeObserver = new ResizeObserver(invalidatePositions);
+    resizeObserver.observe(scroller);
+    if (scroller.firstElementChild) resizeObserver.observe(scroller.firstElementChild);
     const markUser = () => {
       userScrolling.current = true;
     };
@@ -1279,16 +1286,22 @@ function DetailPanel({
       // Ignore scroll events from programmatic smooth-scrolling (tab click).
       if (!userScrolling.current) return;
       if (appView) {
-        const viewportLeft = scroller.getBoundingClientRect().left;
-        const slots = hourlyIndices.flatMap((s) => {
-          const iso = h.time[s.idx];
-          if (!iso) return [];
-          const el = slotRefs.current.get(iso);
-          return el ? [{ iso, left: hourlyContentLeft(el.getBoundingClientRect().left, viewportLeft, scroller.scrollLeft) }] : [];
-        });
-        const dayIdx = visibleHourlyDay(slots, days, scroller.scrollLeft);
-        if (dayIdx >= 0 && dayIdx !== currentDayIdx) {
-          currentDayIdx = dayIdx;
+        // Content coordinates stay fixed during native scrolling, including momentum.
+        // Re-measure only after the content or viewport changes size.
+        if (positionsDirty) {
+          const viewportLeft = scroller.getBoundingClientRect().left;
+          const scrollLeft = scroller.scrollLeft;
+          cachedSlots = hourlyIndices.flatMap((s) => {
+            const iso = h.time[s.idx];
+            if (!iso) return [];
+            const el = slotRefs.current.get(iso);
+            return el ? [{ iso, left: hourlyContentLeft(el.getBoundingClientRect().left, viewportLeft, scrollLeft) }] : [];
+          });
+          positionsDirty = false;
+        }
+        const dayIdx = visibleHourlyDay(cachedSlots, days, scroller.scrollLeft);
+        if (dayIdx >= 0 && dayIdx !== visibleDayIdxRef.current) {
+          visibleDayIdxRef.current = dayIdx;
           onVisibleDayChange(dayIdx);
         }
         return;
@@ -1308,7 +1321,8 @@ function DetailPanel({
       if (!visibleIso) return;
       const dateStr = visibleIso.slice(0, 10);
       const dayIdx = days.findIndex((d) => d.iso === dateStr);
-      if (dayIdx >= 0 && dayIdx !== selectedDayIdx) {
+      if (dayIdx >= 0 && dayIdx !== visibleDayIdxRef.current) {
+        visibleDayIdxRef.current = dayIdx;
         onVisibleDayChange(dayIdx);
       }
     };
@@ -1327,12 +1341,13 @@ function DetailPanel({
     scroller.addEventListener("pointerdown", markUser, { passive: true });
     return () => {
       window.cancelAnimationFrame(animationFrame);
+      resizeObserver.disconnect();
       scroller.removeEventListener("scroll", onScroll);
       scroller.removeEventListener("wheel", markUser);
       scroller.removeEventListener("touchstart", markUser);
       scroller.removeEventListener("pointerdown", markUser);
     };
-  }, [hourlyIndices, h.time, days, selectedDayIdx, onVisibleDayChange, appView]);
+  }, [hourlyIndices, h.time, days, onVisibleDayChange, appView]);
 
   // App view: one temperature curve across all hour columns, from the same values the columns show.
   const slotTemperature = (idx: number) => {
@@ -1716,7 +1731,8 @@ function DetailPanel({
             )}
             {/* Sunshine bar chart (extended only) */}
             {extended && (
-              <div className="flex border-t border-zinc-200 bg-transparent">
+              <div className="relative flex border-t border-zinc-200 bg-transparent">
+                {appView && <div aria-hidden="true" className="local-hour-grid pointer-events-none absolute inset-x-0 top-0 h-[48px]" />}
                 {hourlyIndices.map((s, i) => {
                   const { idx, cadence } = s;
                   const iso = h.time[idx];
@@ -1743,7 +1759,7 @@ function DetailPanel({
                       className={`flex-shrink-0 ${slotWidthClass(cadence)} flex flex-col`}
                     >
                       <div className="relative h-[48px] w-full">
-                        {[0, 30, 60].map((v) => (
+                        {!appView && [0, 30, 60].map((v) => (
                           <div
                             key={v}
                             className="absolute left-0 right-0 border-t border-zinc-200/80"
@@ -1808,7 +1824,8 @@ function DetailPanel({
             )}
             {/* Snowfall bar chart (snow only) */}
             {snow && (
-              <div className="flex border-t border-zinc-200 bg-transparent">
+              <div className="relative flex border-t border-zinc-200 bg-transparent">
+                {appView && <div aria-hidden="true" className="local-hour-grid pointer-events-none absolute inset-x-0 top-0 h-[48px]" />}
                 {hourlyIndices.map((s, i) => {
                   const { idx, cadence } = s;
                   const iso = h.time[idx];
@@ -1828,7 +1845,7 @@ function DetailPanel({
                       className={`flex-shrink-0 ${slotWidthClass(cadence)} flex flex-col`}
                     >
                       <div className="relative h-[48px] w-full">
-                        {[0, 1, 2].map((v) => (
+                        {!appView && [0, 1, 2].map((v) => (
                           <div
                             key={v}
                             className="absolute left-0 right-0 border-t border-zinc-200/80"
@@ -1920,7 +1937,9 @@ function AppPrecipitationChart({
   slotWidthClass: (cadence: "1h" | "3h") => string;
 }) {
   return (
-    <div data-testid="local-precipitation-chart" className="flex border-t border-zinc-200 bg-transparent">
+    <div data-testid="local-precipitation-chart" className="relative flex border-t border-zinc-200 bg-transparent">
+      <div aria-hidden="true" className="local-hour-grid pointer-events-none absolute inset-x-0 top-5 h-[48px]" />
+      <TooltipProvider delayDuration={150}>
       {hourlyIndices.map((slot, i) => {
         const { idx, cadence } = slot;
         const iso = hourly.time[idx] ?? "";
@@ -1947,18 +1966,10 @@ function AppPrecipitationChart({
               ))}
             </div>
             <div className="relative h-[48px] w-full">
-              {[0, 2.5, 5].map((value) => (
-                <div
-                  key={value}
-                  className="absolute left-0 right-0 border-t border-zinc-200/80"
-                  style={{ top: `${(1 - value / 5) * 100}%` }}
-                />
-              ))}
               {(isCadenceBreak || (isDayStart && i > 0)) && (
                 <div className={`absolute top-0 bottom-0 left-0 ${isCadenceBreak ? "w-0.5 bg-zinc-400" : "w-px bg-zinc-300"}`} />
               )}
               <div className="absolute inset-0 flex items-end justify-around px-1">
-                <TooltipProvider delayDuration={150}>
                   {perHour.map(({ mm, prob, q10, q90 }, k) => {
                     const geometry = precipitationBarGeometry(mm, q10, q90);
                     const hasBand = geometry.rangeBottomPct !== null && geometry.rangeHeightPct !== null;
@@ -2017,12 +2028,12 @@ function AppPrecipitationChart({
                       </TapTooltip>
                     );
                   })}
-                </TooltipProvider>
               </div>
             </div>
           </div>
         );
       })}
+      </TooltipProvider>
     </div>
   );
 }

@@ -638,6 +638,15 @@ html.admin-dark .weather-surface, html.admin-dark .leaflet-container { color-sch
   scroll-behavior: auto;
   scroll-snap-type: none;
 }
+.local-hour-grid {
+  --local-grid-color: color-mix(in srgb, var(--zinc-200) 80%, transparent);
+  background-image: linear-gradient(var(--local-grid-color), var(--local-grid-color)),
+    linear-gradient(var(--local-grid-color), var(--local-grid-color));
+  background-size: 100% 1px;
+  background-position: top, center;
+  background-repeat: no-repeat;
+  border-bottom: 1px solid var(--local-grid-color);
+}
 .local-forecast > div > div { display: flex; flex-direction: column; gap: 8px; }
 .local-forecast > div > div > * { margin-block: 0; }
 .local-forecast > div > div > header { gap: 8px; padding-bottom: 8px; }

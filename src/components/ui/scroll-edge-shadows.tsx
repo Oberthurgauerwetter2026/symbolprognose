@@ -19,13 +19,14 @@ export function ScrollEdgeShadows({
 
     let frame = 0;
     const update = () => {
-      window.cancelAnimationFrame(frame);
+      if (frame) return;
       frame = window.requestAnimationFrame(() => {
+        frame = 0;
         const maxScroll = Math.max(0, element.scrollWidth - element.clientWidth);
-        setEdges({
-          left: element.scrollLeft > 1,
-          right: maxScroll - element.scrollLeft > 1,
-        });
+        const left = element.scrollLeft > 1;
+        const right = maxScroll - element.scrollLeft > 1;
+        setEdges((previous) => previous.left === left && previous.right === right
+          ? previous : { left, right });
       });
     };
 

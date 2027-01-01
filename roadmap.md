@@ -1,3 +1,7 @@
+## Lokalprognose: flüssiger Stundenverlauf mit Zusatzanzeigen
+- [x] Spaltenpositionen bis zur Grössenänderung merken, unveränderte Scroll-Schatten nicht neu zeichnen, gemeinsame Gitterlinien und einen gemeinsamen Niederschlags-Hinweisgeber verwenden; Wetterwerte und Vorschauen unverändert.
+- [x] Browser 402/1280 px mit beiden Zusatzanzeigen: Spaltenmessungen beim gleichen Wischen von 5820 auf 60 reduziert; 537 weniger Elemente. Tageswechsel vorwärts/rückwärts, Grössenwechsel, Schalter und Tastatur geprüft; zehn Tests grün, Niederschlagswerte und bisherige Vorschau unverändert, Build OK. Echtes iPhone nicht geprüft; nicht veröffentlicht.
+
 ## Lokalprognose: Niederschlagsbalken nach Vorlage
 - [x] App-Stundenverlauf: Prozentzeile getrennt, Mengenbalken ohne Aufstapeln, 10–90-%-Bereich als Rahmen und Stärkefarben; geschützte Einbettungen unverändert.
 - [x] 39 Niederschlags-/Stunden-/Handyplatz-Tests grün; Browser 402/1280 px mit 0,4/1,4/2,6 mm: 8/28/52 % Balkenhöhe, getrennte Prozentzeile, Rahmen und Farben geprüft; bisherige Vorschau unverändert, Build OK.
