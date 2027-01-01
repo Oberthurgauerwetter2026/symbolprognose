@@ -122,6 +122,10 @@
   --wx-cloud-dark-shade: #1f2937;
   --wx-rain: #38bdf8;
   --wx-rain-edge: #0c2a4a;
+  /* Lokalprognose: Niederschlagsbalken nach Stärke, Prozentangaben separat. */
+  --wx-precip-weak: #a8b3c7;
+  --wx-precip-moderate: #38bdf8;
+  --wx-precip-strong: #4ade80;
   /* Regentropfen-Glyphe (Symbolprognose): leuchtendes Himmelsblau + weicher Rand */
   --wx-drop: #38bdf8;
   --wx-drop-hi: #ffffff;

@@ -1,3 +1,7 @@
+## Lokalprognose: Niederschlagsbalken nach Vorlage
+- [x] App-Stundenverlauf: Prozentzeile getrennt, Mengenbalken ohne Aufstapeln, 10–90-%-Bereich als Rahmen und Stärkefarben; geschützte Einbettungen unverändert.
+- [x] 39 Niederschlags-/Stunden-/Handyplatz-Tests grün; Browser 402/1280 px mit 0,4/1,4/2,6 mm: 8/28/52 % Balkenhöhe, getrennte Prozentzeile, Rahmen und Farben geprüft; bisherige Vorschau unverändert, Build OK.
+
 ## Lokalprognose: Wochentage im Stundenverlauf
 - [x] Sichtbarer Wochentag in der Überschrift und Tageskürzel beim Tageswechsel; Prognose und Einbettungen unverändert.
 - [x] Browser 402/1280 px: Mitternachtswechsel vorwärts/rückwärts, Tageswahl und Tastaturfokus geprüft; vier bestehende Tageszuordnungs-Tests grün, Build OK. Echtes iPhone nicht geprüft; nicht veröffentlicht.

@@ -45,6 +45,7 @@ import { formatRange } from "@/lib/warnings-config";
 import type { WarningDTO } from "@/lib/warnings.functions";
 import { LocalWarningButton, LocalWarningDialog, WarningBands } from "@/components/warnings/local-warning-timeline";
 import { hourlyContentLeft, visibleHourlyDay } from "@/lib/hourly-scroll";
+import { precipitationBarGeometry, precipitationProbabilityLabel } from "@/lib/precipitation-bars";
 
 
 /* Windsack-Icon – gemeinsam mit der Warnkarte. */
@@ -1596,7 +1597,15 @@ function DetailPanel({
                 );
               })}
             </div>
-            {/* Precipitation bar chart */}
+            {/* Precipitation bar chart: the app separates amount, range and probability. */}
+            {appView ? (
+              <AppPrecipitationChart
+                hourly={h}
+                hourlyIndices={hourlyIndices}
+                slotWidthClass={slotWidthClass}
+              />
+            ) : (
+              <>
             <div className="flex border-t border-zinc-200 bg-transparent">
               {hourlyIndices.map((s, i) => {
                 const { idx, cadence } = s;
@@ -1703,6 +1712,8 @@ function DetailPanel({
                 );
               })}
             </div>
+              </>
+            )}
             {/* Sunshine bar chart (extended only) */}
             {extended && (
               <div className="flex border-t border-zinc-200 bg-transparent">
@@ -1865,7 +1876,7 @@ function DetailPanel({
       {appView ? (
         <div data-local-legend className="flex items-center gap-3 border-t border-border text-[11px] text-muted-foreground">
           <TooltipProvider delayDuration={150}>
-          <TapTooltip content={<><div>mm: Niederschlagsmenge · %: Niederschlagswahrscheinlichkeit</div><div>Helle Spanne: 10–90-%-Bereich der MeteoSchweiz-Prognose.</div></>}>
+          <TapTooltip content={<><div>Balken: Niederschlagsmenge in mm, Farbe nach Stärke · %: Niederschlagswahrscheinlichkeit</div><div>Feiner Rahmen: 10–90-%-Bereich der MeteoSchweiz-Prognose.</div></>}>
             <Button type="button" variant="ghost" aria-label="Niederschlagslegende" className="h-6 gap-1.5 rounded-sm px-1 text-[11px] font-normal text-muted-foreground">
               <Droplet className="size-3 text-[var(--wx-rain)]" /> mm · % · Spanne
             </Button>
@@ -1887,6 +1898,132 @@ function DetailPanel({
         )}
       </div>}
     </section>
+  );
+}
+
+type AppHourlySlot = { idx: number; cadence: "1h" | "3h" };
+
+const PRECIPITATION_TONE_COLORS = {
+  weak: "var(--wx-precip-weak)",
+  moderate: "var(--wx-precip-moderate)",
+  strong: "var(--wx-precip-strong)",
+} as const;
+
+/** App-only chart: amount, uncertainty and probability never add up visually. */
+function AppPrecipitationChart({
+  hourly,
+  hourlyIndices,
+  slotWidthClass,
+}: {
+  hourly: import("@/lib/weather").ForecastResponse["hourly"];
+  hourlyIndices: AppHourlySlot[];
+  slotWidthClass: (cadence: "1h" | "3h") => string;
+}) {
+  return (
+    <div data-testid="local-precipitation-chart" className="flex border-t border-zinc-200 bg-transparent">
+      {hourlyIndices.map((slot, i) => {
+        const { idx, cadence } = slot;
+        const iso = hourly.time[idx] ?? "";
+        const prev = i > 0 ? hourlyIndices[i - 1] : null;
+        const prevIso = prev ? hourly.time[prev.idx] : null;
+        const isDayStart = !prevIso || prevIso.slice(0, 10) !== iso.slice(0, 10);
+        const isCadenceBreak = !!prev && prev.cadence === "1h" && cadence === "3h";
+        const startHour = Number(iso.slice(11, 13));
+        const nHrs = cadence === "1h" ? 1 : 3;
+        const perHour = Array.from({ length: nHrs }, (_, k) => ({
+          mm: hourly.precipitation[idx + k] ?? 0,
+          prob: hourly.precipitation_probability[idx + k] ?? 0,
+          q10: hourly.precipitation_q10?.[idx + k],
+          q90: hourly.precipitation_q90?.[idx + k],
+        }));
+
+        return (
+          <div key={iso} data-testid={`local-precipitation-slot-${iso}`} className={`shrink-0 ${slotWidthClass(cadence)} flex flex-col`}>
+            <div className="flex h-5 items-center justify-around px-1 text-[10px] font-semibold leading-none tabular-nums text-zinc-700">
+              {perHour.map(({ prob }, k) => (
+                <span key={k} className={cadence === "1h" ? "w-full text-center" : "w-1/3 text-center"}>
+                  {precipitationProbabilityLabel(prob)}
+                </span>
+              ))}
+            </div>
+            <div className="relative h-[48px] w-full">
+              {[0, 2.5, 5].map((value) => (
+                <div
+                  key={value}
+                  className="absolute left-0 right-0 border-t border-zinc-200/80"
+                  style={{ top: `${(1 - value / 5) * 100}%` }}
+                />
+              ))}
+              {(isCadenceBreak || (isDayStart && i > 0)) && (
+                <div className={`absolute top-0 bottom-0 left-0 ${isCadenceBreak ? "w-0.5 bg-zinc-400" : "w-px bg-zinc-300"}`} />
+              )}
+              <div className="absolute inset-0 flex items-end justify-around px-1">
+                <TooltipProvider delayDuration={150}>
+                  {perHour.map(({ mm, prob, q10, q90 }, k) => {
+                    const geometry = precipitationBarGeometry(mm, q10, q90);
+                    const hasBand = geometry.rangeBottomPct !== null && geometry.rangeHeightPct !== null;
+                    const widthCls = cadence === "1h" ? "w-3 @[640px]:w-3.5" : "w-2 @[640px]:w-2.5";
+                    const hh = (startHour + k) % 24;
+                    const hh2 = (hh + 1) % 24;
+                    const timeLabel = `${String(hh).padStart(2, "0")}–${String(hh2).padStart(2, "0")} Uhr`;
+                    const mmText = Number.isFinite(mm) ? mm.toFixed(1) : "–";
+                    const probText = precipitationProbabilityLabel(prob);
+                    const rangeText = hasBand && typeof q10 === "number" && Number.isFinite(q10) && typeof q90 === "number" && Number.isFinite(q90)
+                      ? `10–90 %: ${Math.max(0, q10).toFixed(1)}–${Math.max(0, q90).toFixed(1)} mm`
+                      : null;
+
+                    return (
+                      <TapTooltip
+                        key={k}
+                        content={
+                          <>
+                            <div className="font-semibold">{timeLabel}</div>
+                            <div>{mmText} mm · {probText} Niederschlagswahrscheinlichkeit</div>
+                            {rangeText && <div className="text-zinc-600">{rangeText}</div>}
+                          </>
+                        }
+                      >
+                        <button
+                          type="button"
+                          className={`${widthCls} relative block h-full shrink-0 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring`}
+                          aria-label={`${timeLabel}: ${mmText} mm, ${probText} Niederschlagswahrscheinlichkeit${rangeText ? `, ${rangeText}` : ""}`}
+                        >
+                          {hasBand && (
+                            <span
+                              data-precipitation-range
+                              aria-hidden="true"
+                              className="absolute inset-x-0 rounded-[2px] border bg-transparent"
+                              style={{
+                                bottom: `${geometry.rangeBottomPct}%`,
+                                height: `${geometry.rangeHeightPct}%`,
+                                borderColor: "color-mix(in srgb, var(--foreground) 38%, transparent)",
+                              }}
+                            />
+                          )}
+                          {Number.isFinite(mm) && mm > 0 && (
+                            <span
+                              data-precipitation-amount
+                              data-tone={geometry.tone}
+                              aria-hidden="true"
+                              className="absolute inset-x-0 bottom-0 rounded-t-[2px]"
+                              style={{
+                                height: `${geometry.amountHeightPct}%`,
+                                minHeight: 2,
+                                backgroundColor: PRECIPITATION_TONE_COLORS[geometry.tone],
+                              }}
+                            />
+                          )}
+                        </button>
+                      </TapTooltip>
+                    );
+                  })}
+                </TooltipProvider>
+              </div>
+            </div>
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
