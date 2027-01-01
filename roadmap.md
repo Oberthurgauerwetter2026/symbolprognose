@@ -1,5 +1,6 @@
 ## Ticker: vergangene Böen und übersichtliche Kartenauswahl
-- [ ] Vergangene Böen 12/24/48/72 h ergänzen; wartet auf die Auswahl Messwerte oder vergangene Modellkarte.
+- [x] Vergangene Böen 12/24/48/72 h als Stationsmesswerte ergänzt; eigene Gruppe, gleicher Zeitraum in Vorschau und grosser Messwertekarte.
+- [x] 53 Tests grün; echte Messwerte in 12/24/48/72-h-Karte und Vorschau, Handy/Desktop und Tastatur geprüft. Geordnete Auswahl und Sortierung mit nachgebildeter Anmeldung geprüft; keine echte Meldung gespeichert. Noch nicht veröffentlicht.
 - [x] Aufklappbare Themen, ausgewählte Karten mit Sortierpfeilen und eindeutiger erster Vorschau; 31 Tests und Browser 1280/402 px mit nachgebildeter Anmeldung grün. Keine echten Meldungen gespeichert.
 
 ## Satellitenbild: schnell öffnen ohne Stocken

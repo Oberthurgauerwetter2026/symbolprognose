@@ -32,6 +32,11 @@ export const TICKER_PRODUCTS: TickerProduct[] = [
   { id: "temperatur", label: "Regionskarte", group: "Karten", path: "/karten/region", embed: "/embed/region?clean=1", hint: "z. B. Amriswil −3.4 °C" },
   { id: "wind", label: "Wind", group: "Karten", path: "/karten/wind", embed: "/vorschau/wind?clean=1", hint: "z. B. Böen bis 75 km/h" },
   ...windMaximums(),
+  ...W.map((h): TickerProduct => ({
+    id: `gust-past-${h}`, label: `Stärkste Böen vergangene ${h} h`, group: 'Gemessene Böen',
+    path: `/karten/messwerte?stat=gust&h=${h}`, embed: `/vorschau/stationen-extrem?stat=gust&h=${h}&clean=1`,
+    hint: 'Gemessene Böenspitzen der Wetterstationen in km/h',
+  })),
   { id: "satellit", label: "Satellitenbild", group: "Karten", path: "/karten/satellit", embed: "/vorschau/satellit-loop?clean=1",  hint: "z. B. Hochnebel bis 900 m" },
   { id: "bodendruck", label: "Bodendruck", group: "Karten", path: "/karten/bodendruck", image: "/api/public/maps/europe-pressure.svg", hint: "z. B. Tief über der Nordsee" },
   { id: "warnungen", label: "Warnungen", group: "Karten", path: "/karten/warnungen", embed: "/vorschau/warnungen?clean=1",  site: WEB + "/karten/warnungen", hint: "z. B. Stufe 2 Glätte" },
@@ -77,7 +82,7 @@ export function articleRef(link: string | null | undefined): { kind: TickerArtic
 /** Live-Vorschau: Bild-URL oder einbettbare Seite. */
 export const productPreview = (p: TickerProduct) =>
   p.image ? { kind: "image" as const, src: p.image } : p.embed ? { kind: "frame" as const, src: p.embed } : null;
-export const productGroups = () => [...new Set(["Karten", "Messwerte", "Stärkste Böen", ...TICKER_PRODUCTS.map((p) => p.group)])];
+export const productGroups = () => [...new Set(["Karten", "Messwerte", "Stärkste Böen", "Gemessene Böen", ...TICKER_PRODUCTS.map((p) => p.group)])];
 
 /** Anhang-Reihenfolge bestimmt auch das kleine Vorschaubild; Grenzen bleiben unverändert. */
 export function moveTickerProduct(ids: string[], id: string, direction: -1 | 1): string[] {

@@ -1,5 +1,33 @@
 import { createServerFn } from "@tanstack/react-start";
+import { z } from 'zod';
+import { gustWindow, measuredGust, parseGustPastHours } from './station-gust-window';
 import { EXTREME_REFERENCE_STATIONS, stationReadings, withRainOverrides, zurichDay, type StationLiveReading, type StationExtreme } from "./station-extremes";
+
+/** Curated public station values; raw readings remain private, as in the daily map. */
+export const getStationPastGusts = createServerFn({ method: 'GET' })
+  .inputValidator((raw) => z.object({ hours: z.number().refine(h => parseGustPastHours(h) !== undefined) }).parse(raw))
+  .handler(async ({ data }): Promise<StationExtreme[]> => {
+    const hours = parseGustPastHours(data.hours);
+    if (!hours) return [];
+    const { OWN_STATIONS } = await import('./own-stations.server');
+    const { supabaseAdmin: sb } = await import('@/integrations/supabase/client.server');
+    const stations = [...OWN_STATIONS, ...EXTREME_REFERENCE_STATIONS];
+    const { from, to } = gustWindow(Date.now(), hours);
+    const result: StationExtreme[] = [];
+    // DB selects one maximum per fixed station, never downloads/truncates a history.
+    // Four simultaneous reads stay below the worker's outbound request limit.
+    for (let i = 0; i < stations.length; i += 4) {
+      const batch = await Promise.all(stations.slice(i, i + 4).map(async station => {
+        const { data: rows, error } = await sb.from('readings').select('wind_gust,measured_at')
+          .eq('station_id', station.id).gt('measured_at', from).lte('measured_at', to)
+          .gte('wind_gust', 0).order('wind_gust', { ascending: false }).order('measured_at', { ascending: false }).limit(1);
+        if (error) throw new Error(error.message);
+        return { ...measuredGust(station, rows?.[0]), source: EXTREME_REFERENCE_STATIONS.some(ref => ref.id === station.id) ? 'meteoswiss' as const : 'own' as const };
+      }));
+      result.push(...batch);
+    }
+    return result;
+  });
 
 /** Tageswerte und aktuelle Messungen derselben neun regionalen Stationen aus der eigenen Datenbank. */
 export const getStationExtremes = createServerFn({ method: "GET" }).handler(async (): Promise<StationExtreme[]> => {
