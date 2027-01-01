@@ -60,6 +60,14 @@ describe("ticker catalog", () => {
     for (const h of [12, 24, 48, 72]) assert.equal(_pb(`snow-future-${h}`)?.path, `/karten/niederschlag?p=future&m=snow&h=${h}`);
     assert.equal(_all.filter((p) => p.path.includes("niederschlag")).length, 16);
   });
+  it("hat Böenmaxima 12/24/48/72 h einzeln", () => {
+    for (const h of [12, 24, 48, 72]) {
+      const p = _pb(h === 24 ? "wind-max" : `wind-max-${h}`);
+      assert.ok(p);
+      assert.equal(p.path, `/karten/wind?max=${h}`);
+      assert.equal(productPreview(p)?.src, `/vorschau/wind?clean=1&max=${h}`);
+    }
+  });
   it("alte Produkt-IDs bleiben gültig", () => assert.equal(_pb("regensumme")?.id, "rain-past-24"));
   it("keeps all 16 selected sum periods and phases in same-origin map-only previews", () => {
     for (const phase of ["rain", "snow"]) for (const period of ["past", "future"]) for (const h of [12, 24, 48, 72]) {

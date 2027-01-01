@@ -33,7 +33,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 import { FilmstripTimeline } from "./filmstrip-timeline";
 import { WIND_SCALE, windColor } from "@/lib/wind-scale";
-import { maximumWindFrame } from "@/lib/wind-max";
+import { maximumWindFrame, parseWindMaxHours, type WindMaxHours } from "@/lib/wind-max";
 
 const BRAND = "#2561a1";
 const REGION = regionData as unknown as FeatureCollection;
@@ -1028,10 +1028,10 @@ function fmtWidgetTime(d: Date): string {
   return `Prognose: ${wd}, ${hh}:${mm}`;
 }
 
-const WIND_SEGMENTS = [
+const windSegments = (hours: WindMaxHours) => [
   { value: "speed", label: "Mittelwind" },
   { value: "gust", label: "Böen" },
-  { value: "max", label: "Stärkste Böen 24 h" },
+  { value: "max", label: `Stärkste Böen ${hours} h` },
 ] as const;
 
 function WindMapInner({
@@ -1051,9 +1051,13 @@ function WindMapInner({
   const [arrowsOn, setArrowsOn] = useState(false);
   const [legendOpen, setLegendOpen] = useState(false);
   const [maxOn, setMaxOn] = useState(false);
+  const [maxHours, setMaxHours] = useState<WindMaxHours>(24);
   const [measure, setMeasure] = useState<WindMeasure>("gust");
   const cursorRef = useRef<WindCursor>({ idx: 0, progress: 0 });
-  useEffect(() => { if (new URLSearchParams(window.location.search).get("max") === "1") setMaxOn(true); }, []);
+  useEffect(() => {
+    const hours = parseWindMaxHours(new URLSearchParams(window.location.search).get("max"));
+    if (hours) { setMaxHours(hours); setMaxOn(true); }
+  }, []);
   // Ticker-Vorschau (clean=1): Windpfeile immer zeigen, da keine Knöpfe sichtbar sind.
   useEffect(() => { if (new URLSearchParams(window.location.search).get("clean") === "1") setArrowsOn(true); }, []);
   const [mapInst, setMapInst] = useState<L.Map | null>(null);
@@ -1129,10 +1133,10 @@ function WindMapInner({
   const nextFrame = playing && idx !== null && currentFrame
     ? frames[idx + 1] ?? null
     : null;
-  // Maximalböen: pro Gitterpunkt die stärkste Böe der nächsten 24 h aus dem Modell.
+  // Maximalböen: pro Gitterpunkt die stärkste Böe im gewählten Zeitraum aus dem Modell.
   const maxFrame = useMemo<WindFrame | null>(() => {
-    return maximumWindFrame(frames, Date.now());
-  }, [frames]);
+    return maximumWindFrame(frames, Date.now(), maxHours);
+  }, [frames, maxHours]);
   const showMax = maxOn && maxFrame !== null && measure === "gust";
   const fluid = tabs && !snapshot;
   const showFlow = !showMax;
@@ -1144,7 +1148,7 @@ function WindMapInner({
         <SegmentBar
           label="Windart"
           value={measure === "speed" ? "speed" : maxOn ? "max" : "gust"}
-          options={WIND_SEGMENTS}
+          options={windSegments(maxHours)}
           onChange={(next) => {
             setMeasure(next === "speed" ? "speed" : "gust");
             if (next !== "speed") setMaxOn(next === "max");
@@ -1288,13 +1292,13 @@ function WindMapInner({
             maxOn ? "bg-[#2561a1] text-white" : "bg-white/90 text-neutral-800",
           )}
         >
-          {maxOn ? "Stärkste Böen nächste 24 h" : "Stärkste Böen 24 h"}
+          {maxOn ? `Stärkste Böen nächste ${maxHours} h` : `Stärkste Böen ${maxHours} h`}
         </button>}
 
         {legendOpen && (
           <div data-map-legend aria-label="Windlegende" className="map-legend-glass wind-legend absolute right-[3.75rem] top-3 z-[450] w-44 max-w-[calc(100%-5rem)] p-3">
             <div className="mb-2 flex items-center justify-between">
-              <span className="text-[13px] font-semibold">{showMax ? "Stärkste Böen 24 h · km/h" : measure === "speed" ? "Mittelwind km/h" : "Böen km/h"}</span>
+              <span className="text-[13px] font-semibold">{showMax ? `Stärkste Böen ${maxHours} h · km/h` : measure === "speed" ? "Mittelwind km/h" : "Böen km/h"}</span>
               <button
                 type="button"
                 aria-label="Legende schliessen"

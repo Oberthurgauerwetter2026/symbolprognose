@@ -5,7 +5,7 @@ import { MarkerPill, markerSize, pillValues, spotMarkerPosition } from '@/compon
 import warnRegions from '@/data/preview-warn-regions.json';
 import { SPOTS } from '@/data/spots';
 import { regionForecastQuery, satelliteManifestQuery, sumsPreviewQuery, windFramesQuery } from '@/lib/map-queries';
-import { maximumWindFrame } from '@/lib/wind-max';
+import { maximumWindFrame, type WindMaxHours } from '@/lib/wind-max';
 import { mercatorRadius, useLivePosition } from '@/lib/live-position';
 import { getPointRadarFrames } from '@/lib/point-nowcast.functions';
 import { stationColor, stationTextColor } from '@/lib/station-colors';
@@ -125,14 +125,14 @@ export function RadarPreview() {
 }
 
 /** Böen-Farbfläche und Windpfeile der aktuellen Stunde. */
-export function WindPreview({ maximum = false }: { maximum?: boolean } = {}) {
+export function WindPreview({ maximum = false, hours = 24 }: { maximum?: boolean; hours?: WindMaxHours } = {}) {
   const view = PREVIEW_VIEWS.wind;
   const getNow = useServerFn(getWindNow);
   const wind = useQuery({ queryKey: ['wind-now'], queryFn: () => getNow(), staleTime: 5 * 60_000, refetchInterval: 10 * 60_000, enabled: !maximum });
   const forecast = useQuery({ ...windFramesQuery(), enabled: maximum });
   const field = useRef<HTMLCanvasElement>(null);
   const arrows = useRef<HTMLCanvasElement>(null);
-  const maxFrame = maximum && forecast.data ? maximumWindFrame(forecast.data.frames, Date.now()) : null;
+  const maxFrame = maximum && forecast.data ? maximumWindFrame(forecast.data.frames, Date.now(), hours) : null;
   const data = maximum ? (maxFrame && forecast.data ? { ...maxFrame, gridLat: forecast.data.gridLat, gridLon: forecast.data.gridLon } : null) : wind.data;
   useEffect(() => {
     if (!data) return;

@@ -37,8 +37,11 @@ test("alle 16 Summenkarten behalten Niederschlagsart, Zeitraum und Stunden in de
 test("Wind öffnet die interaktive Windkarte statt eines alten WordPress-Artikels", () => {
   assert.equal(destination("wind"), "https://oberthurgauer-wetter.lovable.app/karten/wind");
 });
-test("Maximalböen behalten die 24-h-Ansicht", () => {
-  assert.equal(destination("wind-max"), "https://oberthurgauer-wetter.lovable.app/karten/wind?max=1");
+test("Maximalböen behalten den gewählten Zeitraum", () => {
+  for (const h of [12, 24, 48, 72]) {
+    const id = h === 24 ? "wind-max" : `wind-max-${h}`;
+    assert.equal(destination(id), `https://oberthurgauer-wetter.lovable.app/karten/wind?max=${h}`);
+  }
 });
 test("Bodendruck öffnet dieselbe Karte wie die Vorschau statt einer anderen Frontenanalyse", () => {
   assert.equal(destination("bodendruck"), "https://oberthurgauer-wetter.lovable.app/karten/bodendruck");

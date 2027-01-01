@@ -11,6 +11,16 @@ const W = [12, 24, 48, 72] as const;
 const sums = (m: "rain" | "snow", p: "past" | "future", name: string, hint: string): TickerProduct[] =>
   W.map((h) => ({ id: `${m}-${p}-${h}`, label: `${name} ${h} h`, group: `${name}`, path: `/karten/niederschlag?p=${p}&m=${m}&h=${h}`, embed: `/vorschau/niederschlag?p=${p}&m=${m}&h=${h}&clean=1`, hint }));
 
+const windMaximums = (): TickerProduct[] =>
+  W.map((h) => ({
+    id: h === 24 ? "wind-max" : `wind-max-${h}`,
+    label: `Stärkste Böen nächste ${h} h`,
+    group: "Stärkste Böen",
+    path: `/karten/wind?max=${h}`,
+    embed: `/vorschau/wind?clean=1&max=${h}`,
+    hint: "z. B. Säntis bis 110 km/h",
+  }));
+
 /** Alle Karten aus allen Projekten. Pfade mit https:// verlinken direkt in andere Projekte. */
 export const TICKER_PRODUCTS: TickerProduct[] = [
   ...sums("rain", "past", "Regensumme gefallen", "z. B. bis 18 mm"),
@@ -21,7 +31,7 @@ export const TICKER_PRODUCTS: TickerProduct[] = [
   { id: "radar", label: "Radar", group: "Karten", path: "/karten/radar", embed: "/vorschau/radar?clean=1",  hint: "z. B. Schauer ziehen ostwärts" },
   { id: "temperatur", label: "Regionskarte", group: "Karten", path: "/karten/region", embed: "/embed/region?clean=1", hint: "z. B. Amriswil −3.4 °C" },
   { id: "wind", label: "Wind", group: "Karten", path: "/karten/wind", embed: "/vorschau/wind?clean=1", hint: "z. B. Böen bis 75 km/h" },
-  { id: "wind-max", label: "Stärkste Böen nächste 24 h", group: "Karten", path: "/karten/wind?max=1", embed: "/vorschau/wind?clean=1&max=1", hint: "z. B. Säntis bis 110 km/h" },
+  ...windMaximums(),
   { id: "satellit", label: "Satellitenbild", group: "Karten", path: "/karten/satellit", embed: "/vorschau/satellit-loop?clean=1",  hint: "z. B. Hochnebel bis 900 m" },
   { id: "bodendruck", label: "Bodendruck", group: "Karten", path: "/karten/bodendruck", image: "/api/public/maps/europe-pressure.svg", hint: "z. B. Tief über der Nordsee" },
   { id: "warnungen", label: "Warnungen", group: "Karten", path: "/karten/warnungen", embed: "/vorschau/warnungen?clean=1",  site: WEB + "/karten/warnungen", hint: "z. B. Stufe 2 Glätte" },

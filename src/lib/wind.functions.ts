@@ -5,16 +5,16 @@ import { getOpenMeteoCache } from "./openmeteo-cache.server";
 /**
  * Windprognose-Frames für die Region Oberthurgau.
  * Quelle: ICON-CH1 hourly (`phase1`) für +0…+33 h, danach nahtlos
- * ICON-CH2 hourly (`phase2`) bis +48 h. Kein icon_seamless mehr — der
+ * ICON-CH2 hourly (`phase2`) bis +72 h. Kein icon_seamless mehr — der
  * Übergang ist deterministisch auf den MeteoSchweiz-CH-Stack festgenagelt.
  *
- * Horizont: +0 … +48 h, stündlich. Keine Messdaten.
+ * Horizont: +0 … +72 h, stündlich. Keine Messdaten.
  */
 
 const BBOX = { minLat: 46.6, maxLat: 48.6, minLon: 7.4, maxLon: 11.6 } as const;
 const GRID_LON = 36;
 const GRID_LAT = 22;
-const FORECAST_HOURS = 48;
+const FORECAST_HOURS = 72;
 
 export interface WindFrame {
   /** ISO UTC */

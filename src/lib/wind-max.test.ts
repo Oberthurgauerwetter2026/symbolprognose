@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { maximumWindFrame } from './wind-max';
+import { maximumWindFrame, parseWindMaxHours } from './wind-max';
 import type { WindFrame } from './wind.functions';
 
 const now = Date.parse('2027-01-01T08:28:00Z');
@@ -35,5 +35,27 @@ describe('next 24 hours of gusts', () => {
       frame('2027-01-01T09:00:00Z', [35, 45]),
       frame('2027-01-01T10:00:00Z', [Infinity, NaN]),
     ], now)?.gust).toEqual([35, 45]);
+  });
+});
+describe('selectable maximum windows', () => {
+  it('uses the requested 12, 48 and 72 hour windows', () => {
+    const frames = [
+      frame('2027-01-01T08:00:00Z', [10, 10]),
+      frame('2027-01-01T20:00:00Z', [20, 20]),
+      frame('2027-01-01T21:00:00Z', [30, 30]),
+      frame('2027-01-03T08:00:00Z', [40, 40]),
+      frame('2027-01-04T08:00:00Z', [50, 50]),
+      frame('2027-01-04T09:00:00Z', [60, 60]),
+    ];
+    expect(maximumWindFrame(frames, now, 12)?.gust).toEqual([20, 20]);
+    expect(maximumWindFrame(frames, now, 48)?.gust).toEqual([40, 40]);
+    expect(maximumWindFrame(frames, now, 72)?.gust).toEqual([50, 50]);
+  });
+
+  it('accepts the four ticker windows and the legacy max=1 value', () => {
+    expect([12, 24, 48, 72].map((h) => parseWindMaxHours(String(h)))).toEqual([12, 24, 48, 72]);
+    expect(parseWindMaxHours('1')).toBe(24);
+    expect(parseWindMaxHours('47')).toBeNull();
+    expect(parseWindMaxHours('0')).toBeNull();
   });
 });

@@ -7,6 +7,7 @@ import { LivePreview } from "@/components/live-preview";
 import { RadarPreview, RegionPreview, SatellitePreview, WindPreview, WarningPreview } from "@/components/tile-previews";
 import { useQuery } from "@tanstack/react-query";
 import { warningsQuery } from "@/lib/map-queries";
+import { parseWindMaxHours } from "@/lib/wind-max";
 import { firstTickerProduct, productById, productIds, productPreview, productUrl, widgetSplit, WIDGET_VISIBLE, type TickerArticle, type TickerProduct } from "@/lib/ticker";
 import type { TickerPost } from "@/lib/ticker.functions";
 
@@ -87,15 +88,22 @@ function WarningThumb() {
 
 function MapThumb({ product }: { product: TickerProduct }) {
   const preview = productPreview(product);
+  const maxHours = product.id === "wind-max"
+    ? 24
+    : product.id.startsWith("wind-max-")
+      ? parseWindMaxHours(product.id.slice("wind-max-".length))
+      : null;
   let content;
-  switch (product.id) {
-    case "wind": content = <WindPreview />; break;
-    case "wind-max": content = <WindPreview maximum />; break;
-    case "radar": content = <RadarPreview />; break;
-    case "temperatur": content = <RegionPreview />; break;
-    case "satellit": content = <SatellitePreview />; break;
-    case "warnungen": content = <WarningThumb />; break;
-    default: content = preview?.kind === "frame" ? <LivePreview src={preview.src} title={product.label} /> : null;
+  if (product.id === "wind") content = <WindPreview />;
+  else if (maxHours) content = <WindPreview maximum hours={maxHours} />;
+  else {
+    switch (product.id) {
+      case "radar": content = <RadarPreview />; break;
+      case "temperatur": content = <RegionPreview />; break;
+      case "satellit": content = <SatellitePreview />; break;
+      case "warnungen": content = <WarningThumb />; break;
+      default: content = preview?.kind === "frame" ? <LivePreview src={preview.src} title={product.label} /> : null;
+    }
   }
   if (!content) return null;
   return <span role="img" aria-label={`Vorschau: ${product.label}`} data-ticker-map-thumb={product.id}
