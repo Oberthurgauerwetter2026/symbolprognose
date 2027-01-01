@@ -19,7 +19,7 @@ describe("articleRef", () => {
 });
 const now = Date.parse("2026-11-13T20:00:00Z");
 describe("firstTickerProduct", () => {
-  it("zeigt bei mehreren Karten ausschliesslich die erste in der beigefügten Reihenfolge", () => {
+  it("wählt für das kleine Vorschaubild die erste Karte in der beigefügten Reihenfolge", () => {
     assert.equal(firstTickerProduct("wind-max,radar,bodendruck")?.id, "wind-max");
     assert.equal(firstTickerProduct("radar,wind-max,bodendruck")?.id, "radar");
   });

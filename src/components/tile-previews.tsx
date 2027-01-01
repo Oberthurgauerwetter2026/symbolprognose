@@ -4,7 +4,8 @@ import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode 
 import { MarkerPill, markerSize, pillValues, spotMarkerPosition } from '@/components/region-marker';
 import warnRegions from '@/data/preview-warn-regions.json';
 import { SPOTS } from '@/data/spots';
-import { regionForecastQuery, satelliteManifestQuery, sumsPreviewQuery } from '@/lib/map-queries';
+import { regionForecastQuery, satelliteManifestQuery, sumsPreviewQuery, windFramesQuery } from '@/lib/map-queries';
+import { maximumWindFrame } from '@/lib/wind-max';
 import { mercatorRadius, useLivePosition } from '@/lib/live-position';
 import { getPointRadarFrames } from '@/lib/point-nowcast.functions';
 import { stationColor, stationTextColor } from '@/lib/station-colors';
@@ -124,13 +125,15 @@ export function RadarPreview() {
 }
 
 /** Böen-Farbfläche und Windpfeile der aktuellen Stunde. */
-export function WindPreview() {
+export function WindPreview({ maximum = false }: { maximum?: boolean } = {}) {
   const view = PREVIEW_VIEWS.wind;
   const getNow = useServerFn(getWindNow);
-  const wind = useQuery({ queryKey: ['wind-now'], queryFn: () => getNow(), staleTime: 5 * 60_000, refetchInterval: 10 * 60_000 });
+  const wind = useQuery({ queryKey: ['wind-now'], queryFn: () => getNow(), staleTime: 5 * 60_000, refetchInterval: 10 * 60_000, enabled: !maximum });
+  const forecast = useQuery({ ...windFramesQuery(), enabled: maximum });
   const field = useRef<HTMLCanvasElement>(null);
   const arrows = useRef<HTMLCanvasElement>(null);
-  const data = wind.data;
+  const maxFrame = maximum && forecast.data ? maximumWindFrame(forecast.data.frames, Date.now()) : null;
+  const data = maximum ? (maxFrame && forecast.data ? { ...maxFrame, gridLat: forecast.data.gridLat, gridLon: forecast.data.gridLon } : null) : wind.data;
   useEffect(() => {
     if (!data) return;
     paint(field.current, renderWindStill(data, view, OUT_W, outH(view)), OUT_W, outH(view));
@@ -154,7 +157,7 @@ export function WindPreview() {
       ctx.stroke();
     }
   }, [data]);
-  const missing = wind.isError || (wind.isSuccess && !data);
+  const missing = maximum ? forecast.isError || (forecast.isSuccess && !data) : wind.isError || (wind.isSuccess && !data);
   return <Frame view={view} note={missing ? 'Winddaten momentan nicht verfügbar' : null}>
     <canvas ref={field} className={LAYER} style={{ opacity: 0.55 }} />
     <canvas ref={arrows} className={LAYER} />

@@ -3,6 +3,10 @@ import { Link } from "@tanstack/react-router";
 import { LikeButton } from "@/components/likes";
 import { ChevronDown, ArrowUpRight, Info, Camera, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { LivePreview } from "@/components/live-preview";
+import { RadarPreview, RegionPreview, SatellitePreview, WindPreview, WarningPreview } from "@/components/tile-previews";
+import { useQuery } from "@tanstack/react-query";
+import { warningsQuery } from "@/lib/map-queries";
 import { firstTickerProduct, productById, productIds, productPreview, productUrl, widgetSplit, WIDGET_VISIBLE, type TickerArticle, type TickerProduct } from "@/lib/ticker";
 import type { TickerPost } from "@/lib/ticker.functions";
 
@@ -55,11 +59,7 @@ export function ProductPreview({ product, className = "" }: { product: TickerPro
 }
 
 function ProductChip({ post }: { post: TickerPost }) {
-  const first = firstTickerProduct(post.product);
-  return <>
-    {first && <ProductPreview key={first.id} product={first} />}
-    {productIds(post.product).map((id) => <OneProduct key={id} id={id} post={post} />)}
-  </>;
+  return <>{productIds(post.product).map((id) => <OneProduct key={id} id={id} post={post} />)}</>;
 }
 
 function OneProduct({ id, post }: { id: string; post: TickerPost }) {
@@ -67,6 +67,7 @@ function OneProduct({ id, post }: { id: string; post: TickerPost }) {
   if (!p) return null;
   return (
     <div className="mt-2">
+    <ProductPreview product={p} />
     <a href={productUrl(p)} target="_blank" rel="noopener"
       className="mt-2 flex items-center justify-between gap-3 rounded-xl bg-ticker-foreground/10 px-3 py-2 text-sm transition-colors hover:bg-ticker-foreground/15">
       <span className="min-w-0">
@@ -79,13 +80,37 @@ function OneProduct({ id, post }: { id: string; post: TickerPost }) {
   );
 }
 
+function WarningThumb() {
+  const warnings = useQuery(warningsQuery());
+  return <WarningPreview warnings={warnings.data?.warnings ?? []} />;
+}
+
+function MapThumb({ product }: { product: TickerProduct }) {
+  const preview = productPreview(product);
+  let content;
+  switch (product.id) {
+    case "wind": content = <WindPreview />; break;
+    case "wind-max": content = <WindPreview maximum />; break;
+    case "radar": content = <RadarPreview />; break;
+    case "temperatur": content = <RegionPreview />; break;
+    case "satellit": content = <SatellitePreview />; break;
+    case "warnungen": content = <WarningThumb />; break;
+    default: content = preview?.kind === "frame" ? <LivePreview src={preview.src} title={product.label} /> : null;
+  }
+  if (!content) return null;
+  return <span role="img" aria-label={`Vorschau: ${product.label}`} data-ticker-map-thumb={product.id}
+    className="pointer-events-none relative block h-10 w-10 shrink-0 overflow-hidden rounded-lg ring-1 ring-ticker-foreground/25">
+    {content}
+  </span>;
+}
+
 function Thumb({ post }: { post: TickerPost }) {
   const p = firstTickerProduct(post.product);
   const v = p ? productPreview(p) : null;
   if (post.image && post.video) return <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-ticker-foreground/15 text-ticker-foreground/80" aria-label="Video"><Play className="h-4 w-4 fill-current" /></span>;
   const src = post.image ?? post.article?.cover ?? (v?.kind === "image" ? v.src : null);
   if (src) return <img src={src} alt="" decoding="async" className="h-10 w-10 shrink-0 rounded-lg object-cover ring-1 ring-ticker-foreground/25" />;
-  if (p) return <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-ticker-foreground/15 text-[9px] font-semibold uppercase leading-tight text-ticker-foreground/80 text-center">Karte</span>;
+  if (p) return <MapThumb product={p} />;
   return null;
 }
 
