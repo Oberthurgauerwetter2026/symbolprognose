@@ -87,6 +87,9 @@ async def main():
             page = await ctx.new_page()
             if name in LAYOUT_CSS:
                 await page.add_init_script("document.addEventListener('DOMContentLoaded',()=>{const s=document.createElement('style');s.textContent=%s;document.head.appendChild(s)})" % json.dumps(LAYOUT_CSS[name]))
+            if name == "satellite":
+                # Vermessen wird an Live-Kacheln: ohne gespeicherte Bilder fällt die Karte darauf zurück.
+                await page.route("**/api/public/satellite/frame**", lambda route: route.abort())
             await page.goto(ORIGIN + path)
             await expect(page.locator(".leaflet-tile-loaded").first).to_be_visible(timeout=30000)
             await expect(page.locator(".leaflet-tile-pane img.leaflet-tile:not(.leaflet-tile-loaded)")).to_have_count(0, timeout=30000)

@@ -23,6 +23,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { cn } from "@/lib/utils";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { SegmentBar } from "@/components/maps/segment-bar";
+import { SatelliteImageStack } from "@/components/maps/satellite-image-stack";
 import switzerlandData from "@/data/switzerland.json";
 import {
   SATELLITE_REGIONS,
@@ -301,6 +302,7 @@ function FrameStack({
   onOutage,
   noSupersample = false,
   lowMemory = false,
+  retainLoaded = false,
   mountedLoadedRef,
 }: {
   provider: "eumetsat-wms" | "gibs-wmts";
@@ -314,6 +316,8 @@ function FrameStack({
   onOutage?: (outage: boolean) => void;
   noSupersample?: boolean;
   lowMemory?: boolean;
+  /** Einmal geladene Zeitschritte montiert lassen (App-Seite). */
+  retainLoaded?: boolean;
   /** Aktuell montierte + geladene Zeitschritte (für Autoplay-Sprünge). */
   mountedLoadedRef?: React.MutableRefObject<Set<number>>;
 }) {
@@ -378,6 +382,8 @@ function FrameStack({
     let inFlight = 0;
     let failStreak = 0;
     let anySuccess = false;
+    // Bis das erste Bild beantwortet ist, läuft nur diese eine Anfrage.
+    let firstSettled = false;
     let queue: number[] = [];
     const retries = new Map<number, number>();
     const timers = new Set<number>();
@@ -385,7 +391,7 @@ function FrameStack({
     /** Nächste Plätze der Warteschlange füllen. */
     const pump = () => {
       if (cancelled) return;
-      while (inFlight < MAX_IN_FLIGHT && queue.length > 0) {
+      while (inFlight < (firstSettled ? MAX_IN_FLIGHT : 1) && queue.length > 0) {
         const next = queue.shift()!;
         mountFrame(next);
       }
@@ -410,6 +416,7 @@ function FrameStack({
     const settle = (i: number, loaded: boolean) => {
       if (cancelled) return;
       inFlight = Math.max(0, inFlight - 1);
+      firstSettled = true;
       if (loaded) {
         anySuccess = true;
         failStreak = 0;
@@ -532,7 +539,7 @@ function FrameStack({
       const keep = new Set<number>();
       for (let d = -back; d <= ahead; d++) keep.add(wrap(c + d));
       for (let i = 0; i < n; i++) {
-        if (!shouldRetainSatelliteFrame(keep.has(i), everLoadedRef.current.has(i), lowMemory)) {
+        if (!shouldRetainSatelliteFrame(keep.has(i), everLoadedRef.current.has(i), retainLoaded)) {
           unmountFrame(i);
         }
       }
@@ -573,7 +580,7 @@ function FrameStack({
     };
 
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [map, provider, effectiveLayer, tileMatrixSet, framesKey, clampedInitialIndex, noSupersample, lowMemory]);
+  }, [map, provider, effectiveLayer, tileMatrixSet, framesKey, clampedInitialIndex, noSupersample, lowMemory, retainLoaded]);
 
   // Fenster mitziehen; Sichtbarkeit erst wenn der Ziel-Frame geladen ist.
   useEffect(() => {
@@ -676,6 +683,11 @@ function SatelliteMapInner({
 
 
   const frames = useMemo(() => data?.frames ?? [], [data]);
+  // Vorgeladene Bilder nutzen; lässt sich keines laden, Live-Kacheln nehmen.
+  const newestImage = frames[frames.length - 1]?.images?.wide ?? null;
+  const [brokenImage, setBrokenImage] = useState<string | null>(null);
+  const imageBounds =
+    newestImage && newestImage !== brokenImage && frames.every((f) => f.images) ? data?.imageBounds : undefined;
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [speedMs, setSpeedMs] = useState(500);
@@ -691,7 +703,9 @@ function SatelliteMapInner({
   const loadedSet = useMemo(() => new Set(loadedIdx), [loadedIdx]);
   // Erst abspielen, wenn genügend Zeitschritte da sind — sonst blitzen leere
   // Bilder durch.
-  const ready = total > 0 && loaded >= Math.max(2, Math.ceil(total / 3));
+  // Das Handy lädt live nur ein kleines Fenster: nie mehr verlangen, als darin Platz hat.
+  const frameWindow = lowMemory ? LOW_MEMORY_WINDOW_BACK + LOW_MEMORY_WINDOW_AHEAD + 1 : total;
+  const ready = total > 0 && loaded >= Math.max(2, Math.min(frameWindow, Math.ceil(total / 3)));
 
 
   const lastTimeRef = useRef<string | null>(null);
@@ -944,7 +958,20 @@ function SatelliteMapInner({
           className="absolute inset-0 z-0 bg-black"
         >
           <FlyToRegion regionId={regionId} loop={loop} />
-          {frames.length > 0 && (
+          {imageBounds ? (
+            <SatelliteImageStack
+              key={`${regionId}-${reloadKey}`}
+              frames={frames}
+              imageBounds={imageBounds}
+              activeIndex={safeIndex}
+              onProgress={setLoadedIdx}
+              onBroken={() => {
+                setBrokenImage(newestImage);
+                setLoadedIdx([]);
+              }}
+              mountedLoadedRef={mountedLoadedRef}
+            />
+          ) : frames.length > 0 && (
             <FrameStack
               key={`${regionId}-${layer}-${reloadKey}`}
               provider={data?.provider ?? region.provider ?? "eumetsat-wms"}
@@ -956,8 +983,9 @@ function SatelliteMapInner({
               initialIndex={safeInitialIndex}
               onProgress={(indices) => setLoadedIdx(indices)}
               onOutage={setOutage}
-              noSupersample={loop || lowMemory}
+              noSupersample={loop || tabs}
               lowMemory={lowMemory}
+              retainLoaded={tabs}
               mountedLoadedRef={mountedLoadedRef}
             />
           )}

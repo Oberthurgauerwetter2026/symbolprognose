@@ -1,3 +1,7 @@
+## Satellitenbild: schnell öffnen ohne Stocken
+- [x] Bilder zentral vorladen (parallel zum Radar-Import) und als ein Bild je Zeitschritt anzeigen; Rückfall auf direkte Abfrage, zuerst das neuste Bild; Handy-Wiedergabe startet auch im Rückfall.
+- [x] 4 Import- und 9 Karten-Tests grün; echte EUMETSAT-Bilder lokal geholt; Browser 402/1280/1920 px und Startseiten-Kachel geprüft. Erster echter Importlauf und iPhone nicht geprüft; nicht veröffentlicht.
+
 ## Lokalprognose: flüssiger Stundenverlauf mit Zusatzanzeigen
 - [x] Spaltenpositionen bis zur Grössenänderung merken, unveränderte Scroll-Schatten nicht neu zeichnen, gemeinsame Gitterlinien und einen gemeinsamen Niederschlags-Hinweisgeber verwenden; Wetterwerte und Vorschauen unverändert.
 - [x] Browser 402/1280 px mit beiden Zusatzanzeigen: Spaltenmessungen beim gleichen Wischen von 5820 auf 60 reduziert; 537 weniger Elemente. Tageswechsel vorwärts/rückwärts, Grössenwechsel, Schalter und Tastatur geprüft; zehn Tests grün, Niederschlagswerte und bisherige Vorschau unverändert, Build OK. Echtes iPhone nicht geprüft; nicht veröffentlicht.

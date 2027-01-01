@@ -79,6 +79,7 @@ import { Route as ApiPublicMchIngestTriggerRouteImport } from './routes/api/publ
 import { Route as ApiPublicOpenmeteoIngestTriggerRouteImport } from './routes/api/public/openmeteo/ingest-trigger'
 import { Route as ApiPublicRadarIngestTriggerRouteImport } from './routes/api/public/radar/ingest-trigger'
 import { Route as ApiPublicRadarProxyRouteImport } from './routes/api/public/radar/proxy'
+import { Route as ApiPublicSatelliteFrameRouteImport } from './routes/api/public/satellite/frame'
 import { Route as ApiPublicSnapshotMapRouteImport } from './routes/api/public/snapshot/$map'
 import { Route as ApiPublicStationsMirrorRouteImport } from './routes/api/public/stations/mirror'
 import { Route as ApiPublicStationsRecentRouteImport } from './routes/api/public/stations/recent'
@@ -448,6 +449,11 @@ const ApiPublicRadarProxyRoute = ApiPublicRadarProxyRouteImport.update({
   path: '/api/public/radar/proxy',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicSatelliteFrameRoute = ApiPublicSatelliteFrameRouteImport.update({
+  id: '/api/public/satellite/frame',
+  path: '/api/public/satellite/frame',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicSnapshotMapRoute = ApiPublicSnapshotMapRouteImport.update({
   id: '/api/public/snapshot/$map',
   path: '/api/public/snapshot/$map',
@@ -558,6 +564,7 @@ export interface FileRoutesByFullPath {
   '/api/public/openmeteo/ingest-trigger': typeof ApiPublicOpenmeteoIngestTriggerRoute
   '/api/public/radar/ingest-trigger': typeof ApiPublicRadarIngestTriggerRoute
   '/api/public/radar/proxy': typeof ApiPublicRadarProxyRoute
+  '/api/public/satellite/frame': typeof ApiPublicSatelliteFrameRoute
   '/api/public/snapshot/$map': typeof ApiPublicSnapshotMapRoute
   '/api/public/stations/mirror': typeof ApiPublicStationsMirrorRoute
   '/api/public/stations/recent': typeof ApiPublicStationsRecentRoute
@@ -637,6 +644,7 @@ export interface FileRoutesByTo {
   '/api/public/openmeteo/ingest-trigger': typeof ApiPublicOpenmeteoIngestTriggerRoute
   '/api/public/radar/ingest-trigger': typeof ApiPublicRadarIngestTriggerRoute
   '/api/public/radar/proxy': typeof ApiPublicRadarProxyRoute
+  '/api/public/satellite/frame': typeof ApiPublicSatelliteFrameRoute
   '/api/public/snapshot/$map': typeof ApiPublicSnapshotMapRoute
   '/api/public/stations/mirror': typeof ApiPublicStationsMirrorRoute
   '/api/public/stations/recent': typeof ApiPublicStationsRecentRoute
@@ -717,6 +725,7 @@ export interface FileRoutesById {
   '/api/public/openmeteo/ingest-trigger': typeof ApiPublicOpenmeteoIngestTriggerRoute
   '/api/public/radar/ingest-trigger': typeof ApiPublicRadarIngestTriggerRoute
   '/api/public/radar/proxy': typeof ApiPublicRadarProxyRoute
+  '/api/public/satellite/frame': typeof ApiPublicSatelliteFrameRoute
   '/api/public/snapshot/$map': typeof ApiPublicSnapshotMapRoute
   '/api/public/stations/mirror': typeof ApiPublicStationsMirrorRoute
   '/api/public/stations/recent': typeof ApiPublicStationsRecentRoute
@@ -798,6 +807,7 @@ export interface FileRouteTypes {
     | '/api/public/openmeteo/ingest-trigger'
     | '/api/public/radar/ingest-trigger'
     | '/api/public/radar/proxy'
+    | '/api/public/satellite/frame'
     | '/api/public/snapshot/$map'
     | '/api/public/stations/mirror'
     | '/api/public/stations/recent'
@@ -877,6 +887,7 @@ export interface FileRouteTypes {
     | '/api/public/openmeteo/ingest-trigger'
     | '/api/public/radar/ingest-trigger'
     | '/api/public/radar/proxy'
+    | '/api/public/satellite/frame'
     | '/api/public/snapshot/$map'
     | '/api/public/stations/mirror'
     | '/api/public/stations/recent'
@@ -956,6 +967,7 @@ export interface FileRouteTypes {
     | '/api/public/openmeteo/ingest-trigger'
     | '/api/public/radar/ingest-trigger'
     | '/api/public/radar/proxy'
+    | '/api/public/satellite/frame'
     | '/api/public/snapshot/$map'
     | '/api/public/stations/mirror'
     | '/api/public/stations/recent'
@@ -1035,6 +1047,7 @@ export interface RootRouteChildren {
   ApiPublicOpenmeteoIngestTriggerRoute: typeof ApiPublicOpenmeteoIngestTriggerRoute
   ApiPublicRadarIngestTriggerRoute: typeof ApiPublicRadarIngestTriggerRoute
   ApiPublicRadarProxyRoute: typeof ApiPublicRadarProxyRoute
+  ApiPublicSatelliteFrameRoute: typeof ApiPublicSatelliteFrameRoute
   ApiPublicSnapshotMapRoute: typeof ApiPublicSnapshotMapRoute
   ApiPublicStationsMirrorRoute: typeof ApiPublicStationsMirrorRoute
   ApiPublicStationsRecentRoute: typeof ApiPublicStationsRecentRoute
@@ -1536,6 +1549,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicRadarProxyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/satellite/frame': {
+      id: '/api/public/satellite/frame'
+      path: '/api/public/satellite/frame'
+      fullPath: '/api/public/satellite/frame'
+      preLoaderRoute: typeof ApiPublicSatelliteFrameRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/snapshot/$map': {
       id: '/api/public/snapshot/$map'
       path: '/api/public/snapshot/$map'
@@ -1670,6 +1690,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicOpenmeteoIngestTriggerRoute: ApiPublicOpenmeteoIngestTriggerRoute,
   ApiPublicRadarIngestTriggerRoute: ApiPublicRadarIngestTriggerRoute,
   ApiPublicRadarProxyRoute: ApiPublicRadarProxyRoute,
+  ApiPublicSatelliteFrameRoute: ApiPublicSatelliteFrameRoute,
   ApiPublicSnapshotMapRoute: ApiPublicSnapshotMapRoute,
   ApiPublicStationsMirrorRoute: ApiPublicStationsMirrorRoute,
   ApiPublicStationsRecentRoute: ApiPublicStationsRecentRoute,

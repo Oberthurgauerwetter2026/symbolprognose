@@ -9,7 +9,8 @@ import { mercatorRadius, useLivePosition } from '@/lib/live-position';
 import { getPointRadarFrames } from '@/lib/point-nowcast.functions';
 import { stationColor, stationTextColor } from '@/lib/station-colors';
 import { formatStationValue, type StationExtreme } from '@/lib/station-extremes';
-import { PREVIEW_VIEWS, previewPoint, previewWmsBbox, renderRadarStill, renderSumsStill, renderWindStill, sampleGrid, mercatorLat, mercatorLon, type PreviewView } from '@/lib/tile-preview';
+import { PREVIEW_VIEWS, previewPoint, previewWmsBbox, renderRadarStill, renderSumsStill, renderWindStill, sampleGrid, mercatorLat, mercatorLon, mercatorX, mercatorY, type PreviewView } from '@/lib/tile-preview';
+import { satelliteImageVariant } from '@/lib/satellite-cache';
 import { LEVELS, slugifyRegion } from '@/lib/warnings-config';
 import type { WarningDTO } from '@/lib/warnings.functions';
 import { getWindNow } from '@/lib/wind.functions';
@@ -200,12 +201,28 @@ export function SatellitePreview() {
   const frames = manifest.data?.frames ?? [];
   const frame = frames[frames.length - 1 - back];
   useEffect(() => setBack(0), [frames[frames.length - 1]?.time]);
-  const src = manifest.data?.provider === 'eumetsat-wms' && frame
+  // Vorgeladenes Bild an seiner Kartenlage einpassen; sonst ein einzelner Live-Ausschnitt.
+  const imageBounds = manifest.data?.imageBounds;
+  const [cacheFailed, setCacheFailed] = useState(false);
+  const variant = imageBounds ? satelliteImageVariant([mercatorLon(view.x0), mercatorLat(view.y1), mercatorLon(view.x1), mercatorLat(view.y0)], imageBounds.compact) : null;
+  const stored = !cacheFailed && variant ? frame?.images?.[variant] : undefined;
+  let storedStyle: CSSProperties | undefined;
+  if (stored && imageBounds && variant) {
+    const [west, south, east, north] = imageBounds[variant];
+    const spanX = view.x1 - view.x0, spanY = view.y1 - view.y0;
+    storedStyle = {
+      left: `${((mercatorX(west) - view.x0) / spanX) * 100}%`,
+      top: `${((mercatorY(north) - view.y0) / spanY) * 100}%`,
+      width: `${((mercatorX(east) - mercatorX(west)) / spanX) * 100}%`,
+      height: `${((mercatorY(south) - mercatorY(north)) / spanY) * 100}%`,
+    };
+  }
+  const src = stored ?? (manifest.data?.provider === 'eumetsat-wms' && frame
     ? `https://view.eumetsat.int/geoserver/wms?service=WMS&request=GetMap&version=1.3.0&layers=${encodeURIComponent(manifest.data.layer)}&styles=&format=image%2Fjpeg&crs=EPSG%3A3857&width=${view.w}&height=${view.h}&bbox=${previewWmsBbox(view)}&time=${encodeURIComponent(frame.time)}&format_options=${encodeURIComponent('antialias:full;interpolation:bicubic')}`
-    : null;
+    : null);
   const missing = hydrated && (manifest.isError || (manifest.isSuccess && !src));
   return <Frame view={view} dark note={missing ? 'Satellitenbild momentan nicht verfügbar' : null}>
-    {hydrated && src && <img key={src} src={src} alt="" decoding="async" className={LAYER} onError={() => setBack(n => Math.min(n + 1, Math.max(0, frames.length - 1)))} />}
+    {hydrated && src && <img key={src} src={src} alt="" decoding="async" className={storedStyle ? 'pointer-events-none absolute max-w-none' : LAYER} style={storedStyle} onError={() => stored ? setCacheFailed(true) : setBack(n => Math.min(n + 1, Math.max(0, frames.length - 1)))} />}
   </Frame>;
 }
 

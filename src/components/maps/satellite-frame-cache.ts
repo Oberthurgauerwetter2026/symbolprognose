@@ -4,7 +4,7 @@ export function satelliteFrameOpacity(active: boolean, loaded: boolean): number 
 }
 
 /**
- * Auf dem Handy bleiben einmal geladene App-Zeitschritte montiert. Dadurch
+ * Auf der App-Seite bleiben einmal geladene Zeitschritte montiert. Dadurch
  * überstehen sie auch ein schnelles Hin- und Herziehen über das normale
  * Lade-Fenster hinaus; bestehende Einbettungen behalten ihre Speicherbremse.
  */

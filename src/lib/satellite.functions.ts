@@ -1,10 +1,19 @@
 import { createServerFn } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
+import {
+  parseSatelliteRegion,
+  satelliteFrameUrl,
+  usableSatelliteFrames,
+  type SatelliteImageBounds,
+  type SatelliteImages,
+} from "@/lib/satellite-cache";
+import { fetchSatelliteObject } from "@/lib/satellite-cache.server";
 
 /**
  * Satellitenbild-Animation auf Basis des offenen EUMETView WMS-Service.
  * Datenquelle: https://view.eumetsat.int/geoserver/wms (kein API-Key).
- * Frames werden serverseitig nur als Zeitachse berechnet (rollierend 5 h).
+ * Bilder kommen vorgeladen aus dem eigenen Speicher (scripts/ingest_satellite.py);
+ * fehlt er oder ist er veraltet, liefert die Zeitachse Live-Kacheln von EUMETSAT.
  */
 
 export type SatelliteRegionId =
@@ -88,6 +97,8 @@ export function getRegion(id: SatelliteRegionId): SatelliteRegion {
 export interface SatelliteFrame {
   time: string;
   label: string;
+  /** Vorgeladenes Bild je Ausschnittgrösse; fehlt bei Live-Kacheln. */
+  images?: SatelliteImages;
 }
 
 export interface SatelliteManifest {
@@ -99,6 +110,7 @@ export interface SatelliteManifest {
   source: string;
   frames: SatelliteFrame[];
   updatedAt: string;
+  imageBounds?: SatelliteImageBounds;
 }
 
 function totalHoursFor(_region: SatelliteRegion): number {
@@ -108,6 +120,30 @@ function totalHoursFor(_region: SatelliteRegion): number {
 function floorToStep(date: Date, stepMin: number): Date {
   const ms = stepMin * 60_000;
   return new Date(Math.floor(date.getTime() / ms) * ms);
+}
+
+function timeLabel(t: Date): string {
+  return `${String(t.getUTCHours()).padStart(2, "0")}:${String(t.getUTCMinutes()).padStart(2, "0")}`;
+}
+
+async function cachedFrames(
+  region: SatelliteRegionId,
+  live: SatelliteFrame[],
+): Promise<Pick<SatelliteManifest, "frames" | "imageBounds"> | null> {
+  const res = await fetchSatelliteObject("satellite/manifest.json", 30);
+  if (!res) return null;
+  const cached = parseSatelliteRegion(await res.json().catch(() => null), region);
+  if (!cached) return null;
+  const frames = usableSatelliteFrames(cached, live.map((f) => f.time));
+  if (!frames) return null;
+  return {
+    imageBounds: cached.bounds,
+    frames: frames.map((f) => ({
+      time: f.time,
+      label: timeLabel(new Date(f.time)),
+      images: { wide: satelliteFrameUrl(f.images.wide), compact: satelliteFrameUrl(f.images.compact) },
+    })),
+  };
 }
 
 function buildFrames(region: SatelliteRegion, now: Date): SatelliteFrame[] {
@@ -134,9 +170,7 @@ function buildFrames(region: SatelliteRegion, now: Date): SatelliteFrame[] {
   const frames: SatelliteFrame[] = [];
   for (let i = count - 1; i >= 0; i--) {
     const t = new Date(latest.getTime() - i * region.stepMinutes * 60_000);
-    const hh = String(t.getUTCHours()).padStart(2, "0");
-    const mm = String(t.getUTCMinutes()).padStart(2, "0");
-    frames.push({ time: t.toISOString(), label: `${hh}:${mm}` });
+    frames.push({ time: t.toISOString(), label: timeLabel(t) });
   }
   return frames;
 }
@@ -147,6 +181,8 @@ export const getSatelliteManifest = createServerFn({ method: "GET" })
     const region = getRegion(data.region);
     const now = new Date();
     setResponseHeader("Cache-Control", "public, max-age=60");
+    const live = buildFrames(region, now);
+    const cached = await cachedFrames(region.id, live);
     return {
       region: region.id,
       provider: region.provider ?? "eumetsat-wms",
@@ -154,7 +190,8 @@ export const getSatelliteManifest = createServerFn({ method: "GET" })
       fallbackLayer: region.fallbackLayer,
       tileMatrixSet: region.tileMatrixSet,
       source: region.source,
-      frames: buildFrames(region, now),
+      frames: live,
+      ...cached,
       updatedAt: now.toISOString(),
     };
   });
