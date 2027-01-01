@@ -980,16 +980,21 @@ function WindHoverTooltip({
     <div
       ref={tipRef}
       role="tooltip"
-      className="pointer-events-none absolute z-[460] rounded-md bg-white/95 px-2 py-1.5 text-[11px] font-medium shadow-md ring-1 ring-black/5"
+      className={maximum
+        ? "pointer-events-none absolute z-[460] flex items-center gap-1.5 whitespace-nowrap rounded-md bg-card/95 px-2.5 py-1 text-xs font-semibold tabular-nums text-card-foreground shadow-md ring-1 ring-border backdrop-blur-md"
+        : "pointer-events-none absolute z-[460] rounded-md bg-white/95 px-2 py-1.5 text-[11px] font-medium shadow-md ring-1 ring-black/5"}
       style={{
         left: xRight ? info.x - 12 : info.x + 12,
         top: yBottom ? info.y - 8 : info.y + 12,
         transform: xRight ? "translateX(-100%)" : undefined,
       }}
     >
-      <div className="font-semibold text-neutral-900">
-        {maximum ? "Stärkste Böen 24 h" : "Böen"} {Math.round(gust)} km/h
-      </div>
+      {maximum ? <>
+        <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: `rgb(${windColor(gust).join(",")})` }} />
+        {Math.round(gust)} km/h
+      </> : <div className="font-semibold text-neutral-900">
+        Böen {Math.round(gust)} km/h
+      </div>}
       {!maximum && <div className="text-neutral-600">
         Mittel {Math.round(speed)} km/h · {dirCardinal(dir)} ({Math.round(dir)}°)
       </div>}
