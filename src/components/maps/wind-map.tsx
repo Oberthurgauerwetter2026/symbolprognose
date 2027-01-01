@@ -33,6 +33,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 import { FilmstripTimeline } from "./filmstrip-timeline";
 import { WIND_SCALE, windColor } from "@/lib/wind-scale";
+import { maximumWindFrame } from "@/lib/wind-max";
 
 const BRAND = "#2561a1";
 const REGION = regionData as unknown as FeatureCollection;
@@ -399,6 +400,9 @@ function WindColorOverlay({
 
   // Frame-Canvas-Cache: pro Frame einmal rendern, danach nur blitten.
   const cacheRef = useRef<Map<string, HTMLCanvasElement>>(new Map());
+  // New forecast data may keep the same valid time: identify the actual frame, not just its timestamp.
+  const frameIds = useRef(new WeakMap<WindFrame, number>());
+  const frameId = useRef(0);
   const viewKeyRef = useRef<string>("");
   const CACHE_MAX = 64;
 
@@ -412,7 +416,12 @@ function WindColorOverlay({
 
   /** Farbbild einer Stunde im aktuellen Kartenausschnitt (einmal rechnen, danach nur zeichnen). */
   const renderFrame = (f: WindFrame, size: L.Point): HTMLCanvasElement | null => {
-    const cacheKey = `${measure}|${f.t}`;
+    let id = frameIds.current.get(f);
+    if (id === undefined) {
+      id = ++frameId.current;
+      frameIds.current.set(f, id);
+    }
+    const cacheKey = `${measure}|${id}`;
     const hit = cacheRef.current.get(cacheKey);
     if (hit) {
       cacheRef.current.delete(cacheKey);
@@ -919,19 +928,21 @@ function WindHoverTooltip({
   frame,
   nextFrame,
   progress,
+  maximum = false,
 }: {
   payload: WindPayload;
   frame: WindFrame;
   nextFrame: WindFrame | null;
   progress: number;
+  maximum?: boolean;
 }) {
   const map = useMap();
   const tipRef = useRef<HTMLDivElement | null>(null);
-  const [info, setInfo] = useState<{ x: number; y: number; gust: number; speed: number; dir: number } | null>(null);
+  const [info, setInfo] = useState<{ x: number; y: number; lat: number; lng: number } | null>(null);
+  const sampler = useMemo(() => makeSampler(payload, frame, nextFrame, progress), [payload, frame, nextFrame, progress]);
 
   useEffect(() => {
     const onMove = (e: L.LeafletMouseEvent) => {
-      const sampler = makeSampler(payload, frame, nextFrame, progress);
       const { lat, lng } = e.latlng;
       if (
         lat < sampler.lat0 ||
@@ -945,9 +956,8 @@ function WindHoverTooltip({
       setInfo({
         x: e.containerPoint.x,
         y: e.containerPoint.y,
-        gust: sampler.gust(lat, lng),
-        speed: sampler.speed(lat, lng),
-        dir: sampler.dir(lat, lng),
+        lat,
+        lng,
       });
     };
     const onOut = () => setInfo(null);
@@ -957,15 +967,19 @@ function WindHoverTooltip({
       map.off("mousemove", onMove);
       map.off("mouseout", onOut);
     };
-  }, [map, payload, frame, nextFrame, progress]);
+  }, [map, sampler]);
 
   if (!info) return null;
+  const gust = sampler.gust(info.lat, info.lng);
+  const speed = sampler.speed(info.lat, info.lng);
+  const dir = sampler.dir(info.lat, info.lng);
   const size = map.getSize();
   const xRight = info.x > size.x - 160;
   const yBottom = info.y > size.y - 80;
   return (
     <div
       ref={tipRef}
+      role="tooltip"
       className="pointer-events-none absolute z-[460] rounded-md bg-white/95 px-2 py-1.5 text-[11px] font-medium shadow-md ring-1 ring-black/5"
       style={{
         left: xRight ? info.x - 12 : info.x + 12,
@@ -974,11 +988,11 @@ function WindHoverTooltip({
       }}
     >
       <div className="font-semibold text-neutral-900">
-        Böen {Math.round(info.gust)} km/h
+        {maximum ? "Stärkste Böen 24 h" : "Böen"} {Math.round(gust)} km/h
       </div>
-      <div className="text-neutral-600">
-        Mittel {Math.round(info.speed)} km/h · {dirCardinal(info.dir)} ({Math.round(info.dir)}°)
-      </div>
+      {!maximum && <div className="text-neutral-600">
+        Mittel {Math.round(speed)} km/h · {dirCardinal(dir)} ({Math.round(dir)}°)
+      </div>}
     </div>
   );
 }
@@ -1112,14 +1126,7 @@ function WindMapInner({
     : null;
   // Maximalböen: pro Gitterpunkt die stärkste Böe der nächsten 24 h aus dem Modell.
   const maxFrame = useMemo<WindFrame | null>(() => {
-    if (frames.length === 0) return null;
-    const now = Date.now();
-    const win = frames.filter((f) => { const t = Date.parse(f.t); return t >= now - HOUR_MS && t <= now + 24 * HOUR_MS; });
-    const use = win.length ? win : frames;
-    const n = use[0].gust.length;
-    const gust = new Array<number>(n).fill(0);
-    for (const f of use) for (let i = 0; i < n; i++) gust[i] = Math.max(gust[i], f.gust[i] ?? 0);
-    return { t: "max24", gust, speed: use[0].speed, dir: use[0].dir };
+    return maximumWindFrame(frames, Date.now());
   }, [frames]);
   const showMax = maxOn && maxFrame !== null && measure === "gust";
   const fluid = tabs && !snapshot;
@@ -1210,7 +1217,7 @@ function WindMapInner({
                 payload={data}
                 frame={showMax && maxFrame ? maxFrame : currentFrame}
                 nextFrame={showMax ? null : nextFrame}
-                opacity={showMax ? 0.75 : 0.55}
+                opacity={0.55}
                 progress={progress}
                 measure={showMax ? "gust" : measure}
                 fluid={fluid}
@@ -1233,9 +1240,10 @@ function WindMapInner({
               />
               <WindHoverTooltip
                 payload={data}
-                frame={currentFrame}
-                nextFrame={nextFrame}
-                progress={progress}
+                frame={showMax && maxFrame ? maxFrame : currentFrame}
+                nextFrame={showMax ? null : nextFrame}
+                progress={showMax ? 0 : progress}
+                maximum={showMax}
               />
             </>
           )}
@@ -1281,7 +1289,7 @@ function WindMapInner({
         {legendOpen && (
           <div data-map-legend aria-label="Windlegende" className="map-legend-glass wind-legend absolute right-[3.75rem] top-3 z-[450] w-44 max-w-[calc(100%-5rem)] p-3">
             <div className="mb-2 flex items-center justify-between">
-              <span className="text-[13px] font-semibold">{measure === "speed" ? "Mittelwind km/h" : "Böen km/h"}</span>
+              <span className="text-[13px] font-semibold">{showMax ? "Stärkste Böen 24 h · km/h" : measure === "speed" ? "Mittelwind km/h" : "Böen km/h"}</span>
               <button
                 type="button"
                 aria-label="Legende schliessen"

@@ -1,3 +1,7 @@
+## Windkarte und Ticker: stärkste Böen nächste 24 Stunden
+- [x] Farbfläche und Ablesewerte auf dasselbe Maximum bringen, Farbintensität vereinheitlichen und veraltete Farbflächen verhindern.
+- [x] Vier Maximalwert-Tests und 15 Ticker-Linktests grün; Browser 402/1280 px: reine Ticker-Vorschau, interaktive Vorschau und grosse Karte mit 85-km/h-Testmaximum, Zoom, Legende, Stundenwechsel und neuer Prognose für dieselben Stunden geprüft. Echte Winddaten zusätzlich geöffnet; noch nicht veröffentlicht.
+
 ## Warn-Push: Direktlink zur eigenen Warnregion
 - [x] Pro Abo erste betroffene abonnierte Gemeinde und ausgelöste Warnung im Link; bereits offene Warnkarte wechselt dorthin; Einbettungen unverändert.
 - [x] 19 Tests grün; Browser 402/1280 px mit einer vorhandenen Warnung: Gemeinde, markierte Zielwarnung, Sichtbarkeit und Schliessen geprüft. Keine Warntexte oder Abos geändert; nicht veröffentlicht.
