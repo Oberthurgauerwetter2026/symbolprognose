@@ -55,3 +55,11 @@ export function chronicleAnnualView(running: boolean, months: ChronicleMonth[], 
   if (month !== null) return false;
   return !running || !months.some(chronicleMonthSelectable);
 }
+
+/**
+ * Ein neues Jahr gehört erst dann in die Jahreswahl, wenn sein erster Monat abgeschlossen ist:
+ * ein einzelner Januartag sagt noch nichts über das Wetterjahr aus.
+ */
+export function climateYearsAvailable(years: number[], lastDay: string): number[] {
+  return years.filter(year => lastDay >= `${year}-01-31`);
+}

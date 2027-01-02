@@ -1,3 +1,7 @@
+## Klimamonitor: neues Jahr erst ab abgeschlossenem Januar
+- [x] 2027 erscheint in Jahreswahl, Regionskarten und «Jahre im Vergleich» erst, wenn der Januar 2027 vollständig ist; bis dahin bleibt 2026 das Standardjahr, ein Direktlink auf 2027 fällt darauf zurück.
+- [x] 58 Klimamonitor-Tests grün; Browserprüfung: Filmstreifen 2013–2026 ohne 2027, Jahresbilanz 2026, «Jahre im Vergleich» ohne 2027, ?y=2027 zeigt 2026, keine Konsolenfehler. Noch nicht veröffentlicht.
+
 ## Ticker: vergangene Böen und übersichtliche Kartenauswahl
 - [x] Vergangene Böen 12/24/48/72 h als Stationsmesswerte ergänzt; eigene Gruppe, gleicher Zeitraum in Vorschau und grosser Messwertekarte.
 - [x] 53 Tests grün; echte Messwerte in 12/24/48/72-h-Karte und Vorschau, Handy/Desktop und Tastatur geprüft. Geordnete Auswahl und Sortierung mit nachgebildeter Anmeldung geprüft; keine echte Meldung gespeichert. Noch nicht veröffentlicht.

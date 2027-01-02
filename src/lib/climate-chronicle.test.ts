@@ -1,10 +1,16 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { adjacentChronicleMonth, chronicleAnnualView, chronicleMonthSelectable, regionalClimateYear, regionalClimateYears, returnChronicleMonth, selectChronicleMonth, type ChronicleMonth } from './climate-chronicle';
+import { adjacentChronicleMonth, chronicleAnnualView, chronicleMonthSelectable, climateYearsAvailable, regionalClimateYear, regionalClimateYears, returnChronicleMonth, selectChronicleMonth, type ChronicleMonth } from './climate-chronicle';
 
 const month = (n: number, finished = true, tempDev: number | null = 1): ChronicleMonth => ({ month: n, finished, region: { tempDev, rainRatio: null } });
 
 describe('Klimamonitor Monatschronik', () => {
+  it('zeigt ein neues Jahr erst, wenn sein Januar abgeschlossen ist', () => {
+    assert.deepEqual(climateYearsAvailable([2025, 2026, 2027], '2027-01-01'), [2025, 2026]);
+    assert.deepEqual(climateYearsAvailable([2025, 2026, 2027], '2027-01-30'), [2025, 2026]);
+    assert.deepEqual(climateYearsAvailable([2025, 2026, 2027], '2027-01-31'), [2025, 2026, 2027]);
+    assert.deepEqual(climateYearsAvailable([2026, 2027], '2027-06-15'), [2026, 2027]);
+  });
   it('beschränkt die obere Karten-Jahreswahl auf das Messnetz ab 2013', () => {
     assert.deepEqual(regionalClimateYears([1977, 2011, 2012, 2013, 2026]), [2013, 2026]);
     assert.deepEqual(regionalClimateYears([]), []);

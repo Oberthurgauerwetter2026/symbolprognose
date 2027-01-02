@@ -3,6 +3,7 @@ import { climateReport, stationNorm, type ClimateDay, type ClimateNorm, type Cli
 import { REGION_MIN_STATIONS, regionBalance, stationBalance, stationMonthBalance, type RegionBalance, type StationBalance } from './climate-region';
 import type { ClimateYearPoint, ClimateYearsData, ClimateYearsSeries } from './climate-years';
 import { zurichDay } from './station-extremes';
+import { climateYearsAvailable } from './climate-chronicle';
 import normData from '@/data/climate-norm-guettingen.json';
 
 export interface ClimateData { failed: boolean; station: { id: string; name: string } | null; stations: { id: string; name: string }[]; years: number[]; report: ClimateReport | null; norm: { station: string; source: string; from: number; to: number; /** Temperatur mit der standortbezogenen Rasternorm verglichen. */ localTemp: boolean; /** Niederschlag mit der standortbezogenen Rasternorm verglichen. */ localRain: boolean } | null }
@@ -71,8 +72,8 @@ export async function loadClimate(stationId: string | undefined, year: number | 
     const first = await sb.from('readings_daily').select('day').eq('station_id', station.id).order('day').limit(1);
     if (first.error) throw new Error(first.error.message);
     const firstYear = Number(String(first.data?.[0]?.day ?? '').slice(0, 4)), lastYear = Number(lastDay.slice(0, 4));
-    const years = Number.isFinite(firstYear) && firstYear >= 1900 ? Array.from({ length: lastYear - firstYear + 1 }, (_, i) => firstYear + i) : [];
-    const picked = year !== undefined && year >= 1900 && year <= lastYear ? year : lastYear;
+    const years = climateYearsAvailable(Number.isFinite(firstYear) && firstYear >= 1900 ? Array.from({ length: lastYear - firstYear + 1 }, (_, i) => firstYear + i) : [], lastDay);
+    const picked = year !== undefined && years.includes(year) ? year : years.at(-1) ?? lastYear;
     const { from, to } = yearSpan(picked, lastDay);
     const [rows, temps] = await Promise.all([stationDays(sb, station.id, from, to), tempNorms(sb, [station.id])]);
     const own = temps.get(station.id) ?? null;
@@ -94,8 +95,8 @@ export async function loadClimateRegion(year: number | undefined): Promise<Clima
     if (first.error) throw new Error(first.error.message);
     const firstYear = Number(String(first.data?.[0]?.day ?? '').slice(0, 4));
     if (!Number.isFinite(firstYear) || firstYear < 1900) return { ...empty, failed: false };
-    const years = Array.from({ length: lastYear - firstYear + 1 }, (_, i) => firstYear + i);
-    const picked = year !== undefined && years.includes(year) ? year : lastYear;
+    const years = climateYearsAvailable(Array.from({ length: lastYear - firstYear + 1 }, (_, i) => firstYear + i), lastDay);
+    const picked = year !== undefined && years.includes(year) ? year : years.at(-1) ?? lastYear;
     const { from, to } = yearSpan(picked, lastDay);
     const temps = await tempNorms(sb, SERIES_STATIONS.map(s => s.id));
     const reports = await Promise.all(SERIES_STATIONS.map(async s => ({ s, r: climateReport(await stationDays(sb, s.id, from, to), picked, lastDay, stationNorm(NORM, temps.get(s.id) ?? null)) })));
@@ -163,7 +164,7 @@ export async function loadClimateYears(): Promise<ClimateYearsData> {
       return { def: s, norm: stationNorm(NORM, temps.get(s.id) ?? null), byYear };
     });
     if (!Number.isFinite(firstYear) || firstYear > lastYear) return { failed: false, through: null, region: [], stations: [] };
-    const years = Array.from({ length: lastYear - firstYear + 1 }, (_, i) => firstYear + i);
+    const years = climateYearsAvailable(Array.from({ length: lastYear - firstYear + 1 }, (_, i) => firstYear + i), lastDay);
     const region: ClimateYearPoint[] = [];
     const stationSeries: ClimateYearsSeries[] = SERIES_STATIONS.map(s => ({ id: s.id, name: s.name, years: [] }));
     for (const y of years) {
