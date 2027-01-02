@@ -4,6 +4,12 @@ export type SnowDepthField = { values: number[]; gridLat: number[]; gridLon: num
 type HourlyDepth = { elevation?: number; hourly_units?: { snow_depth?: string }; hourly?: { time?: string[]; snow_depth?: (number | null)[] } };
 export const SNOW_DEPTH_MAX_AGE = 2 * 3_600_000;
 
+/** Same full terrain extent as fallen/forecast sums; native-model sampling, fine terrain output. */
+export function snowDepthAxes() {
+  const axis = (min: number, max: number, step: number) => Array.from({ length: Math.round((max - min) / step) + 1 }, (_, i) => Number((min + i * step).toFixed(3)));
+  return { gridLat: axis(DEM_FINE.minLat, DEM_FINE.maxLat, .1), gridLon: axis(DEM_FINE.minLon, DEM_FINE.maxLon, .15) };
+}
+
 export function depthAtNow(point: HourlyDepth, now: number): { cm: number; at: string } | null {
   if (point.hourly_units?.snow_depth !== 'm') return null;
   let result: { cm: number; at: string } | null = null;
@@ -66,15 +72,29 @@ export function refineSnowDepth(field: SnowDepthField, dem: Int16Array, grid: De
 }
 
 export async function loadCurrentSnowDepth(): Promise<SnowDepthField> {
-  const gridLat = Array.from({ length: 9 }, (_, i) => Number((47.15 + i * .1).toFixed(3)));
-  const gridLon = Array.from({ length: 14 }, (_, i) => Number((8.25 + i * .15).toFixed(3)));
+  const { gridLat, gridLon } = snowDepthAxes();
   const lat: number[] = [], lon: number[] = [];
   for (const y of gridLat) for (const x of gridLon) { lat.push(y); lon.push(x); }
-  const params = new URLSearchParams({ latitude: lat.join(','), longitude: lon.join(','), elevation: lat.map(() => 'nan').join(','), hourly: 'snow_depth', models: 'icon_d2', forecast_days: '1', past_days: '1', timezone: 'GMT' });
-  const response = await fetch(`https://api.open-meteo.com/v1/dwd-icon?${params}`, { signal: AbortSignal.timeout(20_000) });
-  if (!response.ok) throw new Error('Schneehöhen derzeit nicht verfügbar.');
-  const points = await response.json() as HourlyDepth[];
-  const terrain = await fetch('/terrain-elev-840x400.bin');
-  if (!terrain.ok) throw new Error('Schneehöhen-Gelände derzeit nicht verfügbar.');
-  return refineSnowDepth(decodeDepthField(points, gridLat, gridLon, Date.now()), new Int16Array(await terrain.arrayBuffer()));
+  const [batches, dem] = await Promise.all([
+    (async () => {
+      const batches: HourlyDepth[][] = [];
+      let next = 0;
+      await Promise.all(Array.from({ length: 3 }, async () => {
+        while (next < Math.ceil(lat.length / 96)) {
+          const i = next++;
+          const ys = lat.slice(i * 96, (i + 1) * 96), xs = lon.slice(i * 96, (i + 1) * 96);
+          const params = new URLSearchParams({ latitude: ys.join(','), longitude: xs.join(','), elevation: ys.map(() => 'nan').join(','), hourly: 'snow_depth', models: 'icon_d2', forecast_days: '1', past_days: '1', timezone: 'GMT' });
+          const response = await fetch(`https://api.open-meteo.com/v1/dwd-icon?${params}`, { signal: AbortSignal.timeout(20_000) });
+          if (!response.ok) throw new Error('Schneehöhen derzeit nicht verfügbar.');
+          batches[i] = await response.json() as HourlyDepth[];
+        }
+      }));
+      return batches;
+    })(),
+    fetch('/terrain-elev-840x400.bin').then(async terrain => {
+      if (!terrain.ok) throw new Error('Schneehöhen-Gelände derzeit nicht verfügbar.');
+      return new Int16Array(await terrain.arrayBuffer());
+    }),
+  ]);
+  return refineSnowDepth(decodeDepthField(batches.flat(), gridLat, gridLon, Date.now()), dem);
 }

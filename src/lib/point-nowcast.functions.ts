@@ -11,8 +11,7 @@ import { isUsableMotion, nowcastSteps } from './radar-nowcast';
 
 /** Small manifest only: no map grids, forecasts, model inference or region maxima as point data. */
 export const getPointRadarFrames = createServerFn({ method: 'GET' }).handler(async (): Promise<PointRadarData | null> => {
-  const regionData = await getRadarRegionMax();
-  const region = regionData && Date.now() - Date.parse(regionData.t) <= MAX_OBSERVATION_AGE ? regionData : null;
+  const regionResult = getRadarRegionMax().catch(() => null);
   const candidates = [
     ...r2ObjectUrlCandidates(process.env['RADAR_MANIFEST_URL'], 'radar/frames.json'),
     ...r2ObjectUrlCandidates(process.env['RADAR_R2_PUBLIC_URL'], 'radar/frames.json'),
@@ -27,9 +26,11 @@ export const getPointRadarFrames = createServerFn({ method: 'GET' }).handler(asy
       if (!bbox || ![bbox.minLat, bbox.maxLat, bbox.minLon, bbox.maxLon].every(Number.isFinite) || !Array.isArray(manifest.frames)) continue;
       const latest = manifest.frames.filter(f => f.precipUrl && Number.isFinite(Date.parse(f.t))).sort((a, b) => Date.parse(b.t) - Date.parse(a.t))[0];
       if (!latest) return null;
-      const matchedRegion = region && Math.abs(Date.parse(latest.t) - Date.parse(region.t)) <= GENERATION_GAP ? region : null;
       const sourceT = Date.parse(latest.t);
       if (Date.now() - sourceT > MAX_OBSERVATION_AGE) return null;
+      const regionData = await regionResult;
+      const region = regionData && Date.now() - Date.parse(regionData.t) <= MAX_OBSERVATION_AGE ? regionData : null;
+      const matchedRegion = region && Math.abs(Date.parse(latest.t) - Date.parse(region.t)) <= GENERATION_GAP ? region : null;
       const proxy = (raw: string): string | null => {
         const path = new URL(raw).pathname.match(/\/(radar\/[A-Za-z0-9._\-/]+\.png)$/)?.[1];
         return path ? `/api/public/radar/proxy?path=${encodeURIComponent(path)}` : null;

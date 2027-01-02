@@ -1,11 +1,20 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { decodeDepthField, depthAtNow, refineSnowDepth } from './current-snow-depth';
+import { decodeDepthField, depthAtNow, refineSnowDepth, snowDepthAxes } from './current-snow-depth';
 import { DEM_FINE } from './snow-downscale';
 
 const now = Date.parse('2026-12-26T20:32:00Z');
 const point = (values: (number | null)[]) => ({ hourly_units: { snow_depth: 'm' }, hourly: { time: ['2026-12-26T19:00', '2026-12-26T20:00', '2026-12-26T21:00'], snow_depth: values } });
 describe('current lying snow depth', () => {
+  it('covers the full fallen/forecast terrain extent without a shorter edge', () => {
+    const { gridLat, gridLon } = snowDepthAxes();
+    assert.equal(gridLat[0], 46.6);
+    assert.equal(gridLat.at(-1), 48.6);
+    assert.equal(gridLon[0], 7.4);
+    assert.equal(gridLon.at(-1), 11.6);
+    assert.equal(gridLat.length, 21); // Retain the original .1° / .15° model sampling.
+    assert.equal(gridLon.length, 29);
+  });
   it('converts metres to cm and never chooses the future hour', () => {
     assert.deepEqual(depthAtNow(point([.1, .12, .5]), now), { cm: 12, at: '2026-12-26T20:00:00.000Z' });
   });

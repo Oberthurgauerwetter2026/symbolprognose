@@ -8,7 +8,7 @@ import { modelColumnTimeline, type TimedColumn } from '@/lib/hourly-phase';
 async function loadModelColumn(location: { lat: number; lon: number }, signal: AbortSignal): Promise<{ layers: ModelLayer[] | null; timeline: TimedColumn[]; elevation: number | null } | null> {
   try {
     const levels = [925, 850].flatMap(p => [`relative_humidity_${p}hPa`, `geopotential_height_${p}hPa`, `temperature_${p}hPa`]).join(',');
-    const response = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${location.lat.toFixed(2)}&longitude=${location.lon.toFixed(2)}&forecast_hours=9&past_hours=1&models=icon_d2&timeformat=unixtime&hourly=${levels}`, { signal });
+    const response = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${location.lat.toFixed(2)}&longitude=${location.lon.toFixed(2)}&forecast_hours=9&past_hours=1&models=icon_d2&timeformat=unixtime&hourly=${levels}`, { signal: AbortSignal.any([signal, AbortSignal.timeout(6_000)]) });
     if (!response.ok) return null;
     const doc: unknown = await response.json();
     const elevation = (doc as { elevation?: unknown } | null)?.elevation;

@@ -1,3 +1,8 @@
+## Schneehöhe und schneller Radarausblick
+- [x] Schneehöhenfläche auf den gemeinsamen Bereich 46.6–48.6° / 7.4–11.6° erweitern; ursprüngliche Modell-Abtastung und feines Gelände behalten.
+- [x] Erste Radarmessung vor weiteren Bildern auswerten, vier Bilder gleichzeitig; Luftsäule parallel starten, Messabgleich und fehlende-Daten-Regeln behalten.
+- [x] 89 Tests grün; echte Schneehöhenfläche bei 402/1280 px und früher Radarausblick bei blockierten Zukunftsbildern geprüft. Im letzten echten Handy-Browserlauf Symbol nach 1.9 s und vollständiger Radarausblick nach 2.0 s; Build OK. Echtes iPhone nicht geprüft; nicht veröffentlicht.
+
 ## Klimamonitor: neues Jahr erst ab abgeschlossenem Januar
 - [x] 2027 erscheint in Jahreswahl, Regionskarten und «Jahre im Vergleich» erst, wenn der Januar 2027 vollständig ist; bis dahin bleibt 2026 das Standardjahr, ein Direktlink auf 2027 fällt darauf zurück.
 - [x] 58 Klimamonitor-Tests grün; Browserprüfung: Filmstreifen 2013–2026 ohne 2027, Jahresbilanz 2026, «Jahre im Vergleich» ohne 2027, ?y=2027 zeigt 2026, keine Konsolenfehler. Noch nicht veröffentlicht.

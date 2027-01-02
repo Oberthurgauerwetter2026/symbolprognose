@@ -98,7 +98,7 @@ export function OverviewWeatherSymbol({ location, onNightShareChange }: { locati
     const nextCondition = kind === 'model' ? { kind, source: 'model' } as const : { kind, source: source === 'webcam' || source === 'station' || source === 'derived' || source === 'lightning' ? source : 'radar' } as const;
     return { condition: nextCondition, code, mchCode: mchCode ?? null, isDay };
   }, [kind, source, code, mchCode, isDay]);
-  const settling = radarSettling || forecast.isFetching || sunStations.isFetching || fog.isPending || (fogCandidate && layers.isPending);
+  const settling = radarSettling || (condition?.kind === 'model' && forecast.isPending) || ((radarNow === null || radarNow === 'dry') && sunStations.isPending) || (fogCandidate && layers.isPending);
   const lat = location?.lat;
   const lon = location?.lon;
   // Read only after hydration, but before paint: no model flash on a home remount.
