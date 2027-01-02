@@ -1,6 +1,6 @@
 /* Service Worker nur für Wetterwarn-Push (kein App-Caching). */
 /* Versionskennung: bei Änderung erneuert sich der Worker sofort. */
-const SW_VERSION = "2026-12-31-1";
+const SW_VERSION = "2027-01-02-1";
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) =>
@@ -12,7 +12,7 @@ self.addEventListener("activate", (event) =>
   ),
 );
 
-const FALLBACK_URL = "https://www.oberthurgauerwetter.ch/karten/warnungen";
+const FALLBACK_URL = "https://oberthurgauerwetter.ch/karten/warnungen";
 
 self.addEventListener("push", (event) => {
   let payload = {};
@@ -65,7 +65,10 @@ self.addEventListener("notificationclick", (event) => {
   event.waitUntil(
     (async () => {
       if (wasWarning) await clearWarningCount();
-      const target = new URL(url, self.location.origin);
+      let target = new URL(url, self.location.origin);
+      if (target.hostname === "www." + self.location.hostname) {
+        target = new URL(target.pathname + target.search + target.hash, self.location.origin);
+      }
       const list = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
       for (const client of list) {
         const current = new URL(client.url);

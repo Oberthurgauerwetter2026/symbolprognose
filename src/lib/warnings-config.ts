@@ -774,4 +774,4 @@ export function suggestLevel(
 
 
 /** Öffentliche Warnkarte der App; das alte eigenständige /warnkarte bleibt bestehen. */
-export const WP_WARN_URL = "https://www.oberthurgauerwetter.ch/karten/warnungen";
+export const WP_WARN_URL = "https://oberthurgauerwetter.ch/karten/warnungen";
